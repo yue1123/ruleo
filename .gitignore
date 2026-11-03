@@ -6,3 +6,5 @@ coverage
 .DS_Store
 .env*.local
 .oxlintrc.json.bak
+docs/.vitepress/cache
+docs/.vitepress/dist

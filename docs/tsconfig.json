@@ -1,0 +1,4 @@
+{
+  "extends": "@ruleo/tsconfig/node.json",
+  "include": [".vitepress/config.ts", "eslint.config.ts"]
+}

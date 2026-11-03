@@ -10,6 +10,7 @@
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
 - `pnpm lint:sync`：**修改 `packages/eslint-config/src/` 下任何规则后必须跑**，重新生成 `.oxlintrc.json`
 - `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（分工后，oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看拆分前的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `packages/eslint-config/test/__snapshots__/rules.*.txt`
+- `pnpm docs:dev` / `pnpm docs:build`：文档站（VitePress，`docs/`）
 - 单个包：`pnpm --filter @ruleo/web test`、`pnpm --filter @ruleo/ui lint`
 
 ## 目录结构
@@ -19,6 +20,7 @@ apps/web/            # 主应用（React + Vite）
 packages/ui/         # @ruleo/ui 基础组件库，业务代码的 UI 原子组件都从这里取
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
 packages/eslint-config/  # 共享 lint 规则（唯一来源），oxlint 配置由它生成
+docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
 .oxlintrc.json       # 生成文件，不要手改
 ```
 
@@ -90,6 +92,11 @@ router → pages → components → hooks → api / stores → types / utils
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`
 - `packages/eslint-config/src/globs.ts` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效（`lint:sync` 会检查）
 - 规则选项里不要用正则字面量，用字符串：正则无法序列化到 `.oxlintrc.json`
+
+## 文档
+
+- 做出新的架构选型、或推翻已有选型时，在 `docs/decisions/` 下新增/更新一篇（格式见 `docs/decisions/index.md`），并在 `docs/.vitepress/config.ts` 的 sidebar 中加链接
+- 被推翻的决策不删除，状态改为"已废弃"并链接到新决策
 
 ## 提交信息
 

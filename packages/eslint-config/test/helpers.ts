@@ -168,6 +168,7 @@ export const REPRESENTATIVE_FILES = {
   cjs: 'example.cjs',
   test: 'src/example.test.ts',
   config: 'vite.config.ts',
+  vitepress: '.vitepress/config.ts',
   script: 'scripts/example.ts',
 } as const
 

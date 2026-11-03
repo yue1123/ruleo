@@ -20,6 +20,7 @@
     "**/coverage",
     "**/.turbo",
     "**/.nuxt",
+    "**/.vitepress/{cache,dist}",
     "**/pnpm-lock.yaml"
   ],
   "rules": {
@@ -424,7 +425,12 @@
   },
   "overrides": [
     {
-      "files": ["**/*.config.{js,mjs,cjs,ts,mts,cts}", "**/scripts/**", "**/*.cjs"],
+      "files": [
+        "**/*.config.{js,mjs,cjs,ts,mts,cts}",
+        "**/.vitepress/config.{js,mjs,cjs,ts,mts,cts}",
+        "**/scripts/**",
+        "**/*.cjs"
+      ],
       "env": {
         "node": true
       }
