@@ -1,0 +1,7 @@
+{
+  "extends": "@ruleo/tsconfig/react-app.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src"]
+}
