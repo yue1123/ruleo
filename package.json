@@ -1,0 +1,32 @@
+{
+  "name": "ruleo",
+  "private": true,
+  "packageManager": "pnpm@10.18.1",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "depcheck": "turbo run depcheck",
+    "verify": "turbo run typecheck lint depcheck test --continue --output-logs=errors-only",
+    "format": "prettier --write .",
+    "lint:fix": "turbo run lint:fix",
+    "lint:sync": "pnpm --filter @ruleo/eslint-config sync",
+    "lint:inspect": "config-inspector --config apps/web/eslint.config.ts",
+    "lint:inspect:all": "config-inspector --config packages/eslint-config/scripts/oxlint-source.config.ts"
+  },
+  "devDependencies": {
+    "@eslint/config-inspector": "^3.5.0",
+    "@oxlint/migrate": "^1.90.0",
+    "eslint": "^10.14.0",
+    "jiti": "^2.7.0",
+    "oxlint": "^1.90.0",
+    "prettier": "^3.9.10",
+    "turbo": "^2.11.10",
+    "typescript": "^6.0.3"
+  }
+}
