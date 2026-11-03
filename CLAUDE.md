@@ -32,7 +32,8 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
   - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则变化时缓存会自动失效
   - `lint` 只检查不修改文件，修复用 `lint:fix`（`pnpm verify` 不能改动代码）
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
-- 框架按包开启：React 项目 `defineConfig({ react: true })`，Vue 项目 `defineConfig({ vue: true })`
+- 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
+- 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
   - `.vue` 的 `<script>` 部分（含 TS、unicorn、部分 vue 规则）由 oxlint 执行，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`（Options API）
   - `defineConfigWithVueTs` 只包住 Vue 自己的配置（见 `src/vue.ts`），不要包整份配置：它会把 `consistent-type-imports` 视为类型感知规则，对所有 `.ts` 开启 projectService，lint 变慢且不在 tsconfig 中的文件会解析失败

@@ -38,7 +38,12 @@ function createEslint(isOxlintSplit: boolean): ESLint {
   return new ESLint({
     cwd: FIXTURES_DIR,
     overrideConfigFile: true,
-    overrideConfig: defineConfig({ react: true, vue: true, oxlint: isOxlintSplit }),
+    overrideConfig: defineConfig({
+      tsconfigRootDir: FIXTURES_DIR,
+      react: true,
+      vue: true,
+      oxlint: isOxlintSplit,
+    }),
     ignore: false,
   })
 }
@@ -190,7 +195,7 @@ const RULE_INDEX = buildRuleIndex()
 
 function buildRuleIndex(): Map<string, RuleDefinition> {
   const index = new Map<string, RuleDefinition>(builtinRules)
-  const configs = defineConfig({ react: true, vue: true, oxlint: false })
+  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, react: true, vue: true, oxlint: false })
   for (const config of configs) {
     const plugins = Object.entries(config.plugins ?? {})
     for (const [prefix, plugin] of plugins) {

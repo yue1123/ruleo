@@ -30,8 +30,9 @@ export {
  * - oxlint 不支持的规则 → 留在 ESLint 执行
  * - `oxlint: true` 时在末尾关掉 ESLint 里已由 oxlint 执行的规则
  */
-export function defineConfig(options: Options = {}, ...userConfigs: Config[]): Config[] {
+export function defineConfig(options: Options, ...userConfigs: Config[]): Config[] {
   const {
+    tsconfigRootDir,
     react: enableReact = false,
     vue: enableVue = false,
     oxlint: withOxlint = true,
@@ -40,6 +41,8 @@ export function defineConfig(options: Options = {}, ...userConfigs: Config[]): C
 
   const configs: Config[] = [
     { name: 'ruleo/ignores', ignores: [...GLOB_IGNORES, ...ignores] },
+    // 显式指定 tsconfigRootDir，避免 typescript-eslint 在多包同进程时推断失败（见 Options.tsconfigRootDir）
+    { name: 'ruleo/tsconfig-root-dir', languageOptions: { parserOptions: { tsconfigRootDir } } },
     ...javascript(),
     ...typescript(),
     ...unicorn(),

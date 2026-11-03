@@ -1,3 +1,3 @@
 import { defineConfig } from '@ruleo/eslint-config'
 
-export default defineConfig({ react: true })
+export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })
