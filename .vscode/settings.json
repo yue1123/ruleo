@@ -1,0 +1,27 @@
+{
+  // 格式化：与 `pnpm format` 一致，用 Prettier
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+
+  // 保存时应用 oxlint + ESLint 的自动修复（与 `pnpm lint:fix` 一致）
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit"
+  },
+
+  // monorepo：按包运行 ESLint，才能找到各包的 eslint.config.ts 和依赖
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "vue"],
+
+  // 使用项目固定的 TypeScript 6.0（npm 最新版是 7.0，编辑器自带的版本可能不同）
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+
+  // 文件树折叠（参考 create-vue）
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "pnpm*, .oxlintrc*, eslint.config.*, .prettier*, turbo.json, .dependency-cruiser.*",
+    "tsconfig.json": "tsconfig.*.json",
+    "vite.config.*": "vitest.config.*"
+  }
+}

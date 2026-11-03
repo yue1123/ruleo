@@ -1,0 +1,10 @@
+{
+  // 参考 create-vue 模板，加上本仓库用到的工具
+  "recommendations": [
+    "oxc.oxc-vscode",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "Vue.volar",
+    "vitest.explorer"
+  ]
+}
