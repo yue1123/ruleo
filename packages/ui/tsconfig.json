@@ -1,0 +1,4 @@
+{
+  "extends": "@ruleo/tsconfig/react-library.json",
+  "include": ["src"]
+}
