@@ -1,0 +1,211 @@
+/**
+ * 规则正反例：文档站「Lint 规则」页的数据来源。
+ *
+ * 每个例子是 `fixtures/examples/<id>/` 下的一对文件：
+ * - 反例：文件名以 bad / Bad 开头，用 `// expect: 规则名` 标记期望的报错
+ * - 正例：文件名以 good / Good 开头，应当零报错
+ *
+ * 两个文件都会被样例测试（expectations.test.ts）真实 lint，所以文档里的例子不会和规则脱节。
+ * 新增例子：在 fixtures/examples/ 下建目录放两个文件，再在下面的 RULE_EXAMPLES 里登记。
+ */
+import type { Diagnostic } from './helpers.ts'
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { EXPECT_MARKER, FIXTURES_DIR, ruleDocsUrl, runEslint, runOxlint } from './helpers.ts'
+
+export const EXAMPLES_DIR = path.join(FIXTURES_DIR, 'examples')
+
+export interface RuleExampleMeta {
+  /** 对应 fixtures/examples/ 下的目录名 */
+  id: string
+  title: string
+  category: string
+  /** 为什么这样要求 */
+  description: string
+}
+
+export const RULE_EXAMPLES: RuleExampleMeta[] = [
+  {
+    id: 'named-exports',
+    title: '只用命名导出',
+    category: '项目约定',
+    description:
+      '命名导出让全局搜索和重命名更可靠，导入方也不能随意改名。配置文件和 Vue SFC 除外。',
+  },
+  {
+    id: 'no-const-enum',
+    title: '不用 const enum',
+    category: '项目约定',
+    description:
+      'const enum 依赖跨文件类型信息，与 isolatedModules / 类型擦除不兼容。用 as const 对象 + 联合类型代替。',
+  },
+  {
+    id: 'type-imports',
+    title: '类型导入写成 import type',
+    category: 'TypeScript',
+    description:
+      '内联的 `{ type X }` 在编译后会留下一个空的副作用导入，统一写成顶层 `import type`，编译后整行被删除。',
+  },
+  {
+    id: 'interface-over-type',
+    title: '对象类型用 interface',
+    category: 'TypeScript',
+    description: '对象结构统一用 interface，联合类型、映射类型等 interface 表达不了的才用 type。',
+  },
+  {
+    id: 'method-signature',
+    title: '方法签名写成属性',
+    category: 'TypeScript',
+    description:
+      '属性写法的函数类型在 strictFunctionTypes 下按逆变检查参数，方法写法则是双变的，更不安全。',
+  },
+  {
+    id: 'no-any',
+    title: '不用 any',
+    category: 'TypeScript',
+    description: 'any 会关掉类型检查并向外传染。不确定的输入用 unknown，再用类型守卫收窄。',
+  },
+  {
+    id: 'ts-comment',
+    title: '不用无说明的 @ts-ignore',
+    category: 'TypeScript',
+    description: '@ts-ignore 必须写明原因；更好的做法是修正类型，让注释没有存在的必要。',
+  },
+  {
+    id: 'no-duplicate-imports',
+    title: '同一模块只导入一次',
+    category: '导入导出',
+    description: '同一个模块分多行导入不好读，也容易在合并代码时产生冲突。',
+  },
+  {
+    id: 'sort-imports',
+    title: '导入按分组排序',
+    category: '导入导出',
+    description:
+      '顺序：类型 → Node 内置 → 第三方 → 内部（@/、@ruleo/）→ 相对路径；花括号内按字母排序。全部可以用 pnpm lint:fix 自动修复。',
+  },
+  {
+    id: 'eqeqeq',
+    title: '用 === 比较',
+    category: 'JavaScript',
+    description: '== 会做隐式类型转换，结果难以预测。',
+  },
+  {
+    id: 'max-params',
+    title: '参数不超过 3 个',
+    category: 'JavaScript',
+    description: '参数多了调用时容易传错顺序，改成一个对象参数，调用处能看到每个值的含义。',
+  },
+  {
+    id: 'prefer-template',
+    title: '用模板字符串拼接',
+    category: 'JavaScript',
+    description: '模板字符串比 + 拼接更易读，也避免数字与字符串相加的意外。',
+  },
+  {
+    id: 'throw-new-error',
+    title: '抛错用 new Error',
+    category: 'unicorn',
+    description: '内置构造函数统一用 new 调用，写法一致。',
+  },
+  {
+    id: 'prefer-includes',
+    title: '判断包含用 includes',
+    category: 'unicorn',
+    description: 'includes 直接表达意图，不用和 -1 比较。',
+  },
+  {
+    id: 'rules-of-hooks',
+    title: 'Hook 不能放在条件之后',
+    category: 'React',
+    description: 'React 依赖 Hook 的调用顺序，提前 return 或条件调用会让每次渲染的顺序不一致。',
+  },
+  {
+    id: 'array-index-key',
+    title: '不用数组下标做 key',
+    category: 'React',
+    description: '列表增删或排序后下标会变，React 会复用错误的组件状态。用数据自身的唯一 id。',
+  },
+  {
+    id: 'v-for-key',
+    title: 'v-for 必须带 key',
+    category: 'Vue',
+    description: '没有 key 时 Vue 按位置就地复用元素，列表变化后状态会错位。',
+  },
+  {
+    id: 'block-lang',
+    title: '<script> 必须写 lang="ts"',
+    category: 'Vue',
+    description:
+      '项目统一用 TypeScript，不写 lang 时脚本按 JS 处理，类型检查和 TS 规则都不会生效。',
+  },
+]
+
+export type ExampleKind = 'bad' | 'good'
+
+/** 文档展示用的诊断：位置已按去掉 expect 标记后的代码换算 */
+export interface ExampleDiagnostic extends Diagnostic {
+  url: string | undefined
+}
+
+export interface ExampleSample {
+  /** 相对 fixtures/examples/ 的路径 */
+  file: string
+  /** 代码语言，用于语法高亮 */
+  lang: string
+  /** 去掉 expect 标记后的代码 */
+  code: string
+  diagnostics: ExampleDiagnostic[]
+}
+
+export interface RuleExample extends RuleExampleMeta {
+  bad: ExampleSample
+  good: ExampleSample
+}
+
+/** 找到例子目录下的反例 / 正例文件 */
+export function findExampleFile(id: string, kind: ExampleKind): string | undefined {
+  const files = readdirSync(path.join(EXAMPLES_DIR, id))
+  return files.find((file) => file.toLowerCase().startsWith(kind))
+}
+
+/** 去掉 expect 标记行，返回新代码和「原行号 → 新行号」的换算 */
+function stripMarkers(source: string): { code: string; mapLine: (line: number) => number } {
+  const kept: string[] = []
+  const newLineOf: number[] = []
+  // 去掉文件末尾的换行，避免展示时多出一个空行
+  for (const text of source.trimEnd().split('\n')) {
+    if (!EXPECT_MARKER.test(text)) kept.push(text)
+    newLineOf.push(kept.length)
+  }
+  // 标记行本身映射到下一行（标记作用于下一行）
+  return { code: kept.join('\n'), mapLine: (line) => newLineOf[line - 1] ?? line }
+}
+
+async function buildSample(id: string, kind: ExampleKind): Promise<ExampleSample> {
+  const fileName = findExampleFile(id, kind)
+  if (!fileName) throw new Error(`fixtures/examples/${id}/ 缺少 ${kind} 文件`)
+  const file = path.join('examples', id, fileName)
+  const source = readFileSync(path.join(FIXTURES_DIR, file), 'utf8')
+  const { code, mapLine } = stripMarkers(source)
+  const diagnostics = [...runOxlint(file), ...(await runEslint(file))]
+    .map((d) => ({
+      ...d,
+      line: mapLine(d.line),
+      endLine: mapLine(d.endLine),
+      url: ruleDocsUrl(d.rule),
+    }))
+    .toSorted((a, b) => a.line - b.line || a.column - b.column)
+  return { file: path.join(id, fileName), lang: path.extname(fileName).slice(1), code, diagnostics }
+}
+
+/** 真实运行 oxlint + ESLint，生成所有例子的数据 */
+export function buildRuleExamples(): Promise<RuleExample[]> {
+  return Promise.all(
+    RULE_EXAMPLES.map(async (meta) => ({
+      ...meta,
+      bad: await buildSample(meta.id, 'bad'),
+      good: await buildSample(meta.id, 'good'),
+    })),
+  )
+}

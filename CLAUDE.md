@@ -52,6 +52,10 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 - 改了规则或升级插件后快照变化是预期的：先看 diff 确认变化合理，再 `pnpm --filter @ruleo/eslint-config test -u` 更新
 - 新增文件类型的放宽规则（如新的 glob）时，在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加一个代表文件
 - 新增关键规则时，在 `fixtures/` 里加一个违规样例和 `// expect:` 标记；没有标记的样例文件应当零报错
+- 文档站「Lint 规则」页（`docs/rules/`）的数据在构建时由 `docs/.vitepress/loaders/rules.data.ts` 生成，没有手写的规则列表：
+  - 规则列表由 `test/rule-catalog.ts` 从规则配置计算（与快照共用 `effectiveRulesForFile`）。`rule-catalog.test.ts` 为配置中每个 `files` glob 造样例路径，保证 `REPRESENTATIVE_FILES` 覆盖了每种规则设置；失败时按提示补代表文件
+  - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新
+  - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
 - oxlint 与 ESLint 的规则名对应关系在 `src/oxlint.ts` 的 `toEslintRuleNames`（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`）
 
 ## apps/web 分层规则

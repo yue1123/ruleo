@@ -1,4 +1,8 @@
 {
-  "extends": "@ruleo/tsconfig/node.json",
-  "include": [".vitepress/config.ts", "eslint.config.ts"]
+  "extends": "@ruleo/tsconfig/base.json",
+  "compilerOptions": {
+    // 文档站只面向现代浏览器，可以使用 toSorted 等 ES2023 API
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": [".vitepress/components/**/*.ts", ".vitepress/components/**/*.vue"]
 }

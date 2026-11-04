@@ -1,0 +1,2830 @@
+{
+  "@eslint-react/dom-no-dangerously-set-innerhtml": {
+    "en": "Disallows DOM elements from using 'dangerouslySetInnerHTML'.",
+    "zh": "禁止 DOM 元素使用 `dangerouslySetInnerHTML`"
+  },
+  "@eslint-react/dom-no-dangerously-set-innerhtml-with-children": {
+    "en": "Disallows DOM elements from using 'dangerouslySetInnerHTML' and 'children' at the same time.",
+    "zh": "禁止 DOM 元素同时使用 `dangerouslySetInnerHTML` 和 `children`"
+  },
+  "@eslint-react/dom-no-find-dom-node": {
+    "en": "Disallows 'findDOMNode'.",
+    "zh": "禁止使用 `findDOMNode`"
+  },
+  "@eslint-react/dom-no-flush-sync": {
+    "en": "Disallows 'flushSync'.",
+    "zh": "禁止使用 `flushSync`"
+  },
+  "@eslint-react/dom-no-hydrate": {
+    "en": "Replaces usage of 'ReactDOM.hydrate()' with 'hydrateRoot()'.",
+    "zh": "用 `hydrateRoot()` 替换 `ReactDOM.hydrate()`"
+  },
+  "@eslint-react/dom-no-render": {
+    "en": "Replaces usage of 'ReactDOM.render()' with 'createRoot(node).render()'.",
+    "zh": "用 `createRoot(node).render()` 替换 `ReactDOM.render()`"
+  },
+  "@eslint-react/dom-no-render-return-value": {
+    "en": "Disallows the return value of 'ReactDOM.render'.",
+    "zh": "禁止使用 `ReactDOM.render` 的返回值"
+  },
+  "@eslint-react/dom-no-script-url": {
+    "en": "Disallows 'javascript:' URLs as attribute values.",
+    "zh": "禁止将 `javascript:` URL 用作属性值"
+  },
+  "@eslint-react/dom-no-unsafe-iframe-sandbox": {
+    "en": "Enforces that the 'sandbox' attribute for 'iframe' elements is not set to unsafe combinations.",
+    "zh": "禁止 `iframe` 的 `sandbox` 属性使用不安全的组合"
+  },
+  "@eslint-react/dom-no-use-form-state": {
+    "en": "Replaces usage of 'useFormState' with 'useActionState'.",
+    "zh": "用 `useActionState` 替换 `useFormState`"
+  },
+  "@eslint-react/dom-no-void-elements-with-children": {
+    "en": "Disallows 'children' in void DOM elements.",
+    "zh": "禁止空元素（如 `<img>`、`<br>`）带有 `children`"
+  },
+  "@eslint-react/jsx-no-children-prop": {
+    "en": "Disallows passing 'children' as a prop.",
+    "zh": "禁止通过 props 传递 `children`"
+  },
+  "@eslint-react/jsx-no-children-prop-with-children": {
+    "en": "Disallows passing 'children' as a prop when children are also passed as nested content.",
+    "zh": "禁止在已有嵌套子内容时再通过 props 传递 `children`"
+  },
+  "@eslint-react/jsx-no-comment-textnodes": {
+    "en": "Prevents comment strings from being accidentally inserted into a JSX element's text nodes.",
+    "zh": "防止注释被误当作文本插入 JSX 元素中"
+  },
+  "@eslint-react/jsx-no-key-after-spread": {
+    "en": "Prevent patterns that cause deoptimization when using the automatic JSX runtime.",
+    "zh": "禁止 `key` 写在展开属性之后，避免自动 JSX 运行时的性能退化"
+  },
+  "@eslint-react/jsx-no-leaked-dollar": {
+    "en": "Catches `$` before `{expr}` in JSX — typically from template literal `${expr}` being copy-pasted into JSX without removing the `$`. The `$` \"leaks\" into the rendered output.",
+    "zh": "检查 JSX 中 `{expr}` 前多余的 `$`（通常是从模板字符串 `${expr}` 复制过来没删干净），它会被渲染到页面上"
+  },
+  "@eslint-react/jsx-no-leaked-semicolon": {
+    "en": "Catches `;` at the start of JSX text nodes — typically from accidentally placing a statement-ending `;` inside JSX. The `;` \"leaks\" into the rendered output.",
+    "zh": "检查 JSX 文本开头多余的 `;`（通常是误把语句结尾的分号写进了 JSX），它会被渲染到页面上"
+  },
+  "@eslint-react/jsx-no-namespace": {
+    "en": "Disallow JSX namespace syntax, as React does not support them.",
+    "zh": "禁止 JSX 命名空间语法，React 不支持"
+  },
+  "@eslint-react/naming-convention-context-name": {
+    "en": "Enforces identifier names assigned from `createContext` calls to be a valid component name with the suffix `Context`.",
+    "zh": "要求 `createContext` 返回值的变量名是合法的组件名，并以 `Context` 结尾"
+  },
+  "@eslint-react/naming-convention-id-name": {
+    "en": "Enforces identifier names assigned from 'useId' calls to be either 'id' or end with 'Id'.",
+    "zh": "要求 `useId` 返回值的变量名为 `id` 或以 `Id` 结尾"
+  },
+  "@eslint-react/naming-convention-ref-name": {
+    "en": "Enforces identifier names assigned from 'useRef' calls to be either 'ref' or end with 'Ref'.",
+    "zh": "要求 `useRef` 返回值的变量名为 `ref` 或以 `Ref` 结尾"
+  },
+  "@eslint-react/no-access-state-in-setstate": {
+    "en": "Disallows accessing 'this.state' inside 'setState' calls.",
+    "zh": "禁止在 `setState` 调用中访问 `this.state`"
+  },
+  "@eslint-react/no-array-index-key": {
+    "en": "Disallows using an item's index in the array as its key.",
+    "zh": "禁止用数组索引作为 `key`"
+  },
+  "@eslint-react/no-children-count": {
+    "en": "Disallows the use of 'Children.count' from the 'react' package.",
+    "zh": "禁止使用 `react` 的 `Children.count`"
+  },
+  "@eslint-react/no-children-for-each": {
+    "en": "Disallows the use of 'Children.forEach' from the 'react' package.",
+    "zh": "禁止使用 `react` 的 `Children.forEach`"
+  },
+  "@eslint-react/no-children-map": {
+    "en": "Disallows the use of 'Children.map' from the 'react' package.",
+    "zh": "禁止使用 `react` 的 `Children.map`"
+  },
+  "@eslint-react/no-children-only": {
+    "en": "Disallows the use of 'Children.only' from the 'react' package.",
+    "zh": "禁止使用 `react` 的 `Children.only`"
+  },
+  "@eslint-react/no-children-to-array": {
+    "en": "Disallows the use of 'Children.toArray' from the 'react' package.",
+    "zh": "禁止使用 `react` 的 `Children.toArray`"
+  },
+  "@eslint-react/no-clone-element": {
+    "en": "Disallows 'cloneElement'.",
+    "zh": "禁止使用 `cloneElement`"
+  },
+  "@eslint-react/no-component-will-mount": {
+    "en": "Replaces usage of 'componentWillMount' with 'UNSAFE_componentWillMount'.",
+    "zh": "用 `UNSAFE_componentWillMount` 替换 `componentWillMount`"
+  },
+  "@eslint-react/no-component-will-receive-props": {
+    "en": "Replaces usage of 'componentWillReceiveProps' with 'UNSAFE_componentWillReceiveProps'.",
+    "zh": "用 `UNSAFE_componentWillReceiveProps` 替换 `componentWillReceiveProps`"
+  },
+  "@eslint-react/no-component-will-update": {
+    "en": "Replaces usage of 'componentWillUpdate' with 'UNSAFE_componentWillUpdate'.",
+    "zh": "用 `UNSAFE_componentWillUpdate` 替换 `componentWillUpdate`"
+  },
+  "@eslint-react/no-context-provider": {
+    "en": "Replaces usage of '<Context.Provider>' with '<Context>'.",
+    "zh": "用 `<Context>` 替换 `<Context.Provider>`"
+  },
+  "@eslint-react/no-create-ref": {
+    "en": "Disallows 'createRef' in function components and Hooks.",
+    "zh": "禁止在函数组件和 Hook 中使用 `createRef`"
+  },
+  "@eslint-react/no-direct-mutation-state": {
+    "en": "Disallows direct mutation of 'this.state'.",
+    "zh": "禁止直接修改 `this.state`"
+  },
+  "@eslint-react/no-forward-ref": {
+    "en": "Replaces usage of 'forwardRef' with passing 'ref' as a prop.",
+    "zh": "用把 `ref` 作为 props 传递替换 `forwardRef`"
+  },
+  "@eslint-react/no-missing-key": {
+    "en": "Disallows missing 'key' on items in list rendering.",
+    "zh": "禁止列表渲染时缺少 `key`"
+  },
+  "@eslint-react/no-nested-component-definitions": {
+    "en": "Disallows nesting component definitions inside other components.",
+    "zh": "禁止在组件内部定义组件"
+  },
+  "@eslint-react/no-nested-lazy-component-declarations": {
+    "en": "Disallows declaring lazy components that wrap dynamic imports inside other components or hooks.",
+    "zh": "禁止在组件或 Hook 内部用动态导入声明 lazy 组件"
+  },
+  "@eslint-react/no-set-state-in-component-did-mount": {
+    "en": "Disallows calling 'this.setState' in 'componentDidMount' outside functions such as callbacks.",
+    "zh": "禁止在 `componentDidMount` 中直接调用 `this.setState`（回调等函数内除外）"
+  },
+  "@eslint-react/no-set-state-in-component-did-update": {
+    "en": "Disallows calling 'this.setState' in 'componentDidUpdate' outside functions such as callbacks.",
+    "zh": "禁止在 `componentDidUpdate` 中直接调用 `this.setState`（回调等函数内除外）"
+  },
+  "@eslint-react/no-set-state-in-component-will-update": {
+    "en": "Disallows calling 'this.setState' in 'componentWillUpdate' outside functions such as callbacks.",
+    "zh": "禁止在 `componentWillUpdate` 中直接调用 `this.setState`（回调等函数内除外）"
+  },
+  "@eslint-react/no-unnecessary-use-prefix": {
+    "en": "Enforces that a function with the 'use' prefix uses at least one Hook inside it.",
+    "zh": "要求以 `use` 开头的函数内部至少调用一个 Hook"
+  },
+  "@eslint-react/no-unsafe-component-will-mount": {
+    "en": "Warns about the use of 'UNSAFE_componentWillMount' in class components.",
+    "zh": "警告类组件中使用 `UNSAFE_componentWillMount`"
+  },
+  "@eslint-react/no-unsafe-component-will-receive-props": {
+    "en": "Warns about the use of 'UNSAFE_componentWillReceiveProps' in class components.",
+    "zh": "警告类组件中使用 `UNSAFE_componentWillReceiveProps`"
+  },
+  "@eslint-react/no-unsafe-component-will-update": {
+    "en": "Warns about the use of 'UNSAFE_componentWillUpdate' in class components.",
+    "zh": "警告类组件中使用 `UNSAFE_componentWillUpdate`"
+  },
+  "@eslint-react/no-unused-class-component-members": {
+    "en": "Warns about unused class component methods and properties.",
+    "zh": "警告类组件中未使用的方法和属性"
+  },
+  "@eslint-react/no-use-context": {
+    "en": "Replaces usage of 'useContext' with 'use'.",
+    "zh": "用 `use` 替换 `useContext`"
+  },
+  "@eslint-react/rsc-function-definition": {
+    "en": "Validates and transforms React Client/Server Function definitions.",
+    "zh": "校验并转换 React Client/Server Function 的定义"
+  },
+  "@eslint-react/use-state": {
+    "en": "Enforces correct usage of 'useState', including destructuring, symmetric naming of the value and setter, and wrapping expensive initializers in a lazy initializer function.",
+    "zh": "要求正确使用 `useState`：解构返回值、值与 setter 对称命名、开销大的初始值用惰性初始化函数"
+  },
+  "@eslint-react/web-api-no-leaked-event-listener": {
+    "en": "Enforces that every 'addEventListener' in a component or custom hook has a corresponding 'removeEventListener'.",
+    "zh": "要求组件或自定义 Hook 中的每个 `addEventListener` 都有对应的 `removeEventListener`"
+  },
+  "@eslint-react/web-api-no-leaked-fetch": {
+    "en": "Enforces that every 'fetch' in a component or custom hook has a corresponding 'AbortController' abort in the cleanup function.",
+    "zh": "要求组件或自定义 Hook 中的每个 `fetch` 都在清理函数中用 `AbortController` 取消"
+  },
+  "@eslint-react/web-api-no-leaked-intersection-observer": {
+    "en": "Enforces that every 'IntersectionObserver' created in a component or custom hook has a corresponding 'IntersectionObserver.disconnect()'.",
+    "zh": "要求组件或自定义 Hook 中创建的每个 `IntersectionObserver` 都有对应的 `IntersectionObserver.disconnect()`"
+  },
+  "@eslint-react/web-api-no-leaked-interval": {
+    "en": "Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.",
+    "zh": "要求组件或自定义 Hook 中的每个 `setInterval` 都有对应的 `clearInterval`"
+  },
+  "@eslint-react/web-api-no-leaked-resize-observer": {
+    "en": "Enforces that every 'ResizeObserver' created in a component or custom hook has a corresponding 'ResizeObserver.disconnect()'.",
+    "zh": "要求组件或自定义 Hook 中创建的每个 `ResizeObserver` 都有对应的 `ResizeObserver.disconnect()`"
+  },
+  "@eslint-react/web-api-no-leaked-timeout": {
+    "en": "Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.",
+    "zh": "要求组件或自定义 Hook 中的每个 `setTimeout` 都有对应的 `clearTimeout`"
+  },
+  "@typescript-eslint/ban-ts-comment": {
+    "en": "Disallow `@ts-<directive>` comments or require descriptions after directives",
+    "zh": "禁止 `@ts-<directive>` 注释，或要求指令后附带说明"
+  },
+  "@typescript-eslint/consistent-type-definitions": {
+    "en": "Enforce type definitions to consistently use either `interface` or `type`",
+    "zh": "要求类型定义统一使用 `interface` 或 `type`"
+  },
+  "@typescript-eslint/consistent-type-imports": {
+    "en": "Enforce consistent usage of type imports",
+    "zh": "要求统一使用类型导入"
+  },
+  "@typescript-eslint/method-signature-style": {
+    "en": "Enforce using a particular method signature syntax",
+    "zh": "要求使用特定的方法签名写法"
+  },
+  "@typescript-eslint/no-array-constructor": {
+    "en": "Disallow generic `Array` constructors",
+    "zh": "禁止使用泛型 `Array` 构造函数"
+  },
+  "@typescript-eslint/no-dupe-class-members": {
+    "en": "Disallow duplicate class members",
+    "zh": "禁止重复的类成员"
+  },
+  "@typescript-eslint/no-duplicate-enum-values": {
+    "en": "Disallow duplicate enum member values",
+    "zh": "禁止重复的枚举成员值"
+  },
+  "@typescript-eslint/no-empty-object-type": {
+    "en": "Disallow accidentally using the \"empty object\" type",
+    "zh": "禁止误用“空对象”类型"
+  },
+  "@typescript-eslint/no-explicit-any": {
+    "en": "Disallow the `any` type",
+    "zh": "禁止使用 `any` 类型"
+  },
+  "@typescript-eslint/no-extra-non-null-assertion": {
+    "en": "Disallow extra non-null assertions",
+    "zh": "禁止多余的非空断言"
+  },
+  "@typescript-eslint/no-import-type-side-effects": {
+    "en": "Enforce the use of top-level import type qualifier when an import only has specifiers with inline type qualifiers",
+    "zh": "当导入的所有成员都带内联 `type` 时，要求改用顶层 `import type`"
+  },
+  "@typescript-eslint/no-misused-new": {
+    "en": "Enforce valid definition of `new` and `constructor`",
+    "zh": "要求正确定义 `new` 和 `constructor`"
+  },
+  "@typescript-eslint/no-namespace": {
+    "en": "Disallow TypeScript namespaces",
+    "zh": "禁止使用 TypeScript 命名空间"
+  },
+  "@typescript-eslint/no-non-null-asserted-nullish-coalescing": {
+    "en": "Disallow non-null assertions in the left operand of a nullish coalescing operator",
+    "zh": "禁止在空值合并运算符的左侧使用非空断言"
+  },
+  "@typescript-eslint/no-non-null-asserted-optional-chain": {
+    "en": "Disallow non-null assertions after an optional chain expression",
+    "zh": "禁止在可选链表达式后使用非空断言"
+  },
+  "@typescript-eslint/no-redeclare": {
+    "en": "Disallow variable redeclaration",
+    "zh": "禁止重复声明变量"
+  },
+  "@typescript-eslint/no-require-imports": {
+    "en": "Disallow invocation of `require()`",
+    "zh": "禁止调用 `require()`"
+  },
+  "@typescript-eslint/no-this-alias": {
+    "en": "Disallow aliasing `this`",
+    "zh": "禁止给 `this` 起别名"
+  },
+  "@typescript-eslint/no-unnecessary-type-constraint": {
+    "en": "Disallow unnecessary constraints on generic types",
+    "zh": "禁止泛型上多余的类型约束"
+  },
+  "@typescript-eslint/no-unsafe-declaration-merging": {
+    "en": "Disallow unsafe declaration merging",
+    "zh": "禁止不安全的声明合并"
+  },
+  "@typescript-eslint/no-unsafe-function-type": {
+    "en": "Disallow using the unsafe built-in Function type",
+    "zh": "禁止使用不安全的内置 `Function` 类型"
+  },
+  "@typescript-eslint/no-unused-expressions": {
+    "en": "Disallow unused expressions",
+    "zh": "禁止未使用的表达式"
+  },
+  "@typescript-eslint/no-unused-vars": {
+    "en": "Disallow unused variables",
+    "zh": "禁止未使用的变量"
+  },
+  "@typescript-eslint/no-use-before-define": {
+    "en": "Disallow the use of variables before they are defined",
+    "zh": "禁止在定义前使用变量"
+  },
+  "@typescript-eslint/no-wrapper-object-types": {
+    "en": "Disallow using confusing built-in primitive class wrappers",
+    "zh": "禁止使用容易混淆的内置原始类型包装类（如 `String`、`Number`）"
+  },
+  "@typescript-eslint/prefer-as-const": {
+    "en": "Enforce the use of `as const` over literal type",
+    "zh": "优先使用 `as const` 而不是字面量类型"
+  },
+  "@typescript-eslint/prefer-literal-enum-member": {
+    "en": "Require all enum members to be literal values",
+    "zh": "要求所有枚举成员都是字面量值"
+  },
+  "@typescript-eslint/prefer-namespace-keyword": {
+    "en": "Require using `namespace` keyword over `module` keyword to declare custom TypeScript modules",
+    "zh": "要求用 `namespace` 关键字而不是 `module` 关键字声明自定义 TypeScript 模块"
+  },
+  "accessor-pairs": {
+    "en": "Enforce getter and setter pairs in objects and classes",
+    "zh": "要求对象和类中的 getter 与 setter 成对出现"
+  },
+  "array-callback-return": {
+    "en": "Enforce `return` statements in callbacks of array methods",
+    "zh": "要求数组方法的回调中有 `return` 语句"
+  },
+  "block-scoped-var": {
+    "en": "Enforce the use of variables within the scope they are defined",
+    "zh": "要求变量只在其定义的作用域内使用"
+  },
+  "complexity": {
+    "en": "Enforce a maximum cyclomatic complexity allowed in a program",
+    "zh": "限制程序的最大圈复杂度"
+  },
+  "constructor-super": {
+    "en": "Require `super()` calls in constructors",
+    "zh": "要求在构造函数中调用 `super()`"
+  },
+  "default-case-last": {
+    "en": "Enforce `default` clauses in `switch` statements to be last",
+    "zh": "要求 `switch` 语句中的 `default` 分支放在最后"
+  },
+  "eqeqeq": {
+    "en": "Require the use of `===` and `!==`",
+    "zh": "要求使用 `===` 和 `!==`"
+  },
+  "for-direction": {
+    "en": "Enforce `for` loop update clause moving the counter in the right direction",
+    "zh": "要求 `for` 循环的更新语句让计数器朝正确方向变化"
+  },
+  "func-name-matching": {
+    "en": "Require function names to match the name of the variable or property to which they are assigned",
+    "zh": "要求函数名与其赋值的变量名或属性名一致"
+  },
+  "getter-return": {
+    "en": "Enforce `return` statements in getters",
+    "zh": "要求 getter 中有 `return` 语句"
+  },
+  "grouped-accessor-pairs": {
+    "en": "Require grouped accessor pairs in object literals and classes",
+    "zh": "要求对象字面量和类中成对的访问器写在一起"
+  },
+  "import/consistent-type-specifier-style": {
+    "en": "Enforce or ban the use of inline type-only markers for named imports.",
+    "zh": "要求或禁止在命名导入中使用内联 `type` 标记"
+  },
+  "import/export": {
+    "en": "Forbid any invalid exports, i.e. re-export of the same name.",
+    "zh": "禁止无效的导出，如重复导出同一个名称"
+  },
+  "import/first": {
+    "en": "Ensure all imports appear before other statements.",
+    "zh": "确保所有导入语句位于其他语句之前"
+  },
+  "import/newline-after-import": {
+    "en": "Enforce a newline after import statements.",
+    "zh": "要求导入语句后空一行"
+  },
+  "import/no-duplicates": {
+    "en": "Forbid repeated import of the same module in multiple places.",
+    "zh": "禁止在多处重复导入同一个模块"
+  },
+  "import/no-mutable-exports": {
+    "en": "Forbid the use of mutable exports with `var` or `let`.",
+    "zh": "禁止用 `var` 或 `let` 导出可变绑定"
+  },
+  "import/no-named-default": {
+    "en": "Forbid named default exports.",
+    "zh": "禁止以命名方式导入默认导出（`import { default as x }`）"
+  },
+  "import/no-self-import": {
+    "en": "Forbid a module from importing itself.",
+    "zh": "禁止模块导入自身"
+  },
+  "import/no-useless-path-segments": {
+    "en": "Forbid unnecessary path segments in import and require statements.",
+    "zh": "禁止 `import` 和 `require` 路径中多余的路径片段"
+  },
+  "import/no-webpack-loader-syntax": {
+    "en": "Forbid webpack loader syntax in imports.",
+    "zh": "禁止在导入中使用 webpack loader 语法"
+  },
+  "jsdoc/check-access": {
+    "en": "Checks that `@access` tags have a valid value.",
+    "zh": "检查 `@access` 标签的值是否合法"
+  },
+  "jsdoc/check-alignment": {
+    "en": "Reports invalid alignment of JSDoc block asterisks.",
+    "zh": "检查 JSDoc 注释块中星号的对齐"
+  },
+  "jsdoc/check-param-names": {
+    "en": "Checks for dupe `@param` names, that nested param names have roots, and that parameter names in function declarations match JSDoc param names.",
+    "zh": "检查 `@param` 名称不重复、嵌套参数有根参数，且与函数声明的参数名一致"
+  },
+  "jsdoc/check-property-names": {
+    "en": "Ensures that property names in JSDoc are not duplicated on the same block and that nested properties have defined roots.",
+    "zh": "确保同一 JSDoc 块中的属性名不重复，且嵌套属性有已定义的根属性"
+  },
+  "jsdoc/check-types": {
+    "en": "Reports types deemed invalid (customizable and with defaults, for preventing and/or recommending replacements).",
+    "zh": "检查无效的类型写法（可配置，默认规则会禁止或建议替换某些类型）"
+  },
+  "jsdoc/empty-tags": {
+    "en": "Checks tags that are expected to be empty (e.g., `@abstract` or `@async`), reporting if they have content",
+    "zh": "检查应当为空的标签（如 `@abstract`、`@async`），有内容时报错"
+  },
+  "jsdoc/implements-on-classes": {
+    "en": "Prohibits use of `@implements` on non-constructor functions (to enforce the tag only being used on classes/constructors).",
+    "zh": "禁止在非构造函数上使用 `@implements`（该标签只能用于类或构造函数）"
+  },
+  "jsdoc/multiline-blocks": {
+    "en": "Controls how and whether JSDoc blocks can be expressed as single or multiple line blocks.",
+    "zh": "控制 JSDoc 块是否以及如何写成单行或多行"
+  },
+  "jsdoc/no-defaults": {
+    "en": "This rule reports defaults being used on the relevant portion of `@param` or `@default`.",
+    "zh": "禁止在 `@param` 或 `@default` 中写默认值"
+  },
+  "jsdoc/no-multi-asterisks": {
+    "en": "Prevents use of multiple asterisks at the beginning of lines.",
+    "zh": "禁止在行首使用多个星号"
+  },
+  "jsdoc/require-param-name": {
+    "en": "Requires that all `@param` tags have names.",
+    "zh": "要求所有 `@param` 标签都有参数名"
+  },
+  "jsdoc/require-property": {
+    "en": "Requires that all `@typedef` and `@namespace` tags have `@property` when their type is a plain `object`, `Object`, or `PlainObject`.",
+    "zh": "要求类型为普通 `object`、`Object` 或 `PlainObject` 的 `@typedef` 和 `@namespace` 标签带有 `@property`"
+  },
+  "jsdoc/require-property-description": {
+    "en": "Requires that each `@property` tag has a `description` value.",
+    "zh": "要求每个 `@property` 标签都有描述"
+  },
+  "jsdoc/require-property-name": {
+    "en": "Requires that all `@property` tags have names.",
+    "zh": "要求所有 `@property` 标签都有属性名"
+  },
+  "jsdoc/require-returns-check": {
+    "en": "Requires a return statement in function body if a `@returns` tag is specified in JSDoc comment(and reports if multiple `@returns` tags are present).",
+    "zh": "写了 `@returns` 标签时要求函数体中有 `return` 语句（并在出现多个 `@returns` 时报错）"
+  },
+  "jsdoc/require-returns-description": {
+    "en": "Requires that the `@returns` tag has a `description` value (not including `void`/`undefined` type returns).",
+    "zh": "要求 `@returns` 标签有描述（返回 `void`/`undefined` 时除外）"
+  },
+  "jsdoc/require-yields-check": {
+    "en": "Ensures that if a `@yields` is present that a `yield` (or `yield` with a value) is present in the function body (or that if a `@next` is present that there is a yield with a return value present).",
+    "zh": "确保写了 `@yields` 时函数体中有 `yield`（写了 `@next` 时要有带返回值的 `yield`）"
+  },
+  "max-depth": {
+    "en": "Enforce a maximum depth that blocks can be nested",
+    "zh": "限制代码块的最大嵌套深度"
+  },
+  "max-nested-callbacks": {
+    "en": "Enforce a maximum depth that callbacks can be nested",
+    "zh": "限制回调的最大嵌套深度"
+  },
+  "max-params": {
+    "en": "Enforce a maximum number of parameters in function definitions",
+    "zh": "限制函数定义的最大参数数量"
+  },
+  "new-cap": {
+    "en": "Require constructor names to begin with a capital letter",
+    "zh": "要求构造函数名以大写字母开头"
+  },
+  "no-alert": {
+    "en": "Disallow the use of `alert`, `confirm`, and `prompt`",
+    "zh": "禁止使用 `alert`、`confirm` 和 `prompt`"
+  },
+  "no-array-constructor": {
+    "en": "Disallow `Array` constructors",
+    "zh": "禁止使用 `Array` 构造函数"
+  },
+  "no-async-promise-executor": {
+    "en": "Disallow using an async function as a Promise executor",
+    "zh": "禁止使用 async 函数作为 Promise 的 executor"
+  },
+  "no-caller": {
+    "en": "Disallow the use of `arguments.caller` or `arguments.callee`",
+    "zh": "禁止使用 `arguments.caller` 和 `arguments.callee`"
+  },
+  "no-case-declarations": {
+    "en": "Disallow lexical declarations in case clauses",
+    "zh": "禁止在 `case` 子句中使用词法声明"
+  },
+  "no-class-assign": {
+    "en": "Disallow reassigning class members",
+    "zh": "禁止给类声明重新赋值"
+  },
+  "no-compare-neg-zero": {
+    "en": "Disallow comparing against `-0`",
+    "zh": "禁止与 `-0` 比较"
+  },
+  "no-cond-assign": {
+    "en": "Disallow assignment operators in conditional expressions",
+    "zh": "禁止在条件表达式中使用赋值运算符"
+  },
+  "no-console": {
+    "en": "Disallow the use of `console`",
+    "zh": "禁止使用 `console`"
+  },
+  "no-const-assign": {
+    "en": "Disallow reassigning `const`, `using`, and `await using` variables",
+    "zh": "禁止给 `const`、`using` 和 `await using` 变量重新赋值"
+  },
+  "no-constant-binary-expression": {
+    "en": "Disallow expressions where the operation doesn't affect the value",
+    "zh": "禁止运算不影响结果的表达式"
+  },
+  "no-constant-condition": {
+    "en": "Disallow constant expressions in conditions",
+    "zh": "禁止在条件中使用常量表达式"
+  },
+  "no-constructor-return": {
+    "en": "Disallow returning value from constructor",
+    "zh": "禁止在构造函数中返回值"
+  },
+  "no-debugger": {
+    "en": "Disallow the use of `debugger`",
+    "zh": "禁止使用 `debugger`"
+  },
+  "no-delete-var": {
+    "en": "Disallow deleting variables",
+    "zh": "禁止删除变量"
+  },
+  "no-dupe-args": {
+    "en": "Disallow duplicate arguments in `function` definitions",
+    "zh": "禁止 `function` 定义中出现重复参数"
+  },
+  "no-dupe-class-members": {
+    "en": "Disallow duplicate class members",
+    "zh": "禁止重复的类成员"
+  },
+  "no-dupe-else-if": {
+    "en": "Disallow duplicate conditions in if-else-if chains",
+    "zh": "禁止 if-else-if 链中出现重复条件"
+  },
+  "no-dupe-keys": {
+    "en": "Disallow duplicate keys in object literals",
+    "zh": "禁止对象字面量中出现重复的键"
+  },
+  "no-duplicate-case": {
+    "en": "Disallow duplicate case labels",
+    "zh": "禁止重复的 `case` 标签"
+  },
+  "no-empty": {
+    "en": "Disallow empty block statements",
+    "zh": "禁止空代码块"
+  },
+  "no-empty-character-class": {
+    "en": "Disallow empty character classes in regular expressions",
+    "zh": "禁止正则表达式中出现空字符类"
+  },
+  "no-empty-pattern": {
+    "en": "Disallow empty destructuring patterns",
+    "zh": "禁止空的解构模式"
+  },
+  "no-empty-static-block": {
+    "en": "Disallow empty static blocks",
+    "zh": "禁止空的静态代码块"
+  },
+  "no-eq-null": {
+    "en": "Disallow `null` comparisons without type-checking operators",
+    "zh": "禁止不带类型检查的 `null` 比较（应使用 `===` 或 `!==`）"
+  },
+  "no-eval": {
+    "en": "Disallow the use of `eval()`",
+    "zh": "禁止使用 `eval()`"
+  },
+  "no-ex-assign": {
+    "en": "Disallow reassigning exceptions in `catch` clauses",
+    "zh": "禁止给 `catch` 子句中的异常参数重新赋值"
+  },
+  "no-extend-native": {
+    "en": "Disallow extending native types",
+    "zh": "禁止扩展原生类型"
+  },
+  "no-extra-bind": {
+    "en": "Disallow unnecessary calls to `.bind()`",
+    "zh": "禁止多余的 `.bind()` 调用"
+  },
+  "no-extra-boolean-cast": {
+    "en": "Disallow unnecessary boolean casts",
+    "zh": "禁止多余的布尔类型转换"
+  },
+  "no-fallthrough": {
+    "en": "Disallow fallthrough of `case` statements",
+    "zh": "禁止 `case` 语句贯穿（fallthrough）"
+  },
+  "no-func-assign": {
+    "en": "Disallow reassigning `function` declarations",
+    "zh": "禁止给 `function` 声明重新赋值"
+  },
+  "no-global-assign": {
+    "en": "Disallow assignments to native objects or read-only global variables",
+    "zh": "禁止给原生对象或只读全局变量赋值"
+  },
+  "no-implicit-coercion": {
+    "en": "Disallow shorthand type conversions",
+    "zh": "禁止简写形式的类型转换（如 `!!x`、`+x`）"
+  },
+  "no-implied-eval": {
+    "en": "Disallow the use of `eval()`-like methods",
+    "zh": "禁止使用类似 `eval()` 的方法"
+  },
+  "no-import-assign": {
+    "en": "Disallow assigning to imported bindings",
+    "zh": "禁止给导入的绑定赋值"
+  },
+  "no-inner-declarations": {
+    "en": "Disallow variable or `function` declarations in nested blocks",
+    "zh": "禁止在嵌套代码块中声明变量或 `function`"
+  },
+  "no-invalid-regexp": {
+    "en": "Disallow invalid regular expression strings in `RegExp` constructors",
+    "zh": "禁止在 `RegExp` 构造函数中使用无效的正则表达式字符串"
+  },
+  "no-invalid-this": {
+    "en": "Disallow use of `this` in contexts where the value of `this` is `undefined`",
+    "zh": "禁止在 `this` 为 `undefined` 的上下文中使用 `this`"
+  },
+  "no-irregular-whitespace": {
+    "en": "Disallow irregular whitespace",
+    "zh": "禁止不规则的空白字符"
+  },
+  "no-iterator": {
+    "en": "Disallow the use of the `__iterator__` property",
+    "zh": "禁止使用 `__iterator__` 属性"
+  },
+  "no-labels": {
+    "en": "Disallow labeled statements",
+    "zh": "禁止使用标签语句"
+  },
+  "no-lone-blocks": {
+    "en": "Disallow unnecessary nested blocks",
+    "zh": "禁止多余的嵌套代码块"
+  },
+  "no-loss-of-precision": {
+    "en": "Disallow literal numbers that lose precision",
+    "zh": "禁止会丢失精度的数字字面量"
+  },
+  "no-misleading-character-class": {
+    "en": "Disallow characters which are made with multiple code points in character class syntax",
+    "zh": "禁止在字符类中使用由多个码位组成的字符"
+  },
+  "no-multi-str": {
+    "en": "Disallow multiline strings",
+    "zh": "禁止多行字符串"
+  },
+  "no-new": {
+    "en": "Disallow `new` operators outside of assignments or comparisons",
+    "zh": "禁止在赋值或比较之外使用 `new` 运算符"
+  },
+  "no-new-func": {
+    "en": "Disallow `new` operators with the `Function` object",
+    "zh": "禁止对 `Function` 使用 `new` 运算符"
+  },
+  "no-new-native-nonconstructor": {
+    "en": "Disallow `new` operators with global non-constructor functions",
+    "zh": "禁止对非构造函数的全局函数使用 `new` 运算符（如 `Symbol`、`BigInt`）"
+  },
+  "no-new-wrappers": {
+    "en": "Disallow `new` operators with the `String`, `Number`, and `Boolean` objects",
+    "zh": "禁止对 `String`、`Number` 和 `Boolean` 使用 `new` 运算符"
+  },
+  "no-nonoctal-decimal-escape": {
+    "en": "Disallow `\\8` and `\\9` escape sequences in string literals",
+    "zh": "禁止在字符串字面量中使用 `\\8` 和 `\\9` 转义序列"
+  },
+  "no-obj-calls": {
+    "en": "Disallow calling global object properties as functions",
+    "zh": "禁止把全局对象（如 `Math`、`JSON`）当作函数调用"
+  },
+  "no-octal": {
+    "en": "Disallow octal literals",
+    "zh": "禁止八进制字面量"
+  },
+  "no-param-reassign": {
+    "en": "Disallow reassigning function parameters",
+    "zh": "禁止对函数参数重新赋值"
+  },
+  "no-promise-executor-return": {
+    "en": "Disallow returning values from Promise executor functions",
+    "zh": "禁止在 Promise 执行器函数中返回值"
+  },
+  "no-proto": {
+    "en": "Disallow the use of the `__proto__` property",
+    "zh": "禁止使用 `__proto__` 属性"
+  },
+  "no-prototype-builtins": {
+    "en": "Disallow calling some `Object.prototype` methods directly on objects",
+    "zh": "禁止直接在对象上调用部分 `Object.prototype` 方法"
+  },
+  "no-redeclare": {
+    "en": "Disallow variable redeclaration",
+    "zh": "禁止重复声明变量"
+  },
+  "no-regex-spaces": {
+    "en": "Disallow multiple spaces in regular expressions",
+    "zh": "禁止在正则表达式中使用多个连续空格"
+  },
+  "no-restricted-syntax": {
+    "en": "Disallow specified syntax",
+    "zh": "禁止使用指定的语法"
+  },
+  "no-return-assign": {
+    "en": "Disallow assignment operators in `return` statements",
+    "zh": "禁止在 `return` 语句中使用赋值运算符"
+  },
+  "no-self-assign": {
+    "en": "Disallow assignments where both sides are exactly the same",
+    "zh": "禁止两边完全相同的赋值"
+  },
+  "no-self-compare": {
+    "en": "Disallow comparisons where both sides are exactly the same",
+    "zh": "禁止两边完全相同的比较"
+  },
+  "no-sequences": {
+    "en": "Disallow comma operators",
+    "zh": "禁止使用逗号运算符"
+  },
+  "no-setter-return": {
+    "en": "Disallow returning values from setters",
+    "zh": "禁止在 setter 中返回值"
+  },
+  "no-shadow-restricted-names": {
+    "en": "Disallow identifiers from shadowing restricted names",
+    "zh": "禁止标识符遮蔽受限名称（如 `undefined`、`NaN`）"
+  },
+  "no-sparse-arrays": {
+    "en": "Disallow sparse arrays",
+    "zh": "禁止稀疏数组"
+  },
+  "no-template-curly-in-string": {
+    "en": "Disallow template literal placeholder syntax in regular strings",
+    "zh": "禁止在普通字符串中使用模板字符串占位符语法"
+  },
+  "no-this-before-super": {
+    "en": "Disallow `this`/`super` before calling `super()` in constructors",
+    "zh": "禁止在构造函数中调用 `super()` 之前使用 `this`/`super`"
+  },
+  "no-throw-literal": {
+    "en": "Disallow throwing literals as exceptions",
+    "zh": "禁止把字面量当作异常抛出"
+  },
+  "no-unassigned-vars": {
+    "en": "Disallow `let` or `var` variables that are read but never assigned",
+    "zh": "禁止只读取、从未赋值的 `let` 或 `var` 变量"
+  },
+  "no-undef": {
+    "en": "Disallow the use of undeclared variables unless mentioned in `/*global */` comments",
+    "zh": "禁止使用未声明的变量，除非在 `/*global */` 注释中声明过"
+  },
+  "no-undef-init": {
+    "en": "Disallow initializing variables to `undefined`",
+    "zh": "禁止把变量初始化为 `undefined`"
+  },
+  "no-unexpected-multiline": {
+    "en": "Disallow confusing multiline expressions",
+    "zh": "禁止容易混淆的多行表达式"
+  },
+  "no-unmodified-loop-condition": {
+    "en": "Disallow unmodified loop conditions",
+    "zh": "禁止循环条件在循环体内从不改变"
+  },
+  "no-unreachable": {
+    "en": "Disallow unreachable code after `return`, `throw`, `continue`, and `break` statements",
+    "zh": "禁止 `return`、`throw`、`continue`、`break` 之后出现不可达代码"
+  },
+  "no-unreachable-loop": {
+    "en": "Disallow loops with a body that allows only one iteration",
+    "zh": "禁止循环体只能执行一次的循环"
+  },
+  "no-unsafe-finally": {
+    "en": "Disallow control flow statements in `finally` blocks",
+    "zh": "禁止在 `finally` 块中使用控制流语句"
+  },
+  "no-unsafe-negation": {
+    "en": "Disallow negating the left operand of relational operators",
+    "zh": "禁止对关系运算符的左操作数取反"
+  },
+  "no-unsafe-optional-chaining": {
+    "en": "Disallow use of optional chaining in contexts where the `undefined` value is not allowed",
+    "zh": "禁止在不允许 `undefined` 的上下文中使用可选链"
+  },
+  "no-unused-expressions": {
+    "en": "Disallow unused expressions",
+    "zh": "禁止未使用的表达式"
+  },
+  "no-unused-labels": {
+    "en": "Disallow unused labels",
+    "zh": "禁止未使用的标签"
+  },
+  "no-unused-private-class-members": {
+    "en": "Disallow unused private class members",
+    "zh": "禁止未使用的类私有成员"
+  },
+  "no-unused-vars": {
+    "en": "Disallow unused variables",
+    "zh": "禁止未使用的变量"
+  },
+  "no-use-before-define": {
+    "en": "Disallow the use of variables before they are defined",
+    "zh": "禁止在变量定义之前使用它"
+  },
+  "no-useless-assignment": {
+    "en": "Disallow variable assignments when the value is not used",
+    "zh": "禁止值从未被使用的变量赋值"
+  },
+  "no-useless-backreference": {
+    "en": "Disallow useless backreferences in regular expressions",
+    "zh": "禁止正则表达式中多余的反向引用"
+  },
+  "no-useless-call": {
+    "en": "Disallow unnecessary calls to `.call()` and `.apply()`",
+    "zh": "禁止多余的 `.call()` 和 `.apply()` 调用"
+  },
+  "no-useless-catch": {
+    "en": "Disallow unnecessary `catch` clauses",
+    "zh": "禁止多余的 `catch` 子句"
+  },
+  "no-useless-computed-key": {
+    "en": "Disallow unnecessary computed property keys in objects and classes",
+    "zh": "禁止对象和类中多余的计算属性名"
+  },
+  "no-useless-concat": {
+    "en": "Disallow unnecessary concatenation of literals or template literals",
+    "zh": "禁止多余的字面量或模板字符串拼接"
+  },
+  "no-useless-constructor": {
+    "en": "Disallow unnecessary constructors",
+    "zh": "禁止多余的构造函数"
+  },
+  "no-useless-escape": {
+    "en": "Disallow unnecessary escape characters",
+    "zh": "禁止多余的转义字符"
+  },
+  "no-useless-rename": {
+    "en": "Disallow renaming import, export, and destructured assignments to the same name",
+    "zh": "禁止在导入、导出和解构时重命名为相同的名字"
+  },
+  "no-var": {
+    "en": "Require `let` or `const` instead of `var`",
+    "zh": "要求使用 `let` 或 `const` 而不是 `var`"
+  },
+  "no-with": {
+    "en": "Disallow `with` statements",
+    "zh": "禁止 `with` 语句"
+  },
+  "object-shorthand": {
+    "en": "Require or disallow method and property shorthand syntax for object literals",
+    "zh": "要求或禁止对象字面量使用方法和属性简写"
+  },
+  "one-var": {
+    "en": "Enforce variables to be declared either together or separately in functions",
+    "zh": "强制函数内的变量要么合并声明、要么分开声明"
+  },
+  "perfectionist/sort-exports": {
+    "en": "Enforce sorted exports.",
+    "zh": "要求导出语句排序"
+  },
+  "perfectionist/sort-imports": {
+    "en": "Enforce sorted imports.",
+    "zh": "要求导入语句排序"
+  },
+  "perfectionist/sort-named-exports": {
+    "en": "Enforce sorted named exports.",
+    "zh": "要求具名导出排序"
+  },
+  "perfectionist/sort-named-imports": {
+    "en": "Enforce sorted named imports.",
+    "zh": "要求具名导入排序"
+  },
+  "prefer-arrow-callback": {
+    "en": "Require using arrow functions for callbacks",
+    "zh": "要求回调使用箭头函数"
+  },
+  "prefer-const": {
+    "en": "Require `const` declarations for variables that are never reassigned after declared",
+    "zh": "要求声明后从未重新赋值的变量使用 `const`"
+  },
+  "prefer-object-spread": {
+    "en": "Disallow using `Object.assign` with an object literal as the first argument and prefer the use of object spread instead",
+    "zh": "禁止以对象字面量作为第一个参数调用 `Object.assign`，优先使用对象展开"
+  },
+  "prefer-promise-reject-errors": {
+    "en": "Require using Error objects as Promise rejection reasons",
+    "zh": "要求用 `Error` 对象作为 Promise 的拒绝原因"
+  },
+  "prefer-regex-literals": {
+    "en": "Disallow use of the `RegExp` constructor in favor of regular expression literals",
+    "zh": "禁止使用 `RegExp` 构造函数，优先使用正则表达式字面量"
+  },
+  "prefer-rest-params": {
+    "en": "Require rest parameters instead of `arguments`",
+    "zh": "要求使用剩余参数而不是 `arguments`"
+  },
+  "prefer-spread": {
+    "en": "Require spread operators instead of `.apply()`",
+    "zh": "要求使用展开运算符而不是 `.apply()`"
+  },
+  "prefer-template": {
+    "en": "Require template literals instead of string concatenation",
+    "zh": "要求使用模板字符串而不是字符串拼接"
+  },
+  "preserve-caught-error": {
+    "en": "Disallow losing originally caught error when re-throwing custom errors",
+    "zh": "禁止在重新抛出自定义错误时丢失原始捕获的错误"
+  },
+  "radix": {
+    "en": "Enforce the use of the radix argument when using `parseInt()`",
+    "zh": "要求使用 `parseInt()` 时传入 `radix` 参数"
+  },
+  "react-hooks/error-boundaries": {
+    "en": "Validates usage of error boundaries instead of try/catch for errors in child components",
+    "zh": "要求使用错误边界而不是 `try/catch` 处理子组件中的错误"
+  },
+  "react-hooks/exhaustive-deps": {
+    "en": "verifies the list of dependencies for Hooks like useEffect and similar",
+    "zh": "检查 `useEffect` 等 Hook 的依赖列表是否完整"
+  },
+  "react-hooks/globals": {
+    "en": "Validates against assignment/mutation of globals during render, part of ensuring that [side effects must render outside of render](https://react.dev/reference/rules/components-and-hooks-must-be-pure#side-effects-must-run-outside-of-render)",
+    "zh": "禁止在渲染期间赋值或修改全局变量，副作用必须在渲染之外执行"
+  },
+  "react-hooks/immutability": {
+    "en": "Validates against mutating props, state, and other values that [are immutable](https://react.dev/reference/rules/components-and-hooks-must-be-pure#props-and-state-are-immutable)",
+    "zh": "禁止修改 props、state 等不可变的值"
+  },
+  "react-hooks/incompatible-library": {
+    "en": "Validates against usage of libraries which are incompatible with memoization (manual or automatic)",
+    "zh": "禁止使用与记忆化（手动或自动）不兼容的库"
+  },
+  "react-hooks/preserve-manual-memoization": {
+    "en": "Validates that existing manual memoized is preserved by the compiler. React Compiler will only compile components and hooks if its inference [matches or exceeds the existing manual memoization](https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo)",
+    "zh": "确保编译器保留已有的手动记忆化：React Compiler 只有在推断结果达到或超过已有的手动记忆化时才会编译组件和 Hook"
+  },
+  "react-hooks/purity": {
+    "en": "Validates that [components/hooks are pure](https://react.dev/reference/rules/components-and-hooks-must-be-pure) by checking that they do not call known-impure functions",
+    "zh": "确保组件和 Hook 是纯的，不调用已知的非纯函数"
+  },
+  "react-hooks/refs": {
+    "en": "Validates correct usage of refs, not reading/writing during render. See the \"pitfalls\" section in [`useRef()` usage](https://react.dev/reference/react/useRef#usage)",
+    "zh": "确保正确使用 ref，不在渲染期间读写 ref"
+  },
+  "react-hooks/rules-of-hooks": {
+    "en": "enforces the Rules of Hooks",
+    "zh": "强制遵守 Hook 的使用规则"
+  },
+  "react-hooks/set-state-in-effect": {
+    "en": "Validates against calling setState synchronously in an effect. This can indicate non-local derived data, a derived event pattern, or improper external data synchronization.",
+    "zh": "禁止在 effect 中同步调用 `setState`，这通常意味着派生数据、派生事件或外部数据同步的写法不当"
+  },
+  "react-hooks/set-state-in-render": {
+    "en": "Validates against setting state during render, which can trigger additional renders and potential infinite render loops",
+    "zh": "禁止在渲染期间设置 state，这会触发额外渲染甚至无限渲染循环"
+  },
+  "react-hooks/static-components": {
+    "en": "Validates that components are static, not recreated every render. Components that are recreated dynamically can reset state and trigger excessive re-rendering",
+    "zh": "确保组件是静态定义的，而不是每次渲染都重新创建；动态重建的组件会重置 state 并导致过度渲染"
+  },
+  "react-hooks/unsupported-syntax": {
+    "en": "Validates against syntax that we do not plan to support in React Compiler",
+    "zh": "禁止使用 React Compiler 不打算支持的语法"
+  },
+  "react-hooks/use-memo": {
+    "en": "Validates usage of the useMemo() hook against common mistakes. See [`useMemo()` docs](https://react.dev/reference/react/useMemo) for more information.",
+    "zh": "检查 `useMemo()` 的常见误用"
+  },
+  "react-hooks/void-use-memo": {
+    "en": "Validates that useMemos always return a value and that the result of the useMemo is used by the component/hook. See [`useMemo()` docs](https://react.dev/reference/react/useMemo) for more information.",
+    "zh": "确保 `useMemo` 总是返回值，且其结果被组件或 Hook 使用"
+  },
+  "require-await": {
+    "en": "Disallow async functions which have no `await` expression",
+    "zh": "禁止没有 `await` 表达式的 async 函数"
+  },
+  "require-yield": {
+    "en": "Require generator functions to contain `yield`",
+    "zh": "要求生成器函数包含 `yield`"
+  },
+  "strict": {
+    "en": "Require or disallow strict mode directives",
+    "zh": "要求或禁止严格模式指令"
+  },
+  "symbol-description": {
+    "en": "Require symbol descriptions",
+    "zh": "要求 `Symbol` 带有描述"
+  },
+  "unicorn/better-dom-traversing": {
+    "en": "Prefer better DOM traversal APIs.",
+    "zh": "优先使用更好的 DOM 遍历 API"
+  },
+  "unicorn/catch-error-name": {
+    "en": "Enforce a specific parameter name in catch clauses.",
+    "zh": "强制 `catch` 子句的参数使用指定名称"
+  },
+  "unicorn/class-reference-in-static-methods": {
+    "en": "Enforce consistent class references in static methods.",
+    "zh": "强制在静态方法中统一引用类的方式"
+  },
+  "unicorn/consistent-assert": {
+    "en": "Enforce consistent assertion style with `node:assert`.",
+    "zh": "强制使用 `node:assert` 时采用统一的断言风格"
+  },
+  "unicorn/consistent-boolean-name": {
+    "en": "Enforce consistent naming for boolean names.",
+    "zh": "强制布尔值使用统一的命名方式"
+  },
+  "unicorn/consistent-class-member-order": {
+    "en": "Enforce consistent class member order.",
+    "zh": "强制统一的类成员顺序"
+  },
+  "unicorn/consistent-compound-words": {
+    "en": "Enforce consistent spelling of compound words in identifiers.",
+    "zh": "强制标识符中复合词的拼写统一"
+  },
+  "unicorn/consistent-conditional-object-spread": {
+    "en": "Enforce consistent conditional object spread style.",
+    "zh": "强制统一的条件对象展开写法"
+  },
+  "unicorn/consistent-date-clone": {
+    "en": "Prefer passing `Date` directly to the constructor when cloning.",
+    "zh": "克隆 `Date` 时优先直接把它传给构造函数"
+  },
+  "unicorn/consistent-empty-array-spread": {
+    "en": "Prefer consistent types when spreading a ternary in an array literal.",
+    "zh": "在数组字面量中展开三元表达式时，优先让两个分支类型一致"
+  },
+  "unicorn/consistent-existence-index-check": {
+    "en": "Enforce consistent style for element existence checks with `indexOf()`, `lastIndexOf()`, `findIndex()`, and `findLastIndex()`.",
+    "zh": "强制使用 `indexOf()`、`lastIndexOf()`、`findIndex()`、`findLastIndex()` 判断元素是否存在时采用统一写法"
+  },
+  "unicorn/consistent-export-decorator-position": {
+    "en": "Enforce consistent decorator position on exported classes.",
+    "zh": "强制导出类上的装饰器位置统一"
+  },
+  "unicorn/consistent-json-file-read": {
+    "en": "Enforce consistent JSON file reads before `JSON.parse()`.",
+    "zh": "强制在 `JSON.parse()` 之前以统一方式读取 JSON 文件"
+  },
+  "unicorn/consistent-optional-chaining": {
+    "en": "Enforce consistent optional chaining for same-base member access.",
+    "zh": "强制对同一对象的成员访问统一使用可选链"
+  },
+  "unicorn/consistent-template-literal-escape": {
+    "en": "Enforce consistent style for escaping `${` in template literals.",
+    "zh": "强制在模板字符串中统一转义 `${` 的写法"
+  },
+  "unicorn/consistent-tuple-labels": {
+    "en": "Enforce consistent labels on tuple type elements.",
+    "zh": "强制元组类型元素的标签统一"
+  },
+  "unicorn/default-export-style": {
+    "en": "Enforce consistent default export declarations.",
+    "zh": "强制统一的默认导出声明写法"
+  },
+  "unicorn/dom-node-dataset": {
+    "en": "Enforce consistent style for DOM element dataset access.",
+    "zh": "强制统一访问 DOM 元素 `dataset` 的写法"
+  },
+  "unicorn/error-message": {
+    "en": "Enforce passing a `message` value when creating a built-in error.",
+    "zh": "要求创建内置错误时传入 `message`"
+  },
+  "unicorn/escape-case": {
+    "en": "Require escape sequences to use uppercase or lowercase values.",
+    "zh": "要求转义序列统一使用大写或小写"
+  },
+  "unicorn/expiring-todo-comments": {
+    "en": "Add expiration conditions to TODO comments.",
+    "zh": "为 TODO 注释添加过期条件"
+  },
+  "unicorn/explicit-length-check": {
+    "en": "Enforce explicitly comparing the `length` or `size` property of a value.",
+    "zh": "要求显式比较 `length` 或 `size` 属性"
+  },
+  "unicorn/explicit-timer-delay": {
+    "en": "Enforce or disallow explicit `delay` argument for `setTimeout()` and `setInterval()`.",
+    "zh": "要求或禁止为 `setTimeout()` 和 `setInterval()` 显式传入 `delay` 参数"
+  },
+  "unicorn/filename-case": {
+    "en": "Enforce a case style for filenames and directory names.",
+    "zh": "强制文件名和目录名使用指定的大小写风格"
+  },
+  "unicorn/isolated-functions": {
+    "en": "Prevent usage of variables from outside the scope of isolated functions.",
+    "zh": "防止隔离函数使用其作用域外的变量"
+  },
+  "unicorn/logical-assignment-operators": {
+    "en": "Require or disallow logical assignment operator shorthand",
+    "zh": "要求或禁止使用逻辑赋值运算符简写"
+  },
+  "unicorn/max-nested-calls": {
+    "en": "Limit the depth of nested calls.",
+    "zh": "限制嵌套调用的深度"
+  },
+  "unicorn/new-for-builtins": {
+    "en": "Enforce correct use of `new` for builtin constructors.",
+    "zh": "强制对内置构造函数正确使用 `new`"
+  },
+  "unicorn/no-accessor-recursion": {
+    "en": "Disallow recursive access to `this` within getters and setters.",
+    "zh": "禁止在 getter 和 setter 中递归访问 `this` 上的同名属性"
+  },
+  "unicorn/no-accidental-bitwise-operator": {
+    "en": "Disallow bitwise operators where a logical operator was likely intended.",
+    "zh": "禁止在本意应为逻辑运算符的地方使用位运算符"
+  },
+  "unicorn/no-anonymous-default-export": {
+    "en": "Disallow anonymous functions and classes as the default export.",
+    "zh": "禁止默认导出匿名函数和匿名类"
+  },
+  "unicorn/no-array-callback-reference": {
+    "en": "Prevent passing a function reference directly to iterator methods.",
+    "zh": "防止把函数引用直接传给数组迭代方法"
+  },
+  "unicorn/no-array-concat-in-loop": {
+    "en": "Disallow array accumulation with `Array#concat()` in loops.",
+    "zh": "禁止在循环中用 `Array#concat()` 累积数组"
+  },
+  "unicorn/no-array-fill-with-reference-type": {
+    "en": "Disallow using reference values as `Array#fill()` values.",
+    "zh": "禁止用引用类型的值作为 `Array#fill()` 的填充值"
+  },
+  "unicorn/no-array-from-fill": {
+    "en": "Disallow `.fill()` after `Array.from({length: …})`.",
+    "zh": "禁止在 `Array.from({length: …})` 之后调用 `.fill()`"
+  },
+  "unicorn/no-array-method-this-argument": {
+    "en": "Disallow using the `this` argument in array methods.",
+    "zh": "禁止在数组方法中使用 `this` 参数"
+  },
+  "unicorn/no-array-reverse": {
+    "en": "Prefer `Array#toReversed()` over `Array#reverse()`.",
+    "zh": "优先使用 `Array#toReversed()` 而不是 `Array#reverse()`"
+  },
+  "unicorn/no-array-sort": {
+    "en": "Prefer `Array#toSorted()` over `Array#sort()`.",
+    "zh": "优先使用 `Array#toSorted()` 而不是 `Array#sort()`"
+  },
+  "unicorn/no-array-sort-for-min-max": {
+    "en": "Disallow sorting arrays to get the minimum or maximum value.",
+    "zh": "禁止通过排序数组来获取最小值或最大值"
+  },
+  "unicorn/no-array-splice": {
+    "en": "Prefer `Array#toSpliced()` over `Array#splice()`.",
+    "zh": "优先使用 `Array#toSpliced()` 而不是 `Array#splice()`"
+  },
+  "unicorn/no-async-iterator-callback": {
+    "en": "Disallow asynchronous callbacks in synchronous iterator helpers.",
+    "zh": "禁止在同步迭代器辅助方法中使用异步回调"
+  },
+  "unicorn/no-async-promise-finally": {
+    "en": "Disallow async functions as `Promise#finally()` callbacks.",
+    "zh": "禁止用 async 函数作为 `Promise#finally()` 的回调"
+  },
+  "unicorn/no-await-expression-member": {
+    "en": "Disallow member access from await expression.",
+    "zh": "禁止直接对 `await` 表达式进行成员访问"
+  },
+  "unicorn/no-await-in-promise-methods": {
+    "en": "Disallow using `await` in `Promise` method parameters.",
+    "zh": "禁止在 `Promise` 方法的参数中使用 `await`"
+  },
+  "unicorn/no-blob-to-file": {
+    "en": "Disallow unnecessary `Blob` to `File` conversion.",
+    "zh": "禁止多余的 `Blob` 到 `File` 转换"
+  },
+  "unicorn/no-boolean-sort-comparator": {
+    "en": "Disallow boolean-returning sort comparators.",
+    "zh": "禁止排序比较函数返回布尔值"
+  },
+  "unicorn/no-break-in-nested-loop": {
+    "en": "Disallow `break` and optionally `continue` in nested loops and switches inside loops.",
+    "zh": "禁止在嵌套循环及循环内的 `switch` 中使用 `break`（可选同时禁止 `continue`）"
+  },
+  "unicorn/no-canvas-to-image": {
+    "en": "Prefer drawing canvases directly instead of converting them to images.",
+    "zh": "优先直接绘制 canvas，而不是先转换成图片"
+  },
+  "unicorn/no-chained-comparison": {
+    "en": "Disallow chained comparisons such as `a < b < c`.",
+    "zh": "禁止 `a < b < c` 这样的链式比较"
+  },
+  "unicorn/no-collection-bracket-access": {
+    "en": "Disallow accessing `Map`, `Set`, `WeakMap`, and `WeakSet` entries with bracket notation.",
+    "zh": "禁止用方括号访问 `Map`、`Set`、`WeakMap`、`WeakSet` 的条目"
+  },
+  "unicorn/no-computed-property-existence-check": {
+    "en": "Disallow dynamic object property existence checks.",
+    "zh": "禁止动态检查对象属性是否存在"
+  },
+  "unicorn/no-conflicting-constraints": {
+    "en": "Disallow conflicting CSS query and HTML form constraints.",
+    "zh": "禁止相互冲突的 CSS 查询条件和 HTML 表单约束"
+  },
+  "unicorn/no-confusing-array-splice": {
+    "en": "Disallow confusing uses of `Array#{splice,toSpliced}()`.",
+    "zh": "禁止容易混淆的 `Array#{splice,toSpliced}()` 用法"
+  },
+  "unicorn/no-confusing-array-with": {
+    "en": "Disallow confusing uses of `Array#with()`.",
+    "zh": "禁止容易混淆的 `Array#with()` 用法"
+  },
+  "unicorn/no-console-spaces": {
+    "en": "Do not use leading/trailing space between `console.log` parameters.",
+    "zh": "禁止在 `console.log` 参数首尾添加空格"
+  },
+  "unicorn/no-constant-zero-expression": {
+    "en": "Disallow arithmetic and bitwise operations that always evaluate to `0`.",
+    "zh": "禁止结果恒为 `0` 的算术和位运算"
+  },
+  "unicorn/no-declarations-before-early-exit": {
+    "en": "Disallow declarations before conditional early exits when they are only used after the exit.",
+    "zh": "禁止把只在提前退出之后才用到的声明放在条件提前退出之前"
+  },
+  "unicorn/no-document-cookie": {
+    "en": "Do not use `document.cookie` directly.",
+    "zh": "禁止直接使用 `document.cookie`"
+  },
+  "unicorn/no-double-comparison": {
+    "en": "Disallow two comparisons of the same operands that can be combined into one.",
+    "zh": "禁止可以合并为一次的同操作数两次比较"
+  },
+  "unicorn/no-duplicate-if-branches": {
+    "en": "Disallow duplicate adjacent branches in if chains.",
+    "zh": "禁止 `if` 链中相邻的重复分支"
+  },
+  "unicorn/no-duplicate-logical-operands": {
+    "en": "Disallow adjacent duplicate operands in logical expressions.",
+    "zh": "禁止逻辑表达式中相邻的重复操作数"
+  },
+  "unicorn/no-duplicate-loops": {
+    "en": "Disallow `.map()` and `.filter()` in `for…of` and `for await…of` loop headers.",
+    "zh": "禁止在 `for…of` 和 `for await…of` 循环头中使用 `.map()` 和 `.filter()`"
+  },
+  "unicorn/no-duplicate-set-values": {
+    "en": "Disallow duplicate values in `Set` constructor array literals.",
+    "zh": "禁止 `Set` 构造函数的数组字面量中出现重复值"
+  },
+  "unicorn/no-empty-file": {
+    "en": "Disallow empty files.",
+    "zh": "禁止空文件"
+  },
+  "unicorn/no-error-property-assignment": {
+    "en": "Disallow assigning to built-in error properties.",
+    "zh": "禁止给内置错误属性赋值"
+  },
+  "unicorn/no-exports-in-scripts": {
+    "en": "Disallow exports in scripts.",
+    "zh": "禁止在脚本（非模块）中导出"
+  },
+  "unicorn/no-for-each": {
+    "en": "Prefer `for…of` over the `forEach` method.",
+    "zh": "优先使用 `for…of` 而不是 `forEach` 方法"
+  },
+  "unicorn/no-for-loop": {
+    "en": "Do not use a `for` loop that can be replaced with a `for-of` loop.",
+    "zh": "禁止使用可以改写为 `for-of` 的 `for` 循环"
+  },
+  "unicorn/no-global-object-property-assignment": {
+    "en": "Disallow assigning properties on the global object.",
+    "zh": "禁止在全局对象上赋值属性"
+  },
+  "unicorn/no-immediate-mutation": {
+    "en": "Disallow immediate mutation after assignment and initialization immediately after declaration.",
+    "zh": "禁止在赋值或声明初始化之后立即修改该值"
+  },
+  "unicorn/no-impossible-length-comparison": {
+    "en": "Disallow impossible comparisons against `.length` or `.size`.",
+    "zh": "禁止与 `.length` 或 `.size` 进行不可能成立的比较"
+  },
+  "unicorn/no-incomplete-accessor-override": {
+    "en": "Disallow class accessors that hide an inherited getter or setter.",
+    "zh": "禁止类访问器覆盖继承的 getter 或 setter 时只定义了一半"
+  },
+  "unicorn/no-incorrect-query-selector": {
+    "en": "Disallow incorrect `querySelector()` and `querySelectorAll()` usage.",
+    "zh": "禁止错误使用 `querySelector()` 和 `querySelectorAll()`"
+  },
+  "unicorn/no-incorrect-template-string-interpolation": {
+    "en": "Disallow incorrect template literal interpolation syntax.",
+    "zh": "禁止错误的模板字符串插值语法"
+  },
+  "unicorn/no-ineffective-csp-directives": {
+    "en": "Disallow ineffective CSP directives in `<meta>` elements.",
+    "zh": "禁止在 `<meta>` 元素中使用无效的 CSP 指令"
+  },
+  "unicorn/no-instanceof-builtins": {
+    "en": "Disallow `instanceof` with built-in objects",
+    "zh": "禁止对内置对象使用 `instanceof`"
+  },
+  "unicorn/no-invalid-argument-count": {
+    "en": "Disallow calling functions and constructors with an invalid number of arguments.",
+    "zh": "禁止以错误的参数个数调用函数和构造函数"
+  },
+  "unicorn/no-invalid-boolean-attribute-value": {
+    "en": "Disallow invalid values for HTML boolean attributes.",
+    "zh": "禁止 HTML 布尔属性使用无效的值"
+  },
+  "unicorn/no-invalid-character-comparison": {
+    "en": "Disallow comparing a single character from a string to a multi-character string.",
+    "zh": "禁止把字符串中的单个字符与多字符字符串比较"
+  },
+  "unicorn/no-invalid-dom-token": {
+    "en": "Disallow invalid DOM tokens.",
+    "zh": "禁止无效的 DOM token"
+  },
+  "unicorn/no-invalid-fetch-options": {
+    "en": "Disallow invalid options in `fetch()` and `new Request()`.",
+    "zh": "禁止在 `fetch()` 和 `new Request()` 中使用无效的选项"
+  },
+  "unicorn/no-invalid-integrity": {
+    "en": "Disallow invalid subresource integrity metadata.",
+    "zh": "禁止无效的子资源完整性（SRI）元数据"
+  },
+  "unicorn/no-invalid-intl-options": {
+    "en": "Disallow invalid or ignored Intl options.",
+    "zh": "禁止无效或会被忽略的 `Intl` 选项"
+  },
+  "unicorn/no-invalid-property-descriptor": {
+    "en": "Disallow invalid property descriptors.",
+    "zh": "禁止无效的属性描述符"
+  },
+  "unicorn/no-invalid-remove-event-listener": {
+    "en": "Prevent calling `EventTarget#removeEventListener()` with the result of an expression.",
+    "zh": "防止把表达式的结果传给 `EventTarget#removeEventListener()`"
+  },
+  "unicorn/no-invalid-response-options": {
+    "en": "Disallow invalid options in `new Response()`, `Response.json()`, and `Response.redirect()`.",
+    "zh": "禁止在 `new Response()`、`Response.json()`、`Response.redirect()` 中使用无效的选项"
+  },
+  "unicorn/no-invalid-style-set-property": {
+    "en": "Disallow invalid arguments to `CSSStyleDeclaration#setProperty()`.",
+    "zh": "禁止向 `CSSStyleDeclaration#setProperty()` 传入无效的参数"
+  },
+  "unicorn/no-invalid-temporal-arithmetic": {
+    "en": "Disallow statically known invalid Temporal arithmetic.",
+    "zh": "禁止可静态确定为无效的 `Temporal` 运算"
+  },
+  "unicorn/no-invalid-url-protocol-comparison": {
+    "en": "Disallow invalid protocol strings in comparisons with `URL#protocol`.",
+    "zh": "禁止与 `URL#protocol` 比较时使用无效的协议字符串"
+  },
+  "unicorn/no-invalid-well-known-symbol-methods": {
+    "en": "Disallow invalid implementations of well-known symbol methods.",
+    "zh": "禁止错误实现内置 Symbol 方法（如 `Symbol.iterator`）"
+  },
+  "unicorn/no-late-current-target-access": {
+    "en": "Disallow accessing `event.currentTarget` after the synchronous event dispatch has finished.",
+    "zh": "禁止在同步事件派发结束后访问 `event.currentTarget`"
+  },
+  "unicorn/no-late-event-control": {
+    "en": "Disallow event-control method calls after the synchronous event dispatch has finished.",
+    "zh": "禁止在同步事件派发结束后调用事件控制方法（如 `preventDefault()`）"
+  },
+  "unicorn/no-leading-empty-lines": {
+    "en": "Disallow empty lines at the beginning of a file.",
+    "zh": "禁止文件开头出现空行"
+  },
+  "unicorn/no-lonely-if": {
+    "en": "Disallow `if` statements as the only statement in `if` blocks without `else`.",
+    "zh": "禁止在没有 `else` 的 `if` 块中只有一个 `if` 语句"
+  },
+  "unicorn/no-loop-iterable-mutation": {
+    "en": "Disallow mutating a loop iterable during iteration.",
+    "zh": "禁止在迭代过程中修改正在遍历的可迭代对象"
+  },
+  "unicorn/no-magic-array-flat-depth": {
+    "en": "Disallow a magic number as the `depth` argument in `Array#flat(…).`",
+    "zh": "禁止用魔法数字作为 `Array#flat(…)` 的 `depth` 参数"
+  },
+  "unicorn/no-mismatched-map-key": {
+    "en": "Disallow checking a Map key before accessing a different key.",
+    "zh": "禁止检查了一个 `Map` 键却访问另一个键"
+  },
+  "unicorn/no-misrefactored-assignment": {
+    "en": "Disallow misrefactored compound assignments where the target is duplicated in the right-hand side.",
+    "zh": "禁止重构失误的复合赋值，即赋值目标在右侧被重复使用"
+  },
+  "unicorn/no-multiple-promise-resolver-calls": {
+    "en": "Disallow calling Promise executor resolver functions more than once on the same execution path.",
+    "zh": "禁止在同一执行路径上多次调用 Promise executor 的 resolve/reject 函数"
+  },
+  "unicorn/no-named-default": {
+    "en": "Disallow named usage of default import and export.",
+    "zh": "禁止以具名方式使用默认导入和导出"
+  },
+  "unicorn/no-negated-array-predicate": {
+    "en": "Disallow negated array predicate calls.",
+    "zh": "禁止对数组判断方法的结果取反"
+  },
+  "unicorn/no-negated-comparison": {
+    "en": "Disallow negated comparisons.",
+    "zh": "禁止取反的比较表达式"
+  },
+  "unicorn/no-negated-condition": {
+    "en": "Disallow negated conditions.",
+    "zh": "禁止取反的条件"
+  },
+  "unicorn/no-negation-in-equality-check": {
+    "en": "Disallow negated expression in equality check.",
+    "zh": "禁止在相等判断中使用取反表达式"
+  },
+  "unicorn/no-new-array": {
+    "en": "Disallow `new Array()`.",
+    "zh": "禁止使用 `new Array()`"
+  },
+  "unicorn/no-new-buffer": {
+    "en": "Enforce the use of `Buffer.from()` and `Buffer.alloc()` instead of the deprecated `new Buffer()`.",
+    "zh": "强制使用 `Buffer.from()` 和 `Buffer.alloc()`，而不是已废弃的 `new Buffer()`"
+  },
+  "unicorn/no-non-function-verb-prefix": {
+    "en": "Disallow non-function values with function-style verb prefixes.",
+    "zh": "禁止非函数值使用函数风格的动词前缀命名"
+  },
+  "unicorn/no-nonstandard-builtin-properties": {
+    "en": "Disallow non-standard properties on built-in objects.",
+    "zh": "禁止使用内置对象上的非标准属性"
+  },
+  "unicorn/no-null": {
+    "en": "Disallow the use of the `null` literal.",
+    "zh": "禁止使用 `null` 字面量"
+  },
+  "unicorn/no-object-as-default-parameter": {
+    "en": "Disallow the use of objects as default parameters.",
+    "zh": "禁止使用对象作为参数默认值"
+  },
+  "unicorn/no-object-methods-with-collections": {
+    "en": "Disallow `Object` methods with `Map` or `Set`.",
+    "zh": "禁止对 `Map` 或 `Set` 使用 `Object` 方法"
+  },
+  "unicorn/no-optional-chaining-on-undeclared-variable": {
+    "en": "Disallow optional chaining on undeclared variables.",
+    "zh": "禁止对未声明的变量使用可选链"
+  },
+  "unicorn/no-prevent-default-in-passive-listener": {
+    "en": "Disallow ineffective `preventDefault()` calls in passive event listeners.",
+    "zh": "禁止在 passive 事件监听器中调用无效的 `preventDefault()`"
+  },
+  "unicorn/no-process-exit": {
+    "en": "Disallow `process.exit()`.",
+    "zh": "禁止使用 `process.exit()`"
+  },
+  "unicorn/no-redundant-comparison": {
+    "en": "Disallow comparisons made redundant by an equality check in the same logical AND.",
+    "zh": "禁止在同一个逻辑与中因已有相等判断而变得多余的比较"
+  },
+  "unicorn/no-return-array-push": {
+    "en": "Disallow using the return value of `Array#push()` and `Array#unshift()`.",
+    "zh": "禁止使用 `Array#push()` 和 `Array#unshift()` 的返回值"
+  },
+  "unicorn/no-selector-as-dom-name": {
+    "en": "Disallow selector syntax in DOM names.",
+    "zh": "禁止在 DOM 名称中使用选择器语法"
+  },
+  "unicorn/no-shorthand-property-overrides": {
+    "en": "Disallow shorthand properties that override related longhand properties.",
+    "zh": "禁止简写属性覆盖相关的完整属性"
+  },
+  "unicorn/no-single-promise-in-promise-methods": {
+    "en": "Disallow passing single-element arrays to `Promise` methods.",
+    "zh": "禁止向 `Promise` 方法传入只有一个元素的数组"
+  },
+  "unicorn/no-static-only-class": {
+    "en": "Disallow classes that only have static members.",
+    "zh": "禁止只包含静态成员的类"
+  },
+  "unicorn/no-subtraction-comparison": {
+    "en": "Prefer comparing values directly over subtracting and comparing to `0`.",
+    "zh": "优先直接比较两个值，而不是相减后与 `0` 比较"
+  },
+  "unicorn/no-thenable": {
+    "en": "Disallow `then` property.",
+    "zh": "禁止定义 `then` 属性"
+  },
+  "unicorn/no-this-assignment": {
+    "en": "Disallow assigning `this` to a variable.",
+    "zh": "禁止将 `this` 赋值给变量"
+  },
+  "unicorn/no-this-outside-of-class": {
+    "en": "Disallow `this` outside of classes.",
+    "zh": "禁止在类外部使用 `this`"
+  },
+  "unicorn/no-top-level-assignment-in-function": {
+    "en": "Disallow assigning to top-level variables from inside functions.",
+    "zh": "禁止在函数内部给顶层变量赋值"
+  },
+  "unicorn/no-top-level-side-effects": {
+    "en": "Disallow top-level side effects in exported modules.",
+    "zh": "禁止在有导出的模块中产生顶层副作用"
+  },
+  "unicorn/no-transition-all": {
+    "en": "Disallow `all` as a transition property.",
+    "zh": "禁止将 `all` 用作 transition 属性"
+  },
+  "unicorn/no-typeof-undefined": {
+    "en": "Disallow comparing `undefined` using `typeof`.",
+    "zh": "禁止用 `typeof` 判断 `undefined`"
+  },
+  "unicorn/no-uncalled-method": {
+    "en": "Disallow referencing methods without calling them.",
+    "zh": "禁止引用方法却不调用"
+  },
+  "unicorn/no-undeclared-class-members": {
+    "en": "Require class members to be declared.",
+    "zh": "要求类成员先声明再使用"
+  },
+  "unicorn/no-unnecessary-array-flat-depth": {
+    "en": "Disallow using `1` as the `depth` argument of `Array#flat()`.",
+    "zh": "禁止将 `1` 作为 `Array#flat()` 的 `depth` 参数"
+  },
+  "unicorn/no-unnecessary-array-flat-map": {
+    "en": "Disallow unnecessary use of `Array#flatMap()`.",
+    "zh": "禁止不必要地使用 `Array#flatMap()`"
+  },
+  "unicorn/no-unnecessary-array-splice-count": {
+    "en": "Disallow using `.length` or `Infinity` as the `deleteCount` or `skipCount` argument of `Array#{splice,toSpliced}()`.",
+    "zh": "禁止将 `.length` 或 `Infinity` 作为 `Array#{splice,toSpliced}()` 的 `deleteCount` 或 `skipCount` 参数"
+  },
+  "unicorn/no-unnecessary-await": {
+    "en": "Disallow awaiting non-promise values.",
+    "zh": "禁止 `await` 非 Promise 值"
+  },
+  "unicorn/no-unnecessary-boolean-comparison": {
+    "en": "Disallow unnecessary comparisons against boolean literals.",
+    "zh": "禁止与布尔字面量进行多余的比较"
+  },
+  "unicorn/no-unnecessary-fetch-options": {
+    "en": "Disallow unnecessary options in `fetch()` and `new Request()`.",
+    "zh": "禁止在 `fetch()` 和 `new Request()` 中传入多余的选项"
+  },
+  "unicorn/no-unnecessary-global-this": {
+    "en": "Disallow unnecessary `globalThis` references.",
+    "zh": "禁止多余的 `globalThis` 引用"
+  },
+  "unicorn/no-unnecessary-nested-ternary": {
+    "en": "Disallow unnecessary nested ternary expressions.",
+    "zh": "禁止多余的嵌套三元表达式"
+  },
+  "unicorn/no-unnecessary-parameters": {
+    "en": "Disallow parameters that receive the same value at every call.",
+    "zh": "禁止每次调用都传入相同值的参数"
+  },
+  "unicorn/no-unnecessary-polyfills": {
+    "en": "Enforce the use of built-in methods instead of unnecessary polyfills.",
+    "zh": "强制使用内置方法，而不是多余的 polyfill"
+  },
+  "unicorn/no-unnecessary-slice-end": {
+    "en": "Disallow using `.length` or `Infinity` as the `end` argument of `{Array,String,TypedArray}#slice()`.",
+    "zh": "禁止将 `.length` 或 `Infinity` 作为 `{Array,String,TypedArray}#slice()` 的 `end` 参数"
+  },
+  "unicorn/no-unnecessary-splice": {
+    "en": "Disallow `Array#splice()` when simpler alternatives exist.",
+    "zh": "存在更简单的替代写法时，禁止使用 `Array#splice()`"
+  },
+  "unicorn/no-unnecessary-string-trim": {
+    "en": "Disallow `String#trim()` before `String#startsWith()` or `String#endsWith()`.",
+    "zh": "禁止在 `String#startsWith()` 或 `String#endsWith()` 之前调用 `String#trim()`"
+  },
+  "unicorn/no-unreadable-array-destructuring": {
+    "en": "Disallow unreadable array destructuring.",
+    "zh": "禁止难以阅读的数组解构"
+  },
+  "unicorn/no-unreadable-for-of-expression": {
+    "en": "Disallow unreadable iterable expressions in `for…of` and `for await…of` loop headers.",
+    "zh": "禁止在 `for…of` 和 `for await…of` 循环头中使用难以阅读的可迭代表达式"
+  },
+  "unicorn/no-unreadable-iife": {
+    "en": "Disallow unreadable IIFEs.",
+    "zh": "禁止难以阅读的 IIFE"
+  },
+  "unicorn/no-unreadable-object-destructuring": {
+    "en": "Disallow unreadable object destructuring.",
+    "zh": "禁止难以阅读的对象解构"
+  },
+  "unicorn/no-unsafe-buffer-conversion": {
+    "en": "Prevent unsafe use of ArrayBuffer view `.buffer`.",
+    "zh": "防止不安全地使用 ArrayBuffer 视图的 `.buffer`"
+  },
+  "unicorn/no-unsafe-json-serialization": {
+    "en": "Disallow known values that JSON serialization cannot represent faithfully.",
+    "zh": "禁止使用 JSON 序列化无法如实表示的已知值"
+  },
+  "unicorn/no-unsafe-promise-all-settled-values": {
+    "en": "Disallow reading `.value` from `Promise.allSettled()` results without a fulfilled status guard.",
+    "zh": "禁止在未判断状态为 fulfilled 时读取 `Promise.allSettled()` 结果的 `.value`"
+  },
+  "unicorn/no-unsafe-property-key": {
+    "en": "Disallow unsafe values as property keys.",
+    "zh": "禁止使用不安全的值作为属性键"
+  },
+  "unicorn/no-unsafe-sqlite-interpolation": {
+    "en": "Disallow interpolation into SQL strings passed to Node’s `node:sqlite` APIs.",
+    "zh": "禁止在传给 Node `node:sqlite` API 的 SQL 字符串中插值"
+  },
+  "unicorn/no-unsafe-string-replacement": {
+    "en": "Disallow non-literal replacement values in `String#replace()` and `String#replaceAll()`.",
+    "zh": "禁止在 `String#replace()` 和 `String#replaceAll()` 中使用非字面量的替换值"
+  },
+  "unicorn/no-unused-builtin-method-return": {
+    "en": "Disallow ignoring the return value of selected built-in methods.",
+    "zh": "禁止忽略特定内置方法的返回值"
+  },
+  "unicorn/no-unused-iterator-helper": {
+    "en": "Disallow discarding lazy iterator helpers.",
+    "zh": "禁止丢弃惰性迭代器辅助方法的结果"
+  },
+  "unicorn/no-url-in-search-params": {
+    "en": "Disallow passing full URLs to `URLSearchParams`.",
+    "zh": "禁止向 `URLSearchParams` 传入完整 URL"
+  },
+  "unicorn/no-useless-boolean-cast": {
+    "en": "Disallow unnecessary `Boolean()` casts in array predicate callbacks.",
+    "zh": "禁止在数组判断回调中使用多余的 `Boolean()` 转换"
+  },
+  "unicorn/no-useless-coercion": {
+    "en": "Disallow useless type coercions of values that are already of the target type.",
+    "zh": "禁止对已经是目标类型的值做多余的类型转换"
+  },
+  "unicorn/no-useless-collection-argument": {
+    "en": "Disallow useless values or fallbacks in `Set`, `Map`, `WeakSet`, or `WeakMap`.",
+    "zh": "禁止向 `Set`、`Map`、`WeakSet` 或 `WeakMap` 传入多余的值或兜底值"
+  },
+  "unicorn/no-useless-compound-assignment": {
+    "en": "Disallow useless compound assignments such as `x += 0`.",
+    "zh": "禁止多余的复合赋值，例如 `x += 0`"
+  },
+  "unicorn/no-useless-concat": {
+    "en": "Disallow useless concatenation of literals.",
+    "zh": "禁止多余的字面量拼接"
+  },
+  "unicorn/no-useless-continue": {
+    "en": "Disallow useless `continue` statements.",
+    "zh": "禁止多余的 `continue` 语句"
+  },
+  "unicorn/no-useless-delete-check": {
+    "en": "Disallow unnecessary existence checks before deletion.",
+    "zh": "禁止删除前多余的存在性检查"
+  },
+  "unicorn/no-useless-else": {
+    "en": "Disallow `else` after a statement that exits.",
+    "zh": "禁止在已退出的语句后使用 `else`"
+  },
+  "unicorn/no-useless-error-capture-stack-trace": {
+    "en": "Disallow unnecessary `Error.captureStackTrace(…)`.",
+    "zh": "禁止多余的 `Error.captureStackTrace(…)`"
+  },
+  "unicorn/no-useless-fallback-in-spread": {
+    "en": "Disallow useless fallback when spreading in object literals.",
+    "zh": "禁止在对象字面量展开时使用多余的兜底值"
+  },
+  "unicorn/no-useless-iterator-to-array": {
+    "en": "Disallow unnecessary `.toArray()` on iterators.",
+    "zh": "禁止对迭代器调用多余的 `.toArray()`"
+  },
+  "unicorn/no-useless-length-check": {
+    "en": "Disallow useless array length check.",
+    "zh": "禁止多余的数组长度检查"
+  },
+  "unicorn/no-useless-logical-operand": {
+    "en": "Disallow unnecessary operands in logical expressions involving boolean literals.",
+    "zh": "禁止逻辑表达式中与布尔字面量相关的多余操作数"
+  },
+  "unicorn/no-useless-override": {
+    "en": "Disallow useless overrides of class methods.",
+    "zh": "禁止多余的类方法重写"
+  },
+  "unicorn/no-useless-promise-resolve-reject": {
+    "en": "Disallow returning/yielding `Promise.resolve/reject()` in async functions or promise callbacks",
+    "zh": "禁止在 async 函数或 Promise 回调中 return/yield `Promise.resolve/reject()`"
+  },
+  "unicorn/no-useless-re-export": {
+    "en": "Disallow redundant re-exports.",
+    "zh": "禁止多余的重新导出"
+  },
+  "unicorn/no-useless-recursion": {
+    "en": "Disallow simple recursive function calls that can be replaced with a loop.",
+    "zh": "禁止可以用循环代替的简单递归调用"
+  },
+  "unicorn/no-useless-set-construction": {
+    "en": "Disallow unnecessary `Set` construction around `Set` methods.",
+    "zh": "禁止在 `Set` 方法外多余地构造 `Set`"
+  },
+  "unicorn/no-useless-spread": {
+    "en": "Disallow unnecessary spread.",
+    "zh": "禁止多余的展开"
+  },
+  "unicorn/no-useless-switch-case": {
+    "en": "Disallow useless case in switch statements.",
+    "zh": "禁止 `switch` 语句中多余的 `case`"
+  },
+  "unicorn/no-useless-template-literals": {
+    "en": "Disallow useless template literal expressions.",
+    "zh": "禁止多余的模板字符串表达式"
+  },
+  "unicorn/no-useless-undefined": {
+    "en": "Disallow useless `undefined`.",
+    "zh": "禁止多余的 `undefined`"
+  },
+  "unicorn/no-using-resource-escape": {
+    "en": "Disallow returning or exporting resources declared with `using`, including through capturing functions.",
+    "zh": "禁止返回或导出用 `using` 声明的资源，包括通过闭包捕获的方式"
+  },
+  "unicorn/no-xor-as-exponentiation": {
+    "en": "Disallow the bitwise XOR operator where exponentiation was likely intended.",
+    "zh": "禁止在本意可能是求幂的地方使用按位异或运算符"
+  },
+  "unicorn/no-zero-fractions": {
+    "en": "Require consistent decimal numbers without redundant zeros.",
+    "zh": "要求统一的小数写法，不带多余的零"
+  },
+  "unicorn/numeric-separators-style": {
+    "en": "Enforce the style of numeric separators by correctly grouping digits.",
+    "zh": "强制数字分隔符按正确的位数分组"
+  },
+  "unicorn/operator-assignment": {
+    "en": "Require assignment operator shorthand where possible.",
+    "zh": "要求尽可能使用赋值运算符简写"
+  },
+  "unicorn/prefer-abort-signal-any": {
+    "en": "Prefer `AbortSignal.any()` over manually forwarding abort events between signals.",
+    "zh": "优先使用 `AbortSignal.any()` 而不是在多个 signal 之间手动转发 abort 事件"
+  },
+  "unicorn/prefer-abort-signal-timeout": {
+    "en": "Prefer `AbortSignal.timeout()` over manually aborting an `AbortController` with `setTimeout()`.",
+    "zh": "优先使用 `AbortSignal.timeout()` 而不是用 `setTimeout()` 手动中止 `AbortController`"
+  },
+  "unicorn/prefer-add-event-listener": {
+    "en": "Prefer `.addEventListener()` and `.removeEventListener()` over `on`-functions.",
+    "zh": "优先使用 `.addEventListener()` 和 `.removeEventListener()` 而不是 `on` 系列属性"
+  },
+  "unicorn/prefer-add-event-listener-options": {
+    "en": "Prefer an options object over a boolean in `.addEventListener()`.",
+    "zh": "`.addEventListener()` 优先传选项对象而不是布尔值"
+  },
+  "unicorn/prefer-aggregate-error": {
+    "en": "Prefer `AggregateError` when throwing collected errors.",
+    "zh": "抛出收集到的多个错误时优先使用 `AggregateError`"
+  },
+  "unicorn/prefer-array-find": {
+    "en": "Prefer `.find(…)` and `.findLast(…)` over the first or last element from `.filter(…)`.",
+    "zh": "优先使用 `.find(…)` 和 `.findLast(…)` 而不是取 `.filter(…)` 结果的第一个或最后一个元素"
+  },
+  "unicorn/prefer-array-flat": {
+    "en": "Prefer `Array#flat()` over legacy techniques to flatten arrays.",
+    "zh": "优先使用 `Array#flat()` 而不是旧式的数组扁平化写法"
+  },
+  "unicorn/prefer-array-flat-map": {
+    "en": "Prefer `.flatMap(…)` over `.map(…).flat()` and `.filter(…).flatMap(…)`.",
+    "zh": "优先使用 `.flatMap(…)` 而不是 `.map(…).flat()` 和 `.filter(…).flatMap(…)`"
+  },
+  "unicorn/prefer-array-from-async": {
+    "en": "Prefer `Array.fromAsync()` over array accumulation loops.",
+    "zh": "优先使用 `Array.fromAsync()` 而不是循环累积数组"
+  },
+  "unicorn/prefer-array-from-map": {
+    "en": "Prefer using the `Array.from()` mapping function argument.",
+    "zh": "优先使用 `Array.from()` 的映射函数参数"
+  },
+  "unicorn/prefer-array-from-range": {
+    "en": "Prefer `Array.from({length}, …)` when creating range arrays.",
+    "zh": "创建区间数组时优先使用 `Array.from({length}, …)`"
+  },
+  "unicorn/prefer-array-index-of": {
+    "en": "Prefer `Array#{indexOf,lastIndexOf}()` over `Array#{findIndex,findLastIndex}()` when looking for the index of an item.",
+    "zh": "查找元素下标时优先使用 `Array#{indexOf,lastIndexOf}()` 而不是 `Array#{findIndex,findLastIndex}()`"
+  },
+  "unicorn/prefer-array-iterable-methods": {
+    "en": "Prefer iterating an array directly or with `Array#keys()` over `Array#entries()` when the index or value is unused.",
+    "zh": "未使用下标或值时，优先直接遍历数组或使用 `Array#keys()` 而不是 `Array#entries()`"
+  },
+  "unicorn/prefer-array-last-methods": {
+    "en": "Prefer last-oriented array methods over `Array#reverse()` or `Array#toReversed()` followed by a method.",
+    "zh": "优先使用从末尾查找的数组方法，而不是先 `Array#reverse()` 或 `Array#toReversed()` 再调用方法"
+  },
+  "unicorn/prefer-array-slice": {
+    "en": "Prefer `Array#slice()` over `Array#splice()` when reading from the returned array.",
+    "zh": "需要读取返回数组时，优先使用 `Array#slice()` 而不是 `Array#splice()`"
+  },
+  "unicorn/prefer-array-some": {
+    "en": "Prefer `.some(…)` over `.filter(…).length` check and `.{find,findLast,findIndex,findLastIndex}(…)`.",
+    "zh": "优先使用 `.some(…)` 而不是检查 `.filter(…).length` 或使用 `.{find,findLast,findIndex,findLastIndex}(…)`"
+  },
+  "unicorn/prefer-at": {
+    "en": "Prefer `.at()` method for index access and `String#charAt()`.",
+    "zh": "下标访问和 `String#charAt()` 优先使用 `.at()` 方法"
+  },
+  "unicorn/prefer-await": {
+    "en": "Prefer `await` over promise chaining.",
+    "zh": "优先使用 `await` 而不是 Promise 链式调用"
+  },
+  "unicorn/prefer-bigint-literals": {
+    "en": "Prefer `BigInt` literals over the constructor.",
+    "zh": "优先使用 `BigInt` 字面量而不是构造函数"
+  },
+  "unicorn/prefer-blob-reading-methods": {
+    "en": "Prefer `Blob#arrayBuffer()` over `FileReader#readAsArrayBuffer(…)` and `Blob#text()` over `FileReader#readAsText(…)`.",
+    "zh": "优先使用 `Blob#arrayBuffer()` 而不是 `FileReader#readAsArrayBuffer(…)`，优先使用 `Blob#text()` 而不是 `FileReader#readAsText(…)`"
+  },
+  "unicorn/prefer-block-statement-over-iife": {
+    "en": "Prefer block statements over IIFEs used only for scoping.",
+    "zh": "仅用于限定作用域时，优先使用块语句而不是 IIFE"
+  },
+  "unicorn/prefer-boolean-return": {
+    "en": "Prefer directly returning boolean expressions over `if` statements.",
+    "zh": "优先直接返回布尔表达式而不是使用 `if` 语句"
+  },
+  "unicorn/prefer-class-fields": {
+    "en": "Prefer class field declarations over `this` assignments in constructors.",
+    "zh": "优先使用类字段声明而不是在构造函数中给 `this` 赋值"
+  },
+  "unicorn/prefer-classlist-toggle": {
+    "en": "Prefer using `Element#classList.toggle()` to toggle class names.",
+    "zh": "切换类名时优先使用 `Element#classList.toggle()`"
+  },
+  "unicorn/prefer-code-point": {
+    "en": "Prefer `String#codePointAt(…)` over `String#charCodeAt(…)` and `String.fromCodePoint(…)` over `String.fromCharCode(…)`.",
+    "zh": "优先使用 `String#codePointAt(…)` 而不是 `String#charCodeAt(…)`，优先使用 `String.fromCodePoint(…)` 而不是 `String.fromCharCode(…)`"
+  },
+  "unicorn/prefer-combined-guards": {
+    "en": "Prefer combining consecutive guards with identical exit statements.",
+    "zh": "优先合并退出语句相同的连续守卫条件"
+  },
+  "unicorn/prefer-continue": {
+    "en": "Prefer early continues over conditionals wrapping the remainder of the loop body.",
+    "zh": "优先提前 `continue`，而不是用条件语句包住循环体的剩余部分"
+  },
+  "unicorn/prefer-date-now": {
+    "en": "Prefer `Date.now()` to get the number of milliseconds since the Unix Epoch.",
+    "zh": "获取自 Unix 纪元以来的毫秒数时优先使用 `Date.now()`"
+  },
+  "unicorn/prefer-default-parameters": {
+    "en": "Prefer default parameters and destructuring defaults over reassignment and fallback expressions.",
+    "zh": "优先使用参数默认值和解构默认值，而不是重新赋值和兜底表达式"
+  },
+  "unicorn/prefer-direct-iteration": {
+    "en": "Prefer direct iteration over default iterator method calls.",
+    "zh": "优先直接迭代，而不是调用默认迭代器方法"
+  },
+  "unicorn/prefer-dom-node-append": {
+    "en": "Prefer `Element#append()` over `Node#appendChild()`.",
+    "zh": "优先使用 `Element#append()` 而不是 `Node#appendChild()`"
+  },
+  "unicorn/prefer-dom-node-html-methods": {
+    "en": "Prefer `.getHTML()` and `.setHTML()` over `.innerHTML`.",
+    "zh": "优先使用 `.getHTML()` 和 `.setHTML()` 而不是 `.innerHTML`"
+  },
+  "unicorn/prefer-dom-node-remove": {
+    "en": "Prefer `childNode.remove()` over `parentNode.removeChild(childNode)`.",
+    "zh": "优先使用 `childNode.remove()` 而不是 `parentNode.removeChild(childNode)`"
+  },
+  "unicorn/prefer-dom-node-replace-children": {
+    "en": "Prefer `.replaceChildren()` when replacing DOM children.",
+    "zh": "替换 DOM 子节点时优先使用 `.replaceChildren()`"
+  },
+  "unicorn/prefer-dom-node-text-content": {
+    "en": "Prefer `.textContent` over `.innerText`.",
+    "zh": "优先使用 `.textContent` 而不是 `.innerText`"
+  },
+  "unicorn/prefer-early-return": {
+    "en": "Prefer early returns over conditionals wrapping the remainder of the function body.",
+    "zh": "优先提前 return，而不是用条件语句包住函数体的剩余部分"
+  },
+  "unicorn/prefer-else-if": {
+    "en": "Prefer `else if` over adjacent `if` statements with related conditions.",
+    "zh": "条件相关时优先使用 `else if` 而不是相邻的多个 `if` 语句"
+  },
+  "unicorn/prefer-escaped-irregular-whitespace": {
+    "en": "Prefer escape sequences for irregular whitespace characters.",
+    "zh": "不规则空白字符优先使用转义序列表示"
+  },
+  "unicorn/prefer-event-target": {
+    "en": "Prefer `EventTarget` over `EventEmitter`.",
+    "zh": "优先使用 `EventTarget` 而不是 `EventEmitter`"
+  },
+  "unicorn/prefer-export-from": {
+    "en": "Prefer `export…from` when re-exporting.",
+    "zh": "重新导出时优先使用 `export…from`"
+  },
+  "unicorn/prefer-flat-math-min-max": {
+    "en": "Prefer flat `Math.min()` and `Math.max()` calls over nested calls.",
+    "zh": "优先使用扁平的 `Math.min()` 和 `Math.max()` 调用而不是嵌套调用"
+  },
+  "unicorn/prefer-get-or-insert-computed": {
+    "en": "Prefer `.getOrInsertComputed()` when the default value has side effects.",
+    "zh": "默认值有副作用时优先使用 `.getOrInsertComputed()`"
+  },
+  "unicorn/prefer-global-number-constants": {
+    "en": "Prefer global numeric constants over `Number` static properties.",
+    "zh": "优先使用全局数值常量而不是 `Number` 静态属性"
+  },
+  "unicorn/prefer-global-this": {
+    "en": "Prefer `globalThis` over `window`, `self`, and `global`.",
+    "zh": "优先使用 `globalThis` 而不是 `window`、`self` 和 `global`"
+  },
+  "unicorn/prefer-group-by": {
+    "en": "Prefer `Object.groupBy()` or `Map.groupBy()` over manual grouping.",
+    "zh": "优先使用 `Object.groupBy()` 或 `Map.groupBy()` 而不是手动分组"
+  },
+  "unicorn/prefer-has-check": {
+    "en": "Prefer `.has()` when checking existence.",
+    "zh": "检查是否存在时优先使用 `.has()`"
+  },
+  "unicorn/prefer-hoisting-branch-code": {
+    "en": "Prefer moving code shared by all branches of an `if` statement out of the branches.",
+    "zh": "优先把 `if` 语句各分支共有的代码移到分支之外"
+  },
+  "unicorn/prefer-https": {
+    "en": "Prefer HTTPS over HTTP.",
+    "zh": "优先使用 HTTPS 而不是 HTTP"
+  },
+  "unicorn/prefer-identifier-import-export-specifiers": {
+    "en": "Prefer identifiers over string literals in import and export specifiers.",
+    "zh": "导入和导出说明符中优先使用标识符而不是字符串字面量"
+  },
+  "unicorn/prefer-includes": {
+    "en": "Prefer `.includes()` over `.indexOf()`, `.lastIndexOf()`, and `Array#some()` when checking for existence or non-existence.",
+    "zh": "检查是否存在时优先使用 `.includes()` 而不是 `.indexOf()`、`.lastIndexOf()` 和 `Array#some()`"
+  },
+  "unicorn/prefer-includes-over-repeated-comparisons": {
+    "en": "Prefer `.includes()` over repeated equality comparisons.",
+    "zh": "优先使用 `.includes()` 而不是重复的相等比较"
+  },
+  "unicorn/prefer-iterable-in-constructor": {
+    "en": "Prefer passing iterables directly to constructors instead of filling empty collections.",
+    "zh": "优先直接向构造函数传入可迭代对象，而不是先创建空集合再填充"
+  },
+  "unicorn/prefer-iterator-helpers": {
+    "en": "Prefer iterator helpers over temporary arrays from iterators.",
+    "zh": "优先使用迭代器辅助方法，而不是先把迭代器转成临时数组"
+  },
+  "unicorn/prefer-iterator-to-array": {
+    "en": "Prefer `Iterator#toArray()` over temporary arrays from iterator spreads.",
+    "zh": "优先使用 `Iterator#toArray()` 而不是通过展开迭代器创建临时数组"
+  },
+  "unicorn/prefer-iterator-to-array-at-end": {
+    "en": "Prefer moving `.toArray()` to the end of iterator helper chains.",
+    "zh": "优先把 `.toArray()` 移到迭代器辅助方法链的末尾"
+  },
+  "unicorn/prefer-iterator-zip": {
+    "en": "Prefer `Iterator.zip()` over parallel-array indexing.",
+    "zh": "优先使用 `Iterator.zip()` 而不是按下标并行访问多个数组"
+  },
+  "unicorn/prefer-keyboard-event-key": {
+    "en": "Prefer `KeyboardEvent#key` over deprecated keyboard event properties.",
+    "zh": "优先使用 `KeyboardEvent#key` 而不是已废弃的键盘事件属性"
+  },
+  "unicorn/prefer-literal-ascii": {
+    "en": "Prefer literal printable ASCII characters over escape sequences.",
+    "zh": "可打印的 ASCII 字符优先直接书写而不是使用转义序列"
+  },
+  "unicorn/prefer-location-assign": {
+    "en": "Prefer `location.assign()` over assigning to `location.href`.",
+    "zh": "优先使用 `location.assign()` 而不是给 `location.href` 赋值"
+  },
+  "unicorn/prefer-logical-operator-over-ternary": {
+    "en": "Prefer using a logical operator over a ternary.",
+    "zh": "优先使用逻辑运算符而不是三元表达式"
+  },
+  "unicorn/prefer-map-from-entries": {
+    "en": "Prefer `new Map()` over `Object.fromEntries()` when using the result as a map.",
+    "zh": "结果作为映射使用时，优先使用 `new Map()` 而不是 `Object.fromEntries()`"
+  },
+  "unicorn/prefer-math-abs": {
+    "en": "Prefer `Math.abs()` over manual absolute value expressions and symmetric range checks.",
+    "zh": "优先使用 `Math.abs()` 而不是手写绝对值表达式和对称区间判断"
+  },
+  "unicorn/prefer-math-constants": {
+    "en": "Prefer `Math` constants over their approximate numeric values.",
+    "zh": "优先使用 `Math` 常量而不是它们的近似数值"
+  },
+  "unicorn/prefer-math-min-max": {
+    "en": "Prefer `Math.min()` and `Math.max()` over ternaries for simple comparisons.",
+    "zh": "简单比较时优先使用 `Math.min()` 和 `Math.max()` 而不是三元表达式"
+  },
+  "unicorn/prefer-math-trunc": {
+    "en": "Prefer `Math.trunc()` for truncating numbers.",
+    "zh": "截断数字时优先使用 `Math.trunc()`"
+  },
+  "unicorn/prefer-minimal-ternary": {
+    "en": "Prefer moving ternaries into the minimal varying part of an expression.",
+    "zh": "优先把三元表达式收窄到表达式中实际变化的最小部分"
+  },
+  "unicorn/prefer-modern-dom-apis": {
+    "en": "Prefer modern DOM APIs.",
+    "zh": "优先使用现代 DOM API"
+  },
+  "unicorn/prefer-modern-math-apis": {
+    "en": "Prefer modern `Math` APIs over legacy patterns.",
+    "zh": "优先使用现代 `Math` API 而不是旧式写法"
+  },
+  "unicorn/prefer-module": {
+    "en": "Prefer JavaScript modules (ESM) over CommonJS.",
+    "zh": "优先使用 JavaScript 模块（ESM）而不是 CommonJS"
+  },
+  "unicorn/prefer-native-coercion-functions": {
+    "en": "Prefer using `String`, `Number`, `BigInt`, `Boolean`, and `Symbol` directly.",
+    "zh": "优先直接使用 `String`、`Number`、`BigInt`、`Boolean` 和 `Symbol`"
+  },
+  "unicorn/prefer-negative-index": {
+    "en": "Prefer negative index over `.length - index` when possible.",
+    "zh": "尽可能使用负数下标而不是 `.length - index`"
+  },
+  "unicorn/prefer-node-protocol": {
+    "en": "Prefer using the `node:` protocol when importing Node.js builtin modules.",
+    "zh": "导入 Node.js 内置模块时优先使用 `node:` 协议"
+  },
+  "unicorn/prefer-number-coercion": {
+    "en": "Prefer `Number()` over `parseFloat()` and base-10 `parseInt()`.",
+    "zh": "优先使用 `Number()` 而不是 `parseFloat()` 和十进制的 `parseInt()`"
+  },
+  "unicorn/prefer-number-is-safe-integer": {
+    "en": "Prefer `Number.isSafeInteger()` over integer checks.",
+    "zh": "优先使用 `Number.isSafeInteger()` 而不是手写整数判断"
+  },
+  "unicorn/prefer-number-properties": {
+    "en": "Prefer `Number` static methods over global functions and optionally static properties over global constants.",
+    "zh": "优先使用 `Number` 的静态方法而不是全局函数，并可选地要求使用静态属性而不是全局常量"
+  },
+  "unicorn/prefer-object-define-properties": {
+    "en": "Prefer `Object.defineProperties()` over multiple `Object.defineProperty()` calls.",
+    "zh": "优先使用 `Object.defineProperties()` 而不是多次调用 `Object.defineProperty()`"
+  },
+  "unicorn/prefer-object-destructuring-defaults": {
+    "en": "Prefer object destructuring defaults over default object literals with spread.",
+    "zh": "优先使用对象解构默认值，而不是用展开合并默认对象字面量"
+  },
+  "unicorn/prefer-object-from-entries": {
+    "en": "Prefer using `Object.fromEntries(…)` to transform a list of key-value pairs into an object.",
+    "zh": "将键值对列表转换为对象时优先使用 `Object.fromEntries(…)`"
+  },
+  "unicorn/prefer-object-iterable-methods": {
+    "en": "Prefer the most specific `Object` iterable method.",
+    "zh": "优先使用最贴切的 `Object` 迭代方法"
+  },
+  "unicorn/prefer-observer-apis": {
+    "en": "Prefer observer APIs over resize and scroll listeners with layout reads.",
+    "zh": "优先使用 Observer API，而不是在 resize 和 scroll 监听器中读取布局"
+  },
+  "unicorn/prefer-optional-catch-binding": {
+    "en": "Prefer omitting the `catch` binding parameter.",
+    "zh": "优先省略 `catch` 的绑定参数"
+  },
+  "unicorn/prefer-path2d": {
+    "en": "Prefer `Path2D` for repeatedly drawn canvas paths.",
+    "zh": "重复绘制的 canvas 路径优先使用 `Path2D`"
+  },
+  "unicorn/prefer-private-class-fields": {
+    "en": "Prefer private class fields over the underscore-prefix convention.",
+    "zh": "优先使用类私有字段而不是下划线前缀约定"
+  },
+  "unicorn/prefer-promise-static-methods": {
+    "en": "Prefer `Promise.resolve()` and `Promise.reject()` over trivial `new Promise()` calls.",
+    "zh": "优先使用 `Promise.resolve()` 和 `Promise.reject()` 而不是简单的 `new Promise()` 调用"
+  },
+  "unicorn/prefer-promise-try": {
+    "en": "Prefer `Promise.try()` over promise-wrapping boilerplate.",
+    "zh": "优先使用 `Promise.try()` 而不是手写包装 Promise 的样板代码"
+  },
+  "unicorn/prefer-promise-with-resolvers": {
+    "en": "Prefer `Promise.withResolvers()` when extracting resolver functions from `new Promise()`.",
+    "zh": "从 `new Promise()` 中取出 resolve/reject 函数时优先使用 `Promise.withResolvers()`"
+  },
+  "unicorn/prefer-prototype-methods": {
+    "en": "Prefer borrowing methods from the prototype instead of the instance.",
+    "zh": "优先从原型上借用方法而不是从实例上借用"
+  },
+  "unicorn/prefer-query-selector": {
+    "en": "Prefer `.querySelector()` and `.querySelectorAll()` over older DOM query methods.",
+    "zh": "优先使用 `.querySelector()` 和 `.querySelectorAll()` 而不是旧式 DOM 查询方法"
+  },
+  "unicorn/prefer-queue-microtask": {
+    "en": "Prefer `queueMicrotask()` over `process.nextTick()`, `setImmediate()`, and `setTimeout(…, 0)`.",
+    "zh": "优先使用 `queueMicrotask()` 而不是 `process.nextTick()`、`setImmediate()` 和 `setTimeout(…, 0)`"
+  },
+  "unicorn/prefer-reflect-apply": {
+    "en": "Prefer `Reflect.apply()` over `Function#apply()`.",
+    "zh": "优先使用 `Reflect.apply()` 而不是 `Function#apply()`"
+  },
+  "unicorn/prefer-regexp-test": {
+    "en": "Prefer `RegExp#test()` over `String#match()`, `String#search()`, and `RegExp#exec()`.",
+    "zh": "优先使用 `RegExp#test()` 而不是 `String#match()`、`String#search()` 和 `RegExp#exec()`"
+  },
+  "unicorn/prefer-response-static-json": {
+    "en": "Prefer `Response.json()` over `new Response(JSON.stringify())`.",
+    "zh": "优先使用 `Response.json()` 而不是 `new Response(JSON.stringify())`"
+  },
+  "unicorn/prefer-scoped-selector": {
+    "en": "Prefer `:scope` when using element query selector methods.",
+    "zh": "使用元素的查询选择器方法时优先使用 `:scope`"
+  },
+  "unicorn/prefer-set-has": {
+    "en": "Prefer `Set#has()` over `Array#includes()` when checking for existence or non-existence.",
+    "zh": "判断元素是否存在时，优先使用 `Set#has()` 而不是 `Array#includes()`"
+  },
+  "unicorn/prefer-set-methods": {
+    "en": "Prefer `Set` methods for Set operations.",
+    "zh": "做集合运算时优先使用 `Set` 自带的方法"
+  },
+  "unicorn/prefer-set-size": {
+    "en": "Prefer using `Set#size` instead of `Array#length`.",
+    "zh": "优先使用 `Set#size` 而不是 `Array#length`"
+  },
+  "unicorn/prefer-short-escape-sequences": {
+    "en": "Prefer shorter alternatives to Unicode escape sequences.",
+    "zh": "优先使用更短的写法代替 Unicode 转义序列"
+  },
+  "unicorn/prefer-simple-condition-first": {
+    "en": "Prefer simple conditions first in logical expressions.",
+    "zh": "逻辑表达式中优先把简单条件放在前面"
+  },
+  "unicorn/prefer-simple-sort-comparator": {
+    "en": "Prefer a simple comparison function for `Array#sort()`.",
+    "zh": "`Array#sort()` 优先使用简单的比较函数"
+  },
+  "unicorn/prefer-simplified-conditions": {
+    "en": "Prefer simplified conditions.",
+    "zh": "优先使用简化后的条件表达式"
+  },
+  "unicorn/prefer-single-array-predicate": {
+    "en": "Prefer a single `Array#some()` or `Array#every()` with a combined predicate.",
+    "zh": "优先把多个判断合并到一个 `Array#some()` 或 `Array#every()` 中"
+  },
+  "unicorn/prefer-single-call": {
+    "en": "Enforce combining multiple `Array#{push,unshift}()`, `Element#classList.{add,remove}()`, and `importScripts()` into one call.",
+    "zh": "要求把多次 `Array#{push,unshift}()`、`Element#classList.{add,remove}()` 和 `importScripts()` 调用合并为一次"
+  },
+  "unicorn/prefer-single-object-destructuring": {
+    "en": "Prefer a single object destructuring declaration per local const source.",
+    "zh": "对同一个局部常量来源，优先只用一条对象解构声明"
+  },
+  "unicorn/prefer-single-replace": {
+    "en": "Enforce combining multiple single-character replacements into a single `String#replaceAll()` with a regular expression.",
+    "zh": "要求把多次单字符替换合并为一次使用正则表达式的 `String#replaceAll()`"
+  },
+  "unicorn/prefer-smaller-scope": {
+    "en": "Prefer declaring variables and type aliases in the smallest possible scope.",
+    "zh": "优先在尽可能小的作用域中声明变量和类型别名"
+  },
+  "unicorn/prefer-split-limit": {
+    "en": "Prefer `String#split()` with a limit.",
+    "zh": "优先给 `String#split()` 传入 limit 参数"
+  },
+  "unicorn/prefer-spread": {
+    "en": "Prefer the spread operator over `Array.from(…)`, `Array#concat(…)`, `Array#{slice,toSpliced}()`, and trivial `for…of` copies.",
+    "zh": "优先使用展开运算符而不是 `Array.from(…)`、`Array#concat(…)`、`Array#{slice,toSpliced}()` 和简单的 `for…of` 复制"
+  },
+  "unicorn/prefer-string-match-all": {
+    "en": "Prefer `String#matchAll()` over `RegExp#exec()` loops.",
+    "zh": "优先使用 `String#matchAll()` 而不是 `RegExp#exec()` 循环"
+  },
+  "unicorn/prefer-string-pad-start-end": {
+    "en": "Prefer `String#padStart()` and `String#padEnd()` over manual string padding.",
+    "zh": "优先使用 `String#padStart()` 和 `String#padEnd()` 而不是手动补齐字符串"
+  },
+  "unicorn/prefer-string-raw": {
+    "en": "Prefer using the `String.raw` tag to avoid escaping `\\`.",
+    "zh": "优先使用 `String.raw` 标签，避免转义 `\\`"
+  },
+  "unicorn/prefer-string-repeat": {
+    "en": "Prefer `String#repeat()` for repeated whitespace.",
+    "zh": "生成重复空白时优先使用 `String#repeat()`"
+  },
+  "unicorn/prefer-string-replace-all": {
+    "en": "Prefer `String#replaceAll()` over regex searches with the global flag and `String#split().join()`.",
+    "zh": "优先使用 `String#replaceAll()` 而不是带全局标志的正则替换和 `String#split().join()`"
+  },
+  "unicorn/prefer-string-slice": {
+    "en": "Prefer `String#slice()` over `String#substr()` and `String#substring()`.",
+    "zh": "优先使用 `String#slice()` 而不是 `String#substr()` 和 `String#substring()`"
+  },
+  "unicorn/prefer-string-starts-ends-with": {
+    "en": "Prefer `String#startsWith()` & `String#endsWith()` over regexes, `String#indexOf() === 0`, and slice checks.",
+    "zh": "优先使用 `String#startsWith()` 和 `String#endsWith()` 而不是正则表达式、`String#indexOf() === 0` 和 slice 判断"
+  },
+  "unicorn/prefer-string-trim-start-end": {
+    "en": "Prefer `String#trimStart()` / `String#trimEnd()` over `String#trimLeft()` / `String#trimRight()`.",
+    "zh": "优先使用 `String#trimStart()` / `String#trimEnd()` 而不是 `String#trimLeft()` / `String#trimRight()`"
+  },
+  "unicorn/prefer-structured-clone": {
+    "en": "Prefer using `structuredClone` to create a deep clone.",
+    "zh": "优先使用 `structuredClone` 进行深拷贝"
+  },
+  "unicorn/prefer-switch": {
+    "en": "Prefer `switch` over multiple `else-if`.",
+    "zh": "优先使用 `switch` 而不是多个 `else-if`"
+  },
+  "unicorn/prefer-temporal-conversion": {
+    "en": "Prefer direct Temporal conversion methods.",
+    "zh": "优先直接使用 Temporal 的转换方法"
+  },
+  "unicorn/prefer-ternary": {
+    "en": "Prefer ternary expressions over simple `if` statements.",
+    "zh": "优先使用三元表达式而不是简单的 `if` 语句"
+  },
+  "unicorn/prefer-then-catch": {
+    "en": "Prefer `.then().catch()` over `.then(…, …)` for error handling.",
+    "zh": "处理错误时优先使用 `.then().catch()` 而不是 `.then(…, …)`"
+  },
+  "unicorn/prefer-toggle-attribute": {
+    "en": "Prefer using `Element#toggleAttribute()` to toggle attributes.",
+    "zh": "切换属性时优先使用 `Element#toggleAttribute()`"
+  },
+  "unicorn/prefer-type-error": {
+    "en": "Enforce throwing `TypeError` in type checking conditions.",
+    "zh": "要求在类型检查条件中抛出 `TypeError`"
+  },
+  "unicorn/prefer-type-literal-last": {
+    "en": "Require type literals to be last in union types.",
+    "zh": "要求联合类型中的类型字面量放在最后"
+  },
+  "unicorn/prefer-unary-minus": {
+    "en": "Prefer the unary minus operator over multiplying or dividing by `-1`.",
+    "zh": "优先使用一元负号而不是乘以或除以 `-1`"
+  },
+  "unicorn/prefer-unicode-code-point-escapes": {
+    "en": "Prefer Unicode code point escapes over legacy escape sequences.",
+    "zh": "优先使用 Unicode 码点转义而不是旧式转义序列"
+  },
+  "unicorn/prefer-url-can-parse": {
+    "en": "Prefer `URL.canParse()` over constructing a `URL` in a try/catch for validation.",
+    "zh": "校验 URL 时优先使用 `URL.canParse()` 而不是在 try/catch 中构造 `URL`"
+  },
+  "unicorn/prefer-url-href": {
+    "en": "Prefer `URL#href` over stringifying a `URL`.",
+    "zh": "优先使用 `URL#href` 而不是把 `URL` 转为字符串"
+  },
+  "unicorn/prefer-url-search-parameters": {
+    "en": "Prefer `URLSearchParams` over manually splitting query strings.",
+    "zh": "优先使用 `URLSearchParams` 而不是手动拆分查询字符串"
+  },
+  "unicorn/prefer-while-loop-condition": {
+    "en": "Prefer putting the condition in the while statement.",
+    "zh": "优先把循环条件写在 `while` 语句中"
+  },
+  "unicorn/relative-url-style": {
+    "en": "Enforce consistent relative URL style.",
+    "zh": "强制统一的相对 URL 写法"
+  },
+  "unicorn/require-array-join-separator": {
+    "en": "Enforce using the separator argument with `Array#join()`.",
+    "zh": "要求调用 `Array#join()` 时传入分隔符参数"
+  },
+  "unicorn/require-array-sort-compare": {
+    "en": "Require a compare function when calling `Array#sort()` or `Array#toSorted()`.",
+    "zh": "要求调用 `Array#sort()` 或 `Array#toSorted()` 时传入比较函数"
+  },
+  "unicorn/require-css-escape": {
+    "en": "Require `CSS.escape()` for interpolated values in CSS selectors.",
+    "zh": "要求对 CSS 选择器中插入的值使用 `CSS.escape()`"
+  },
+  "unicorn/require-module-attributes": {
+    "en": "Require non-empty module attributes for imports and exports",
+    "zh": "要求导入和导出的模块属性不为空"
+  },
+  "unicorn/require-module-specifiers": {
+    "en": "Require non-empty specifier list in import and export statements.",
+    "zh": "要求 `import` 和 `export` 语句的说明符列表不为空"
+  },
+  "unicorn/require-number-to-fixed-digits-argument": {
+    "en": "Enforce using the digits argument with `Number#toFixed()`.",
+    "zh": "要求调用 `Number#toFixed()` 时传入位数参数"
+  },
+  "unicorn/require-passive-events": {
+    "en": "Require passive event listeners for high-frequency events.",
+    "zh": "要求高频事件使用 passive 事件监听器"
+  },
+  "unicorn/require-proxy-trap-boolean-return": {
+    "en": "Require boolean-returning Proxy traps to return booleans.",
+    "zh": "要求应返回布尔值的 Proxy trap 返回布尔值"
+  },
+  "unicorn/require-text-decoder-streaming": {
+    "en": "Require streaming decoding of fetch-body chunks with `TextDecoder`.",
+    "zh": "要求用 `TextDecoder` 以流式方式解码 fetch 响应体的分块"
+  },
+  "unicorn/switch-case-braces": {
+    "en": "Enforce consistent brace style for `case` clauses.",
+    "zh": "强制 `case` 子句使用统一的花括号风格"
+  },
+  "unicorn/switch-case-break-position": {
+    "en": "Enforce consistent `break`/`return`/`continue`/`throw` position in `case` clauses.",
+    "zh": "强制 `case` 子句中 `break`/`return`/`continue`/`throw` 的位置统一"
+  },
+  "unicorn/text-encoding-identifier-case": {
+    "en": "Enforce consistent case for text encoding identifiers.",
+    "zh": "强制文本编码标识符使用统一的大小写"
+  },
+  "unicorn/throw-new-error": {
+    "en": "Require `new` when creating an error.",
+    "zh": "要求创建错误时使用 `new`"
+  },
+  "use-isnan": {
+    "en": "Require calls to `isNaN()` when checking for `NaN`",
+    "zh": "要求判断 `NaN` 时使用 `isNaN()`"
+  },
+  "valid-typeof": {
+    "en": "Enforce comparing `typeof` expressions against valid strings",
+    "zh": "要求 `typeof` 表达式只与合法的字符串比较"
+  },
+  "vars-on-top": {
+    "en": "Require `var` declarations be placed at the top of their containing scope",
+    "zh": "要求 `var` 声明放在所在作用域的顶部"
+  },
+  "vue/attribute-hyphenation": {
+    "en": "enforce attribute naming style on custom components in template",
+    "zh": "强制模板中自定义组件的属性命名风格"
+  },
+  "vue/attributes-order": {
+    "en": "enforce order of attributes",
+    "zh": "强制属性的顺序"
+  },
+  "vue/block-lang": {
+    "en": "disallow use other than available `lang`",
+    "zh": "禁止使用不允许的 `lang`"
+  },
+  "vue/block-order": {
+    "en": "enforce order of component top-level elements",
+    "zh": "强制组件顶层块的顺序"
+  },
+  "vue/comment-directive": {
+    "en": "support comment-directives in `<template>`",
+    "zh": "支持在 `<template>` 中使用注释指令"
+  },
+  "vue/component-definition-name-casing": {
+    "en": "enforce specific casing for component definition name",
+    "zh": "强制组件定义名使用指定的大小写风格"
+  },
+  "vue/component-name-in-template-casing": {
+    "en": "enforce specific casing for the component naming style in template",
+    "zh": "强制模板中组件名使用指定的大小写风格"
+  },
+  "vue/component-options-name-casing": {
+    "en": "enforce the casing of component name in `components` options",
+    "zh": "强制 `components` 选项中组件名的大小写风格"
+  },
+  "vue/custom-event-name-casing": {
+    "en": "enforce specific casing for custom event name",
+    "zh": "强制自定义事件名使用指定的大小写风格"
+  },
+  "vue/define-macros-order": {
+    "en": "enforce order of compiler macros (`defineProps`, `defineEmits`, etc.)",
+    "zh": "强制编译器宏（`defineProps`、`defineEmits` 等）的顺序"
+  },
+  "vue/dot-notation": {
+    "en": "Enforce dot notation whenever possible in `<template>`",
+    "zh": "要求在 `<template>` 中尽可能使用点号访问属性"
+  },
+  "vue/eqeqeq": {
+    "en": "Require the use of `===` and `!==` in `<template>`",
+    "zh": "要求在 `<template>` 中使用 `===` 和 `!==`"
+  },
+  "vue/first-attribute-linebreak": {
+    "en": "enforce the location of first attribute",
+    "zh": "强制第一个属性的位置"
+  },
+  "vue/jsx-uses-vars": {
+    "en": "prevent variables used in JSX to be marked as unused",
+    "zh": "防止 JSX 中用到的变量被标记为未使用"
+  },
+  "vue/no-arrow-functions-in-watch": {
+    "en": "disallow using arrow functions to define watcher",
+    "zh": "禁止用箭头函数定义 watcher"
+  },
+  "vue/no-async-in-computed-properties": {
+    "en": "disallow asynchronous actions in computed properties",
+    "zh": "禁止在计算属性中执行异步操作"
+  },
+  "vue/no-child-content": {
+    "en": "disallow element's child contents which would be overwritten by a directive like `v-html` or `v-text`",
+    "zh": "禁止在使用 `v-html` 或 `v-text` 等指令的元素上写会被覆盖的子内容"
+  },
+  "vue/no-computed-properties-in-data": {
+    "en": "disallow accessing computed properties in `data`",
+    "zh": "禁止在 `data` 中访问计算属性"
+  },
+  "vue/no-deprecated-data-object-declaration": {
+    "en": "disallow using deprecated object declaration on data (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的对象形式声明 `data`（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-delete-set": {
+    "en": "disallow using deprecated `$delete` and `$set` (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `$delete` 和 `$set`（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-destroyed-lifecycle": {
+    "en": "disallow using deprecated `destroyed` and `beforeDestroy` lifecycle hooks (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `destroyed` 和 `beforeDestroy` 生命周期钩子（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-dollar-listeners-api": {
+    "en": "disallow using deprecated `$listeners` (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `$listeners`（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-dollar-scopedslots-api": {
+    "en": "disallow using deprecated `$scopedSlots` (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `$scopedSlots`（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-events-api": {
+    "en": "disallow using deprecated events api (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的事件 API（`$on`、`$off`、`$once`）（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-filter": {
+    "en": "disallow using deprecated filters syntax (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的过滤器语法（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-functional-template": {
+    "en": "disallow using deprecated the `functional` template (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `functional` 模板（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-html-element-is": {
+    "en": "disallow using deprecated the `is` attribute on HTML elements (in Vue.js 3.0.0+)",
+    "zh": "禁止在 HTML 元素上使用已废弃的 `is` 属性（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-inline-template": {
+    "en": "disallow using deprecated `inline-template` attribute (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `inline-template` 属性（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-model-definition": {
+    "en": "disallow deprecated `model` definition (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `model` 选项（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-props-default-this": {
+    "en": "disallow deprecated `this` access in props default function (in Vue.js 3.0.0+)",
+    "zh": "禁止在 props 默认值函数中访问已废弃的 `this`（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-router-link-tag-prop": {
+    "en": "disallow using deprecated `tag` property on `RouterLink` (in Vue.js 3.0.0+)",
+    "zh": "禁止在 `RouterLink` 上使用已废弃的 `tag` 属性（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-scope-attribute": {
+    "en": "disallow deprecated `scope` attribute (in Vue.js 2.5.0+)",
+    "zh": "禁止使用已废弃的 `scope` 属性（Vue.js 2.5.0+）"
+  },
+  "vue/no-deprecated-slot-attribute": {
+    "en": "disallow deprecated `slot` attribute (in Vue.js 2.6.0+)",
+    "zh": "禁止使用已废弃的 `slot` 属性（Vue.js 2.6.0+）"
+  },
+  "vue/no-deprecated-slot-scope-attribute": {
+    "en": "disallow deprecated `slot-scope` attribute (in Vue.js 2.6.0+)",
+    "zh": "禁止使用已废弃的 `slot-scope` 属性（Vue.js 2.6.0+）"
+  },
+  "vue/no-deprecated-v-bind-sync": {
+    "en": "disallow use of deprecated `.sync` modifier on `v-bind` directive (in Vue.js 3.0.0+)",
+    "zh": "禁止在 `v-bind` 指令上使用已废弃的 `.sync` 修饰符（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-v-is": {
+    "en": "disallow deprecated `v-is` directive (in Vue.js 3.1.0+)",
+    "zh": "禁止使用已废弃的 `v-is` 指令（Vue.js 3.1.0+）"
+  },
+  "vue/no-deprecated-v-on-native-modifier": {
+    "en": "disallow using deprecated `.native` modifiers (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `.native` 修饰符（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-v-on-number-modifiers": {
+    "en": "disallow using deprecated number (keycode) modifiers (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的数字（keyCode）修饰符（Vue.js 3.0.0+）"
+  },
+  "vue/no-deprecated-vue-config-keycodes": {
+    "en": "disallow using deprecated `Vue.config.keyCodes` (in Vue.js 3.0.0+)",
+    "zh": "禁止使用已废弃的 `Vue.config.keyCodes`（Vue.js 3.0.0+）"
+  },
+  "vue/no-dupe-v-else-if": {
+    "en": "disallow duplicate conditions in `v-if` / `v-else-if` chains",
+    "zh": "禁止 `v-if` / `v-else-if` 链中出现重复条件"
+  },
+  "vue/no-duplicate-attributes": {
+    "en": "disallow duplication of attributes",
+    "zh": "禁止重复的属性"
+  },
+  "vue/no-empty-pattern": {
+    "en": "Disallow empty destructuring patterns in `<template>`",
+    "zh": "禁止在 `<template>` 中使用空的解构模式"
+  },
+  "vue/no-export-in-script-setup": {
+    "en": "disallow `export` in `<script setup>`",
+    "zh": "禁止在 `<script setup>` 中使用 `export`"
+  },
+  "vue/no-expose-after-await": {
+    "en": "disallow asynchronously registered `expose`",
+    "zh": "禁止异步注册 `expose`"
+  },
+  "vue/no-irregular-whitespace": {
+    "en": "disallow irregular whitespace in `.vue` files",
+    "zh": "禁止在 `.vue` 文件中使用不规则的空白字符"
+  },
+  "vue/no-lifecycle-after-await": {
+    "en": "disallow asynchronously registered lifecycle hooks",
+    "zh": "禁止异步注册生命周期钩子"
+  },
+  "vue/no-lone-template": {
+    "en": "disallow unnecessary `<template>`",
+    "zh": "禁止多余的 `<template>`"
+  },
+  "vue/no-loss-of-precision": {
+    "en": "Disallow literal numbers that lose precision in `<template>`",
+    "zh": "禁止在 `<template>` 中使用会丢失精度的数字字面量"
+  },
+  "vue/no-multiple-slot-args": {
+    "en": "disallow passing multiple arguments to scoped slots",
+    "zh": "禁止向作用域插槽传入多个参数"
+  },
+  "vue/no-mutating-props": {
+    "en": "disallow mutation of component props",
+    "zh": "禁止修改组件的 props"
+  },
+  "vue/no-parsing-error": {
+    "en": "disallow parsing errors in `<template>`",
+    "zh": "禁止 `<template>` 中出现解析错误"
+  },
+  "vue/no-ref-as-operand": {
+    "en": "disallow use of value wrapped by `ref()` (Composition API) as an operand",
+    "zh": "禁止把 `ref()` 包装的值（Composition API）直接用作运算数"
+  },
+  "vue/no-required-prop-with-default": {
+    "en": "enforce props with default values to be optional",
+    "zh": "要求有默认值的 props 设为可选"
+  },
+  "vue/no-reserved-component-names": {
+    "en": "disallow the use of reserved names in component definitions",
+    "zh": "禁止在组件定义中使用保留名称"
+  },
+  "vue/no-reserved-keys": {
+    "en": "disallow overwriting reserved keys",
+    "zh": "禁止覆盖保留的键名"
+  },
+  "vue/no-reserved-props": {
+    "en": "disallow reserved names in props",
+    "zh": "禁止在 props 中使用保留名称"
+  },
+  "vue/no-restricted-syntax": {
+    "en": "Disallow specified syntax in `<template>`",
+    "zh": "禁止在 `<template>` 中使用指定的语法"
+  },
+  "vue/no-restricted-v-bind": {
+    "en": "disallow specific argument in `v-bind`",
+    "zh": "禁止在 `v-bind` 中使用指定的参数"
+  },
+  "vue/no-shared-component-data": {
+    "en": "enforce component's data property to be a function",
+    "zh": "要求组件的 `data` 属性是一个函数"
+  },
+  "vue/no-side-effects-in-computed-properties": {
+    "en": "disallow side effects in computed properties",
+    "zh": "禁止在计算属性中产生副作用"
+  },
+  "vue/no-sparse-arrays": {
+    "en": "Disallow sparse arrays in `<template>`",
+    "zh": "禁止在 `<template>` 中使用稀疏数组"
+  },
+  "vue/no-template-key": {
+    "en": "disallow `key` attribute on `<template>`",
+    "zh": "禁止在 `<template>` 上使用 `key` 属性"
+  },
+  "vue/no-template-shadow": {
+    "en": "disallow variable declarations from shadowing variables declared in the outer scope",
+    "zh": "禁止变量声明遮蔽外层作用域中的同名变量"
+  },
+  "vue/no-textarea-mustache": {
+    "en": "disallow mustaches in `<textarea>`",
+    "zh": "禁止在 `<textarea>` 中使用插值（mustache）"
+  },
+  "vue/no-unused-components": {
+    "en": "disallow registering components that are not used inside templates",
+    "zh": "禁止注册模板中未使用的组件"
+  },
+  "vue/no-unused-refs": {
+    "en": "disallow unused refs",
+    "zh": "禁止未使用的 ref"
+  },
+  "vue/no-unused-vars": {
+    "en": "disallow unused variable definitions of v-for directives or scope attributes",
+    "zh": "禁止 `v-for` 指令或作用域属性中定义未使用的变量"
+  },
+  "vue/no-use-computed-property-like-method": {
+    "en": "disallow use computed property like method",
+    "zh": "禁止像方法一样调用计算属性"
+  },
+  "vue/no-use-v-if-with-v-for": {
+    "en": "disallow using `v-if` on the same element as `v-for`",
+    "zh": "禁止在同一元素上同时使用 `v-if` 和 `v-for`"
+  },
+  "vue/no-useless-template-attributes": {
+    "en": "disallow useless attribute on `<template>`",
+    "zh": "禁止在 `<template>` 上使用无效的属性"
+  },
+  "vue/no-useless-v-bind": {
+    "en": "disallow unnecessary `v-bind` directives",
+    "zh": "禁止多余的 `v-bind` 指令"
+  },
+  "vue/no-v-for-template-key-on-child": {
+    "en": "disallow key of `<template v-for>` placed on child elements",
+    "zh": "禁止把 `<template v-for>` 的 `key` 放在子元素上"
+  },
+  "vue/no-v-text-v-html-on-component": {
+    "en": "disallow v-text / v-html on component",
+    "zh": "禁止在组件上使用 `v-text` / `v-html`"
+  },
+  "vue/no-watch-after-await": {
+    "en": "disallow asynchronously registered `watch`",
+    "zh": "禁止异步注册 `watch`"
+  },
+  "vue/object-shorthand": {
+    "en": "Require or disallow method and property shorthand syntax for object literals in `<template>`",
+    "zh": "要求或禁止在 `<template>` 的对象字面量中使用方法和属性简写"
+  },
+  "vue/one-component-per-file": {
+    "en": "enforce that each component should be in its own file",
+    "zh": "要求每个组件单独放在一个文件中"
+  },
+  "vue/order-in-components": {
+    "en": "enforce order of properties in components",
+    "zh": "强制组件中选项的顺序"
+  },
+  "vue/padding-line-between-blocks": {
+    "en": "require or disallow padding lines between blocks",
+    "zh": "要求或禁止块之间有空行"
+  },
+  "vue/prefer-import-from-vue": {
+    "en": "enforce import from 'vue' instead of import from '@vue/*'",
+    "zh": "要求从 `vue` 导入，而不是从 `@vue/*` 导入"
+  },
+  "vue/prefer-separate-static-class": {
+    "en": "require static class names in template to be in a separate `class` attribute",
+    "zh": "要求模板中的静态类名写在单独的 `class` 属性中"
+  },
+  "vue/prefer-template": {
+    "en": "Require template literals instead of string concatenation in `<template>`",
+    "zh": "要求在 `<template>` 中使用模板字符串而不是字符串拼接"
+  },
+  "vue/prop-name-casing": {
+    "en": "enforce specific casing for the Prop name in Vue components",
+    "zh": "强制 Vue 组件中 prop 名使用指定的大小写风格"
+  },
+  "vue/require-component-is": {
+    "en": "require `v-bind:is` of `<component>` elements",
+    "zh": "要求 `<component>` 元素使用 `v-bind:is`"
+  },
+  "vue/require-explicit-emits": {
+    "en": "require `emits` option with name triggered by `$emit()`",
+    "zh": "要求通过 `$emit()` 触发的事件在 `emits` 选项中声明"
+  },
+  "vue/require-prop-type-constructor": {
+    "en": "require prop type to be a constructor",
+    "zh": "要求 prop 的类型是构造函数"
+  },
+  "vue/require-render-return": {
+    "en": "enforce render function to always return value",
+    "zh": "要求 render 函数始终有返回值"
+  },
+  "vue/require-slots-as-functions": {
+    "en": "enforce properties of `$slots` to be used as a function",
+    "zh": "要求以函数形式使用 `$slots` 的属性"
+  },
+  "vue/require-toggle-inside-transition": {
+    "en": "require control the display of the content inside `<transition>`",
+    "zh": "要求在 `<transition>` 内部控制内容的显示"
+  },
+  "vue/require-v-for-key": {
+    "en": "require `v-bind:key` with `v-for` directives",
+    "zh": "要求 `v-for` 指令配合 `v-bind:key` 使用"
+  },
+  "vue/require-valid-default-prop": {
+    "en": "enforce props default values to be valid",
+    "zh": "要求 props 的默认值合法"
+  },
+  "vue/return-in-computed-property": {
+    "en": "enforce that a return statement is present in computed property",
+    "zh": "要求计算属性中有 `return` 语句"
+  },
+  "vue/return-in-emits-validator": {
+    "en": "enforce that a return statement is present in emits validator",
+    "zh": "要求 emits 校验函数中有 `return` 语句"
+  },
+  "vue/this-in-template": {
+    "en": "disallow usage of `this` in template",
+    "zh": "禁止在模板中使用 `this`"
+  },
+  "vue/use-v-on-exact": {
+    "en": "enforce usage of `exact` modifier on `v-on`",
+    "zh": "要求在 `v-on` 上使用 `exact` 修饰符"
+  },
+  "vue/v-bind-style": {
+    "en": "enforce `v-bind` directive style",
+    "zh": "强制 `v-bind` 指令的写法风格"
+  },
+  "vue/v-on-event-hyphenation": {
+    "en": "enforce v-on event naming style on custom components in template",
+    "zh": "强制模板中自定义组件上 `v-on` 事件的命名风格"
+  },
+  "vue/v-on-style": {
+    "en": "enforce `v-on` directive style",
+    "zh": "强制 `v-on` 指令的写法风格"
+  },
+  "vue/v-slot-style": {
+    "en": "enforce `v-slot` directive style",
+    "zh": "强制 `v-slot` 指令的写法风格"
+  },
+  "vue/valid-attribute-name": {
+    "en": "require valid attribute names",
+    "zh": "要求属性名合法"
+  },
+  "vue/valid-define-emits": {
+    "en": "enforce valid `defineEmits` compiler macro",
+    "zh": "要求 `defineEmits` 编译器宏的用法合法"
+  },
+  "vue/valid-define-options": {
+    "en": "enforce valid `defineOptions` compiler macro",
+    "zh": "要求 `defineOptions` 编译器宏的用法合法"
+  },
+  "vue/valid-define-props": {
+    "en": "enforce valid `defineProps` compiler macro",
+    "zh": "要求 `defineProps` 编译器宏的用法合法"
+  },
+  "vue/valid-next-tick": {
+    "en": "enforce valid `nextTick` function calls",
+    "zh": "要求 `nextTick` 函数的调用合法"
+  },
+  "vue/valid-template-root": {
+    "en": "enforce valid template root",
+    "zh": "要求模板根节点合法"
+  },
+  "vue/valid-v-bind": {
+    "en": "enforce valid `v-bind` directives",
+    "zh": "要求 `v-bind` 指令合法"
+  },
+  "vue/valid-v-cloak": {
+    "en": "enforce valid `v-cloak` directives",
+    "zh": "要求 `v-cloak` 指令合法"
+  },
+  "vue/valid-v-else": {
+    "en": "enforce valid `v-else` directives",
+    "zh": "要求 `v-else` 指令合法"
+  },
+  "vue/valid-v-else-if": {
+    "en": "enforce valid `v-else-if` directives",
+    "zh": "要求 `v-else-if` 指令合法"
+  },
+  "vue/valid-v-for": {
+    "en": "enforce valid `v-for` directives",
+    "zh": "要求 `v-for` 指令合法"
+  },
+  "vue/valid-v-html": {
+    "en": "enforce valid `v-html` directives",
+    "zh": "要求 `v-html` 指令合法"
+  },
+  "vue/valid-v-if": {
+    "en": "enforce valid `v-if` directives",
+    "zh": "要求 `v-if` 指令合法"
+  },
+  "vue/valid-v-is": {
+    "en": "enforce valid `v-is` directives",
+    "zh": "要求 `v-is` 指令合法"
+  },
+  "vue/valid-v-memo": {
+    "en": "enforce valid `v-memo` directives",
+    "zh": "要求 `v-memo` 指令合法"
+  },
+  "vue/valid-v-model": {
+    "en": "enforce valid `v-model` directives",
+    "zh": "要求 `v-model` 指令合法"
+  },
+  "vue/valid-v-on": {
+    "en": "enforce valid `v-on` directives",
+    "zh": "要求 `v-on` 指令合法"
+  },
+  "vue/valid-v-once": {
+    "en": "enforce valid `v-once` directives",
+    "zh": "要求 `v-once` 指令合法"
+  },
+  "vue/valid-v-pre": {
+    "en": "enforce valid `v-pre` directives",
+    "zh": "要求 `v-pre` 指令合法"
+  },
+  "vue/valid-v-show": {
+    "en": "enforce valid `v-show` directives",
+    "zh": "要求 `v-show` 指令合法"
+  },
+  "vue/valid-v-slot": {
+    "en": "enforce valid `v-slot` directives",
+    "zh": "要求 `v-slot` 指令合法"
+  },
+  "vue/valid-v-text": {
+    "en": "enforce valid `v-text` directives",
+    "zh": "要求 `v-text` 指令合法"
+  },
+  "yoda": {
+    "en": "Require or disallow \"Yoda\" conditions",
+    "zh": "要求或禁止 Yoda 条件（把字面量写在比较运算符左边）"
+  }
+}

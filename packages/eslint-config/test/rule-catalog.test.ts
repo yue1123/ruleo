@@ -1,0 +1,103 @@
+/**
+ * 规则目录（文档站「Lint 规则」页的规则列表）与规则配置保持同步。
+ *
+ * 1. REPRESENTATIVE_FILES 足够：为配置中每个 `files` glob 造一个样例路径，
+ *    它上面生效的每种「规则 + 执行者 + 级别 + 选项」都必须出现在某个代表性文件上。
+ *    新增了只作用于某类文件的规则（新 glob）却没加代表性文件时，这里会失败。
+ * 2. 目录完整：目录中的规则 = 所有代表性文件上生效的规则，每种设置都在。
+ * 3. 正反例里出现的规则都在目录中。
+ * 4. 每条规则都有中文说明，且翻译时的英文原文与插件当前的说明一致。
+ */
+import type { EffectiveRule } from './helpers.ts'
+import { describe, expect, it } from 'vitest'
+import {
+  byText,
+  effectiveRulesForFile,
+  REPRESENTATIVE_FILES,
+  sampleFilesForConfigGlobs,
+} from './helpers.ts'
+import { buildRuleCatalog, readDescriptionTranslations } from './rule-catalog.ts'
+import { buildRuleExamples } from './rule-examples.ts'
+
+const variantKey = (rule: EffectiveRule) =>
+  `${rule.rule}  ${rule.tool}  ${rule.severity}  ${JSON.stringify(rule.options)}`
+
+async function representativeVariants(): Promise<Set<string>> {
+  const variants = new Set<string>()
+  for (const file of Object.values(REPRESENTATIVE_FILES)) {
+    const rules = await effectiveRulesForFile(file)
+    for (const rule of rules) variants.add(variantKey(rule))
+  }
+  return variants
+}
+
+describe('规则目录与配置同步', () => {
+  it('代表性文件覆盖了配置中每个 glob 下的所有规则设置', async () => {
+    const covered = await representativeVariants()
+    const samples = sampleFilesForConfigGlobs()
+    expect(samples.length).toBeGreaterThan(0)
+
+    const missing: string[] = []
+    for (const file of samples) {
+      const rules = await effectiveRulesForFile(file)
+      for (const rule of rules) {
+        if (!covered.has(variantKey(rule))) missing.push(`${file}: ${variantKey(rule)}`)
+      }
+    }
+    expect(
+      missing,
+      '这些规则设置没有出现在任何代表性文件上，请在 test/helpers.ts 的 REPRESENTATIVE_FILES 中补一个对应的文件',
+    ).toEqual([])
+  })
+
+  it('目录包含每个代表性文件上生效的每条规则及其设置', async () => {
+    const catalog = await buildRuleCatalog()
+    const fromCatalog = catalog.rules.flatMap((rule) =>
+      rule.usages.flatMap((usage) =>
+        usage.kinds.map((kind) => {
+          const variant = { rule: rule.name, ...usage }
+          return `${REPRESENTATIVE_FILES[kind]}  ${variantKey(variant)}`
+        }),
+      ),
+    )
+    const expected: string[] = []
+    for (const file of Object.values(REPRESENTATIVE_FILES)) {
+      const rules = await effectiveRulesForFile(file)
+      for (const rule of rules) {
+        expected.push(`${file}  ${variantKey(rule)}`)
+      }
+    }
+    expect(fromCatalog.toSorted(byText)).toEqual(expected.toSorted(byText))
+  })
+
+  it('正反例中出现的规则都在目录中', async () => {
+    const catalog = await buildRuleCatalog()
+    const names = new Set(catalog.rules.map((rule) => rule.name))
+    const examples = await buildRuleExamples()
+    const unknown = examples.flatMap((example) =>
+      example.bad.diagnostics
+        .filter((d) => !names.has(d.rule))
+        .map((d) => `${example.id}: ${d.rule}`),
+    )
+    expect(unknown).toEqual([])
+  })
+
+  it('每条规则都有中文说明，且没有多余或过期的翻译', async () => {
+    const catalog = await buildRuleCatalog()
+    const translations = readDescriptionTranslations()
+    const names = new Set(catalog.rules.map((rule) => rule.name))
+    // 缺失或过期的条目：直接给出当前英文原文，补到 rule-descriptions.zh.json 里
+    const outdated = catalog.rules
+      .filter((rule) => rule.description !== undefined && rule.descriptionZh === undefined)
+      .map((rule) => ({ rule: rule.name, en: rule.description, zh: translations[rule.name]?.zh }))
+    const extra = Object.keys(translations).filter((name) => !names.has(name))
+    expect(
+      outdated,
+      '这些规则缺少中文说明或英文原文已变化，请更新 test/rule-descriptions.zh.json',
+    ).toEqual([])
+    expect(
+      extra,
+      '这些翻译对应的规则已不在规则集中，请从 test/rule-descriptions.zh.json 删除',
+    ).toEqual([])
+  })
+})

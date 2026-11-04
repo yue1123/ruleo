@@ -9,10 +9,7 @@ import type { Diagnostic } from './helpers.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { byText, FIXTURES_DIR, runEslint, runOxlint } from './helpers.ts'
-
-// 支持 `// expect: 规则` 和模板里的 `<!-- expect: 规则 -->`
-const EXPECT_MARKER = /(?:\/\/|<!--)\s*expect:\s*(?<rules>.+?)\s*(?:-->)?$/
+import { byText, EXPECT_MARKER, FIXTURES_DIR, runEslint, runOxlint } from './helpers.ts'
 
 function parseExpectations(file: string): string[] {
   const lines = readFileSync(path.join(FIXTURES_DIR, file), 'utf8').split('\n')

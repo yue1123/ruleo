@@ -10,6 +10,7 @@ export default defineConfig({
     nav: [
       { text: '首页', link: '/' },
       { text: '架构决策', link: '/decisions/' },
+      { text: 'Lint 规则', link: '/rules/' },
     ],
     sidebar: {
       '/decisions/': [

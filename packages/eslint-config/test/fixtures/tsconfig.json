@@ -1,0 +1,10 @@
+{
+  // lint 样例（含文档站的正反例）。包的 tsconfig.json 排除了这个目录（这里的文件故意违反 lint 规则），
+  // 这份配置让编辑器按正确的环境（React JSX、Node、Vitest）检查它们，而不是用默认设置报一堆无关错误。
+  "extends": "@ruleo/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.vue"]
+}

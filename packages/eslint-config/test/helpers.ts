@@ -3,6 +3,7 @@
  */
 import type { Linter } from 'eslint'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
@@ -28,8 +29,16 @@ export const byText = (a: string, b: string): number => a.localeCompare(b)
 export interface Diagnostic {
   tool: Tool
   rule: string
+  message: string
+  /** 起止位置：行列都从 1 开始，end 不包含（与 ESLint 一致） */
   line: number
+  column: number
+  endLine: number
+  endColumn: number
 }
+
+/** 样例中的 `// expect: 规则名`（模板中用 `<!-- expect: 规则名 -->`）标记，作用于下一行 */
+export const EXPECT_MARKER = /(?:\/\/|<!--)\s*expect:\s*(?<rules>.+?)\s*(?:-->)?$/
 
 // ---------- 真实运行 ----------
 
@@ -54,12 +63,45 @@ export async function runEslint(file: string): Promise<Diagnostic[]> {
   return (result?.messages ?? []).map((m) => ({
     tool: 'eslint',
     rule: m.ruleId ?? `<fatal: ${m.message}>`,
+    message: m.message,
     line: m.line,
+    column: m.column,
+    endLine: m.endLine ?? m.line,
+    endColumn: m.endColumn ?? m.column + 1,
   }))
 }
 
+interface OxlintSpan {
+  line: number
+  column: number
+  /** UTF-8 字节长度 */
+  length: number
+}
+
 interface OxlintJson {
-  diagnostics: { code?: string; message: string; labels: { span: { line: number } }[] }[]
+  diagnostics: { code?: string; message: string; labels: { span: OxlintSpan }[] }[]
+}
+
+/** oxlint 只给出起点和字节长度，按源码换算出 ESLint 风格的结束行列 */
+function oxlintEnd(lines: string[], span: OxlintSpan): { endLine: number; endColumn: number } {
+  let line = span.line
+  let column = span.column
+  let bytes = span.length
+  while (bytes > 0) {
+    const text = lines[line - 1]
+    if (text === undefined) break
+    const char = text[column - 1]
+    if (char === undefined) {
+      // 跨过换行符
+      line += 1
+      column = 1
+      bytes -= 1
+      continue
+    }
+    bytes -= Buffer.byteLength(char)
+    column += 1
+  }
+  return { endLine: line, endColumn: column }
 }
 
 /** oxlint 输出的 `typescript(no-explicit-any)` → ESLint 规则名 `@typescript-eslint/no-explicit-any` */
@@ -79,11 +121,18 @@ export function runOxlint(file: string): Diagnostic[] {
   )
   if (!stdout) throw new Error(`oxlint 没有输出：${stderr}`)
   const json = JSON.parse(stdout) as OxlintJson
-  return json.diagnostics.map((d) => ({
-    tool: 'oxlint',
-    rule: d.code ? oxlintCodeToEslintRule(d.code) : `<fatal: ${d.message}>`,
-    line: d.labels[0]?.span.line ?? 0,
-  }))
+  const lines = readFileSync(path.join(FIXTURES_DIR, file), 'utf8').split('\n')
+  return json.diagnostics.map((d) => {
+    const span = d.labels[0]?.span ?? { line: 0, column: 0, length: 0 }
+    return {
+      tool: 'oxlint',
+      rule: d.code ? oxlintCodeToEslintRule(d.code) : `<fatal: ${d.message}>`,
+      message: d.message,
+      line: span.line,
+      column: span.column,
+      ...oxlintEnd(lines, span),
+    }
+  })
 }
 
 // ---------- 计算每个文件实际生效的规则 ----------
@@ -161,6 +210,32 @@ export function matchSourceRule(
   return rule.eslintNames.find((name) => Object.hasOwn(source, name))
 }
 
+// ---------- 每个文件最终生效的规则（快照和文档共用） ----------
+
+export interface EffectiveRule {
+  /** 源配置中的 ESLint 规则名（oxlint 规则也换算成这个名字） */
+  rule: string
+  tool: Tool
+  severity: string
+  options: unknown[]
+}
+
+/** 某个文件最终生效的每条规则：由谁执行、严重级别、选项（按规则名排序） */
+export async function effectiveRulesForFile(file: string): Promise<EffectiveRule[]> {
+  const full = await eslintRulesForFile(file, false)
+  const eslint = await eslintRulesForFile(file, true)
+  const rows = [
+    // oxlint 规则用它在源配置中的 ESLint 名字展示，方便和 ESLint 规则放在一起比较
+    ...oxlintRulesForFile(file).map(
+      (rule) => [matchSourceRule(rule, full) ?? rule.name, 'oxlint', rule.entry] as const,
+    ),
+    ...Object.entries(eslint).map(([rule, entry]) => [rule, 'eslint', entry] as const),
+  ]
+  return rows
+    .map(([rule, tool, entry]) => ({ rule, tool, ...normalizeEntry(entry) }))
+    .toSorted((a, b) => a.rule.localeCompare(b.rule))
+}
+
 // ---------- 代表性文件：覆盖 globs.ts 中每一类文件 ----------
 
 /** 第 2、3 层测试使用的虚拟文件路径（相对 fixtures 目录，不需要真实存在） */
@@ -174,8 +249,37 @@ export const REPRESENTATIVE_FILES = {
   test: 'src/example.test.ts',
   config: 'vite.config.ts',
   vitepress: '.vitepress/config.ts',
+  vitepressData: '.vitepress/loaders/example.data.ts',
   script: 'scripts/example.ts',
 } as const
+
+/** 展开花括号：`a.{ts,tsx}` → `a.ts`、`a.tsx` */
+function expandBraces(glob: string): string[] {
+  const match = /\{(?<alts>[^{}]*)\}/.exec(glob)
+  if (!match?.groups) return [glob]
+  const before = glob.slice(0, match.index)
+  const after = glob.slice(match.index + match[0].length)
+  return match.groups.alts!.split(',').flatMap((alt) => expandBraces(before + alt + after))
+}
+
+/**
+ * 为配置中出现的每个 `files` glob（展开花括号后的每个分支）造一个匹配它的样例路径。
+ * 用来证明 REPRESENTATIVE_FILES 没有漏掉只在某类文件上生效的规则。
+ */
+export function sampleFilesForConfigGlobs(): string[] {
+  const globs = new Set<string>()
+  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, react: true, vue: true, oxlint: false })
+  for (const config of configs) {
+    const files = (config.files ?? []).flat()
+    for (const glob of files) {
+      if (typeof glob === 'string') globs.add(glob)
+    }
+  }
+  const samples = [...globs]
+    .flatMap((glob) => expandBraces(glob))
+    .map((glob) => glob.replaceAll('**', 'src').replaceAll('*', 'example'))
+  return [...new Set(samples)].toSorted(byText)
+}
 
 /** 统一严重级别写法：ESLint 解析后是数字，oxlint 配置里是字符串 */
 export function normalizeEntry(entry: RuleEntry): { severity: string; options: unknown[] } {
@@ -187,7 +291,13 @@ export function normalizeEntry(entry: RuleEntry): { severity: string; options: u
 // ---------- 规则默认选项 ----------
 
 interface RuleDefinition {
-  meta?: { defaultOptions?: unknown[] }
+  meta?: {
+    defaultOptions?: unknown[]
+    docs?: { url?: string; description?: string }
+    fixable?: string
+    hasSuggestions?: boolean
+    deprecated?: unknown
+  }
 }
 
 /** 所有规则定义（核心规则 + 配置中注册的插件规则），用于读取 meta.defaultOptions */
@@ -204,6 +314,31 @@ function buildRuleIndex(): Map<string, RuleDefinition> {
     }
   }
   return index
+}
+
+/** 规则的官方文档链接（来自规则的 meta.docs.url） */
+export function ruleDocsUrl(rule: string): string | undefined {
+  return RULE_INDEX.get(rule)?.meta?.docs?.url
+}
+
+export interface RuleMeta {
+  url: string | undefined
+  description: string | undefined
+  fixable: boolean
+  hasSuggestions: boolean
+  deprecated: boolean
+}
+
+/** 规则定义里的元信息：文档、说明、能否自动修复 */
+export function ruleMeta(rule: string): RuleMeta {
+  const meta = RULE_INDEX.get(rule)?.meta
+  return {
+    url: meta?.docs?.url,
+    description: meta?.docs?.description,
+    fixable: Boolean(meta?.fixable),
+    hasSuggestions: Boolean(meta?.hasSuggestions),
+    deprecated: Boolean(meta?.deprecated),
+  }
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>

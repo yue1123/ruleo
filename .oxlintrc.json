@@ -428,6 +428,7 @@
       "files": [
         "**/*.config.{js,mjs,cjs,ts,mts,cts}",
         "**/.vitepress/config.{js,mjs,cjs,ts,mts,cts}",
+        "**/.vitepress/**/*.data.{js,mjs,cjs,ts,mts,cts}",
         "**/scripts/**",
         "**/*.cjs"
       ],
