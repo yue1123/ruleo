@@ -1,0 +1,10 @@
+# 改了 package.json 时，确认 pnpm-lock.yaml 已同步更新（不会修改任何文件）
+pre-commit:
+  jobs:
+    - name: lockfile
+      tags: [lockfile]
+      glob:
+        - 'package.json'
+        - '**/package.json'
+      run: pnpm install --frozen-lockfile --ignore-scripts
+      fail_text: 'pnpm-lock.yaml 与 package.json 不一致：运行 pnpm install 后 git add pnpm-lock.yaml'

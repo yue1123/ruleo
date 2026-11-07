@@ -1,0 +1,9 @@
+# 禁止测试中残留 describe.only / it.only / test.only（会让其他测试被静默跳过）
+# 判定逻辑：scripts/no-only-tests.sh
+pre-commit:
+  jobs:
+    - name: no-only-tests
+      tags: [no-only-tests]
+      glob: '*.{test,spec}.{js,jsx,ts,tsx,mts,cts}'
+      run: sh node_modules/@ruleo/lefthook-config/scripts/no-only-tests.sh {staged_files}
+      fail_text: '测试里留下了 .only，会让其他测试被跳过：删除 .only'

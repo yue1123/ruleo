@@ -24,10 +24,14 @@
   "devDependencies": {
     "@eslint/config-inspector": "^3.5.0",
     "@oxlint/migrate": "^1.90.0",
+    "@ruleo/lefthook-config": "workspace:*",
+    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "eslint": "^10.14.0",
     "jiti": "^2.7.0",
+    "lefthook": "^2.2.2",
     "oxlint": "^1.90.0",
     "prettier": "^3.9.10",
+    "secretlint": "^13.1.0",
     "turbo": "^2.11.10",
     "typescript": "^6.0.3"
   }

@@ -1,0 +1,2 @@
+# shell 脚本必须是 LF：Windows 上 core.autocrlf=true 会把它们检出成 CRLF，sh 执行时报 $'\r': command not found
+*.sh text eol=lf

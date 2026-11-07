@@ -1,0 +1,48 @@
+# @ruleo/lefthook-config 的入口：全局设置 + 按顺序引入 rules/ 下的每条规则。
+# 每个规则文件只做一件事，说明见 README.md；有判定逻辑的规则调用 scripts/ 下的同名脚本。
+#
+# 使用方式（使用方的 lefthook.yml）：
+#
+#   extends:
+#     - node_modules/@ruleo/lefthook-config/lefthook.yml
+#
+# 不需要某条规则时，在使用方按 tag 关闭（tag 与规则文件同名）：
+#
+#   pre-commit:
+#     exclude_tags: [no-only-tests]
+#
+# 只输出失败的 job（它自己的输出 + 「<job>: <fail_text>」），全部通过时什么都不输出。人、Git 客户端、AI agent 都用这一份：
+# - VS Code 等 Git 客户端提交失败时，弹窗只显示错误输出的第一个非空行。去掉 meta（带颜色码的标题框）、成功 job 的输出
+#   和 summary（commit-msg 失败时，前面已经通过的 pre-commit 也会打印一段 summary）后，第一行就是失败规则自己打印的说明
+#   （scripts/ 里的脚本都保证失败时第一行是一句完整的话）
+# - 非终端环境（Git 客户端、AI agent）下，这样的输出不带颜色码
+# 使用方想看完整输出：环境变量 LEFTHOOK_OUTPUT（如 LEFTHOOK_OUTPUT=meta,summary,failure,execution_out），
+# 或个人的 lefthook-local.yml。在使用方的 lefthook.yml 里覆盖不了：被 extends 的文件优先级更高
+output:
+  - failure
+  # - execution_out
+  - summary
+
+pre-commit:
+  # 按 extends 的顺序执行，前面失败就不再继续（lint、format 都会改文件，不能并行）
+  piped: true
+
+# 注意：extends 中的路径相对于仓库根目录，而不是本文件；路径写错时 lefthook 会静默忽略
+extends:
+  # pre-commit：只处理暂存文件，便宜的只读检查放前面，会改文件的 oxlint、eslint、format 放最后
+  - node_modules/@ruleo/lefthook-config/rules/forbidden-files.yml
+  - node_modules/@ruleo/lefthook-config/rules/secrets.yml
+  - node_modules/@ruleo/lefthook-config/rules/no-only-tests.yml
+  # 必须在 lint、format 之前：人工确认绑定的是暂存区内容，lint、format 改动暂存区后确认会失效
+  - node_modules/@ruleo/lefthook-config/rules/risky-changes.yml
+  - node_modules/@ruleo/lefthook-config/rules/risky-paths.yml
+  - node_modules/@ruleo/lefthook-config/rules/lockfile.yml
+  - node_modules/@ruleo/lefthook-config/rules/oxlint.yml
+  - node_modules/@ruleo/lefthook-config/rules/eslint.yml
+  - node_modules/@ruleo/lefthook-config/rules/format.yml
+  # commit-msg
+  - node_modules/@ruleo/lefthook-config/rules/conventional-commits.yml
+  - node_modules/@ruleo/lefthook-config/rules/commit-body.yml
+  - node_modules/@ruleo/lefthook-config/rules/commit-no-co-author.yml
+  # pre-push
+  - node_modules/@ruleo/lefthook-config/rules/verify.yml

@@ -1,0 +1,253 @@
+/**
+ * 测试用的临时 git 仓库：模拟一个「使用方」项目。
+ *
+ * - `node_modules/@ruleo/lefthook-config` 软链到本包，规则里写死的 `node_modules/@ruleo/lefthook-config/...` 路径照常生效
+ * - 只放入调用方指定的工具（`node_modules/.bin/<工具>` 是转发到本包依赖的小脚本），用来模拟「装了 / 没装某个工具」
+ * - 用真实的 lefthook 安装 git hooks，测试里执行真实的 `git commit` / `git push`
+ * - 环境变量完全由测试控制：不继承当前会话的 LEFTHOOK_* 和 agent 标识（AI_AGENT、CLAUDECODE）、用户的全局 git 配置；locale 固定为 UTF-8（与开发者的常见环境一致）
+ * - 所有操作都是异步的：测试并发执行（见 vitest.config.ts），同步的 spawnSync 会让它们排队
+ */
+import { spawn } from 'node:child_process'
+import { chmod, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
+import { TEMP_ROOT } from './temp-root.ts'
+
+export const PKG_DIR = path.resolve(import.meta.dirname, '..')
+const BIN_DIR = path.join(PKG_DIR, 'node_modules/.bin')
+const LEFTHOOK_BIN = path.join(BIN_DIR, 'lefthook')
+
+export type Tool = 'eslint' | 'oxlint' | 'prettier' | 'secretlint'
+export const ALL_TOOLS: Tool[] = ['eslint', 'oxlint', 'prettier', 'secretlint']
+
+export interface Result {
+  /** stdout + stderr，已去掉颜色码 */
+  output: string
+  /** 原始输出（含颜色码），用于检查 agent 输出是否无颜色 */
+  raw: string
+  status: number
+}
+
+export interface RepoOptions {
+  /** 根目录 lefthook.yml 的内容，默认引用入口并关闭需要 pnpm install 的 lockfile 规则 */
+  config?: string
+  /** 根目录 package.json，默认只有 name */
+  packageJson?: Record<string, unknown>
+  /** 装了哪些工具，默认全部 */
+  tools?: Tool[]
+}
+
+export const DEFAULT_CONFIG = `extends:
+  - node_modules/@ruleo/lefthook-config/lefthook.yml
+pre-commit:
+  exclude_tags: [lockfile]
+`
+
+/** 模拟 agent：agent 工具自动设置的 AI_AGENT，规则据此识别 */
+export const AGENT_ENV = { AI_AGENT: 'test-agent' }
+
+/** 跳过 hooks（准备测试数据时用） */
+export const NO_HOOKS = { LEFTHOOK: '0' }
+
+/** macOS 没有 C.UTF-8，Linux 不一定装了 en_US.UTF-8 */
+const UTF8_LOCALE = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
+
+function baseEnv(home: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    // 测试可能在 agent 里运行（如 Claude Code 会设置 AI_AGENT、CLAUDECODE），不继承，否则所有用例都按 agent 处理
+    if (!/^(?:LEFTHOOK|GIT_|AI_AGENT$|CLAUDECODE$)/.test(key)) env[key] = value
+  }
+  return {
+    ...env,
+    GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_EDITOR: 'true',
+    HOME: home,
+    // 开发者的环境通常是 UTF-8。macOS 自带的 bash 3.2 在 UTF-8 locale 下会把紧挨变量的中文字符当成变量名的一部分
+    // （"$tool，" → unbound variable），C locale 下反而不出错，所以测试必须用 UTF-8 才能暴露这类问题
+    LC_ALL: UTF8_LOCALE,
+    LEFTHOOK_BIN,
+  }
+}
+
+function exec(
+  command: string,
+  args: string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv },
+): Promise<Result> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
+    let raw = ''
+    const append = (chunk: string): void => {
+      raw += chunk
+    }
+    child.stdout.setEncoding('utf8').on('data', append)
+    child.stderr.setEncoding('utf8').on('data', append)
+    child.on('error', reject)
+    child.on('close', (code) =>
+      resolve({ output: stripVTControlCharacters(raw), raw, status: code ?? 1 }),
+    )
+  })
+}
+
+export class TempRepo {
+  static async create(options: RepoOptions = {}): Promise<TempRepo> {
+    const dir = await mkdtemp(path.join(TEMP_ROOT, 'repo-'))
+    const home = path.join(dir, '.home')
+    await mkdir(home)
+    await writeFile(path.join(home, '.gitconfig'), '')
+    const repo = new TempRepo(dir, baseEnv(home))
+
+    await repo.mustRun('git', ['init', '-q', '-b', 'main'])
+    await repo.mustRun('git', ['config', 'user.name', 'test'])
+    await repo.mustRun('git', ['config', 'user.email', 'test@example.com'])
+
+    await repo.write('.gitignore', 'node_modules\n.home\n')
+    await repo.write(
+      'package.json',
+      `${JSON.stringify(options.packageJson ?? { name: 'consumer' }, undefined, 2)}\n`,
+    )
+    await repo.write('lefthook.yml', options.config ?? DEFAULT_CONFIG)
+    await repo.linkPackage(options.tools ?? ALL_TOOLS)
+
+    await repo.mustRun(LEFTHOOK_BIN, ['install'])
+    // 初始提交不走 hooks：lefthook.yml 等文件本身会被 risky-changes 标记
+    await repo.mustRun('git', ['add', '-A'])
+    await repo.mustRun('git', ['commit', '-q', '-m', 'chore: init'], NO_HOOKS)
+    return repo
+  }
+
+  private readonly env: NodeJS.ProcessEnv
+  readonly dir: string
+
+  private constructor(dir: string, env: NodeJS.ProcessEnv) {
+    this.dir = dir
+    this.env = env
+  }
+
+  private async linkPackage(tools: Tool[]): Promise<void> {
+    const modules = path.join(this.dir, 'node_modules')
+    await mkdir(path.join(modules, '@ruleo'), { recursive: true })
+    await symlink(PKG_DIR, path.join(modules, '@ruleo/lefthook-config'))
+    await mkdir(path.join(modules, '.bin'))
+    for (const tool of tools) {
+      const bin = path.join(modules, '.bin', tool)
+      await writeFile(bin, `#!/bin/sh\nexec "${path.join(BIN_DIR, tool)}" "$@"\n`)
+      await chmod(bin, 0o755)
+    }
+    if (!tools.includes('secretlint')) {
+      return
+    }
+
+    // secretlint 从当前目录解析规则集
+    await mkdir(path.join(modules, '@secretlint'))
+    await symlink(
+      path.join(PKG_DIR, 'node_modules/@secretlint/secretlint-rule-preset-recommend'),
+      path.join(modules, '@secretlint/secretlint-rule-preset-recommend'),
+    )
+  }
+
+  private async mustRun(
+    command: string,
+    args: string[],
+    env: NodeJS.ProcessEnv = {},
+  ): Promise<Result> {
+    const result = await this.run(command, args, env)
+    if (result.status !== 0)
+      throw new Error(`${command} ${args.join(' ')} 失败：\n${result.output}`)
+    return result
+  }
+
+  /** 提交已暂存的改动；返回 hooks 的执行结果 */
+  commit(message: string, env: NodeJS.ProcessEnv = {}): Promise<Result> {
+    return this.run('git', ['commit', '-m', message], env)
+  }
+
+  /** 提交数（用来断言提交是否被拦下） */
+  async commitCount(): Promise<number> {
+    const result = await this.mustRun('git', ['rev-list', '--count', 'HEAD'])
+    return Number(result.output.trim())
+  }
+
+  /** 最近一次提交里某个文件的内容 */
+  async committed(file: string): Promise<string> {
+    const result = await this.mustRun('git', ['show', `HEAD:${file}`])
+    return result.raw
+  }
+
+  git(...args: string[]): Promise<Result> {
+    return this.run('git', args)
+  }
+
+  lefthook(...args: string[]): Promise<Result> {
+    return this.run(LEFTHOOK_BIN, args)
+  }
+
+  read(file: string): Promise<string> {
+    return readFile(path.join(this.dir, file), 'utf8')
+  }
+
+  run(command: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Result> {
+    return exec(command, args, { cwd: this.dir, env: { ...this.env, ...env } })
+  }
+
+  /** 直接运行 scripts/ 下的脚本（不经过 lefthook） */
+  script(name: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Result> {
+    return this.run('sh', [path.join(PKG_DIR, 'scripts', `${name}.sh`), ...args], env)
+  }
+
+  async stage(...files: string[]): Promise<void> {
+    await this.mustRun('git', ['add', '-f', '--', ...files])
+  }
+
+  async write(file: string, content: string): Promise<void> {
+    const target = path.join(this.dir, file)
+    await mkdir(path.dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+}
+
+/**
+ * 错误输出的第一个非空行（原始内容，含颜色码）。
+ * VS Code 的 Git 扩展提交失败时，弹窗里只显示这一行
+ */
+export function firstLine(result: Result): string {
+  return result.raw.split('\n').find((line) => line.trim() !== '') ?? ''
+}
+
+/** 只关心退出码时用：`expect(await statusOf(repo.script(...))).toBe(0)` */
+export async function statusOf(pending: Promise<Result>): Promise<number> {
+  const result = await pending
+  return result.status
+}
+
+/** 只关心输出时用 */
+export async function outputOf(pending: Promise<Result>): Promise<string> {
+  const result = await pending
+  return result.output
+}
+
+/** lefthook 合并后的配置（`lefthook dump --format json`） */
+export interface DumpedJob {
+  fail_text?: string
+  name: string
+  run: string
+  tags?: string[]
+}
+export interface DumpedHook {
+  jobs?: DumpedJob[]
+  piped?: boolean
+}
+/** 只关心 hook；顶层的 extends 等其他键也在这里 */
+export type Dump = Partial<Record<string, DumpedHook>>
+
+export async function dump(repo: TempRepo): Promise<Dump> {
+  const result = await repo.lefthook('dump', '--format', 'json')
+  if (result.status !== 0) throw new Error(result.output)
+  return JSON.parse(result.output) as Dump
+}
+
+export function jobNames(config: Dump, hook: string): string[] {
+  return (config[hook]?.jobs ?? []).map((job) => job.name)
+}
