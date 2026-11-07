@@ -24,6 +24,7 @@ export default defineConfig({
             { text: '应用分层与依赖约束', link: '/decisions/layering' },
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
             { text: '文档站：VitePress', link: '/decisions/docs-site' },
+            { text: 'Git hooks：lefthook', link: '/decisions/git-hooks' },
           ],
         },
       ],

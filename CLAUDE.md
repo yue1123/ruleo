@@ -20,6 +20,7 @@ apps/web/            # 主应用（React + Vite）
 packages/ui/         # @ruleo/ui 基础组件库，业务代码的 UI 原子组件都从这里取
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
 packages/eslint-config/  # 共享 lint 规则（唯一来源），oxlint 配置由它生成
+packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
 docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
 .oxlintrc.json       # 生成文件，不要手改
 ```
@@ -98,6 +99,19 @@ router → pages → components → hooks → api / stores → types / utils
 - `packages/eslint-config/src/globs.ts` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效（`lint:sync` 会检查）
 - 规则选项里不要用正则字面量，用字符串：正则无法序列化到 `.oxlintrc.json`
 
+## Git hooks（lefthook，试验中）
+
+- 通用规则在 `packages/lefthook-config/`：每条规则一个文件（`rules/*.yml`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
+- 根目录 `lefthook.yml` 只引用入口，再放本仓库特有的配置（排除 fixtures、`oxlintrc-in-sync`）；合并后根目录的 job 先执行
+- 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明
+- 规则自动识别 agent（Claude Code 会设置 `AI_AGENT`、`CLAUDECODE`）：`risky-changes`（新增 `eslint-disable` / `@ts-ignore` / `.skip`、删测试）和 `risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**。本仓库特有的关键路径在根目录 `lefthook.yml` 的 `risky-paths-local`
+- 有判定逻辑的规则写成 `scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联
+- 测试在 `packages/lefthook-config/test/`（随 `pnpm verify` 运行）：配置结构 / 脚本 / 端到端（临时仓库里真实的 `git commit`）三层。改规则行为时先加用例，新规则至少一个「拦下」和一个「放行」的端到端用例
+- hook 失败时按 `fail_text` 的提示修复，**不要用 `--no-verify` 或 `LEFTHOOK=0` 跳过**
+- 关闭共享规则用 hook 级别的 `exclude_tags`（tag 与规则文件同名）；不要写只有部分字段的同名 job，过不了 `lefthook validate`
+- `extends` 路径相对仓库根目录而不是当前文件，写错会被静默忽略；改完用 `pnpm exec lefthook dump` 确认合并结果
+- **暂未自动安装**，没有 `prepare` 脚本；调试用 `pnpm exec lefthook run pre-commit --no-auto-install`（不加该参数会顺带把 hooks 装进 `.git/hooks`）
+
 ## 文档
 
 - 做出新的架构选型、或推翻已有选型时，在 `docs/decisions/` 下新增/更新一篇（格式见 `docs/decisions/index.md`），并在 `docs/.vitepress/config.ts` 的 sidebar 中加链接
@@ -105,4 +119,4 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## 提交信息
 
-用 Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` 等），只写一行标题，不加正文。不加 `Co-Authored-By: Claude …` 之类的署名行。
+用 Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` 等）。简单改动只写一行标题；涉及多处的改动，空一行后用 2～5 条 `- ` 列出改了哪几点，每条一句话，不罗列文件名、不写大段说明（由 `commit-body` hook 检查）。不加 `Co-Authored-By: Claude …` 之类的署名行。

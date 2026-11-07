@@ -10,6 +10,7 @@
 | [应用分层](./layering)          | 传统分层 + dependency-cruiser 强制依赖方向                       |
 | [状态管理](./state)             | 服务端数据用 TanStack Query，客户端 UI 状态用 zustand            |
 | [文档站](./docs-site)           | VitePress                                                        |
+| [Git hooks](./git-hooks)        | lefthook，规则在 `@ruleo/lefthook-config`，暂未自动安装           |
 
 ## 怎么写一篇决策
 
