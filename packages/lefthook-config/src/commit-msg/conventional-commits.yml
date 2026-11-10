@@ -1,5 +1,5 @@
 # 提交信息第一行符合 Conventional Commits：type(scope)!: 描述
-# 判定逻辑：scripts/conventional-commits.sh
+# 判定逻辑：src/scripts/conventional-commits.sh
 commit-msg:
   jobs:
     - name: conventional-commits
@@ -7,5 +7,5 @@ commit-msg:
       skip:
         - merge
         - rebase
-      run: sh node_modules/@ruleo/lefthook-config/scripts/conventional-commits.sh {1}
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/conventional-commits.sh {1}
       fail_text: '提交信息第一行需符合 Conventional Commits，例如：feat(web): 新增用户列表页'

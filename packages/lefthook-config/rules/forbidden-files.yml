@@ -1,8 +1,0 @@
-# 禁止提交环境变量文件（.env、.env.production 等，.env.example 除外）和构建产物（dist/）
-# 判定逻辑：scripts/forbidden-files.sh
-pre-commit:
-  jobs:
-    - name: forbidden-files
-      tags: [forbidden-files]
-      run: sh node_modules/@ruleo/lefthook-config/scripts/forbidden-files.sh {staged_files}
-      fail_text: '不要提交环境变量文件或构建产物：用 git restore --staged <文件> 移出暂存区，必要时补充 .gitignore'

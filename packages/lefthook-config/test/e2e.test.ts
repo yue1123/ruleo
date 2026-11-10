@@ -1,10 +1,20 @@
 /**
- * 第 3 层：端到端。在临时仓库里执行真实的 git commit / git push，经过 lefthook 和真实的 oxlint、ESLint、Prettier、secretlint，
+ * 第 3 层：端到端。在临时仓库里执行真实的 git commit，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo，
  * 断言提交是否被拦下、提交进去的内容、输出里给 agent 的提示。覆盖的是脚本单测测不到的部分：
  * extends 合并、piped 顺序、stage_fixed 重新暂存、{staged_files} 传参、人 / agent 两套配置。
  */
-import { describe, expect, it } from 'vitest'
-import { AGENT_ENV, DEFAULT_CONFIG, firstLine, NO_HOOKS, statusOf, TempRepo } from './helpers.ts'
+import { describe, expect } from 'vitest'
+import {
+  AGENT_ENV,
+  checkedPackages,
+  createWorkspace,
+  DEFAULT_CONFIG,
+  firstLine,
+  it,
+  NO_HOOKS,
+  statusOf,
+  TempRepo,
+} from './helpers.ts'
 
 /**
  * ESLint 配置：prefer-const 可以自动修复，no-console 不能（用来区分「修好了」和「拦下了」），两者都不在 oxlint 的默认规则里。
@@ -67,12 +77,6 @@ describe('pre-commit', () => {
       job: 'secrets',
     },
     {
-      content: 'it.only("x", () => {})\n',
-      file: 'a b.test.ts',
-      first: '测试里残留了 .only',
-      job: 'no-only-tests',
-    },
-    {
       content: 'debugger\nexport const a = 1\n',
       file: 'a.ts',
       first: 'oxlint 检查未通过',
@@ -118,47 +122,217 @@ describe('pre-commit', () => {
   it('使用方用 exclude_tags 关闭规则', async () => {
     const repo = await TempRepo.create({
       config:
-        'extends:\n  - node_modules/@ruleo/lefthook-config/lefthook.yml\npre-commit:\n  exclude_tags: [lockfile, no-only-tests]\n',
+        'extends:\n  - node_modules/@ruleo/lefthook-config/lefthook.yml\npre-commit:\n  exclude_tags: [lockfile, forbidden-files]\n',
     })
-    await repo.write('a.test.ts', 'it.only("x", () => {})\n')
-    await repo.stage('a.test.ts')
-    const result = await repo.commit('test: only')
+    await repo.write('.env', 'TOKEN=1\n')
+    await repo.stage('.env')
+    const result = await repo.commit('chore: env')
     expect(result.status, result.output).toBe(0)
   })
 })
 
-describe('risky-changes：人和 agent', () => {
-  async function riskyRepo(): Promise<TempRepo> {
+describe('stylelint', () => {
+  /** color-hex-length 可以自动修复，color-no-invalid-hex 不能 */
+  async function repoWithStylelint(): Promise<TempRepo> {
     const repo = await TempRepo.create()
-    await repo.write('a.ts', '// @ts-nocheck\nexport const a = 1\n')
-    await repo.stage('a.ts')
+    const config = { rules: { 'color-hex-length': 'short', 'color-no-invalid-hex': true } }
+    await repo.write('.stylelintrc.json', `${JSON.stringify(config)}\n`)
+    await repo.stage('.stylelintrc.json')
+    await repo.commit('chore: stylelint', NO_HOOKS)
     return repo
   }
 
-  it('人提交：通过（成功的 job 不输出，提示只在直接运行脚本时可见）', async () => {
-    const repo = await riskyRepo()
+  it('修复结果进入提交', async () => {
+    const repo = await repoWithStylelint()
+    await repo.write('src/a.css', 'a {\n  color: #ffffff;\n}\n')
+    await repo.stage('src/a.css')
+    const result = await repo.commit('feat: a')
+    expect(result.status, result.output).toBe(0)
+    expect(await repo.committed('src/a.css')).toBe('a {\n  color: #fff;\n}\n')
+  })
+
+  it('拦下修不了的问题', async () => {
+    const repo = await repoWithStylelint()
+    await repo.write('src/a.scss', 'a {\n  color: #ffz;\n}\n')
+    await repo.stage('src/a.scss')
+    const result = await repo.commit('feat: a')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('stylelint'))
+    expect(firstLine(result), result.raw).toContain('stylelint 检查未通过')
+  })
+
+  it('配置没给 .vue 指定 customSyntax：跳过 .vue，样式文件照常检查', async () => {
+    const repo = await repoWithStylelint()
+    await repo.write('src/App.vue', '<template><div /></template>\n')
+    await repo.stage('src/App.vue')
+    const passed = await repo.commit('feat: app')
+    expect(passed.status, passed.output).toBe(0)
+
+    await repo.write('src/App.vue', '<template><div /></template>\n<!-- x -->\n')
+    await repo.write('src/a.css', 'a {\n  color: #ffz;\n}\n')
+    await repo.stage('src/App.vue', 'src/a.css')
+    const blocked = await repo.commit('feat: a')
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(blocked.output).toMatch(failedJob('stylelint'))
+    expect(blocked.output).toContain('src/a.css')
+    expect(blocked.output).not.toContain('App.vue')
+  })
+
+  it('没装 stylelint：跳过', async () => {
+    const repo = await TempRepo.create({ tools: [] })
+    await repo.write('src/a.css', 'a { color: #ffz; }\n')
+    await repo.stage('src/a.css')
     const result = await repo.commit('feat: a')
     expect(result.status, result.output).toBe(0)
   })
+})
 
-  it('agent 提交：拦下，第一行说明原因，输出无颜色，fail_text 说明下一步', async () => {
-    const repo = await riskyRepo()
-    const result = await repo.commit('feat: a', AGENT_ENV)
-    expect(result.status).not.toBe(0)
-    expect(result.output).toContain('a.ts:1  // @ts-nocheck')
-    expect(result.output).toMatch(failedJob('risky-changes'))
-    expect(result.output).toContain('不要自己运行 approve')
-    expect(firstLine(result)).toBe('以下改动可能在绕过检查，需要人工确认：')
-    // 非终端环境（agent、Git 客户端）下不带颜色码
-    expect(result.raw).not.toContain('\u{1B}[')
+describe('typecheck', () => {
+  it('类型错误拦下提交；只检查改动的包和依赖它的包', async () => {
+    const repo = await createWorkspace({ turbo: true })
+    await repo.write('packages/a/src/index.ts', 'export const a = 1 // TYPE_ERROR\n')
+    await repo.stage('packages/a/src/index.ts')
+    const result = await repo.commit('feat: a')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('typecheck'))
+    expect(firstLine(result), result.raw).toBe('类型检查未通过，按下面的报错修改：')
+    expect(await checkedPackages(repo)).not.toContain('c')
   })
 
-  it('用户 approve 后 agent 再提交通过', async () => {
-    const repo = await riskyRepo()
-    expect(await statusOf(repo.commit('feat: a', AGENT_ENV))).not.toBe(0)
-    await repo.script('risky-changes', ['approve'])
-    const result = await repo.commit('feat: a', AGENT_ENV)
+  it('通过：检查修复、格式化后的内容', async () => {
+    const repo = await createWorkspace({ turbo: false })
+    await repo.write('packages/c/src/index.ts', 'export const c = {x:2}\n')
+    await repo.stage('packages/c/src/index.ts')
+    const result = await repo.commit('feat: c')
     expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(['c'])
+    expect(await repo.committed('packages/c/src/index.ts')).toBe('export const c = { x: 2 };\n')
+  })
+
+  it('删除被依赖的文件也会检查依赖方', async () => {
+    // 模拟「a 的文件被删后 b 报类型错误」：b 的 typecheck 发现 a 缺了 index.ts 时失败
+    const repo = await createWorkspace({ scripts: { b: 'test -f ../a/src/index.ts' }, turbo: true })
+    await repo.git('rm', '-q', 'packages/a/src/index.ts')
+    const result = await repo.commit('refactor: 删除 a')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('typecheck'))
+    expect(await checkedPackages(repo)).toContain('b')
+  })
+
+  it('只改了 tsconfig / package.json 也会检查', async () => {
+    const repo = await createWorkspace({ turbo: false })
+    await repo.write('packages/c/tsconfig.json', '{}\n')
+    await repo.stage('packages/c/tsconfig.json')
+    const result = await repo.commit('chore: c')
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(['c'])
+  })
+
+  it.each([
+    {
+      label: '未暂存的改动',
+      setup: (repo: TempRepo) => repo.write('packages/b/src/index.ts', 'TYPE_ERROR\n'),
+    },
+    {
+      label: '未跟踪的文件',
+      setup: (repo: TempRepo) => repo.write('packages/b/src/new.ts', 'TYPE_ERROR\n'),
+    },
+  ])('要检查的包（含依赖方）里有$label：拦下，结果不代表这次提交', async ({ setup }) => {
+    const repo = await createWorkspace({ turbo: true })
+    await repo.write('packages/a/src/index.ts', 'export const a = 2\n')
+    await repo.stage('packages/a/src/index.ts')
+    await setup(repo)
+    const result = await repo.commit('feat: a')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('typecheck'))
+    expect(firstLine(result), result.raw).toBe(
+      '要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：',
+    )
+  })
+
+  it('不会被检查的包里有未暂存的改动：不影响', async () => {
+    const repo = await createWorkspace({ turbo: false })
+    await repo.write('packages/c/src/index.ts', 'export const c = 2\n')
+    await repo.stage('packages/c/src/index.ts')
+    await repo.write('packages/a/src/index.ts', 'TYPE_ERROR\n')
+    const result = await repo.commit('feat: c')
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(['c'])
+  })
+
+  it('未暂存的类型错误不影响提交', async () => {
+    const repo = await createWorkspace({ turbo: true })
+    await repo.write('packages/c/src/index.ts', 'export const c = 2;\n')
+    await repo.stage('packages/c/src/index.ts')
+    await repo.write('packages/c/src/index.ts', 'export const c = 2 // TYPE_ERROR\n')
+    const result = await repo.commit('feat: c')
+    expect(result.status, result.output).toBe(0)
+    expect(await repo.read('packages/c/src/index.ts')).toContain('TYPE_ERROR')
+  })
+})
+
+describe('压缩产物不做 lint 和格式化（判定边界见 scripts.test.ts 的 is_minified）', () => {
+  it('压缩产物原样提交；名字带 .prod. 的手写文件照常检查', async () => {
+    // 能被 oxlint（debugger）、ESLint（no-console）、stylelint、Prettier 挑出问题的内容，压缩成一行（超过 500 个字符）
+    const js = `debugger;console.log(1);var a={x:1};${'a.x=1;'.repeat(100)}\n`
+    const css = `a{color:#ffz}${'b{color:red}'.repeat(50)}\n`
+    const vendor: Record<string, string> = {
+      'lib/vue.runtime.esm-browser.prod.js': js,
+      'vendor/a.min.css': css,
+      'vendor/a.min.scss': css,
+      'vendor/chart.min.v4.cjs': js,
+      'vendor/jquery.min.js': js,
+    }
+    const repo = await repoWithEslint()
+    await repo.write('.stylelintrc.json', '{ "rules": { "color-no-invalid-hex": true } }\n')
+    for (const [file, content] of Object.entries(vendor)) await repo.write(file, content)
+    await repo.stage('.stylelintrc.json', ...Object.keys(vendor))
+    const result = await repo.commit('chore: vendor')
+    expect(result.status, result.output).toBe(0)
+    for (const [file, content] of Object.entries(vendor)) {
+      expect(await repo.committed(file)).toBe(content)
+    }
+
+    await repo.write('webpack.prod.js', 'debugger\n')
+    await repo.stage('webpack.prod.js')
+    const blocked = await repo.commit('feat: webpack')
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(blocked.output).toMatch(failedJob('oxlint'))
+  })
+})
+
+describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配根目录）', () => {
+  it.each([
+    { files: ['.env'], blocked: true },
+    { files: ['.env.local'], blocked: true },
+    { files: ['apps/web/.env.production'], blocked: true },
+    { files: ['dist/index.js'], blocked: true },
+    { files: ['packages/ui/dist/a/index.js'], blocked: true },
+    { files: ['.env.example', 'apps/web/.env.example'], blocked: false },
+    { files: ['docs/distribution.md', 'src/dist.ts'], blocked: false },
+    { files: ['.envrc', '.env-cmdrc', 'apps/web/.envrc.example'], blocked: false },
+  ])('$files → blocked=$blocked', async ({ blocked, files }) => {
+    const repo = await TempRepo.create()
+    for (const file of files) await repo.write(file, 'A=1\n')
+    await repo.stage(...files)
+    const result = await repo.commit('chore: files')
+    if (blocked) {
+      expect(result.status, result.output).not.toBe(0)
+      expect(result.output).toMatch(failedJob('forbidden-files'))
+      expect(firstLine(result)).toBe(`不要提交环境变量文件或构建产物：${files[0]}`)
+    } else {
+      expect(result.status, result.output).toBe(0)
+    }
+  })
+
+  it('同时暂存多个违规文件：每个文件一行，不重复', async () => {
+    const repo = await TempRepo.create()
+    await repo.write('.env', 'A=1\n')
+    await repo.write('apps/web/.env', 'A=1\n')
+    await repo.stage('.env', 'apps/web/.env')
+    const result = await repo.commit('chore: env')
+    expect(result.output.match(/不要提交环境变量文件或构建产物：\.env$/gm)).toHaveLength(1)
+    expect(result.output).toContain('不要提交环境变量文件或构建产物：apps/web/.env')
   })
 })
 
@@ -170,7 +344,7 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '    - name: risky-paths-local',
     '      glob:',
     "        - 'packages/hooks/{lefthook.yml,rules/**}'",
-    '      run: sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh paths {staged_files}',
+    '      run: sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh check {staged_files}',
     '      fail_text: 需要人工确认',
     '',
   ].join('\n')
@@ -181,6 +355,9 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     'eslint.config.mjs',
     'apps/web/eslint.config.ts',
     'packages/a/lefthook.yml',
+    '.stylelintrc.json',
+    '.prettierignore',
+    'oxlint.config.ts',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
     const repo = await TempRepo.create()
     await repo.write(
@@ -189,13 +366,15 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
         ? '{}\n'
         : file.endsWith('.yml')
           ? 'extends: []\n'
-          : 'export default []\n',
+          : file.endsWith('ignore')
+            ? 'dist\n'
+            : 'export default []\n',
     )
     await repo.stage(file)
     const result = await repo.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('risky-paths'))
-    expect(firstLine(result)).toBe('以下改动可能在绕过检查，需要人工确认：')
+    expect(firstLine(result)).toBe('以下关键配置有改动，需要人工确认：')
   })
 
   it('使用方加的关键路径生效，同一个包里不在 glob 内的文件（如测试）不受影响', async () => {
@@ -212,15 +391,14 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(blocked.output).toMatch(failedJob('risky-paths-local'))
   })
 
-  it('一次 approve 同时放行内容检查和关键路径', async () => {
+  it('用户 approve 后 agent 再提交通过（一次确认对共享规则和使用方的 job 都有效）', async () => {
     const repo = await TempRepo.create({ config: LOCAL_PATHS })
-    await repo.write('a.ts', '// @ts-nocheck\nexport const a = 1\n')
     await repo.write('tsconfig.json', '{}\n')
     await repo.write('packages/hooks/rules/a.yml', 'pre-commit: {}\n')
-    await repo.stage('a.ts', 'tsconfig.json', 'packages/hooks/rules/a.yml')
-    expect(await statusOf(repo.commit('chore: risky', AGENT_ENV))).not.toBe(0)
-    await repo.script('risky-changes', ['approve'])
-    const result = await repo.commit('chore: risky', AGENT_ENV)
+    await repo.stage('tsconfig.json', 'packages/hooks/rules/a.yml')
+    expect(await statusOf(repo.commit('chore: config', AGENT_ENV))).not.toBe(0)
+    await repo.script('risky-paths', ['approve'])
+    const result = await repo.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).toBe(0)
   })
 
@@ -344,28 +522,5 @@ describe('lockfile', () => {
     const result = await repo.commit('chore: 加依赖')
     expect(result.status).not.toBe(0)
     expect(result.output).toMatch(failedJob('lockfile'))
-  })
-})
-
-describe('pre-push', () => {
-  async function pushRepo(verify: string): Promise<TempRepo> {
-    const repo = await TempRepo.create({ packageJson: { name: 'consumer', scripts: { verify } } })
-    await repo.git('init', '-q', '--bare', 'remote.git')
-    await repo.git('remote', 'add', 'origin', 'remote.git')
-    return repo
-  }
-
-  it('verify 通过才能 push', async () => {
-    const repo = await pushRepo('exit 0')
-    const result = await repo.git('push', '-q', 'origin', 'main')
-    expect(result.status, result.output).toBe(0)
-  })
-
-  it('verify 失败拦下 push', async () => {
-    const repo = await pushRepo('echo verify failed && exit 1')
-    const result = await repo.git('push', '-q', 'origin', 'main')
-    expect(result.status).not.toBe(0)
-    expect(result.output).toContain('verify failed')
-    expect(result.output).toMatch(failedJob('verify'))
   })
 })

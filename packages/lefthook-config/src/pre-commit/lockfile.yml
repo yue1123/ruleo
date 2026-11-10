@@ -3,8 +3,6 @@ pre-commit:
   jobs:
     - name: lockfile
       tags: [lockfile]
-      glob:
-        - 'package.json'
-        - '**/package.json'
+      glob: '**/package.json'
       run: pnpm install --frozen-lockfile --ignore-scripts
       fail_text: 'pnpm-lock.yaml 与 package.json 不一致：运行 pnpm install 后 git add pnpm-lock.yaml'

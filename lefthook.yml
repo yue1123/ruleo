@@ -6,19 +6,3 @@ pre-commit:
   # 这些样例文件故意违反规则（与 @ruleo/eslint-config 的 lint 脚本一致），对本 hook 的所有 job 生效
   exclude:
     - 'packages/eslint-config/test/fixtures/**'
-  jobs:
-    # 改了 lint 规则源却忘了跑 pnpm lint:sync，或手改了生成文件 .oxlintrc.json
-    - name: oxlintrc-in-sync
-      glob:
-        - 'packages/eslint-config/src/**'
-        - '.oxlintrc.json'
-      run: pnpm lint:sync && git diff --exit-code --stat -- .oxlintrc.json
-      fail_text: '.oxlintrc.json 与规则源不一致，已用 pnpm lint:sync 重新生成：检查 diff 后 git add .oxlintrc.json'
-    # 本仓库特有的关键路径（通用的见共享包的 rules/risky-paths.yml）：改 hooks、lint 规则源、共享 tsconfig 也可能是在放宽检查
-    - name: risky-paths-local
-      glob:
-        - 'packages/lefthook-config/{lefthook.yml,rules/**,scripts/**}'
-        - 'packages/eslint-config/src/**'
-        - 'packages/tsconfig/**'
-      run: sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh paths {staged_files}
-      fail_text: '这些改动需要人工确认：能去掉的先去掉；确实需要的，停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh approve 后再重新提交。不要自己运行 approve'

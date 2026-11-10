@@ -9,7 +9,7 @@
 set -eu
 . "$(dirname "$0")/tool.sh"
 
-require_tool eslint eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts eslint.config.mts eslint.config.cts || exit 0
+require_tool eslint eslint.config.* || exit 0
 
 # 文件所在目录或任一上级目录（直到仓库根目录）有 eslint.config.*
 has_config() {
@@ -23,13 +23,13 @@ has_config() {
   done
 }
 
-# 只保留有配置的文件（逐个取出原参数，有配置的追加回去；文件名含空格也安全）
+# 只保留有配置、且不是压缩产物的文件（逐个取出原参数，符合的追加回去；文件名含空格也安全）
 for f do
   shift
-  if has_config "$f"; then set -- "$@" "$f"; fi
+  if has_config "$f" && ! is_minified "$f"; then set -- "$@" "$f"; fi
 done
 if [ $# -eq 0 ]; then
-  echo '暂存文件都不在任何 eslint.config.* 的范围内，跳过'
+  echo '暂存文件都是压缩产物，或不在任何 eslint.config.* 的范围内，跳过'
   exit 0
 fi
 

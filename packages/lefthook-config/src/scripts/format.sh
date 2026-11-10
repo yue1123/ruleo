@@ -5,6 +5,12 @@
 set -eu
 . "$(dirname "$0")/tool.sh"
 
-require_tool prettier .prettierrc .prettierrc.json .prettierrc.json5 .prettierrc.yml .prettierrc.yaml .prettierrc.toml \
-  .prettierrc.js .prettierrc.mjs .prettierrc.cjs .prettierrc.ts prettier.config.js prettier.config.mjs prettier.config.cjs prettier.config.ts || exit 0
+require_tool prettier .prettierrc* prettier.config.* || exit 0
+
+# 跳过压缩产物（见 tool.sh 的 is_minified）
+for f do
+  shift
+  is_minified "$f" || set -- "$@" "$f"
+done
+[ $# -eq 0 ] && exit 0
 run_tool 'Prettier 无法格式化以下文件（多半是语法错误）：' node_modules/.bin/prettier --write --ignore-unknown "$@"

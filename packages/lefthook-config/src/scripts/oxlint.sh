@@ -5,5 +5,12 @@
 set -eu
 . "$(dirname "$0")/tool.sh"
 
-require_tool oxlint .oxlintrc.json oxlint.config.ts || exit 0
+require_tool oxlint .oxlintrc.json oxlint.config.* || exit 0
+
+# 跳过压缩产物（见 tool.sh 的 is_minified）
+for f do
+  shift
+  is_minified "$f" || set -- "$@" "$f"
+done
+[ $# -eq 0 ] && exit 0
 run_tool 'oxlint 检查未通过（能自动修复的已修复），剩下的问题：' node_modules/.bin/oxlint --fix --deny-warnings "$@"

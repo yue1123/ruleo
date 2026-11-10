@@ -1,0 +1,15 @@
+# 禁止提交环境变量文件（.env、.env.production 等，.env.example 除外）和构建产物（dist/）
+# 完全由 glob 判定：进入 run 的文件都是违规的，run 只负责报错（每个文件一行，第一行就是完整的说明）
+pre-commit:
+  jobs:
+    - name: forbidden-files
+      tags: [forbidden-files]
+      glob:
+        # 只匹配 .env 和 .env.<环境>，不误伤 .envrc（direnv）、.env-cmdrc 这类不是环境变量文件的
+        - '**/.env'
+        - '**/.env.*'
+        - '**/dist/**'
+      exclude:
+        - '**/.env.example'
+      run: printf '不要提交环境变量文件或构建产物：%s\n' {staged_files}; exit 1
+      fail_text: '不要提交环境变量文件或构建产物：用 git restore --staged <文件> 移出暂存区，必要时补充 .gitignore'

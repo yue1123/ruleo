@@ -1,0 +1,11 @@
+# 类型检查：只检查暂存改动（含删除的文件、tsconfig / package.json 等 json）所在的包和依赖它们的包（优先 turbo，其次 pnpm，单包项目用 npm run typecheck）
+# 判定逻辑：src/scripts/typecheck.sh（没有任何包提供 typecheck 脚本时跳过）
+# 最慢，排在 pre-commit 的最后：前面的检查失败就不用等它；不修改文件
+pre-commit:
+  jobs:
+    - name: typecheck
+      tags: [typecheck]
+      # 不写 glob、不传 {staged_files}：脚本自己从 git 取暂存的改动，这样删除文件的提交也会检查（{staged_files} 不含删除的文件）。
+      # 代价：使用方 hook 级别的 exclude 对它不生效
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/typecheck.sh
+      fail_text: '按上面的报错修复类型错误后重新 git add，不要用 any、@ts-ignore 绕过；报的是未暂存的改动时，按第一行下面的提示处理'

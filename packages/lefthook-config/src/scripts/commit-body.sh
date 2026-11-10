@@ -4,7 +4,7 @@
 #   - 正文只能是列表：每个非空行都以「- 」或「* 」开头，不能有大段说明
 #   - 最多 MAX_ITEMS 条
 #   - 例外：署名类的 trailer 行（git commit -s 加的 Signed-off-by；Co-authored-by 由 commit-no-co-author 负责，这里不重复报）
-# 「简单改动只写标题」「每条一句话」需要判断，脚本查不了，写在 rules/commit-body.yml 的 fail_text 里
+# 「简单改动只写标题」「每条一句话」需要判断，脚本查不了，写在 commit-msg/commit-body.yml 的 fail_text 里
 # 用法：commit-body.sh <提交信息文件>（lefthook 传入 {1}）
 set -eu
 . "$(dirname "$0")/commit-message.sh"

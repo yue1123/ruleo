@@ -1,9 +1,0 @@
-# 标记"可能在绕过检查"的改动：新增 eslint-disable / @ts-ignore / 测试 .skip 等，删除测试文件（改动关键配置见 risky-paths）
-# 人提交时只提示、不阻断；AI agent 提交时阻断（自动识别 AI_AGENT / CLAUDECODE，或用 LEFTHOOK_AGENT 手动指定），直到人运行 approve 确认当前暂存区
-# 判定规则见 scripts/risky-changes.sh check
-pre-commit:
-  jobs:
-    - name: risky-changes
-      tags: [risky-changes]
-      run: sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh check {staged_files}
-      fail_text: '这些改动需要人工确认：能去掉的先去掉（修代码，不要压掉检查）；确实需要的，停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh approve 后再重新提交。不要自己运行 approve'

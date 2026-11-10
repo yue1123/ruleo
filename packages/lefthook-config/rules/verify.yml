@@ -1,8 +1,0 @@
-# push 前跑完整检查 pnpm verify（typecheck + lint + test 等）
-# 使用方需要在根 package.json 提供 verify 脚本；配合 Turborepo 缓存，已经跑过的话这里基本不花时间
-pre-push:
-  jobs:
-    - name: verify
-      tags: [verify]
-      run: pnpm verify
-      fail_text: '按报错修复后重新提交；不要用 --no-verify 跳过'

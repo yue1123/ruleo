@@ -1,5 +1,5 @@
 {
   "permissions": {
-    "deny": ["Bash(sh node_modules/@ruleo/lefthook-config/scripts/risky-changes.sh approve:*)"]
+    "deny": ["Bash(sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve:*)"]
   }
 }

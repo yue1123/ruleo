@@ -1,0 +1,139 @@
+#!/bin/sh
+# 类型检查：只检查暂存改动所在的包，以及依赖这些包的包（改了类型可能破坏依赖方）
+# 用法：typecheck.sh [文件...]
+#   lefthook 不传参数：从 git 取暂存区里的改动，包括删除的文件（lefthook 的 {staged_files} 不含删除的文件，
+#   删掉一个被别的包引用的文件同样会破坏类型）。传了参数时只看这些文件（测试用）
+#   与类型有关的文件：ts / tsx / mts / cts / vue，以及 json（tsconfig、package.json、被 import 的 json）
+#
+# 文件所在的包 = 往上找到的第一个有 package.json 的目录。按顺序选第一个适用的方式：
+#   1. monorepo 且有 turbo.json：turbo run typecheck --filter=...{./包目录}（命中 Turborepo 缓存时几乎不花时间）
+#   2. pnpm monorepo（pnpm-workspace.yaml）：pnpm -r --if-present --filter ...{./包目录} run typecheck
+#   3. 单包项目：npm run typecheck
+# - 没有任何包提供 typecheck 脚本时跳过；包里没有 typecheck 脚本的由 turbo / pnpm 自己跳过
+# - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢
+# - 有 turbo.json 却没装 turbo 时报错（见 tool.sh）
+# - tsc 读的是磁盘上的文件。lefthook 只会暂时移走「部分暂存」的文件里未暂存的部分，其他文件的未暂存改动、
+#   未跟踪的文件都还在，结果就不代表这次提交。所以要检查的包里有这样的文件时直接报错，让提交者先处理
+set -eu
+. "$(dirname "$0")/tool.sh"
+
+# 本脚本里未加引号的展开都按行拆分、不做通配符展开（文件名含空格也安全）
+IFS='
+'
+set -f
+
+header='类型检查未通过，按下面的报错修改：'
+
+# 与类型有关的文件（每行一个）
+type_files() {
+  grep -E '\.(ts|tsx|mts|cts|vue|json)$' || true
+}
+
+# --no-renames：重命名拆成「删除旧路径 + 新增新路径」，两边的包都要检查
+staged=$(git diff --cached --name-only --no-renames)
+if [ $# -eq 0 ]; then
+  set -- $(printf '%s\n' "$staged" | type_files)
+  [ $# -eq 0 ] && exit 0
+fi
+
+# 不在这次提交中的改动（只看与类型有关的）：未暂存的改动、未跟踪的文件，去掉本身就在暂存区里的文件：
+# 它们的未暂存部分要么已被 lefthook 暂时移走，要么是前面 oxlint / eslint / format 刚修复的（lefthook 在整个 hook 结束后才重新暂存）
+dirty=$({
+  git diff --name-only
+  git ls-files --others --exclude-standard
+} | type_files | grep -vxF "$staged" || true)
+
+# require_clean [目录...]：这些目录（不传 = 整个仓库）里有不在这次提交中的改动时报错退出
+require_clean() {
+  files=$dirty
+  if [ $# -gt 0 ]; then
+    files=''
+    for f in $dirty; do
+      for d do
+        case $f in "$d"/*)
+          files="${files}${f}
+"
+          break
+          ;;
+        esac
+      done
+    done
+  fi
+  [ -z "$files" ] && return 0
+  echo '要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：'
+  printf '%s\n' $files | sed 's/^/  /'
+  echo '把它们 git add 进这次提交；或先 git stash push --keep-index --include-untracked 收起来，提交后 git stash pop'
+  exit 1
+}
+
+# 根目录的 typecheck 脚本检查全部：单包项目，以及选不出部分包的 npm / yarn workspaces
+run_root_typecheck() {
+  if ! has_key typecheck; then
+    echo "$1"
+    exit 0
+  fi
+  require_clean
+  run_tool "$header" npm run --silent typecheck
+  exit 0
+}
+
+# 文件所在包的目录（相对仓库根目录，根目录为 .）
+package_dir() {
+  dir=$(dirname "$1")
+  while [ "$dir" != . ] && [ ! -f "$dir/package.json" ]; do
+    dir=$(dirname "$dir")
+  done
+  echo "$dir"
+}
+
+if [ ! -f pnpm-workspace.yaml ] && ! has_key workspaces; then
+  run_root_typecheck 'package.json 中没有 typecheck 脚本，跳过'
+fi
+
+if ! git grep -q -E '"typecheck"[[:space:]]*:' -- package.json '*/package.json'; then
+  echo '没有包提供 typecheck 脚本，跳过'
+  exit 0
+fi
+
+# 去重后的子包目录，每行一个
+dirs=$(for f do package_dir "$f"; done | grep -vxF . | sort -u || true)
+if [ -z "$dirs" ]; then
+  echo '暂存文件都不属于任何子包，跳过'
+  exit 0
+fi
+
+if [ -f turbo.json ] || [ -f turbo.jsonc ]; then
+  require_tool turbo turbo.json turbo.jsonc # 有配置文件：没装就报错退出，不会返回 1
+  runner=turbo
+elif [ -f pnpm-workspace.yaml ]; then
+  runner=pnpm
+else
+  run_root_typecheck '根目录 package.json 中没有 typecheck 脚本（npm / yarn workspaces 需要 turbo 才能只检查部分包），跳过'
+fi
+
+# 把目录换成 filter 参数
+set --
+for d in $dirs; do
+  if [ "$runner" = turbo ]; then
+    set -- "$@" "--filter=...{./${d}}"
+  else
+    set -- "$@" --filter "...{./${d}}"
+  fi
+done
+
+# 有不在这次提交中的改动时，才去查会被检查的包（包括依赖方）有哪些，看这些改动是否落在其中（要多启动一次 turbo / pnpm）
+if [ -n "$dirty" ]; then
+  if [ "$runner" = turbo ]; then
+    require_clean $(node_modules/.bin/turbo run typecheck --dry=json "$@" 2>/dev/null |
+      sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
+  else
+    root=$(pwd)
+    require_clean $(pnpm -r "$@" exec pwd 2>/dev/null | sed "s|^$root/||")
+  fi
+fi
+
+if [ "$runner" = turbo ]; then
+  run_tool "$header" node_modules/.bin/turbo run typecheck --output-logs=errors-only "$@"
+else
+  run_tool "$header" pnpm -r --if-present "$@" run typecheck
+fi

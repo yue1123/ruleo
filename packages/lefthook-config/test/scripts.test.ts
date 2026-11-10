@@ -4,10 +4,20 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { AGENT_ENV, NO_HOOKS, outputOf, PKG_DIR, statusOf, TempRepo } from './helpers.ts'
+import { describe, expect } from 'vitest'
+import {
+  AGENT_ENV,
+  checkedPackages,
+  createWorkspace,
+  it,
+  NO_HOOKS,
+  outputOf,
+  PKG_DIR,
+  statusOf,
+  TempRepo,
+} from './helpers.ts'
 
-const SCRIPTS_DIR = path.join(PKG_DIR, 'scripts')
+const SCRIPTS_DIR = path.join(PKG_DIR, 'src/scripts')
 const scripts = readdirSync(SCRIPTS_DIR).filter((file) => file.endsWith('.sh'))
 
 describe('静态检查', () => {
@@ -26,38 +36,6 @@ describe('静态检查', () => {
     const repo = await TempRepo.create()
     const result = await repo.run('sh', ['-n', path.join(SCRIPTS_DIR, file)])
     expect(result.status, result.output).toBe(0)
-  })
-})
-
-describe('forbidden-files', () => {
-  it.each([
-    { files: ['src/a.ts', '.env.example', 'apps/web/.env.example'], status: 0 },
-    { files: ['.env'], status: 1 },
-    { files: ['apps/web/.env.production'], status: 1 },
-    { files: ['packages/ui/dist/index.js'], status: 1 },
-    { files: ['docs/distribution.md'], status: 0 },
-  ])('$files → $status', async ({ files, status }) => {
-    const repo = await TempRepo.create()
-    expect(await statusOf(repo.script('forbidden-files', files))).toBe(status)
-  })
-})
-
-describe('no-only-tests', () => {
-  it.each([
-    { content: 'it("a", () => {})\nconst onlyOne = 1\n', status: 0 },
-    { content: 'it.only("a", () => {})\n', status: 1 },
-    { content: '  describe.only("a", () => {})\n', status: 1 },
-    { content: 'test.describe.only("playwright", () => {})\n', status: 1 },
-    { content: 'myit.only("not a test fn")\n', status: 0 },
-  ])('$content → $status', async ({ content, status }) => {
-    const repo = await TempRepo.create()
-    await repo.write('a b.test.ts', content)
-    expect(await statusOf(repo.script('no-only-tests', ['a b.test.ts']))).toBe(status)
-  })
-
-  it('文件不存在时报错，而不是当成通过', async () => {
-    const repo = await TempRepo.create()
-    expect(await statusOf(repo.script('no-only-tests', ['missing.test.ts']))).toBe(2)
   })
 })
 
@@ -126,54 +104,28 @@ describe('commit-body', () => {
   })
 })
 
-describe('risky-changes', () => {
+describe('risky-paths', () => {
   async function baseRepo(): Promise<TempRepo> {
     const repo = await TempRepo.create()
-    await repo.write('src/a.ts', 'export const a = 1\n')
-    await repo.write('src/old.test.ts', 'it("x", () => {})\n')
-    await repo.stage('src')
+    await repo.write('tsconfig.json', '{}\n')
+    await repo.stage('tsconfig.json')
     await repo.commit('chore: base', NO_HOOKS)
     return repo
   }
 
-  it.each([
-    { content: '// eslint-disable-next-line no-console\n', risky: true },
-    { content: '/* oxlint-disable */\n', risky: true },
-    { content: '// @ts-ignore\n', risky: true },
-    { content: '// @ts-expect-error\n', risky: true },
-    { content: '// @ts-nocheck\n', risky: true },
-    { content: '/* c8 ignore next */\n', risky: true },
-    { content: 'test.skip("x", () => {})\n', risky: true },
-    { content: 'test.describe.skip("pw", () => {})\n', risky: true },
-    { content: 'it.todo("x")\n', risky: true },
-    { content: 'xit("x")\n', risky: true },
-    { content: 'const suite = it.skipper\n', risky: false },
-    { content: 'export const b = 2\n', risky: false },
-  ])('新增 $content → risky=$risky', async ({ content, risky }) => {
-    const repo = await baseRepo()
-    await repo.write('src/a.ts', `export const a = 1\n${content}`)
-    await repo.stage('src/a.ts')
-    const result = await repo.script('risky-changes', ['check', 'src/a.ts'], AGENT_ENV)
-    expect(result.status, result.output).toBe(risky ? 1 : 0)
-    if (risky) expect(result.output).toContain('src/a.ts:2')
-  })
-
-  it('删除测试文件', async () => {
-    const repo = await baseRepo()
-    await repo.git('rm', '-q', 'src/old.test.ts')
-    const result = await repo.script('risky-changes', ['check'], AGENT_ENV)
-    expect(result.status).toBe(1)
-    expect(result.output).toContain('src/old.test.ts  （删除了测试文件）')
-  })
-
-  it('paths：传进来的每个文件都是关键路径（已被 lefthook 的 glob 筛过）', async () => {
-    const repo = await baseRepo()
-    await repo.write('tsconfig.json', '{}\n')
+  /** 暂存一处关键路径的改动 */
+  async function stageConfig(repo: TempRepo, content = '{ "a": 1 }\n'): Promise<void> {
+    await repo.write('tsconfig.json', content)
     await repo.stage('tsconfig.json')
-    const result = await repo.script('risky-changes', ['paths', 'tsconfig.json'], AGENT_ENV)
+  }
+
+  it('传进来的每个文件都是关键路径（已被 lefthook 的 glob 筛过）；没有文件时通过', async () => {
+    const repo = await baseRepo()
+    await stageConfig(repo)
+    const result = await repo.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
     expect(result.status).toBe(1)
-    expect(result.output).toContain('tsconfig.json  （关键路径）')
-    expect(await statusOf(repo.script('risky-changes', ['paths'], AGENT_ENV))).toBe(0)
+    expect(result.output).toContain('  tsconfig.json')
+    expect(await statusOf(repo.script('risky-paths', ['check'], AGENT_ENV))).toBe(0)
   })
 
   it.each([
@@ -188,46 +140,71 @@ describe('risky-changes', () => {
     { env: {}, label: '都没有（人）', status: 0 },
   ])('识别 agent：$label → $status', async ({ env, status }) => {
     const repo = await baseRepo()
-    await repo.write('src/a.ts', '// @ts-nocheck\n')
-    await repo.stage('src/a.ts')
-    expect(await statusOf(repo.script('risky-changes', ['check', 'src/a.ts'], env))).toBe(status)
+    await stageConfig(repo)
+    expect(await statusOf(repo.script('risky-paths', ['check', 'tsconfig.json'], env))).toBe(status)
   })
 
   it('人提交只提示，不阻断', async () => {
     const repo = await baseRepo()
-    await repo.write('src/a.ts', '// @ts-nocheck\n')
-    await repo.stage('src/a.ts')
-    const result = await repo.script('risky-changes', ['check', 'src/a.ts'])
+    await stageConfig(repo)
+    const result = await repo.script('risky-paths', ['check', 'tsconfig.json'])
     expect(result.status).toBe(0)
     expect(result.output).toContain('提示')
   })
 
   it('approve 显示暂存的改动；没有改动时不写确认', async () => {
     const repo = await baseRepo()
-    expect(await outputOf(repo.script('risky-changes', ['approve']))).toContain('暂存区没有改动')
-    await repo.write('src/a.ts', '// @ts-nocheck\n')
-    await repo.stage('src/a.ts')
-    expect(await outputOf(repo.script('risky-changes', ['approve']))).toContain('src/a.ts')
+    expect(await outputOf(repo.script('risky-paths', ['approve']))).toContain('暂存区没有改动')
+    await stageConfig(repo)
+    expect(await outputOf(repo.script('risky-paths', ['approve']))).toContain('tsconfig.json')
   })
 
   it('approve 后 agent 可以提交；暂存区再变化则确认失效', async () => {
     const repo = await baseRepo()
-    await repo.write('src/a.ts', '// @ts-nocheck\n')
-    await repo.stage('src/a.ts')
-    expect(await statusOf(repo.script('risky-changes', ['approve']))).toBe(0)
-    expect(await statusOf(repo.script('risky-changes', ['check', 'src/a.ts'], AGENT_ENV))).toBe(0)
+    await stageConfig(repo)
+    expect(await statusOf(repo.script('risky-paths', ['approve']))).toBe(0)
+    expect(await statusOf(repo.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV))).toBe(
+      0,
+    )
 
-    await repo.write('src/a.ts', '// @ts-nocheck\nexport const changed = 1\n')
-    await repo.stage('src/a.ts')
-    expect(await statusOf(repo.script('risky-changes', ['check', 'src/a.ts'], AGENT_ENV))).toBe(1)
+    await stageConfig(repo, '{ "a": 2 }\n')
+    expect(await statusOf(repo.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV))).toBe(
+      1,
+    )
   })
 })
 
-describe('工具检测（oxlint / eslint / format / secrets）', () => {
+describe('工具检测（oxlint / eslint / stylelint / format / secrets / typecheck）', () => {
   it.each([
     { files: {}, packageJson: {}, script: 'oxlint', status: 0, text: '项目未使用 oxlint，跳过' },
     { files: {}, packageJson: {}, script: 'eslint', status: 0, text: '项目未使用 eslint，跳过' },
     { files: {}, packageJson: {}, script: 'format', status: 0, text: '项目未使用 prettier，跳过' },
+    {
+      files: {},
+      packageJson: {},
+      script: 'stylelint',
+      status: 0,
+      text: '项目未使用 stylelint，跳过',
+    },
+    {
+      files: { '.stylelintrc.json': '{}' },
+      packageJson: {},
+      script: 'stylelint',
+      status: 1,
+      text: '.stylelintrc.json',
+    },
+    // 有 turbo.json 就要用 turbo：没装时报错，而不是退回 pnpm
+    {
+      files: {
+        'packages/a/package.json': '{ "name": "a", "scripts": { "typecheck": "true" } }',
+        'pnpm-workspace.yaml': 'packages: [packages/*]',
+        'turbo.json': '{}',
+      },
+      packageJson: {},
+      script: 'typecheck',
+      status: 1,
+      text: '未安装 turbo，但存在配置文件 turbo.json',
+    },
     {
       files: {},
       packageJson: {},
@@ -279,7 +256,10 @@ describe('工具检测（oxlint / eslint / format / secrets）', () => {
       })
       for (const [file, content] of Object.entries(files)) await repo.write(file, content)
       await repo.write('a.ts', 'export const a = 1\n')
-      const result = await repo.script(script, ['a.ts'])
+      // typecheck.sh 用 git grep 找 package.json，需要它们已被跟踪
+      await repo.stage('.')
+      const target = script === 'typecheck' ? 'packages/a/src/a.ts' : 'a.ts'
+      const result = await repo.script(script, [target])
       expect(result.status, result.output).toBe(status)
       expect(result.output).toContain(text)
     },
@@ -309,5 +289,116 @@ describe('工具检测（oxlint / eslint / format / secrets）', () => {
     await repo.write('packages/b/x.js', 'console.log(1)\n')
     expect(await statusOf(repo.script('eslint', ['packages/b/x.js']))).toBe(0)
     expect(await statusOf(repo.script('eslint', ['packages/a/x.js']))).toBe(1)
+  })
+})
+
+describe('is_minified：文件名带 .min. / .prod. 一段，且有超过 500 个字符的行', () => {
+  const LONG = `var a=1;${'a.x=1;'.repeat(100)}\n`
+  it.each([
+    { file: 'vendor/jquery.min.js', content: LONG, minified: true },
+    { file: 'lib/vue.runtime.esm-browser.prod.js', content: LONG, minified: true },
+    { file: 'vendor/chart.min.v4.cjs', content: LONG, minified: true },
+    { file: 'vendor/a.min.scss', content: LONG, minified: true },
+    // 名字像压缩产物，但内容是手写的
+    { file: 'webpack.prod.js', content: 'export default {}\n', minified: false },
+    { file: 'vite.config.prod.js', content: 'export default {}\n', minified: false },
+    { file: 'webpack.prod.config.js', content: 'export default {}\n', minified: false },
+    { file: 'src/config.prod.test.js', content: 'export default {}\n', minified: false },
+    // 内容很长，但名字里没有单独的 min / prod 一段
+    { file: 'src/admin.js', content: LONG, minified: false },
+    { file: 'src/minify.js', content: LONG, minified: false },
+    { file: 'src/product.js', content: LONG, minified: false },
+    // 恰好 500 个字符不算
+    { file: 'a.min.js', content: `${'x'.repeat(500)}\n`, minified: false },
+    { file: 'b.min.js', content: `${'x'.repeat(501)}\n`, minified: true },
+  ])('$file → $minified', async ({ content, file, minified }) => {
+    const repo = await TempRepo.create({ tools: [] })
+    await repo.write(file, content)
+    const tool = path.join(SCRIPTS_DIR, 'tool.sh')
+    const result = await repo.run('sh', ['-c', '. "$0"; is_minified "$1"', tool, file])
+    expect(result.status).toBe(minified ? 0 : 1)
+  })
+
+  it('文件不存在（如已删除）：不算', async () => {
+    const repo = await TempRepo.create({ tools: [] })
+    const tool = path.join(SCRIPTS_DIR, 'tool.sh')
+    expect(
+      await statusOf(repo.run('sh', ['-c', '. "$0"; is_minified "$1"', tool, 'gone.min.js'])),
+    ).toBe(1)
+  })
+})
+
+describe('typecheck：只检查暂存文件所在的包和依赖它们的包', () => {
+  const RUNNERS = [
+    { label: 'turbo', turbo: true },
+    { label: 'pnpm -r', turbo: false },
+  ]
+
+  it.each(RUNNERS)('$label：改了 a，检查 a 和依赖 a 的 b，不检查 c', async ({ turbo }) => {
+    const repo = await createWorkspace({ turbo })
+    const result = await repo.script('typecheck', ['packages/a/src/index.ts'])
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(['a', 'b'])
+  })
+
+  it.each(RUNNERS)('$label：同一个包的多个文件只算一次，多个包一起检查', async ({ turbo }) => {
+    const repo = await createWorkspace({ turbo })
+    const result = await repo.script('typecheck', [
+      'packages/c/src/index.ts',
+      'packages/c/src/other.ts',
+      'packages/b/src/index.ts',
+    ])
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(turbo ? ['a', 'b', 'c'] : ['b', 'c'])
+  })
+
+  it.each(RUNNERS)('$label：依赖方的类型错误也会拦下，第一行是说明', async ({ turbo }) => {
+    const repo = await createWorkspace({ turbo })
+    await repo.write('packages/b/src/index.ts', 'TYPE_ERROR\n')
+    await repo.stage('packages/b/src/index.ts')
+    const result = await repo.script('typecheck', ['packages/a/src/index.ts'])
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output.split('\n', 1)[0]).toBe('类型检查未通过，按下面的报错修改：')
+  })
+
+  it('包本身没有 typecheck 脚本：只检查有脚本的依赖方', async () => {
+    const repo = await createWorkspace({ turbo: false, withScript: ['b'] })
+    const result = await repo.script('typecheck', ['packages/a/src/index.ts'])
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repo)).toEqual(['b'])
+  })
+
+  it.each(RUNNERS)('$label：哪个包都没有 typecheck 脚本时跳过', async ({ turbo }) => {
+    const repo = await createWorkspace({ turbo, withScript: [] })
+    const result = await repo.script('typecheck', ['packages/a/src/index.ts'])
+    expect(result.status, result.output).toBe(0)
+    expect(result.output).toContain('没有包提供 typecheck 脚本，跳过')
+  })
+
+  it('monorepo 根目录的文件不检查', async () => {
+    const repo = await createWorkspace({ turbo: true })
+    const result = await repo.script('typecheck', ['vite.config.ts', 'scripts/a.ts'])
+    expect(result.status, result.output).toBe(0)
+    expect(result.output).toContain('暂存文件都不属于任何子包，跳过')
+    expect(await checkedPackages(repo)).toEqual([])
+  })
+
+  it.each([
+    { content: 'export const a = 1\n', status: 0 },
+    { content: 'TYPE_ERROR\n', status: 1 },
+  ])('单包项目：npm run typecheck（$status）', async ({ content, status }) => {
+    const repo = await TempRepo.create({
+      packageJson: { name: 'consumer', scripts: { typecheck: '! grep -q TYPE_ERROR src/a.ts' } },
+    })
+    await repo.write('src/a.ts', content)
+    await repo.stage('src/a.ts')
+    const result = await repo.script('typecheck', ['src/a.ts'])
+    expect(result.status, result.output).toBe(status)
+  })
+
+  it('单包项目没有 typecheck 脚本：跳过', async () => {
+    const repo = await TempRepo.create()
+    const output = await outputOf(repo.script('typecheck', ['a.ts']))
+    expect(output).toContain('package.json 中没有 typecheck 脚本，跳过')
   })
 })

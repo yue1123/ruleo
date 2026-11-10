@@ -1,0 +1,32 @@
+# 标记改动了关键配置的提交：lint / 格式化 / 密钥扫描的配置和 ignore 文件、tsconfig、依赖分层、hooks、agent 设置、测试快照
+# 人提交时只提示；AI agent 提交时阻断，直到人运行 approve（一次确认对所有关键路径 job 都有效）
+# 判定逻辑：src/scripts/risky-paths.sh check（传进去的文件已经被下面的 glob 筛过，每个都算关键路径）
+#
+# 使用方加自己的关键路径：在使用方的 lefthook.yml 里另写一个 job，run 照抄这里（覆盖不了这里的 glob：被 extends 的文件优先级更高）
+# 限制：lefthook 的文件列表不含已删除的文件，删除这些文件检查不出来
+pre-commit:
+  jobs:
+    - name: risky-paths
+      tags: [risky-paths]
+      glob:
+        # 本包会执行的每个工具的配置和 ignore 文件：放宽它们就是放宽检查
+        - '**/eslint.config.*'
+        - '**/.eslintignore'
+        - '**/.oxlintrc.json'
+        - '**/oxlint.config.*'
+        - '**/.oxlintignore'
+        - '**/.stylelintrc*'
+        - '**/stylelint.config.*'
+        - '**/.stylelintignore'
+        - '**/.prettierrc*'
+        - '**/prettier.config.*'
+        - '**/.prettierignore'
+        - '**/.secretlintrc*'
+        - '**/.secretlintignore'
+        - '**/tsconfig*.json'
+        - '**/.dependency-cruiser.*'
+        - '**/lefthook*.yml'
+        - '.claude/settings*.json'
+        - '**/__snapshots__/**'
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh check {staged_files}
+      fail_text: '这些改动需要人工确认：能去掉的先去掉（修代码，不要放宽检查）；确实需要的，停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve 后再重新提交。不要自己运行 approve'
