@@ -96,21 +96,24 @@ router → pages → components → hooks → api / stores → types / utils
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`
+- 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
 - `packages/eslint-config/src/globs.ts` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效（`lint:sync` 会检查）
 - 规则选项里不要用正则字面量，用字符串：正则无法序列化到 `.oxlintrc.json`
 
 ## Git hooks（lefthook，试验中）
 
-- 通用规则在 `packages/lefthook-config/`：每条规则一个文件（`rules/*.yml`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
-- 根目录 `lefthook.yml` 只引用入口，再放本仓库特有的配置（排除 fixtures、`oxlintrc-in-sync`）；合并后根目录的 job 先执行
+- 通用规则在 `packages/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
+- 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI
+- 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `packages/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
+- pre-commit 依次是：只读检查（禁止文件、密钥、关键路径、lockfile）→ oxlint / ESLint / stylelint / Prettier（自动修复并重新暂存，跳过压缩产物）→ typecheck（只查暂存改动所在的包和依赖它们的包，经 turbo 执行各包的 `typecheck` 脚本，新包要提供这个脚本；这些包里有未暂存的改动或未跟踪的文件时会报错，先 `git add` 或 stash）
 - 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明
-- 规则自动识别 agent（Claude Code 会设置 `AI_AGENT`、`CLAUDECODE`）：`risky-changes`（新增 `eslint-disable` / `@ts-ignore` / `.skip`、删测试）和 `risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**。本仓库特有的关键路径在根目录 `lefthook.yml` 的 `risky-paths-local`
-- 有判定逻辑的规则写成 `scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联
+- 规则自动识别 agent（Claude Code 会设置 `AI_AGENT`、`CLAUDECODE`）：`risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**
+- 有判定逻辑的规则写成 `src/scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联
 - 测试在 `packages/lefthook-config/test/`（随 `pnpm verify` 运行）：配置结构 / 脚本 / 端到端（临时仓库里真实的 `git commit`）三层。改规则行为时先加用例，新规则至少一个「拦下」和一个「放行」的端到端用例
 - hook 失败时按 `fail_text` 的提示修复，**不要用 `--no-verify` 或 `LEFTHOOK=0` 跳过**
 - 关闭共享规则用 hook 级别的 `exclude_tags`（tag 与规则文件同名）；不要写只有部分字段的同名 job，过不了 `lefthook validate`
 - `extends` 路径相对仓库根目录而不是当前文件，写错会被静默忽略；改完用 `pnpm exec lefthook dump` 确认合并结果
-- **暂未自动安装**，没有 `prepare` 脚本；调试用 `pnpm exec lefthook run pre-commit --no-auto-install`（不加该参数会顺带把 hooks 装进 `.git/hooks`）
+- 根 `package.json` 的 `prepare` 在 `pnpm install` 后自动安装 hooks；手动触发调试用 `pnpm exec lefthook run pre-commit --no-auto-install`
 
 ## 文档
 

@@ -24,4 +24,4 @@
 ## 代价与约束
 
 - 内部包不构建意味着它们只能被同一工具链（Vite / TS bundler 解析）消费；如果以后要发布到 npm，需要补构建步骤。
-- 新增包时要记得加 `lint`、`typecheck`、`test` 等脚本，否则 `pnpm verify` 不会覆盖到它。
+- 新增包时要记得加 `lint`、`typecheck`、`test` 等脚本，否则 `pnpm verify` 不会覆盖到它；pre-commit 的 `typecheck` 规则也是执行各包的 `typecheck` 脚本（见 [Git hooks](./git-hooks)）。
