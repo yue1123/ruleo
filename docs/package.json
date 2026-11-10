@@ -12,10 +12,12 @@
     "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json"
   },
   "devDependencies": {
+    "@iconify-json/tabler": "^1.2.43",
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/tsconfig": "workspace:*",
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
+    "markdown-it-pele": "^1.0.1",
     "shiki": "^2.5.0",
     "typescript": "~6.0.3",
     "vitepress": "^1.6.4",

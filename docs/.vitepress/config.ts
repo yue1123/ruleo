@@ -1,4 +1,106 @@
+import { createRequire } from 'node:module'
+import markdownItPele, { renderPele } from 'markdown-it-pele'
 import { defineConfig } from 'vitepress'
+
+function throwError(error: unknown): never {
+  throw error
+}
+
+interface IconifySet {
+  prefix: string
+  width?: number
+  height?: number
+  icons: Record<string, { body: string; width?: number; height?: number }>
+}
+
+// Tree view 里 `defaultIconPack: tabler` 的图标（Iconify 的 JSON 图标集）
+const TABLER_ICONS = createRequire(import.meta.url)('@iconify-json/tabler/icons.json') as IconifySet
+
+// pele 内置的文件夹、文件图标也换成 Tabler 的，和其他图标保持同一种线条风格
+const BUILTIN_ALIASES: Record<string, string> = {
+  'mermaid-treeview:file': 'file',
+  'mermaid-treeview:folder': 'folder',
+}
+
+/** pele 渲染图标时按「图标包:名字」查找；找不到时用 pele 内置的图标 */
+function resolveIcon(name: string): string | undefined {
+  const [pack, iconName = ''] = name.split(':', 2)
+  const tablerName = pack === TABLER_ICONS.prefix ? iconName : BUILTIN_ALIASES[name]
+  const icon = tablerName === undefined ? undefined : TABLER_ICONS.icons[tablerName]
+  if (!icon) return
+  // Iconify 图标集没写尺寸时默认 16
+  const width = icon.width ?? TABLER_ICONS.width ?? 16
+  const height = icon.height ?? TABLER_ICONS.height ?? 16
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${icon.body}</svg>`
+}
+
+// pele 图表的配色用 CSS 变量，对应到 VitePress 的主题变量，暗色模式下跟着切换
+const PELE_THEME = `
+.pele-diagram {
+  --pele-bg: var(--vp-c-bg);
+  --pele-fg: var(--vp-c-text-1);
+  --pele-muted: var(--vp-c-text-2);
+  --pele-line: var(--vp-c-text-2);
+  --pele-surface: var(--vp-c-bg-soft);
+  --pele-surface-alt: var(--vp-c-default-soft);
+  --pele-border: var(--vp-c-border);
+  --pele-accent: var(--vp-c-brand-1);
+  --pele-font: var(--vp-font-family-base);
+  --pele-font-mono: var(--vp-font-family-mono);
+  margin: 16px 0;
+  overflow-x: auto;
+}
+`
+
+// 文档里手写的示意图（终端输出、弹窗）的样式，以及 mermaid 图里用 `class 节点 ghHit` 标出的节点的样式。
+// 配色跟随 VitePress 的主题变量；pele 的 classDef 不接受 var()，所以节点的强调色写在这里
+const FIGURE_STYLE = `
+.gh-fig { margin: 16px 0; }
+.gh-fig figcaption { margin-top: 8px; font-size: 13px; color: var(--vp-c-text-2); text-align: center; }
+.gh-term { border: 1px solid var(--vp-c-border); border-radius: 8px; background: var(--vp-c-bg-soft); font-family: var(--vp-font-family-mono); font-size: 13px; line-height: 1.7; overflow: hidden; }
+.gh-term-title { padding: 6px 12px; border-bottom: 1px solid var(--vp-c-border); font-family: var(--vp-font-family-base); font-size: 12px; color: var(--vp-c-text-2); }
+.gh-term-body { padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+.gh-term-plain { font-family: var(--vp-font-family-base); white-space: normal; }
+.gh-part { display: grid; grid-template-columns: minmax(0, 1fr) 13em; gap: 12px; padding: 8px 12px; border-left: 3px solid var(--gh-c); }
+.gh-part + .gh-part { border-top: 1px dashed var(--vp-c-border); }
+.gh-part > span:first-child { white-space: pre-wrap; word-break: break-word; }
+.gh-part > span:last-child { font-family: var(--vp-font-family-base); font-size: 12px; color: var(--gh-c); }
+.gh-part-1 { --gh-c: var(--vp-c-danger-1); }
+.gh-part-2 { --gh-c: var(--vp-c-text-2); }
+.gh-part-3 { --gh-c: var(--vp-c-brand-1); }
+.gh-dialog { max-width: 420px; margin: 0 auto; padding: 14px 16px; border: 1px solid var(--vp-c-border); border-radius: 8px; background: var(--vp-c-bg-elv); box-shadow: var(--vp-shadow-2); font-family: var(--vp-font-family-base); font-size: 13px; line-height: 1.6; }
+.gh-dialog-title { margin-bottom: 6px; font-weight: 600; }
+.gh-dialog-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.gh-btn { padding: 2px 12px; border: 1px solid var(--vp-c-border); border-radius: 4px; font-size: 12px; }
+.gh-btn-primary { border-color: transparent; background: var(--vp-c-brand-3); color: var(--vp-c-white); }
+.pele-diagram .ghHit > :is(rect, path, polygon) { stroke: var(--vp-c-brand-1); stroke-width: 2px; }
+.pele-diagram .ghGood > :is(rect, path, polygon) { stroke: var(--vp-c-green-1); stroke-width: 2px; }
+.pele-diagram .ghBad > :is(rect, path, polygon) { stroke: var(--vp-c-red-1); stroke-width: 2px; }
+.pele-diagram .ghSkip > :is(rect, path, polygon) { stroke-dasharray: 4 4; }
+.pele-diagram .ghSkip { opacity: 0.6; }
+.gh-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 720px) {
+  .gh-cols { grid-template-columns: minmax(0, 1fr); }
+  .gh-part { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+`
+
+// 主题色：淡一些的蓝色，替换 VitePress 默认的靛蓝。
+// 选择器写成 html:root / html.dark，优先级高于默认主题的 :root / .dark，不受样式加载顺序影响
+const BRAND_THEME = `
+html:root {
+  --vp-c-brand-1: #3672b9;
+  --vp-c-brand-2: #4f8bd0;
+  --vp-c-brand-3: #4580c9;
+  --vp-c-brand-soft: rgba(79, 139, 208, 0.14);
+}
+html.dark {
+  --vp-c-brand-1: #93bdec;
+  --vp-c-brand-2: #6fa4e0;
+  --vp-c-brand-3: #4a84cc;
+  --vp-c-brand-soft: rgba(111, 164, 224, 0.16);
+}
+`
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -6,13 +108,65 @@ export default defineConfig({
   description: '探索 AI 时代前端架构的实验项目：架构选型与原因',
   cleanUrls: true,
   lastUpdated: true,
+  head: [
+    ['style', {}, BRAND_THEME],
+    ['style', {}, PELE_THEME],
+    ['style', {}, FIGURE_STYLE],
+  ],
+  markdown: {
+    config(md) {
+      // ```mermaid 代码块在构建时渲染成内联 SVG，浏览器端不需要 JS
+      md.use(markdownItPele, {
+        lang: ['pele', 'mermaid'],
+        // v-pre：图里的 {{ }} 不被 Vue 当成插值。
+        // 自定义 render 后，renderPele 不会用到这里的 onError，要显式传给它：
+        // 图的语法写错时让构建失败，而不是把报错渲染到页面上
+        render: (block) =>
+          `<div class="pele-diagram" v-pre>${renderPele(block, { onError: throwError, pele: { icons: resolveIcon } })}</div>`,
+      })
+    },
+  },
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
+      { text: 'Git hooks', link: '/git-hooks/' },
       { text: '架构决策', link: '/decisions/' },
       { text: 'Lint 规则', link: '/rules/' },
     ],
     sidebar: {
+      '/git-hooks/': [
+        {
+          text: '入门',
+          items: [
+            { text: '介绍', link: '/git-hooks/' },
+            { text: '快速开始', link: '/git-hooks/getting-started' },
+            { text: '日常使用', link: '/git-hooks/daily-use' },
+          ],
+        },
+        {
+          text: '使用指南',
+          items: [
+            { text: '配置与定制', link: '/git-hooks/configuration' },
+            { text: '与 AI agent 协作', link: '/git-hooks/ai-agents' },
+            { text: '排错与常见问题', link: '/git-hooks/troubleshooting' },
+          ],
+        },
+        {
+          text: '深入理解',
+          items: [
+            { text: '工作原理', link: '/git-hooks/how-it-works' },
+            { text: '设计理念', link: '/git-hooks/design' },
+          ],
+        },
+        {
+          text: '参考',
+          items: [{ text: '规则参考', link: '/git-hooks/rules' }],
+        },
+        {
+          text: '开发',
+          items: [{ text: '编写与测试规则', link: '/git-hooks/contributing' }],
+        },
+      ],
       '/decisions/': [
         {
           text: '架构决策',
