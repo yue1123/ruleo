@@ -10,12 +10,12 @@ export class HttpError extends Error {
 
 /** 统一请求封装：所有 api/ 下的函数都通过它发请求 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const response = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
-  if (!res.ok) {
-    throw new HttpError(res.status, `请求失败：${res.status} ${url}`)
+  if (!response.ok) {
+    throw new HttpError(response.status, `请求失败：${response.status} ${url}`)
   }
-  return (await res.json()) as T
+  return (await response.json()) as T
 }

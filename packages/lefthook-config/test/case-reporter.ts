@@ -6,8 +6,9 @@
  * 环境变量 CASE_LOG 控制打印哪些用例：all（默认）、failed、off；在 turbo 里运行（如 pnpm verify）时默认只打印失败的
  */
 import type { Reporter, TestCase, TestModule } from 'vitest/node'
+
 import path from 'node:path'
-import { stripVTControlCharacters, styleText } from 'node:util'
+import { styleText, stripVTControlCharacters } from 'node:util'
 
 const MODES = ['all', 'failed', 'off'] as const
 type Mode = (typeof MODES)[number]

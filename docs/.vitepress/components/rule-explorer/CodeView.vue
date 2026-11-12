@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import type { SampleView } from './types'
-import { computed, ref } from 'vue'
+import { ref, computed } from 'vue'
 
-const props = defineProps<{ kind: 'bad' | 'good'; sample: SampleView }>()
+import type { SampleView } from './types'
+
+const props = defineProps<{
+  /** 反例还是正例，决定标题和配色 */
+  kind: 'bad' | 'good'
+  /** 高亮后的代码及其报错 */
+  sample: SampleView
+}>()
 
 /** 当前高亮的报错（悬停代码或下方列表时设置） */
 const active = ref<number | undefined>()
@@ -66,7 +72,7 @@ function segmentTitle(indexes: number[]): string | undefined {
         <span class="pos">{{ d.line }}:{{ d.column }}</span>
         <span class="message">{{ d.message }}</span>
         <span class="meta">
-          <a v-if="d.url" :href="d.url" target="_blank" rel="noreferrer" class="rule">{{
+          <a v-if="d.url" :href="d.url" target="_blank" rel="noopener noreferrer" class="rule">{{
             d.rule
           }}</a>
           <code v-else class="rule">{{ d.rule }}</code>

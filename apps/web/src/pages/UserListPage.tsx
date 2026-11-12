@@ -1,7 +1,7 @@
-import { UserCard } from '@/components/UserCard'
-import { useUsers } from '@/hooks/useUsers'
-import { useUIStore } from '@/stores/ui'
 import { Button } from '@ruleo/ui'
+import { useUIStore } from '@/stores/ui'
+import { useUsers } from '@/hooks/useUsers'
+import { UserCard } from '@/components/UserCard'
 
 export function UserListPage() {
   const { data, isPending, isError, refetch } = useUsers()
@@ -19,7 +19,7 @@ export function UserListPage() {
       <input
         placeholder="按名字筛选"
         value={keyword}
-        onChange={(e) => setKeyword(e.target.value)}
+        onChange={(event) => setKeyword(event.target.value)}
         style={{ width: '100%', padding: 8, marginBottom: 12, boxSizing: 'border-box' }}
       />
       <ul style={{ display: 'grid', gap: 8, padding: 0, listStyle: 'none' }}>

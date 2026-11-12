@@ -3,17 +3,18 @@
  * 断言提交是否被拦下、提交进去的内容、输出里给 agent 的提示。覆盖的是脚本单测测不到的部分：
  * extends 合并、piped 顺序、stage_fixed 重新暂存、{staged_files} 传参、人 / agent 两套配置。
  */
-import { describe, expect } from 'vitest'
+import { expect, describe } from 'vitest'
+
 import {
-  AGENT_ENV,
-  checkedPackages,
-  createWorkspace,
-  DEFAULT_CONFIG,
-  firstLine,
   it,
   NO_HOOKS,
   statusOf,
-  TempRepo,
+  AGENT_ENV,
+  firstLine,
+  DEFAULT_CONFIG,
+  checkedPackages,
+  createWorkspace,
+  TemporaryRepository,
 } from './helpers.ts'
 
 /**
@@ -31,36 +32,38 @@ const FAKE_TOKEN = ['ghp', '_', 'abcdefghij'.repeat(3), '012345'].join('')
  * 成功和跳过的 job 没有冒号
  */
 function failedJob(job: string): RegExp {
-  return new RegExp(`^\\S+ ${job}: `, 'm')
+  return new RegExp(String.raw`^\S+ ${job}: `, 'm')
 }
 
-async function repoWithEslint(): Promise<TempRepo> {
-  const repo = await TempRepo.create()
-  await repo.write('eslint.config.mjs', ESLINT_CONFIG)
-  await repo.stage('eslint.config.mjs')
-  await repo.commit('chore: eslint', NO_HOOKS)
-  return repo
+async function repositoryWithEslint(): Promise<TemporaryRepository> {
+  const repository = await TemporaryRepository.create()
+  await repository.write('eslint.config.mjs', ESLINT_CONFIG)
+  await repository.stage('eslint.config.mjs')
+  await repository.commit('chore: eslint', NO_HOOKS)
+  return repository
 }
 
 describe('pre-commit', () => {
   it('通过时，oxlint / ESLint / Prettier 的修复结果进入提交', async () => {
-    const repo = await repoWithEslint()
-    await repo.write('src/a.js', "let a = {x:1,  y:'2'}\nexport { a }\n")
-    await repo.stage('src/a.js')
-    const result = await repo.commit('feat: add a')
+    const repository = await repositoryWithEslint()
+    await repository.write('src/a.js', "let a = {x:1,  y:'2'}\nexport { a }\n")
+    await repository.stage('src/a.js')
+    const result = await repository.commit('feat: add a')
     expect(result.status, result.output).toBe(0)
-    expect(await repo.committed('src/a.js')).toBe('const a = { x: 1, y: "2" };\nexport { a };\n')
+    expect(await repository.committed('src/a.js')).toBe(
+      'const a = { x: 1, y: "2" };\nexport { a };\n',
+    )
   })
 
   it('stage_fixed 不会把未暂存的改动带进提交', async () => {
-    const repo = await TempRepo.create()
-    await repo.write('a.ts', 'export const a = {x:1}\n')
-    await repo.stage('a.ts')
-    await repo.write('a.ts', 'export const a = {x:1}\nexport const unstaged = 1\n')
-    const result = await repo.commit('feat: a')
+    const repository = await TemporaryRepository.create()
+    await repository.write('a.ts', 'export const a = {x:1}\n')
+    await repository.stage('a.ts')
+    await repository.write('a.ts', 'export const a = {x:1}\nexport const unstaged = 1\n')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).toBe(0)
-    expect(await repo.committed('a.ts')).toBe('export const a = { x: 1 };\n')
-    expect(await repo.read('a.ts')).toContain('unstaged')
+    expect(await repository.committed('a.ts')).toBe('export const a = { x: 1 };\n')
+    expect(await repository.read('a.ts')).toContain('unstaged')
   })
 
   it.each([
@@ -86,92 +89,92 @@ describe('pre-commit', () => {
     { content: 'console.log(1)\n', file: 'a.js', first: 'ESLint 检查未通过', job: 'eslint' },
     { content: '{ broken\n', file: 'a.json', first: 'Prettier 无法格式化', job: 'format' },
   ])('$job 拦下 $file', async ({ content, file, first, job }) => {
-    const repo = await repoWithEslint()
-    await repo.write(file, content)
-    await repo.stage(file)
-    const before = await repo.commitCount()
-    const result = await repo.commit('feat: x')
+    const repository = await repositoryWithEslint()
+    await repository.write(file, content)
+    await repository.stage(file)
+    const before = await repository.commitCount()
+    const result = await repository.commit('feat: x')
     expect(result.status, result.output).not.toBe(0)
-    expect(await repo.commitCount()).toBe(before)
+    expect(await repository.commitCount()).toBe(before)
     expect(result.output, result.output).toMatch(failedJob(job))
     // VS Code 等 Git 客户端的弹窗只显示第一行
     expect(firstLine(result), result.raw).toContain(first)
   })
 
   it('没装的工具跳过，提交照常通过', async () => {
-    const repo = await TempRepo.create({ tools: ['oxlint'] })
-    await repo.write('a.ts', 'export const a = {x:1}\n')
-    await repo.stage('a.ts')
-    const result = await repo.commit('feat: a')
+    const repository = await TemporaryRepository.create({ tools: ['oxlint'] })
+    await repository.write('a.ts', 'export const a = {x:1}\n')
+    await repository.stage('a.ts')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).toBe(0)
-    expect(await repo.committed('a.ts')).toBe('export const a = {x:1}\n')
+    expect(await repository.committed('a.ts')).toBe('export const a = {x:1}\n')
   })
 
   it('声明了却没装的工具拦下提交', async () => {
-    const repo = await TempRepo.create({
+    const repository = await TemporaryRepository.create({
       packageJson: { devDependencies: { prettier: '^3' }, name: 'consumer' },
       tools: [],
     })
-    await repo.write('a.ts', 'export const a = 1\n')
-    await repo.stage('a.ts')
-    const result = await repo.commit('feat: a')
+    await repository.write('a.ts', 'export const a = 1\n')
+    await repository.stage('a.ts')
+    const result = await repository.commit('feat: a')
     expect(result.status).not.toBe(0)
     expect(result.output).toContain('未安装 prettier')
   })
 
   it('使用方用 exclude_tags 关闭规则', async () => {
-    const repo = await TempRepo.create({
+    const repository = await TemporaryRepository.create({
       config:
         'extends:\n  - node_modules/@ruleo/lefthook-config/lefthook.yml\npre-commit:\n  exclude_tags: [lockfile, forbidden-files]\n',
     })
-    await repo.write('.env', 'TOKEN=1\n')
-    await repo.stage('.env')
-    const result = await repo.commit('chore: env')
+    await repository.write('.env', 'TOKEN=1\n')
+    await repository.stage('.env')
+    const result = await repository.commit('chore: env')
     expect(result.status, result.output).toBe(0)
   })
 })
 
 describe('stylelint', () => {
   /** color-hex-length 可以自动修复，color-no-invalid-hex 不能 */
-  async function repoWithStylelint(): Promise<TempRepo> {
-    const repo = await TempRepo.create()
+  async function repositoryWithStylelint(): Promise<TemporaryRepository> {
+    const repository = await TemporaryRepository.create()
     const config = { rules: { 'color-hex-length': 'short', 'color-no-invalid-hex': true } }
-    await repo.write('.stylelintrc.json', `${JSON.stringify(config)}\n`)
-    await repo.stage('.stylelintrc.json')
-    await repo.commit('chore: stylelint', NO_HOOKS)
-    return repo
+    await repository.write('.stylelintrc.json', `${JSON.stringify(config)}\n`)
+    await repository.stage('.stylelintrc.json')
+    await repository.commit('chore: stylelint', NO_HOOKS)
+    return repository
   }
 
   it('修复结果进入提交', async () => {
-    const repo = await repoWithStylelint()
-    await repo.write('src/a.css', 'a {\n  color: #ffffff;\n}\n')
-    await repo.stage('src/a.css')
-    const result = await repo.commit('feat: a')
+    const repository = await repositoryWithStylelint()
+    await repository.write('src/a.css', 'a {\n  color: #ffffff;\n}\n')
+    await repository.stage('src/a.css')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).toBe(0)
-    expect(await repo.committed('src/a.css')).toBe('a {\n  color: #fff;\n}\n')
+    expect(await repository.committed('src/a.css')).toBe('a {\n  color: #fff;\n}\n')
   })
 
   it('拦下修不了的问题', async () => {
-    const repo = await repoWithStylelint()
-    await repo.write('src/a.scss', 'a {\n  color: #ffz;\n}\n')
-    await repo.stage('src/a.scss')
-    const result = await repo.commit('feat: a')
+    const repository = await repositoryWithStylelint()
+    await repository.write('src/a.scss', 'a {\n  color: #ffz;\n}\n')
+    await repository.stage('src/a.scss')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('stylelint'))
     expect(firstLine(result), result.raw).toContain('stylelint 检查未通过')
   })
 
   it('配置没给 .vue 指定 customSyntax：跳过 .vue，样式文件照常检查', async () => {
-    const repo = await repoWithStylelint()
-    await repo.write('src/App.vue', '<template><div /></template>\n')
-    await repo.stage('src/App.vue')
-    const passed = await repo.commit('feat: app')
+    const repository = await repositoryWithStylelint()
+    await repository.write('src/App.vue', '<template><div /></template>\n')
+    await repository.stage('src/App.vue')
+    const passed = await repository.commit('feat: app')
     expect(passed.status, passed.output).toBe(0)
 
-    await repo.write('src/App.vue', '<template><div /></template>\n<!-- x -->\n')
-    await repo.write('src/a.css', 'a {\n  color: #ffz;\n}\n')
-    await repo.stage('src/App.vue', 'src/a.css')
-    const blocked = await repo.commit('feat: a')
+    await repository.write('src/App.vue', '<template><div /></template>\n<!-- x -->\n')
+    await repository.write('src/a.css', 'a {\n  color: #ffz;\n}\n')
+    await repository.stage('src/App.vue', 'src/a.css')
+    const blocked = await repository.commit('feat: a')
     expect(blocked.status, blocked.output).not.toBe(0)
     expect(blocked.output).toMatch(failedJob('stylelint'))
     expect(blocked.output).toContain('src/a.css')
@@ -179,70 +182,77 @@ describe('stylelint', () => {
   })
 
   it('没装 stylelint：跳过', async () => {
-    const repo = await TempRepo.create({ tools: [] })
-    await repo.write('src/a.css', 'a { color: #ffz; }\n')
-    await repo.stage('src/a.css')
-    const result = await repo.commit('feat: a')
+    const repository = await TemporaryRepository.create({ tools: [] })
+    await repository.write('src/a.css', 'a { color: #ffz; }\n')
+    await repository.stage('src/a.css')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).toBe(0)
   })
 })
 
 describe('typecheck', () => {
   it('类型错误拦下提交；只检查改动的包和依赖它的包', async () => {
-    const repo = await createWorkspace({ turbo: true })
-    await repo.write('packages/a/src/index.ts', 'export const a = 1 // TYPE_ERROR\n')
-    await repo.stage('packages/a/src/index.ts')
-    const result = await repo.commit('feat: a')
+    const repository = await createWorkspace({ turbo: true })
+    await repository.write('packages/a/src/index.ts', 'export const a = 1 // TYPE_ERROR\n')
+    await repository.stage('packages/a/src/index.ts')
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('typecheck'))
     expect(firstLine(result), result.raw).toBe('类型检查未通过，按下面的报错修改：')
-    expect(await checkedPackages(repo)).not.toContain('c')
+    expect(await checkedPackages(repository)).not.toContain('c')
   })
 
   it('通过：检查修复、格式化后的内容', async () => {
-    const repo = await createWorkspace({ turbo: false })
-    await repo.write('packages/c/src/index.ts', 'export const c = {x:2}\n')
-    await repo.stage('packages/c/src/index.ts')
-    const result = await repo.commit('feat: c')
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('packages/c/src/index.ts', 'export const c = {x:2}\n')
+    await repository.stage('packages/c/src/index.ts')
+    const result = await repository.commit('feat: c')
     expect(result.status, result.output).toBe(0)
-    expect(await checkedPackages(repo)).toEqual(['c'])
-    expect(await repo.committed('packages/c/src/index.ts')).toBe('export const c = { x: 2 };\n')
+    expect(await checkedPackages(repository)).toEqual(['c'])
+    expect(await repository.committed('packages/c/src/index.ts')).toBe(
+      'export const c = { x: 2 };\n',
+    )
   })
 
   it('删除被依赖的文件也会检查依赖方', async () => {
     // 模拟「a 的文件被删后 b 报类型错误」：b 的 typecheck 发现 a 缺了 index.ts 时失败
-    const repo = await createWorkspace({ scripts: { b: 'test -f ../a/src/index.ts' }, turbo: true })
-    await repo.git('rm', '-q', 'packages/a/src/index.ts')
-    const result = await repo.commit('refactor: 删除 a')
+    const repository = await createWorkspace({
+      scripts: { b: 'test -f ../a/src/index.ts' },
+      turbo: true,
+    })
+    await repository.git('rm', '-q', 'packages/a/src/index.ts')
+    const result = await repository.commit('refactor: 删除 a')
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('typecheck'))
-    expect(await checkedPackages(repo)).toContain('b')
+    expect(await checkedPackages(repository)).toContain('b')
   })
 
   it('只改了 tsconfig / package.json 也会检查', async () => {
-    const repo = await createWorkspace({ turbo: false })
-    await repo.write('packages/c/tsconfig.json', '{}\n')
-    await repo.stage('packages/c/tsconfig.json')
-    const result = await repo.commit('chore: c')
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('packages/c/tsconfig.json', '{}\n')
+    await repository.stage('packages/c/tsconfig.json')
+    const result = await repository.commit('chore: c')
     expect(result.status, result.output).toBe(0)
-    expect(await checkedPackages(repo)).toEqual(['c'])
+    expect(await checkedPackages(repository)).toEqual(['c'])
   })
 
   it.each([
     {
       label: '未暂存的改动',
-      setup: (repo: TempRepo) => repo.write('packages/b/src/index.ts', 'TYPE_ERROR\n'),
+      setup: (repository: TemporaryRepository) =>
+        repository.write('packages/b/src/index.ts', 'TYPE_ERROR\n'),
     },
     {
       label: '未跟踪的文件',
-      setup: (repo: TempRepo) => repo.write('packages/b/src/new.ts', 'TYPE_ERROR\n'),
+      setup: (repository: TemporaryRepository) =>
+        repository.write('packages/b/src/new.ts', 'TYPE_ERROR\n'),
     },
   ])('要检查的包（含依赖方）里有$label：拦下，结果不代表这次提交', async ({ setup }) => {
-    const repo = await createWorkspace({ turbo: true })
-    await repo.write('packages/a/src/index.ts', 'export const a = 2\n')
-    await repo.stage('packages/a/src/index.ts')
-    await setup(repo)
-    const result = await repo.commit('feat: a')
+    const repository = await createWorkspace({ turbo: true })
+    await repository.write('packages/a/src/index.ts', 'export const a = 2\n')
+    await repository.stage('packages/a/src/index.ts')
+    await setup(repository)
+    const result = await repository.commit('feat: a')
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('typecheck'))
     expect(firstLine(result), result.raw).toBe(
@@ -251,23 +261,23 @@ describe('typecheck', () => {
   })
 
   it('不会被检查的包里有未暂存的改动：不影响', async () => {
-    const repo = await createWorkspace({ turbo: false })
-    await repo.write('packages/c/src/index.ts', 'export const c = 2\n')
-    await repo.stage('packages/c/src/index.ts')
-    await repo.write('packages/a/src/index.ts', 'TYPE_ERROR\n')
-    const result = await repo.commit('feat: c')
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('packages/c/src/index.ts', 'export const c = 2\n')
+    await repository.stage('packages/c/src/index.ts')
+    await repository.write('packages/a/src/index.ts', 'TYPE_ERROR\n')
+    const result = await repository.commit('feat: c')
     expect(result.status, result.output).toBe(0)
-    expect(await checkedPackages(repo)).toEqual(['c'])
+    expect(await checkedPackages(repository)).toEqual(['c'])
   })
 
   it('未暂存的类型错误不影响提交', async () => {
-    const repo = await createWorkspace({ turbo: true })
-    await repo.write('packages/c/src/index.ts', 'export const c = 2;\n')
-    await repo.stage('packages/c/src/index.ts')
-    await repo.write('packages/c/src/index.ts', 'export const c = 2 // TYPE_ERROR\n')
-    const result = await repo.commit('feat: c')
+    const repository = await createWorkspace({ turbo: true })
+    await repository.write('packages/c/src/index.ts', 'export const c = 2;\n')
+    await repository.stage('packages/c/src/index.ts')
+    await repository.write('packages/c/src/index.ts', 'export const c = 2 // TYPE_ERROR\n')
+    const result = await repository.commit('feat: c')
     expect(result.status, result.output).toBe(0)
-    expect(await repo.read('packages/c/src/index.ts')).toContain('TYPE_ERROR')
+    expect(await repository.read('packages/c/src/index.ts')).toContain('TYPE_ERROR')
   })
 })
 
@@ -283,19 +293,19 @@ describe('压缩产物不做 lint 和格式化（判定边界见 scripts.test.ts
       'vendor/chart.min.v4.cjs': js,
       'vendor/jquery.min.js': js,
     }
-    const repo = await repoWithEslint()
-    await repo.write('.stylelintrc.json', '{ "rules": { "color-no-invalid-hex": true } }\n')
-    for (const [file, content] of Object.entries(vendor)) await repo.write(file, content)
-    await repo.stage('.stylelintrc.json', ...Object.keys(vendor))
-    const result = await repo.commit('chore: vendor')
+    const repository = await repositoryWithEslint()
+    await repository.write('.stylelintrc.json', '{ "rules": { "color-no-invalid-hex": true } }\n')
+    for (const [file, content] of Object.entries(vendor)) await repository.write(file, content)
+    await repository.stage('.stylelintrc.json', ...Object.keys(vendor))
+    const result = await repository.commit('chore: vendor')
     expect(result.status, result.output).toBe(0)
     for (const [file, content] of Object.entries(vendor)) {
-      expect(await repo.committed(file)).toBe(content)
+      expect(await repository.committed(file)).toBe(content)
     }
 
-    await repo.write('webpack.prod.js', 'debugger\n')
-    await repo.stage('webpack.prod.js')
-    const blocked = await repo.commit('feat: webpack')
+    await repository.write('webpack.prod.js', 'debugger\n')
+    await repository.stage('webpack.prod.js')
+    const blocked = await repository.commit('feat: webpack')
     expect(blocked.status, blocked.output).not.toBe(0)
     expect(blocked.output).toMatch(failedJob('oxlint'))
   })
@@ -312,10 +322,10 @@ describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配�
     { files: ['docs/distribution.md', 'src/dist.ts'], blocked: false },
     { files: ['.envrc', '.env-cmdrc', 'apps/web/.envrc.example'], blocked: false },
   ])('$files → blocked=$blocked', async ({ blocked, files }) => {
-    const repo = await TempRepo.create()
-    for (const file of files) await repo.write(file, 'A=1\n')
-    await repo.stage(...files)
-    const result = await repo.commit('chore: files')
+    const repository = await TemporaryRepository.create()
+    for (const file of files) await repository.write(file, 'A=1\n')
+    await repository.stage(...files)
+    const result = await repository.commit('chore: files')
     if (blocked) {
       expect(result.status, result.output).not.toBe(0)
       expect(result.output).toMatch(failedJob('forbidden-files'))
@@ -326,11 +336,11 @@ describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配�
   })
 
   it('同时暂存多个违规文件：每个文件一行，不重复', async () => {
-    const repo = await TempRepo.create()
-    await repo.write('.env', 'A=1\n')
-    await repo.write('apps/web/.env', 'A=1\n')
-    await repo.stage('.env', 'apps/web/.env')
-    const result = await repo.commit('chore: env')
+    const repository = await TemporaryRepository.create()
+    await repository.write('.env', 'A=1\n')
+    await repository.write('apps/web/.env', 'A=1\n')
+    await repository.stage('.env', 'apps/web/.env')
+    const result = await repository.commit('chore: env')
     expect(result.output.match(/不要提交环境变量文件或构建产物：\.env$/gm)).toHaveLength(1)
     expect(result.output).toContain('不要提交环境变量文件或构建产物：apps/web/.env')
   })
@@ -359,8 +369,8 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '.prettierignore',
     'oxlint.config.ts',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
-    const repo = await TempRepo.create()
-    await repo.write(
+    const repository = await TemporaryRepository.create()
+    await repository.write(
       file,
       file.endsWith('.json')
         ? '{}\n'
@@ -370,43 +380,43 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
             ? 'dist\n'
             : 'export default []\n',
     )
-    await repo.stage(file)
-    const result = await repo.commit('chore: config', AGENT_ENV)
+    await repository.stage(file)
+    const result = await repository.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('risky-paths'))
     expect(firstLine(result)).toBe('以下关键配置有改动，需要人工确认：')
   })
 
   it('使用方加的关键路径生效，同一个包里不在 glob 内的文件（如测试）不受影响', async () => {
-    const repo = await TempRepo.create({ config: LOCAL_PATHS })
-    await repo.write('packages/hooks/test/a.test.ts', 'it("a", () => {})\n')
-    await repo.stage('packages/hooks/test/a.test.ts')
-    const passed = await repo.commit('test: a', AGENT_ENV)
+    const repository = await TemporaryRepository.create({ config: LOCAL_PATHS })
+    await repository.write('packages/hooks/test/a.test.ts', 'it("a", () => {})\n')
+    await repository.stage('packages/hooks/test/a.test.ts')
+    const passed = await repository.commit('test: a', AGENT_ENV)
     expect(passed.status, passed.output).toBe(0)
 
-    await repo.write('packages/hooks/rules/a.yml', 'pre-commit: {}\n')
-    await repo.stage('packages/hooks/rules/a.yml')
-    const blocked = await repo.commit('chore: rule', AGENT_ENV)
+    await repository.write('packages/hooks/rules/a.yml', 'pre-commit: {}\n')
+    await repository.stage('packages/hooks/rules/a.yml')
+    const blocked = await repository.commit('chore: rule', AGENT_ENV)
     expect(blocked.status).not.toBe(0)
     expect(blocked.output).toMatch(failedJob('risky-paths-local'))
   })
 
   it('用户 approve 后 agent 再提交通过（一次确认对共享规则和使用方的 job 都有效）', async () => {
-    const repo = await TempRepo.create({ config: LOCAL_PATHS })
-    await repo.write('tsconfig.json', '{}\n')
-    await repo.write('packages/hooks/rules/a.yml', 'pre-commit: {}\n')
-    await repo.stage('tsconfig.json', 'packages/hooks/rules/a.yml')
-    expect(await statusOf(repo.commit('chore: config', AGENT_ENV))).not.toBe(0)
-    await repo.script('risky-paths', ['approve'])
-    const result = await repo.commit('chore: config', AGENT_ENV)
+    const repository = await TemporaryRepository.create({ config: LOCAL_PATHS })
+    await repository.write('tsconfig.json', '{}\n')
+    await repository.write('packages/hooks/rules/a.yml', 'pre-commit: {}\n')
+    await repository.stage('tsconfig.json', 'packages/hooks/rules/a.yml')
+    expect(await statusOf(repository.commit('chore: config', AGENT_ENV))).not.toBe(0)
+    await repository.script('risky-paths', ['approve'])
+    const result = await repository.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).toBe(0)
   })
 
   it('人提交：通过', async () => {
-    const repo = await TempRepo.create()
-    await repo.write('tsconfig.json', '{}\n')
-    await repo.stage('tsconfig.json')
-    const result = await repo.commit('chore: config')
+    const repository = await TemporaryRepository.create()
+    await repository.write('tsconfig.json', '{}\n')
+    await repository.stage('tsconfig.json')
+    const result = await repository.commit('chore: config')
     expect(result.status, result.output).toBe(0)
   })
 })
@@ -416,8 +426,8 @@ describe('commit-msg', () => {
     { message: 'feat(web): 新增用户列表页', ok: true },
     { message: 'fix: a\n\n- 改动一\n- 改动二', ok: true },
   ])('通过：$message', async ({ message }) => {
-    const repo = await TempRepo.create()
-    const result = await repo.git('commit', '--allow-empty', '-m', message)
+    const repository = await TemporaryRepository.create()
+    const result = await repository.git('commit', '--allow-empty', '-m', message)
     expect(result.status, result.output).toBe(0)
   })
 
@@ -438,28 +448,28 @@ describe('commit-msg', () => {
       message: 'fix: a\n\n- 改动一\n\nCo-Authored-By: X <x@example.com>',
     },
   ])('$job 拦下：$message', async ({ first, job, message }) => {
-    const repo = await TempRepo.create()
-    const result = await repo.git('commit', '--allow-empty', '-m', message)
+    const repository = await TemporaryRepository.create()
+    const result = await repository.git('commit', '--allow-empty', '-m', message)
     expect(result.status, result.output).not.toBe(0)
     expect(result.output, result.output).toMatch(failedJob(job))
     expect(firstLine(result), result.raw).toContain(first)
   })
 
   it('git commit -v 附带的 diff 不算提交信息', async () => {
-    const repo = await TempRepo.create()
-    await repo.write('a.ts', 'export const a = 1\n')
-    await repo.stage('a.ts')
-    const result = await repo.git('commit', '-v', '-m', 'feat: a')
+    const repository = await TemporaryRepository.create()
+    await repository.write('a.ts', 'export const a = 1\n')
+    await repository.stage('a.ts')
+    const result = await repository.git('commit', '-v', '-m', 'feat: a')
     expect(result.status, result.output).toBe(0)
   })
 
   it('merge 提交跳过 Conventional Commits 检查', async () => {
-    const repo = await TempRepo.create()
-    await repo.git('checkout', '-q', '-b', 'topic')
-    await repo.git('commit', '-q', '--allow-empty', '-m', 'feat: topic')
-    await repo.git('checkout', '-q', 'main')
-    await repo.git('commit', '-q', '--allow-empty', '-m', 'feat: main')
-    const result = await repo.git('merge', '--no-ff', '--no-edit', 'topic')
+    const repository = await TemporaryRepository.create()
+    await repository.git('checkout', '-q', '-b', 'topic')
+    await repository.git('commit', '-q', '--allow-empty', '-m', 'feat: topic')
+    await repository.git('checkout', '-q', 'main')
+    await repository.git('commit', '-q', '--allow-empty', '-m', 'feat: main')
+    const result = await repository.git('merge', '--no-ff', '--no-edit', 'topic')
     expect(result.status, result.output).toBe(0)
   })
 })
@@ -471,14 +481,14 @@ describe('commit-body', () => {
     { message: 'feat: 多处改动\n\n这次改动比较复杂，下面详细说明背景。\n- 新增 A', ok: false },
     { message: 'feat: 太多条\n\n- 1\n- 2\n- 3\n- 4\n- 5\n- 6', ok: false },
   ])('$message → $ok', async ({ message, ok }) => {
-    const repo = await TempRepo.create()
-    const result = await repo.git('commit', '--allow-empty', '-m', message)
+    const repository = await TemporaryRepository.create()
+    const result = await repository.git('commit', '--allow-empty', '-m', message)
     expect(result.status === 0, result.output).toBe(ok)
   })
 
   it('agent 被拦下时看到完整的写法要求', async () => {
-    const repo = await TempRepo.create()
-    const result = await repo.run(
+    const repository = await TemporaryRepository.create()
+    const result = await repository.run(
       'git',
       ['commit', '--allow-empty', '-m', 'fix: a\n\n大段说明'],
       AGENT_ENV,
@@ -491,35 +501,35 @@ describe('commit-body', () => {
 
 describe('lockfile', () => {
   /** 启用 lockfile 规则（默认配置为了速度关掉了它），并提交一份与 package.json 一致的 pnpm-lock.yaml */
-  async function lockfileRepo(): Promise<TempRepo> {
-    const repo = await TempRepo.create({
+  async function lockfileRepository(): Promise<TemporaryRepository> {
+    const repository = await TemporaryRepository.create({
       config: 'extends:\n  - node_modules/@ruleo/lefthook-config/lefthook.yml\n',
     })
-    await repo.run('pnpm', ['install', '--lockfile-only'])
-    await repo.stage('pnpm-lock.yaml')
-    await repo.commit('chore: lockfile', NO_HOOKS)
-    return repo
+    await repository.run('pnpm', ['install', '--lockfile-only'])
+    await repository.stage('pnpm-lock.yaml')
+    await repository.commit('chore: lockfile', NO_HOOKS)
+    return repository
   }
 
   it('改了 package.json 但依赖没变：通过', async () => {
-    const repo = await lockfileRepo()
-    await repo.write(
+    const repository = await lockfileRepository()
+    await repository.write(
       'package.json',
       `${JSON.stringify({ description: '只改描述', name: 'consumer' }, undefined, 2)}\n`,
     )
-    await repo.stage('package.json')
-    const result = await repo.commit('chore: 更新描述')
+    await repository.stage('package.json')
+    const result = await repository.commit('chore: 更新描述')
     expect(result.status, result.output).toBe(0)
   })
 
   it('加了依赖但没更新 lockfile：拦下', async () => {
-    const repo = await lockfileRepo()
-    await repo.write(
+    const repository = await lockfileRepository()
+    await repository.write(
       'package.json',
       `${JSON.stringify({ dependencies: { 'left-pad': '1.3.0' }, name: 'consumer' }, undefined, 2)}\n`,
     )
-    await repo.stage('package.json')
-    const result = await repo.commit('chore: 加依赖')
+    await repository.stage('package.json')
+    const result = await repository.commit('chore: 加依赖')
     expect(result.status).not.toBe(0)
     expect(result.output).toMatch(failedJob('lockfile'))
   })

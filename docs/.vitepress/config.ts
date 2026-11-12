@@ -1,6 +1,6 @@
+import { defineConfig } from 'vitepress'
 import { createRequire } from 'node:module'
 import markdownItPele, { renderPele } from 'markdown-it-pele'
-import { defineConfig } from 'vitepress'
 
 function throwError(error: unknown): never {
   throw error

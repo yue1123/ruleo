@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, CSSProperties } from 'react'
+import type { CSSProperties, ButtonHTMLAttributes } from 'react'
 
 export type ButtonVariant = 'primary' | 'secondary'
 

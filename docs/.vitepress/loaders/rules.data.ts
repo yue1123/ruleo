@@ -1,12 +1,3 @@
-import type {
-  CatalogRuleView,
-  DiagnosticView,
-  RuleExampleView,
-  RuleRef,
-  RulesData,
-  SampleView,
-  Segment,
-} from '../components/rule-explorer/types.ts'
 /**
  * 构建时数据：「Lint 规则」页的全部规则和正反例。
  *
@@ -14,12 +5,26 @@ import type {
  * - 正反例：对 packages/eslint-config/test/fixtures/examples/ 真实运行 oxlint + ESLint，
  *   再用 shiki 做语法高亮，切分成带报错范围的代码片段
  */
-import type { ExampleSample } from '@ruleo/eslint-config/rule-examples'
-import type { BundledLanguage, ThemedToken } from 'shiki'
-import { createHighlighter } from 'shiki'
+
+import type { ThemedToken, BundledLanguage } from 'shiki'
+
 import { defineLoader } from 'vitepress'
+import { createHighlighter } from 'shiki'
+
+import type { ExampleSample } from '@ruleo/eslint-config/rule-examples'
+
 import { buildRuleCatalog } from '@ruleo/eslint-config/rule-catalog'
 import { buildRuleExamples } from '@ruleo/eslint-config/rule-examples'
+
+import type {
+  Segment,
+  RulesData,
+  SampleView,
+  RuleReference,
+  DiagnosticView,
+  CatalogRuleView,
+  RuleExampleView,
+} from '../components/rule-explorer/types.ts'
 
 const THEMES = { light: 'github-light', dark: 'github-dark' } as const
 const LANGS: BundledLanguage[] = ['ts', 'tsx', 'vue']
@@ -61,9 +66,9 @@ function toSegments(tokens: ThemedToken[], ranges: Range[]): Segment[] {
       if (r.end > column && r.end < tokenEnd) cuts.add(r.end)
     }
     const points = [...cuts].toSorted((a, b) => a - b)
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const from = points[i]!
-      const to = points[i + 1]!
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const from = points[index]!
+      const to = points[index + 1]!
       segments.push({
         text: token.content.slice(from - column, to - column),
         style,
@@ -75,10 +80,11 @@ function toSegments(tokens: ThemedToken[], ranges: Range[]): Segment[] {
   return segments
 }
 
-const formatOptions = (options: unknown[]): string =>
-  options.length > 0
+function formatOptions(options: unknown[]): string {
+  return options.length > 0
     ? JSON.stringify(options.length === 1 ? options[0] : options, undefined, 2)
     : ''
+}
 
 export default defineLoader({
   // 规则源码、oxlint 配置和例子变化时，开发服务器重新生成数据
@@ -86,6 +92,7 @@ export default defineLoader({
     '../../../packages/eslint-config/src/**/*.ts',
     '../../../packages/eslint-config/test/fixtures/examples/**/*',
     '../../../.oxlintrc.json',
+    '../../../packages/eslint-config/oxlintrc.json',
   ],
   async load(): Promise<RulesData> {
     const highlighter = await createHighlighter({ themes: Object.values(THEMES), langs: LANGS })
@@ -111,7 +118,7 @@ export default defineLoader({
     const [catalog, rawExamples] = await Promise.all([buildRuleCatalog(), buildRuleExamples()])
 
     const examples: RuleExampleView[] = rawExamples.map((example) => {
-      const rules: RuleRef[] = []
+      const rules: RuleReference[] = []
       for (const d of example.bad.diagnostics) {
         if (rules.every((rule) => rule.name !== d.rule)) {
           rules.push({ name: d.rule, tool: d.tool, url: d.url })
@@ -132,7 +139,7 @@ export default defineLoader({
       ...rule,
       usages: rule.usages.map((usage) => ({ ...usage, options: formatOptions(usage.options) })),
       examples: examples
-        .filter((example) => example.rules.some((ref) => ref.name === rule.name))
+        .filter((example) => example.rules.some((reference) => reference.name === rule.name))
         .map((example) => example.id),
     }))
 

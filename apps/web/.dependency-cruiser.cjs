@@ -7,13 +7,15 @@
  */
 const layer = (name) => `^src/${name}/`
 
-const forbid = (from, to, comment) => ({
-  name: `${from}-not-to-${to.join('-')}`,
-  severity: 'error',
-  comment,
-  from: { path: layer(from) },
-  to: { path: `^src/(${to.join('|')})/` },
-})
+function forbid(from, to, comment) {
+  return {
+    name: `${from}-not-to-${to.join('-')}`,
+    severity: 'error',
+    comment,
+    from: { path: layer(from) },
+    to: { path: `^src/(${to.join('|')})/` },
+  }
+}
 
 module.exports = {
   forbidden: [

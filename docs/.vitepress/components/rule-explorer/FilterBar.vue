@@ -1,9 +1,12 @@
 <script setup lang="ts">
 defineProps<{
+  /** 搜索框的占位文字 */
   placeholder: string
-  /** 筛选后的数量 / 总数，以及单位（如「条规则」） */
+  /** 筛选后的数量 */
   shown: number
+  /** 总数 */
   total: number
+  /** 数量的单位（如「条规则」） */
   unit: string
 }>()
 

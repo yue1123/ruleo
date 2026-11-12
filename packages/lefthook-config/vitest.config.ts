@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+
 import { CaseReporter } from './test/case-reporter.ts'
 
 export default defineConfig({

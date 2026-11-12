@@ -30,7 +30,7 @@ export interface SampleView {
   diagnostics: DiagnosticView[]
 }
 
-export interface RuleRef {
+export interface RuleReference {
   name: string
   tool: Tool
   url: string | undefined
@@ -42,7 +42,7 @@ export interface RuleExampleView {
   category: string
   description: string
   /** 反例触发的规则 */
-  rules: RuleRef[]
+  rules: RuleReference[]
   bad: SampleView
   good: SampleView
 }

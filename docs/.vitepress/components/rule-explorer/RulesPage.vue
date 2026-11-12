@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import type { RulesData } from './types'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { isRuleAnchor, readHash, ruleAnchor } from './anchors'
-import RuleCatalog from './RuleCatalog.vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 
-const props = defineProps<{ data: RulesData }>()
+import type { RulesData } from './types'
+
+import RuleCatalog from './RuleCatalog.vue'
+import { readHash, ruleAnchor, isRuleAnchor } from './anchors'
+
+const props = defineProps<{
+  /** 构建时由 rules.data.ts 生成的规则数据 */
+  data: RulesData
+}>()
 
 const focus = ref<string | undefined>()
 

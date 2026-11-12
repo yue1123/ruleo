@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import type { RuleExampleView } from './types'
 import { ref } from 'vue'
+
+import type { RuleExampleView } from './types'
+
 import CodeView from './CodeView.vue'
 
-defineProps<{ example: RuleExampleView }>()
+defineProps<{
+  /** 要展示的正反例 */
+  example: RuleExampleView
+}>()
 
 type Mode = 'bad' | 'both' | 'good'
 

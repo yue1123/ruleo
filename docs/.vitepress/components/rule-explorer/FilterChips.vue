@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="T extends string">
 defineProps<{
+  /** 这组选项的名称，同时作为无障碍标签 */
   label?: string
+  /** 可选项：值、显示文字和可选的计数 */
   options: { value: T; label: string; count?: number }[]
 }>()
 

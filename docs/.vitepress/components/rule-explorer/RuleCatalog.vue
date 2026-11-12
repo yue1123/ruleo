@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import type { CatalogRuleView, FileKindView, RuleExampleView, Tool } from './types'
-import { computed, nextTick, ref, watch } from 'vue'
+import { ref, watch, computed, nextTick } from 'vue'
+
+import type { Tool, FileKindView, CatalogRuleView, RuleExampleView } from './types'
+
 import { ruleAnchor } from './anchors'
 import FilterBar from './FilterBar.vue'
 import FilterChips from './FilterChips.vue'
 import RuleExampleCard from './RuleExampleCard.vue'
 
 const props = defineProps<{
+  /** 文件类型（用于按文件类型筛选） */
   kinds: FileKindView[]
+  /** 全部规则 */
   rules: CatalogRuleView[]
+  /** 规则的正反例 */
   examples: RuleExampleView[]
   /** 需要展开并滚动到的规则（来自 URL 中的 #rule-xxx） */
   focus: string | undefined
@@ -31,7 +36,7 @@ const example = ref(ALL)
 const expanded = ref(new Set<string>())
 
 const kindLabel = computed(() => new Map(props.kinds.map((k) => [k.id, k.label])))
-const exampleById = computed(() => new Map(props.examples.map((e) => [e.id, e])))
+const exampleById = computed(() => new Map(props.examples.map((example) => [example.id, example])))
 
 const plugins = computed(() => {
   const counts = new Map<string, number>()
@@ -236,7 +241,9 @@ watch(
           </div>
 
           <p class="links">
-            <a v-if="rule.url" :href="rule.url" target="_blank" rel="noreferrer">官方文档 ↗</a>
+            <a v-if="rule.url" :href="rule.url" target="_blank" rel="noopener noreferrer"
+              >官方文档 ↗</a
+            >
             <a :href="`#${ruleAnchor(rule.name)}`">本条链接</a>
           </p>
         </div>

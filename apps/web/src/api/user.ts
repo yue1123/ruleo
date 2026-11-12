@@ -1,4 +1,5 @@
 import type { User } from '@/types/user'
+
 import { request } from '@/utils/http'
 
 /** 后端返回的原始结构，只在 api 层内部使用 */

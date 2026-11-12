@@ -5,10 +5,12 @@
  *   每条规则的 job 名 = tag = 文件名，并写了 fail_text
  * - 规则里引用的文件都存在；每个规则脚本都有规则在用；README 的表格列出了每条规则
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { dump, jobNames, PKG_DIR, TempRepo } from './helpers.ts'
+import { it, expect, describe } from 'vitest'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+
+import { dump, PKG_DIR, jobNames, TemporaryRepository } from './helpers.ts'
 
 /** 规则按挂在哪个 hook 分目录，目录名就是 hook 名 */
 const HOOKS = ['pre-commit', 'commit-msg'] as const
@@ -34,23 +36,26 @@ function byText(a: string, b: string): number {
   return a.localeCompare(b)
 }
 
-const readPkg = (file: string): string => readFileSync(path.join(PKG_DIR, file), 'utf8')
+const readPackage = (file: string): string => readFileSync(path.join(PKG_DIR, file), 'utf8')
 
 /** 被 `.` 导入的函数库，不是规则脚本 */
 const LIBRARY_SCRIPTS = new Set(['commit-message', 'tool'])
 
-const extendsOnly = (file: string): string =>
-  `extends:\n  - node_modules/@ruleo/lefthook-config/${file}\n`
+function extendsOnly(file: string): string {
+  return `extends:\n  - node_modules/@ruleo/lefthook-config/${file}\n`
+}
 
 describe('入口 lefthook.yml', () => {
   it('通过 lefthook validate', async () => {
-    const repo = await TempRepo.create()
-    const result = await repo.lefthook('validate')
+    const repository = await TemporaryRepository.create()
+    const result = await repository.lefthook('validate')
     expect(result.status, result.output).toBe(0)
   })
 
   it('合并后的 job 顺序符合预期', async () => {
-    const config = await dump(await TempRepo.create({ config: extendsOnly('lefthook.yml') }))
+    const config = await dump(
+      await TemporaryRepository.create({ config: extendsOnly('lefthook.yml') }),
+    )
     // pre-commit：便宜的只读检查在前；risky-paths 必须在会改暂存区的 oxlint / eslint / stylelint / format 之前；最慢的 typecheck 最后
     expect(jobNames(config, 'pre-commit')).toEqual([
       'forbidden-files',
@@ -75,13 +80,13 @@ describe('入口 lefthook.yml', () => {
 
   it('只输出失败的 job（Git 客户端的弹窗只显示第一行，见 lefthook.yml 的注释）', async () => {
     const config = (await dump(
-      await TempRepo.create({ config: extendsOnly('lefthook.yml') }),
+      await TemporaryRepository.create({ config: extendsOnly('lefthook.yml') }),
     )) as Record<string, unknown>
     expect(config.output).toEqual(['failure'])
   })
 
   it('引用了规则目录下的每个文件，且引用的文件都存在', () => {
-    const referenced = readPkg('lefthook.yml')
+    const referenced = readPackage('lefthook.yml')
       .split('\n')
       .flatMap(
         (line) =>
@@ -98,7 +103,7 @@ describe.each(rules)(
   '规则 $file',
   ({ file, hook, name: rule }: { file: string; hook: string; name: string }) => {
     it('只挂在所在目录对应的 hook 上，只有一个 job，名字和 tag 与文件名相同，写了 fail_text，引用的文件都存在', async () => {
-      const config = await dump(await TempRepo.create({ config: extendsOnly(file) }))
+      const config = await dump(await TemporaryRepository.create({ config: extendsOnly(file) }))
       const hooks = Object.entries(config).filter(([, value]) => value?.jobs?.length)
       expect(
         hooks.map(([key]) => key),
@@ -121,13 +126,13 @@ describe.each(rules)(
     })
 
     it('有端到端用例（CLAUDE.md 约定：至少一个「拦下」和一个「放行」）', () => {
-      expect(readPkg('test/e2e.test.ts'), `test/e2e.test.ts 里没有出现 '${rule}'`).toContain(
+      expect(readPackage('test/e2e.test.ts'), `test/e2e.test.ts 里没有出现 '${rule}'`).toContain(
         `'${rule}'`,
       )
     })
 
     it('列在 README 的表格里', () => {
-      expect(readPkg('README.md')).toContain(`| \`${rule}\``)
+      expect(readPackage('README.md')).toContain(`| \`${rule}\``)
     })
   },
 )
@@ -138,6 +143,6 @@ describe('scripts/', () => {
     .filter((name) => !LIBRARY_SCRIPTS.has(name))
 
   it.each(scripts)('%s.sh 有规则在用', (name: string) => {
-    expect(ruleFiles.some((file) => readPkg(file).includes(`scripts/${name}.sh`))).toBe(true)
+    expect(ruleFiles.some((file) => readPackage(file).includes(`scripts/${name}.sh`))).toBe(true)
   })
 })

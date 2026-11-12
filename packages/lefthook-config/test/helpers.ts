@@ -8,14 +8,16 @@
  * - 所有操作都是异步的：测试并发执行（见 vitest.config.ts），同步的 spawnSync 会让它们排队
  */
 import type { TestContext } from 'vitest'
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { spawn } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+
 import path from 'node:path'
-import { stripVTControlCharacters } from 'node:util'
 import { test } from 'vitest'
-import { TEMP_ROOT } from './temp-root.ts'
+import { homedir } from 'node:os'
+import { spawn } from 'node:child_process'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { stripVTControlCharacters } from 'node:util'
+import { chmod, mkdir, mkdtemp, symlink, readFile, writeFile } from 'node:fs/promises'
+
+import { TEMP_ROOT } from './temporary-root.ts'
 
 export const PKG_DIR = path.resolve(import.meta.dirname, '..')
 const BIN_DIR = path.join(PKG_DIR, 'node_modules/.bin')
@@ -42,7 +44,7 @@ export interface Result {
   stderr: string
 }
 
-export interface RepoOptions {
+export interface RepositoryOptions {
   /** 根目录 lefthook.yml 的内容，默认引用入口并关闭需要 pnpm install 的 lockfile 规则 */
   config?: string
   /** 根目录 package.json，默认只有 name */
@@ -66,14 +68,14 @@ export const NO_HOOKS = { LEFTHOOK: '0' }
 /** macOS 没有 C.UTF-8，Linux 不一定装了 en_US.UTF-8 */
 const UTF8_LOCALE = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
 
-function baseEnv(home: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {}
+function baseEnvironment(home: string): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = {}
   for (const [key, value] of Object.entries(process.env)) {
     // 测试可能在 agent 里运行（如 Claude Code 会设置 AI_AGENT、CLAUDECODE），不继承，否则所有用例都按 agent 处理
-    if (!/^(?:LEFTHOOK|GIT_|AI_AGENT$|CLAUDECODE$)/.test(key)) env[key] = value
+    if (!/^(?:LEFTHOOK|GIT_|AI_AGENT$|CLAUDECODE$)/.test(key)) environment[key] = value
   }
   return {
-    ...env,
+    ...environment,
     // pnpm 常由 corepack 提供，它的缓存默认在 $HOME 下。HOME 换成了临时目录，不指回原来的缓存，
     // corepack 每次都会联网下载 pnpm（断网时失败，退出码同样非 0，会让「应当拦下」的用例碰巧通过）
     COREPACK_HOME:
@@ -89,6 +91,7 @@ function baseEnv(home: string): NodeJS.ProcessEnv {
     LEFTHOOK_BIN,
     TURBO_NO_UPDATE_NOTIFIER: '1',
     // pnpm 有新版本时会打印提示框，让快照随 pnpm 发版而变
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- 环境变量名由 pnpm 规定
     npm_config_update_notifier: 'false',
     TURBO_TELEMETRY_DISABLED: '1',
   }
@@ -96,11 +99,11 @@ function baseEnv(home: string): NodeJS.ProcessEnv {
 
 function exec(
   command: string,
-  args: string[],
+  cliArguments: string[],
   options: { cwd: string; env: NodeJS.ProcessEnv },
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command, cliArguments, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
     let raw = ''
     let stdout = ''
     let stderr = ''
@@ -113,6 +116,7 @@ function exec(
       stderr += chunk
     })
     child.on('error', reject)
+    // eslint-disable-next-line unicorn/prefer-default-parameters -- code 可能是 null，默认参数只对 undefined 生效
     child.on('close', (code) =>
       resolve({
         output: stripVTControlCharacters(raw),
@@ -134,8 +138,8 @@ class Recorder {
   private readonly lines: string[][] = []
   private readonly dirs = new Set<string>()
 
-  addDir(dir: string): void {
-    this.dirs.add(dir)
+  addDir(directory: string): void {
+    this.dirs.add(directory)
   }
 
   step(text: string): string[] {
@@ -148,8 +152,8 @@ class Recorder {
     let text = this.lines.flat().join('\n')
     // 长的路径先替换（仓库目录在 TEMP_ROOT 下）；macOS 的 /var 是 /private/var 的软链，两种写法都会出现
     const longestFirst = [...this.dirs].toSorted((a, b) => b.length - a.length)
-    for (const dir of longestFirst) {
-      text = text.replaceAll(`/private${dir}`, '<repo>').replaceAll(dir, '<repo>')
+    for (const directory of longestFirst) {
+      text = text.replaceAll(`/private${directory}`, '<repo>').replaceAll(directory, '<repo>')
     }
     return (
       text
@@ -200,8 +204,8 @@ function preview(content: string, max = 200): string {
 }
 
 /** 环境变量的说明：区分人 / agent 提交、跳过 hooks */
-function describeEnv(env: NodeJS.ProcessEnv): string {
-  const parts = Object.entries(env).map(([key, value]) => {
+function describeEnvironment(environment: NodeJS.ProcessEnv): string {
+  const parts = Object.entries(environment).map(([key, value]) => {
     if (key === 'AI_AGENT') return 'agent'
     if (key === 'LEFTHOOK' && value === '0') return '跳过 hooks'
     return `${key}=${value ?? ''}`
@@ -243,13 +247,13 @@ async function recorded(
  * 代替 vitest 的 it：记录用例对临时仓库做的操作和结果（见 Recorder），由 test/case-reporter.ts 在测试结束后逐个打印。
  * 用例并发执行，所以用 AsyncLocalStorage 区分每个用例的记录
  */
-function recordedIt(name: string, fn: () => Promise<void>): void {
-  test(name, (context) => recorded(context, fn))
+function recordedIt(name: string, callback: () => Promise<void>): void {
+  test(name, (context) => recorded(context, callback))
 }
 recordedIt.each =
   <T>(cases: readonly T[]) =>
-  (name: string, fn: (row: T) => Promise<void>): void => {
-    test.for(cases)(name, (row, context) => recorded(context, () => fn(row), { value: row }))
+  (name: string, callback: (row: T) => Promise<void>): void => {
+    test.for(cases)(name, (row, context) => recorded(context, () => callback(row), { value: row }))
   }
 export const it = recordedIt
 
@@ -259,14 +263,14 @@ function quietly<T>(summary: string, run: () => Promise<T>): Promise<T> {
   return mute(run)
 }
 
-export class TempRepo {
-  static async create(options: RepoOptions = {}): Promise<TempRepo> {
-    const dir = await mkdtemp(path.join(TEMP_ROOT, 'repo-'))
-    const home = path.join(dir, '.home')
+export class TemporaryRepository {
+  static async create(options: RepositoryOptions = {}): Promise<TemporaryRepository> {
+    const directory = await mkdtemp(path.join(TEMP_ROOT, 'repo-'))
+    const home = path.join(directory, '.home')
     await mkdir(home)
     await writeFile(path.join(home, '.gitconfig'), '')
-    const repo = new TempRepo(dir, baseEnv(home))
-    recording.getStore()?.addDir(dir)
+    const repository = new TemporaryRepository(directory, baseEnvironment(home))
+    recording.getStore()?.addDir(directory)
     const recorder = activeRecorder()
     const notes = [
       options.tools && `工具：${options.tools.length > 0 ? options.tools.join('、') : '无'}`,
@@ -275,19 +279,19 @@ export class TempRepo {
     recorder?.step(`# 新建仓库${notes.length > 0 ? `（${notes.join('；')}）` : ''}`)
     if (options.config) recorder?.step(`lefthook.yml：\n${preview(options.config, Infinity)}`)
 
-    await mute(() => repo.init(options))
-    return repo
+    await mute(() => repository.init(options))
+    return repository
   }
 
   private readonly env: NodeJS.ProcessEnv
   readonly dir: string
 
-  private constructor(dir: string, env: NodeJS.ProcessEnv) {
-    this.dir = dir
-    this.env = env
+  private constructor(directory: string, environment: NodeJS.ProcessEnv) {
+    this.dir = directory
+    this.env = environment
   }
 
-  private async init(options: RepoOptions): Promise<void> {
+  private async init(options: RepositoryOptions): Promise<void> {
     await this.mustRun('git', ['init', '-q', '-b', 'main'])
     await this.mustRun('git', ['config', 'user.name', 'test'])
     await this.mustRun('git', ['config', 'user.email', 'test@example.com'])
@@ -334,30 +338,30 @@ export class TempRepo {
 
   private async mustRun(
     command: string,
-    args: string[],
-    env: NodeJS.ProcessEnv = {},
+    cliArguments: string[],
+    environment: NodeJS.ProcessEnv = {},
   ): Promise<Result> {
-    const result = await mute(() => this.run(command, args, env))
+    const result = await mute(() => this.run(command, cliArguments, environment))
     if (result.status !== 0)
-      throw new Error(`${command} ${args.join(' ')} 失败：\n${result.output}`)
+      throw new Error(`${command} ${cliArguments.join(' ')} 失败：\n${result.output}`)
     return result
   }
 
   private async record(
     label: string,
-    env: NodeJS.ProcessEnv,
+    environment: NodeJS.ProcessEnv,
     pending: Promise<Result>,
   ): Promise<Result> {
-    const entry = activeRecorder()?.step(`$ ${label}${describeEnv(env)}`)
+    const entry = activeRecorder()?.step(`$ ${label}${describeEnvironment(environment)}`)
     const result = await pending
     // 跳过 hooks 的提交只是准备数据，成功时不记输出
-    if (entry && !(env.LEFTHOOK === '0' && result.status === 0)) appendResult(entry, result)
+    if (entry && !(environment.LEFTHOOK === '0' && result.status === 0)) appendResult(entry, result)
     return result
   }
 
   /** 提交已暂存的改动；返回 hooks 的执行结果 */
-  commit(message: string, env: NodeJS.ProcessEnv = {}): Promise<Result> {
-    return this.run('git', ['commit', '-m', message], env)
+  commit(message: string, environment: NodeJS.ProcessEnv = {}): Promise<Result> {
+    return this.run('git', ['commit', '-m', message], environment)
   }
 
   /** 提交数（用来断言提交是否被拦下） */
@@ -372,30 +376,45 @@ export class TempRepo {
     return result.raw
   }
 
-  git(...args: string[]): Promise<Result> {
-    return this.run('git', args)
+  git(...cliArguments: string[]): Promise<Result> {
+    return this.run('git', cliArguments)
   }
 
-  lefthook(...args: string[]): Promise<Result> {
-    return this.run(LEFTHOOK_BIN, args)
+  lefthook(...cliArguments: string[]): Promise<Result> {
+    return this.run(LEFTHOOK_BIN, cliArguments)
   }
 
   read(file: string): Promise<string> {
     return readFile(path.join(this.dir, file), 'utf8')
   }
 
-  run(command: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Result> {
-    const pending = exec(command, args, { cwd: this.dir, env: { ...this.env, ...env } })
+  run(
+    command: string,
+    cliArguments: string[],
+    environment: NodeJS.ProcessEnv = {},
+  ): Promise<Result> {
+    const pending = exec(command, cliArguments, {
+      cwd: this.dir,
+      env: { ...this.env, ...environment },
+    })
     const label = [
       path.basename(command),
-      ...args.map((arg) => (arg.includes(' ') ? `'${arg}'` : arg)),
+      ...cliArguments.map((argument) => (argument.includes(' ') ? `'${argument}'` : argument)),
     ]
-    return this.record(label.join(' '), env, pending)
+    return this.record(label.join(' '), environment, pending)
   }
 
   /** 直接运行 scripts/ 下的脚本（不经过 lefthook） */
-  script(name: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Result> {
-    return this.run('sh', [path.join(PKG_DIR, 'src/scripts', `${name}.sh`), ...args], env)
+  script(
+    name: string,
+    cliArguments: string[],
+    environment: NodeJS.ProcessEnv = {},
+  ): Promise<Result> {
+    return this.run(
+      'sh',
+      [path.join(PKG_DIR, 'src/scripts', `${name}.sh`), ...cliArguments],
+      environment,
+    )
   }
 
   async stage(...files: string[]): Promise<void> {
@@ -459,11 +478,11 @@ export function createWorkspace(options: {
   withScript?: string[]
   /** 替换某个包的 typecheck 脚本（仍会先记录包名） */
   scripts?: Partial<Record<string, string>>
-}): Promise<TempRepo> {
+}): Promise<TemporaryRepository> {
   const scripts = [
     options.withScript && `，有 typecheck 脚本的包：${options.withScript.join('、') || '无'}`,
     ...Object.entries(options.scripts ?? {}).map(
-      ([name, script]) => `，${name} 的 typecheck：${script ?? ''}`,
+      ([name, script = '']) => `，${name} 的 typecheck：${script}`,
     ),
   ].join('')
   return quietly(
@@ -472,42 +491,48 @@ export function createWorkspace(options: {
   )
 }
 
-async function buildWorkspace(options: Parameters<typeof createWorkspace>[0]): Promise<TempRepo> {
-  const repo = await TempRepo.create({
+async function buildWorkspace(
+  options: Parameters<typeof createWorkspace>[0],
+): Promise<TemporaryRepository> {
+  const repository = await TemporaryRepository.create({
     packageJson: { name: 'consumer', packageManager: `pnpm@${await localPnpmVersion()}` },
   })
-  await repo.write('.gitignore', 'node_modules\n.home\n.turbo\ntypecheck.log\n')
-  await repo.write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n")
+  await repository.write('.gitignore', 'node_modules\n.home\n.turbo\ntypecheck.log\n')
+  await repository.write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n")
   // 与下面的包对应的 lockfile（pnpm install --lockfile-only 生成）。没有它 turbo 会打印一段按终端宽度折行的警告，
   // 里面还带着临时目录的完整路径，快照就随机器和终端宽度而变
-  await repo.write('pnpm-lock.yaml', WORKSPACE_LOCKFILE)
+  await repository.write('pnpm-lock.yaml', WORKSPACE_LOCKFILE)
   if (options.turbo) {
     const turbo = { tasks: { typecheck: { dependsOn: ['^typecheck'] } } }
-    await repo.write('turbo.json', `${JSON.stringify(turbo, undefined, 2)}\n`)
+    await repository.write('turbo.json', `${JSON.stringify(turbo, undefined, 2)}\n`)
   }
-  const deps: Record<string, Record<string, string>> = { a: {}, b: { a: 'workspace:*' }, c: {} }
-  for (const [name, dependencies] of Object.entries(deps)) {
-    const scripts = (options.withScript ?? Object.keys(deps)).includes(name)
+  const dependencyGraph: Record<string, Record<string, string>> = {
+    a: {},
+    b: { a: 'workspace:*' },
+    c: {},
+  }
+  for (const [name, dependencies] of Object.entries(dependencyGraph)) {
+    const scripts = (options.withScript ?? Object.keys(dependencyGraph)).includes(name)
       ? {
           typecheck: `echo $npm_package_name >> ../../typecheck.log && ${options.scripts?.[name] ?? '! grep -rq TYPE_ERROR src'}`,
         }
       : {}
-    await repo.write(
+    await repository.write(
       `packages/${name}/package.json`,
       `${JSON.stringify({ dependencies, name, scripts }, undefined, 2)}\n`,
     )
-    await repo.write(`packages/${name}/src/index.ts`, `export const ${name} = 1\n`)
+    await repository.write(`packages/${name}/src/index.ts`, `export const ${name} = 1\n`)
   }
-  await repo.stage('.')
-  await repo.commit('chore: workspace', NO_HOOKS)
-  return repo
+  await repository.stage('.')
+  await repository.commit('chore: workspace', NO_HOOKS)
+  return repository
 }
 
 /** createWorkspace 的仓库里被检查过的包（按名字排序） */
-export async function checkedPackages(repo: TempRepo): Promise<string[]> {
+export async function checkedPackages(repository: TemporaryRepository): Promise<string[]> {
   let log = ''
   try {
-    log = await repo.read('typecheck.log')
+    log = await repository.read('typecheck.log')
   } catch {
     // 没有包被检查过时不存在
   }
@@ -536,6 +561,7 @@ export async function outputOf(pending: Promise<Result>): Promise<string> {
 
 /** lefthook 合并后的配置（`lefthook dump --format json`） */
 export interface DumpedJob {
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- 字段名来自 lefthook dump 的 JSON 输出
   fail_text?: string
   name: string
   run: string
@@ -548,8 +574,8 @@ export interface DumpedHook {
 /** 只关心 hook；顶层的 extends 等其他键也在这里 */
 export type Dump = Partial<Record<string, DumpedHook>>
 
-export async function dump(repo: TempRepo): Promise<Dump> {
-  const result = await repo.lefthook('dump', '--format', 'json')
+export async function dump(repository: TemporaryRepository): Promise<Dump> {
+  const result = await repository.lefthook('dump', '--format', 'json')
   if (result.status !== 0) throw new Error(result.output)
   return JSON.parse(result.output) as Dump
 }
