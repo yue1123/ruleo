@@ -17,11 +17,11 @@
 ## 原因
 
 - **pnpm**：严格的 `node_modules` 结构，包里没声明的依赖用不了，能尽早暴露幽灵依赖；workspace 协议原生支持内部包互相引用。
-- **Turborepo**：配置量小，按 `inputs` 计算缓存，没改动的包直接命中缓存。lint 任务额外把 `.oxlintrc.json` 和 `packages/eslint-config/src/**` 列为输入，规则一改，所有包的 lint 缓存自动失效。
+- **Turborepo**：配置量小，按 `inputs` 计算缓存，没改动的包直接命中缓存。lint 任务额外把 `.oxlintrc.json`、`packages/eslint-config/oxlintrc.json` 和 `packages/eslint-config/src/**` 列为输入，规则一改，所有包的 lint 缓存自动失效。
 - **`pnpm verify` 作为唯一验收入口**：人和 AI 改完代码都跑同一条命令。`--continue` 让所有任务都跑完，一次看到全部错误；`errors-only` 只输出失败信息，减少噪音（对 AI 的上下文尤其重要）。
 - 内部包（如 `@ruleo/ui`、`@ruleo/eslint-config`）直接以源码导出（`exports` 指向 `src/index.ts`），不需要预先构建，改了就能用。
 
 ## 代价与约束
 
-- 内部包不构建意味着它们只能被同一工具链（Vite / TS bundler 解析）消费；如果以后要发布到 npm，需要补构建步骤。
+- 内部包不构建意味着它们只能被同一工具链（Vite / TS bundler 解析）消费；要发布到 npm 的包需要补构建步骤。`@ruleo/eslint-config` 已经这样做（2026-11-12）：`exports` 仍指向源码，`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`pnpm pack` / `pnpm publish` 前由 `prepack` 自动构建，所以必须用 pnpm 发布。
 - 新增包时要记得加 `lint`、`typecheck`、`test` 等脚本，否则 `pnpm verify` 不会覆盖到它；pre-commit 的 `typecheck` 规则也是执行各包的 `typecheck` 脚本（见 [Git hooks](./git-hooks)）。

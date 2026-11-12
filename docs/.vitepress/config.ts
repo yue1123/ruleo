@@ -174,7 +174,7 @@ export default defineConfig({
             { text: '总览与写法', link: '/decisions/' },
             { text: 'Monorepo：pnpm + Turborepo', link: '/decisions/monorepo' },
             { text: 'TypeScript 配置', link: '/decisions/typescript' },
-            { text: 'Lint：oxlint + ESLint 分工', link: '/decisions/lint' },
+            { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/decisions/lint' },
             { text: '应用分层与依赖约束', link: '/decisions/layering' },
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
             { text: '文档站：VitePress', link: '/decisions/docs-site' },

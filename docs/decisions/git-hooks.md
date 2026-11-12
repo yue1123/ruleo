@@ -51,11 +51,11 @@
 - **样式文件用 stylelint（2026-11-08 新增）**：与 oxlint、ESLint 同样的做法：`--fix` 后重新暂存、开缓存（`node_modules/.cache/stylelint-lefthook/`）、没装就跳过。glob 包含 `.vue`，`<style>` 也会检查，需要使用方的配置给 `.vue` 指定 `customSyntax`。2026-11-09 修订：配置没指定 `customSyntax`（只用 stylelint 查 CSS 的项目）时跳过 `.vue`，不再每次提交 `.vue` 都报语法错误；用 `stylelint --print-config` 判断
 - **压缩产物不做 lint 和格式化（2026-11-08 新增）**：仓库里会有直接提交的第三方压缩文件（`jquery.min.js`、`vue.runtime.prod.js` 等），后缀也是 `.js` / `.css`。`oxlint`、`eslint`、`stylelint`、`format` 跳过它们，`secrets` 仍然扫描。2026-11-09 修订：原先在四个 yml 里各写一份 `exclude`，只看文件名（带 `.min.` / `.prod.` 一段），会误伤 `webpack.prod.js`、`vite.config.prod.js` 这类手写的配置文件，四份的扩展名也已经不一致。改为 `tool.sh` 的 `is_minified` 一处判断：文件名带 `.min.` / `.prod.` 一段，**且**有超过 500 个字符的行
 - **lint / 格式化工具「装了哪个就跑哪个」**：共享给不同项目，有的只用 ESLint，有的不用 Prettier。没装的工具跳过，但根 `package.json` 声明了它或有它的配置文件时报错，避免依赖没装时检查静默失效
-- **针对 AI 的常见失误**：忘记 `lint:sync`、改了依赖没更新 lockfile、把 token 写进代码、提交信息加署名，这些 lint 查不到，hook 来兜底
+- **针对 AI 的常见失误**：改了依赖没更新 lockfile、把 token 写进代码、提交信息加署名，这些 lint 查不到，hook 来兜底
 - **`fail_text` 写修复方法而不是描述问题**：agent 读到"执行什么命令"比读一串报错更容易修对
 - **密钥扫描用 secretlint 而不是 gitleaks**：secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 需要单独装系统二进制
 - **工具声明为 peerDependencies（2026-11-10 修订，原先不声明，只在 README 说明）**：让使用方从 `package.json` 就能看出要装哪些工具、支持什么版本。`lefthook` 是必需的 peer；lint、格式化工具、`secretlint` 和规则集、`turbo` 标为可选（`peerDependenciesMeta`）。同日修订：`secretlint` 和规则集原先是必需的 peer，会被自动安装；改为可选后与其他工具一致，「装了才扫描」，不需要密钥扫描的项目不用装。代价：项目没装时 `secrets` 静默跳过，密钥扫描不再是默认就有的。实测 npm 和 pnpm 10 都会自动安装缺少的必需 peer，并链接到根目录的 `node_modules/.bin`，规则照常能找到；可选的 peer 不会被自动安装，「装了哪个就跑哪个」不受影响。原先担心的「pnpm 会把工作区包的 peer 装成它自己的依赖」，在本仓库只影响 `packages/lefthook-config` 自己（它的 `devDependencies` 本来就装了这些工具），根目录没有多出可选的工具。曾考虑过让 secretlint 作为本包的 `dependencies`、脚本从本包位置解析它：每次提交多启动一次 Node（约 20ms），也打破了「工具由使用方安装」的统一做法，最后没有采用
-- **共享包 + 使用方覆盖**：与 `@ruleo/eslint-config`、`@ruleo/tsconfig` 的做法一致，规则单一来源；只有依赖本仓库特有脚本（`lint:sync`）的检查放在使用方
+- **共享包 + 使用方覆盖**：与 `@ruleo/eslint-config`、`@ruleo/tsconfig` 的做法一致，规则单一来源；只有依赖本仓库特有脚本的检查放在使用方
 - **不用 commitlint / commitizen**：评估过「commitlint 与内置规则二选一、commitizen 可选」的槽位方案。提交信息规则只有三条，用脚本实现零依赖、每次提交不多启动一个 Node 进程；同时保留两种实现等于同一套规范维护两份，已经出现过不一致（commitlint 预设自带标题长度、大小写等额外规则）。commitizen 只对人有用，而大部分提交来自 agent（总是用 `-m`）
 - **逻辑放脚本而不是写在 `run` 里**：多行管道和转义写在 YAML 字符串里难读；脚本可以写注释、脱离 lefthook 单独运行测试，参数是普通的 `$1`，不会碰到 lefthook 模板的坑（git 没传某个参数时，`{2}` 这类模板原样保留而不是替换成空串）。抽出来时顺带修了内联版本的问题：`git commit -v` 附带的 diff 会被算进提交信息
 - **脚本用 sh 而不是 Node**：git（Windows 上是 Git for Windows 自带的 sh）和 lefthook 2.x 本来就用 sh 执行，不额外引入兼容风险，也没有 Node 的启动开销

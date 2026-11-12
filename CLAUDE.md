@@ -8,8 +8,7 @@
 - `pnpm dev`：启动开发服务器（apps/web，Vite）
 - `pnpm build`：构建所有包
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
-- `pnpm lint:sync`：**修改 `packages/eslint-config/src/` 下任何规则后必须跑**，重新生成 `.oxlintrc.json`
-- `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（分工后，oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看拆分前的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `packages/eslint-config/test/__snapshots__/rules.*.txt`
+- `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看不分工时的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `packages/eslint-config/test/__snapshots__/rules.*.txt`
 - `pnpm docs:dev` / `pnpm docs:build`：文档站（VitePress，`docs/`）
 - 单个包：`pnpm --filter @ruleo/web test`、`pnpm --filter @ruleo/ui lint`
 
@@ -19,26 +18,37 @@
 apps/web/            # 主应用（React + Vite）
 packages/ui/         # @ruleo/ui 基础组件库，业务代码的 UI 原子组件都从这里取
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
-packages/eslint-config/  # 共享 lint 规则（唯一来源），oxlint 配置由它生成
+packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
 docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
-.oxlintrc.json       # 生成文件，不要手改
+.oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 ```
 
-## Lint 分工（oxlint + ESLint）
+## Lint：ESLint 为主，oxlint 为辅
 
-- 规则只在 `packages/eslint-config/src/` 中定义（默认规则集参考 witheslint：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue）
-- `pnpm lint:sync` 用 `@oxlint/migrate` 把 oxlint 支持的规则生成到 `.oxlintrc.json`；ESLint 末尾自动关闭这些规则，**每条规则只由一个工具执行**
-- 每个包的 `lint` = `oxlint`（快，先跑）`&&` `eslint`（只跑 oxlint 不支持的：perfectionist、@eslint-react、部分 unicorn、no-restricted-syntax 等）
+- 规则在 `packages/eslint-config/src/` 中定义（默认规则集参考 witheslint：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue），ESLint 按它执行，**改规则只改这里**
+- `src/` 的结构：`configs/` 放通用规则（每组一个文件，`project.ts` / `disables.ts` 是本项目约定和按文件类型放宽，排在最后），`frameworks/` 放按开关启用的 `react.ts` / `vue.ts`；第一层是入口 `index.ts` 和各处共用的 `types.ts`、`globs.ts`、`modules.ts`、`oxlint.ts`；`generated/` 放脚本生成的文件（`rule-options.d.ts`），不要手改，本包的 ESLint 忽略整个目录
+- 外部模块（插件、预设）统一在 `src/modules.ts` 中引入并用 `@see` 注明源码地址，`src/` 其他文件从 `./modules.ts` 引用（本包 `eslint.config.ts` 的 `no-restricted-imports` 会拦下直接引用）。新增插件时在这里加一条
+- oxlint 规则写在 `packages/eslint-config/oxlintrc.json`（手写，随包发布，create-vue 模板的做法）：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则。没有生成脚本，改规则后不需要同步
+- 使用方（包括本仓库根目录）的 `.oxlintrc.json` 用 `extends` 引用它（使用方写 `./node_modules/@ruleo/eslint-config/oxlintrc.json`），自己只写 `env` 和 `ignorePatterns`（oxlint 的 extends 不继承这两项）
+- `defineConfig` 从 `tsconfigRootDir` 逐级向上找最近的 `.oxlintrc.json`（与 oxlint 找配置的方式一致），由 `eslint-plugin-oxlint` 读取并关闭 oxlint 已经在跑的规则，**每条规则只由一个工具执行**；找不到时报错。不要在包里写死使用方的路径，包内文件一律相对包自身定位（`OXLINT_CONFIG_PATH`）
+- `oxlintrc.json` 里的 `"off"` 都是为了和 ESLint 配置保持一致，什么时候需要加：
+  - 某条规则在 ESLint 配置里的选项或级别和 oxlint 默认值不同，或 ESLint 配置对某类文件关闭了它 → 设为 `"off"`，交给 ESLint。`coverage.test.ts` 失败时会列出是哪几条
+  - oxlint 额外带来的规则（ESLint 配置里没有的，如 `oxc/*`）有误报 → 设为 `"off"`
+  - 在 override 里关闭 typescript-eslint / react-hooks 的规则时，用 ESLint 一侧的名字（`@typescript-eslint/xxx`、`react-hooks/xxx`），否则 `eslint-plugin-oxlint` 不会在 ESLint 里保留它
+- 少数不属于 correctness 的规则也显式交给了 oxlint（`unicorn/prefer-ternary`、`@typescript-eslint/consistent-type-imports`），原因写在 `oxlintrc.json` 的注释里；带选项的要和 ESLint 配置一致
+- vitest 插件没有交给 oxlint：它的 correctness 规则比我们选用的多得多，测试相关规则全部由 ESLint 执行
+- 升级 `oxlint` / `eslint-plugin-oxlint` 可能改变 correctness 包含的规则，两者要一起升级，升级后看规则快照的 diff
+- 每个包的 `lint` = `oxlint`（快，先跑）`&&` `eslint`（跑其余全部规则）
   - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则变化时缓存会自动失效
   - `lint` 只检查不修改文件，修复用 `lint:fix`（`pnpm verify` 不能改动代码）
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
 - 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
-  - `.vue` 的 `<script>` 部分（含 TS、unicorn、部分 vue 规则）由 oxlint 执行，`<template>` 规则只能由 ESLint 执行
-  - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`（Options API）
-  - `defineConfigWithVueTs` 只包住 Vue 自己的配置（见 `src/vue.ts`），不要包整份配置：它会把 `consistent-type-imports` 视为类型感知规则，对所有 `.ts` 开启 projectService，lint 变慢且不在 tsconfig 中的文件会解析失败
-  - 注意：`.oxlintrc.json` 是全仓库共用的，oxlint 侧的 React 规则作用于所有 `.tsx`、Vue 规则作用于所有 `.vue`，不受各包的 `react` / `vue` 开关影响
+  - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
+  - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
+  - `defineConfigWithVueTs` 只包住 Vue 自己的配置（见 `src/frameworks/vue.ts`），不要包整份配置：它会把 `consistent-type-imports` 视为类型感知规则，对所有 `.ts` 开启 projectService，lint 变慢且不在 tsconfig 中的文件会解析失败
+  - 注意：oxlint 配置是全仓库共用的，oxlint 侧的 React 规则作用于所有 `.tsx`、Vue 规则作用于所有 `.vue`，不受各包的 `react` / `vue` 开关影响
 - 格式化由 Prettier 负责，lint 中不含格式类规则
 - 编辑器：`.vscode/` 推荐了 oxc、ESLint、Prettier、Vue、Vitest 扩展，保存时格式化并应用自动修复，使用项目固定的 TypeScript 版本
 
@@ -47,9 +57,10 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 | 层       | 文件                                  | 检查什么                                                                                          |
 | -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | 1 样例   | `expectations.test.ts` + `fixtures/`  | 真实运行 oxlint + ESLint，每个 `// expect: 规则名` 标记（作用于下一行）恰好报一次，且没有多余报错 |
-| 2 完整性 | `coverage.test.ts`                    | 每类文件：分工后规则不重复、不丢失，oxlint 的级别和选项与源配置一致                               |
+| 2 一致性 | `coverage.test.ts`                    | 每类文件：规则不重复、不丢失，oxlint 执行的规则与 ESLint 配置不冲突（级别、选项、是否关闭）       |
 | 3 快照   | `snapshot.test.ts` + `__snapshots__/` | 每类文件每条规则由谁执行、级别、选项                                                              |
 
+- `defineConfig` 里手写的 `rules` 有类型提示：类型在 `src/generated/rule-options.d.ts`，由 `scripts/typegen.ts`（eslint-typegen）从本包加载的插件生成，不要手改。**升级或新增插件后**跑 `pnpm --filter @ruleo/eslint-config typegen`，否则 `typegen.test.ts` 失败。不要在设置了 `NODE_PATH` 的环境里直接运行脚本（脚本会拒绝）：eslint-plugin-vue 会经 NODE_PATH 找到 `@stylistic`，生成结果随之变化；格式类规则不生成类型
 - 改了规则或升级插件后快照变化是预期的：先看 diff 确认变化合理，再 `pnpm --filter @ruleo/eslint-config test -u` 更新
 - 新增文件类型的放宽规则（如新的 glob）时，在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加一个代表文件
 - 新增关键规则时，在 `fixtures/` 里加一个违规样例和 `// expect:` 标记；没有标记的样例文件应当零报错
@@ -85,6 +96,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 只用命名导出，禁止 `export default`（配置文件除外），由 lint 检查
 - 应用内用 `@/` 别名引用 `src/`；跨包用 `@ruleo/xxx`
 - 类型导入使用 `import type`
+- 文件开头的说明注释和第一条 import 之间空一行：紧贴着的注释会被当成那条 import 的注释，`lint:fix` 排序时跟着它一起移走
 - 测试和源文件放在一起：`Xxx.tsx` 旁边放 `Xxx.test.tsx`（Vitest + Testing Library，已开启 globals）
 - 新增 UI 原子组件放 `packages/ui/src/`，并在 `src/index.ts` 中导出
 
@@ -92,13 +104,13 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`packages/eslint-config/**/*.ts`）：
   - 每个包有两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型）；`tsconfig.node.json` 管配置文件（Node）
-  - `packages/eslint-config` 不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀，只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）
+  - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀，只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）
+  - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
-- `packages/eslint-config/src/globs.ts` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效（`lint:sync` 会检查）
-- 规则选项里不要用正则字面量，用字符串：正则无法序列化到 `.oxlintrc.json`
+- `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
 
 ## Git hooks（lefthook，试验中）
 

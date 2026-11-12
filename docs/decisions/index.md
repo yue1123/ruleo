@@ -6,7 +6,7 @@
 | ------------------------------- | ----------------------------------------------------------------------------------------------- |
 | [Monorepo](./monorepo)          | pnpm workspace + Turborepo                                                                      |
 | [TypeScript 配置](./typescript) | 固定 TS `~6.0`，strict + `noUncheckedIndexedAccess`，配置也用 TS，开启 `incremental`            |
-| [Lint](./lint)                  | 规则只在 `@ruleo/eslint-config` 定义，oxlint 与 ESLint 分工执行                                  |
+| [Lint](./lint)                  | 规则在 `@ruleo/eslint-config` 定义，ESLint 为主；oxlint 按手写的配置先跑一批规则                 |
 | [应用分层](./layering)          | 传统分层 + dependency-cruiser 强制依赖方向                                                      |
 | [状态管理](./state)             | 服务端数据用 TanStack Query，客户端 UI 状态用 zustand                                           |
 | [文档站](./docs-site)           | VitePress                                                                                       |
