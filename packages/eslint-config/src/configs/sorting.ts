@@ -1,38 +1,38 @@
-import type { Config } from './types.ts'
-import perfectionistPlugin from 'eslint-plugin-perfectionist'
+import type { Config } from '../types.ts'
+
+import { pluginPerfectionist } from '../modules.ts'
 
 /** import / export 排序（perfectionist），全部可自动修复：`pnpm lint:fix` */
 export function sorting(): Config[] {
   const groupsByKind = (kind: 'export' | 'import') => ({
-    type: 'natural',
+    type: 'line-length' as const,
     groups: [`type-${kind}`, `value-${kind}`],
   })
   return [
     {
       name: 'ruleo/sorting',
-      plugins: { perfectionist: perfectionistPlugin },
+      plugins: { perfectionist: pluginPerfectionist },
       rules: {
-        'perfectionist/sort-exports': ['error', groupsByKind('export')],
         'perfectionist/sort-imports': [
           'error',
           {
-            type: 'natural',
+            type: 'line-length',
             internalPattern: ['^~/.*', '^@/.*', '^@ruleo/.*'],
-            newlinesBetween: 0,
+            newlinesBetween: 1,
             groups: [
-              'type',
-              'builtin',
-              'external',
-              'internal',
-              'parent',
-              'sibling',
-              'index',
-              'side-effect',
+              'type-import',
+              ['value-builtin', 'value-external'],
+              'type-internal',
+              'value-internal',
+              ['type-parent', 'type-sibling', 'type-index'],
+              ['value-parent', 'value-sibling', 'value-index'],
+              'ts-equals-import',
               'style',
               'unknown',
             ],
           },
         ],
+        'perfectionist/sort-exports': ['error', groupsByKind('export')],
         'perfectionist/sort-named-exports': ['error', groupsByKind('export')],
         'perfectionist/sort-named-imports': ['error', groupsByKind('import')],
       },

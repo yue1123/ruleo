@@ -1,7 +1,15 @@
 import type { Linter } from 'eslint'
 
-export type Config = Linter.Config
-export type Rules = Linter.RulesRecord
+import type { RuleOptions } from './generated/rule-options.d.ts'
+
+/**
+ * 规则表：本包加载的插件里的规则有名字补全和选项类型检查（类型由 scripts/typegen.ts 生成），
+ * 其他规则名（使用方自己加的插件）仍然允许。
+ */
+export type Rules = RuleOptions & Partial<Linter.RulesRecord>
+
+/** ESLint flat config，`rules` 带类型 */
+export type Config = Omit<Linter.Config, 'rules'> & { rules?: Rules }
 
 export interface Options {
   /**
@@ -17,8 +25,13 @@ export interface Options {
   react?: boolean
   /** 启用 Vue 规则 */
   vue?: boolean
-  /** 与 oxlint 分工：关闭 ESLint 中已由 oxlint 执行的规则（默认 true） */
-  oxlint?: boolean
+  /**
+   * 与 oxlint 分工：关闭 ESLint 中已由 oxlint 执行的规则（默认 true）。
+   * - `true`：从 `tsconfigRootDir` 逐级向上找最近的 .oxlintrc.json（和 oxlint 找配置的方式一致），找不到时报错
+   * - 字符串：oxlint 配置文件的路径（相对 `tsconfigRootDir`），配置不叫 .oxlintrc.json 时用
+   * - `false`：不使用 oxlint，所有规则由 ESLint 执行
+   */
+  oxlint?: boolean | string
   /** 额外忽略的 glob */
   ignores?: string[]
 }

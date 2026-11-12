@@ -8,19 +8,23 @@
  * 3. 正反例里出现的规则都在目录中。
  * 4. 每条规则都有中文说明，且翻译时的英文原文与插件当前的说明一致。
  */
+
+import { it, expect, describe } from 'vitest'
+
 import type { EffectiveRule } from './helpers.ts'
-import { describe, expect, it } from 'vitest'
+
+import { buildRuleExamples } from './rule-examples.ts'
+import { buildRuleCatalog, readDescriptionTranslations } from './rule-catalog.ts'
 import {
   byText,
-  effectiveRulesForFile,
   REPRESENTATIVE_FILES,
+  effectiveRulesForFile,
   sampleFilesForConfigGlobs,
 } from './helpers.ts'
-import { buildRuleCatalog, readDescriptionTranslations } from './rule-catalog.ts'
-import { buildRuleExamples } from './rule-examples.ts'
 
-const variantKey = (rule: EffectiveRule) =>
-  `${rule.rule}  ${rule.tool}  ${rule.severity}  ${JSON.stringify(rule.options)}`
+function variantKey(rule: EffectiveRule) {
+  return `${rule.rule}  ${rule.tool}  ${rule.severity}  ${JSON.stringify(rule.options)}`
+}
 
 async function representativeVariants(): Promise<Set<string>> {
   const variants = new Set<string>()

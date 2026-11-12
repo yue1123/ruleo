@@ -1,5 +1,6 @@
-// 供 @oxlint/migrate 读取的完整规则集（不含 oxlint 分工），用来生成 .oxlintrc.json
+// 完整规则集（不与 oxlint 分工），供 `pnpm lint:inspect:all` 查看
 import { fileURLToPath } from 'node:url'
+
 import { defineConfig } from '../src/index.ts'
 
 export default defineConfig({

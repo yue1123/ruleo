@@ -1,19 +1,16 @@
-import type { Config } from './types.ts'
-import js from '@eslint/js'
-import globals from 'globals'
-import { GLOB_NODE } from './globs.ts'
+import type { Config } from '../types.ts'
+
+import { GLOB_NODE } from '../globs.ts'
+import { globals, configJs } from '../modules.ts'
 
 /**
  * JavaScript 核心规则。
- * 规则取值参考 witheslint `packages/core/src/presets/javascript.ts`，
- * 只列出与 eslint:recommended 不同或额外开启的规则。
- * 去掉了纯格式类规则（交给 Prettier）。
  */
 export function javascript(): Config[] {
   return [
     {
       name: 'ruleo/javascript/recommended',
-      ...js.configs.recommended,
+      ...configJs.configs.recommended,
     },
     {
       name: 'ruleo/javascript/rules',
@@ -38,7 +35,7 @@ export function javascript(): Config[] {
         'grouped-accessor-pairs': 'error',
         'max-depth': ['error', { max: 5 }],
         'max-nested-callbacks': ['error', 3],
-        'max-params': ['error', 3],
+        'max-params': ['error', 4],
         'new-cap': ['error', { capIsNew: false, newIsCap: true, properties: true }],
         'no-alert': 'warn',
         'no-array-constructor': 'error',
@@ -83,16 +80,7 @@ export function javascript(): Config[] {
           'error',
           { allowShortCircuit: true, allowTaggedTemplates: true, allowTernary: true },
         ],
-        'no-unused-vars': [
-          'warn',
-          {
-            args: 'after-used',
-            argsIgnorePattern: '^_',
-            ignoreRestSiblings: true,
-            vars: 'all',
-            varsIgnorePattern: '^_',
-          },
-        ],
+        'no-unused-vars': 'off',
         'no-use-before-define': ['error', { classes: false, functions: false, variables: true }],
         'no-useless-call': 'error',
         'no-useless-computed-key': 'error',

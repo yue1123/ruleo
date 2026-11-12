@@ -1,25 +1,34 @@
 /**
- * 第 2 层：完整性检查。
+ * 第 2 层：分工一致性检查。
  *
- * 对每类代表性文件：
+ * ESLint 配置是规则的来源；oxlint 按手写的 oxlintrc.json 先跑一批规则，
+ * ESLint 再用 eslint-plugin-oxlint 关掉这批规则。对每类代表性文件：
  *   A = 完整规则集（不分工时 ESLint 启用的规则）
  *   B = 分工后 ESLint 启用的规则
  *   C = oxlint 对该文件实际启用的规则
- * 断言 B ∩ C = ∅（不重复）且 B ∪ C = A（不丢失），并且 oxlint 的严重级别和选项与源配置一致
- * （比较选项前先补上 ESLint 规则的 meta.defaultOptions）。
+ * 断言：
+ * - B ∩ C = ∅：没有规则被两个工具重复执行
+ * - A ⊆ B ∪ C：ESLint 关掉的规则确实有 oxlint 在执行，没有丢失
+ * - C 中的规则若在 A 里，严重级别和选项与 A 一致（比较前先补上 ESLint 规则的 meta.defaultOptions）
+ * - C 中没有 ESLint 配置显式关闭的规则
+ *
+ * 后两条失败时，在 oxlintrc.json 里把这条规则设为 "off"（交给 ESLint 按配置执行）即可。
+ * C 中不属于 A 的规则是 oxlint 额外带来的（如 `oxc/*`），允许存在，记录在规则快照里。
  *
  * 一条 oxlint 规则可能对应多个 ESLint 规则名（如 `no-unused-vars` 也覆盖 `@typescript-eslint/no-unused-vars`），
  * 见 src/oxlint.ts 的 toEslintRuleNames。
  */
-import { describe, expect, it } from 'vitest'
+import { it, expect, describe } from 'vitest'
+
 import {
-  eslintRulesForFile,
   isSameValue,
-  matchSourceRule,
   normalizeEntry,
+  matchSourceRule,
+  eslintRulesForFile,
   oxlintRulesForFile,
-  REPRESENTATIVE_FILES,
   withDefaultOptions,
+  REPRESENTATIVE_FILES,
+  eslintDisabledRulesForFile,
 } from './helpers.ts'
 
 describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) => {
@@ -33,22 +42,22 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
     const missing = Object.keys(full).filter(
       (rule) => !Object.hasOwn(eslint, rule) && !coveredByOxlint.has(rule),
     )
-    const unexpected = [
-      ...Object.keys(eslint).filter((rule) => !Object.hasOwn(full, rule)),
-      ...oxlint.filter((rule) => !matchSourceRule(rule, full)).map((rule) => rule.name),
-    ]
 
     expect(duplicated, '两个工具重复执行的规则').toEqual([])
     expect(missing, '分工后丢失的规则（两个工具都没执行）').toEqual([])
-    expect(unexpected, '源配置中没有、却被执行的规则').toEqual([])
   })
 
-  it('oxlint 的严重级别和选项与源配置一致', async () => {
+  it('oxlint 执行的规则与 ESLint 配置不冲突', async () => {
     const full = await eslintRulesForFile(file, false)
+    const disabled = await eslintDisabledRulesForFile(file)
     const mismatched = []
+    const disabledInSource = []
     for (const rule of oxlintRulesForFile(file)) {
       const sourceName = matchSourceRule(rule, full)
-      if (!sourceName) continue
+      if (!sourceName) {
+        if (rule.eslintNames.some((name) => disabled.has(name))) disabledInSource.push(rule.name)
+        continue
+      }
       const oxlint = normalizeEntry(rule.entry)
       const source = normalizeEntry(full[sourceName]!)
       const oxlintOptions = withDefaultOptions(sourceName, oxlint.options)
@@ -56,6 +65,13 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
         mismatched.push({ rule: sourceName, oxlint: { ...oxlint, options: oxlintOptions }, source })
       }
     }
-    expect(mismatched).toEqual([])
+    expect(
+      mismatched,
+      '级别或选项与 ESLint 配置不一致，在 oxlintrc.json 里设为 "off" 交给 ESLint',
+    ).toEqual([])
+    expect(
+      disabledInSource,
+      'ESLint 配置显式关闭了这些规则，在 oxlintrc.json 里也设为 "off"',
+    ).toEqual([])
   })
 })

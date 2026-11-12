@@ -1,5 +1,6 @@
-import type { Config } from './types.ts'
-import { GLOB_DTS, GLOB_TESTS } from './globs.ts'
+import type { Config } from '../types.ts'
+
+import { GLOB_DTS, GLOB_TESTS } from '../globs.ts'
 
 /** 按文件类型放宽规则，放在最后以覆盖前面的配置 */
 export function disables(): Config[] {
@@ -10,6 +11,7 @@ export function disables(): Config[] {
       rules: {
         'no-restricted-syntax': 'off',
         'import/no-duplicates': 'off',
+        'unused-imports/no-unused-vars': 'off',
       },
     },
     {

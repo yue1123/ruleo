@@ -2,20 +2,22 @@
  * 规则正反例（文档站数据）的完整性检查。
  * 例子本身是否真的报错 / 零报错，由 expectations.test.ts 负责。
  */
-import { readdirSync, readFileSync } from 'node:fs'
+
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { it, expect, describe } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+
 import { byText, EXPECT_MARKER } from './helpers.ts'
-import { buildRuleExamples, EXAMPLES_DIR, findExampleFile, RULE_EXAMPLES } from './rule-examples.ts'
+import { EXAMPLES_DIR, RULE_EXAMPLES, findExampleFile, buildRuleExamples } from './rule-examples.ts'
 
 const ids = RULE_EXAMPLES.map((example) => example.id)
 
 describe('规则正反例', () => {
   it('fixtures/examples/ 下的目录与 RULE_EXAMPLES 一一对应', () => {
-    const dirs = readdirSync(EXAMPLES_DIR, { withFileTypes: true })
+    const directories = readdirSync(EXAMPLES_DIR, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-    expect(dirs.toSorted(byText)).toEqual(ids.toSorted(byText))
+    expect(directories.toSorted(byText)).toEqual(ids.toSorted(byText))
   })
 
   it.each(ids)('%s：有反例和正例，反例带 expect 标记', (id) => {

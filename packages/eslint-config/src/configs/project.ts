@@ -1,7 +1,7 @@
-import type { Config } from './types.ts'
-import { GLOB_NODE, GLOB_VUE } from './globs.ts'
+import type { Config } from '../types.ts'
 
-/** 本项目额外的约定（witheslint 里没有的） */
+import { GLOB_VUE, GLOB_NODE } from '../globs.ts'
+
 export function project(): Config[] {
   return [
     {
@@ -9,6 +9,9 @@ export function project(): Config[] {
       rules: {
         'no-restricted-syntax': [
           'error',
+          'WithStatement',
+          'DebuggerStatement',
+          'LabeledStatement',
           'TSEnumDeclaration[const=true]',
           'TSExportAssignment',
           {

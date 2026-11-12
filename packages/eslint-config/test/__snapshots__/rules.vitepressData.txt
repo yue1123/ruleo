@@ -1,133 +1,140 @@
-# .vitepress/loaders/example.data.ts：oxlint 268 条，ESLint 225 条
-oxlint  error  @typescript-eslint/ban-ts-comment  [{"ts-ignore":"allow-with-description"}]
-oxlint  error  @typescript-eslint/consistent-type-definitions  ["interface"]
+# .vitepress/loaders/example.data.ts：oxlint 80 条，ESLint 441 条
+eslint  error  @eslint-community/eslint-comments/require-description
+eslint  error  @typescript-eslint/ban-ts-comment  [{"ts-ignore":"allow-with-description"}]
+eslint  error  @typescript-eslint/consistent-type-definitions  ["interface"]
 oxlint  error  @typescript-eslint/consistent-type-imports  [{"disallowTypeAnnotations":false,"fixStyle":"separate-type-imports","prefer":"type-imports"}]
-oxlint  error  @typescript-eslint/method-signature-style  ["property"]
-oxlint  error  @typescript-eslint/no-array-constructor
+eslint  error  @typescript-eslint/method-signature-style  ["property"]
+eslint  error  @typescript-eslint/naming-convention  [{"selector":["accessor","classMethod","classProperty","typeMethod","typeProperty","objectLiteralMethod","objectLiteralProperty"],"format":null,"modifiers":["requiresQuotes"]},{"selector":"default","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"forbid","trailingUnderscore":"forbid"},{"selector":"import","format":["camelCase","PascalCase"],"leadingUnderscore":"allow"},{"selector":"variable","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"allow"},{"selector":"function","format":["camelCase","PascalCase"]},{"selector":"parameter","format":["camelCase"],"leadingUnderscore":"allow"},{"selector":"enum","format":["PascalCase"]},{"selector":"enumMember","format":["PascalCase","UPPER_CASE"]},{"selector":"class","format":["PascalCase"]},{"selector":"typeLike","format":["PascalCase"]}]
+eslint  error  @typescript-eslint/no-array-constructor
 oxlint  error  @typescript-eslint/no-dupe-class-members
 oxlint  error  @typescript-eslint/no-duplicate-enum-values
-oxlint  error  @typescript-eslint/no-empty-object-type  [{"allowInterfaces":"always"}]
-oxlint  error  @typescript-eslint/no-explicit-any
+eslint  error  @typescript-eslint/no-empty-object-type  [{"allowInterfaces":"always"}]
+eslint  error  @typescript-eslint/no-explicit-any
 oxlint  error  @typescript-eslint/no-extra-non-null-assertion
-oxlint  error  @typescript-eslint/no-import-type-side-effects
+eslint  error  @typescript-eslint/no-import-type-side-effects
 oxlint  error  @typescript-eslint/no-misused-new
-oxlint  error  @typescript-eslint/no-namespace
-oxlint  error  @typescript-eslint/no-non-null-asserted-nullish-coalescing
+eslint  error  @typescript-eslint/no-namespace
+eslint  error  @typescript-eslint/no-non-null-asserted-nullish-coalescing
 oxlint  error  @typescript-eslint/no-non-null-asserted-optional-chain
-oxlint  error  @typescript-eslint/no-redeclare
-oxlint  error  @typescript-eslint/no-require-imports
+eslint  error  @typescript-eslint/no-redeclare
+eslint  error  @typescript-eslint/no-require-imports
 oxlint  error  @typescript-eslint/no-this-alias
-oxlint  error  @typescript-eslint/no-unnecessary-type-constraint
+eslint  error  @typescript-eslint/no-unnecessary-type-constraint
 oxlint  error  @typescript-eslint/no-unsafe-declaration-merging
-oxlint  error  @typescript-eslint/no-unsafe-function-type
-oxlint  error  @typescript-eslint/no-unused-expressions
-oxlint  warn   @typescript-eslint/no-unused-vars  [{"args":"after-used","argsIgnorePattern":"^_","ignoreRestSiblings":true,"vars":"all","varsIgnorePattern":"^_"}]
-oxlint  error  @typescript-eslint/no-use-before-define  [{"classes":false,"functions":false,"variables":true}]
+eslint  error  @typescript-eslint/no-unsafe-function-type
+eslint  error  @typescript-eslint/no-unused-expressions  [{"allowShortCircuit":true,"allowTaggedTemplates":false,"allowTernary":true}]
+eslint  error  @typescript-eslint/no-use-before-define  [{"classes":false,"functions":false,"variables":true}]
 oxlint  error  @typescript-eslint/no-wrapper-object-types
 oxlint  error  @typescript-eslint/prefer-as-const
-oxlint  error  @typescript-eslint/prefer-literal-enum-member
+eslint  error  @typescript-eslint/prefer-literal-enum-member
 oxlint  error  @typescript-eslint/prefer-namespace-keyword
-oxlint  error  accessor-pairs  [{"getWithoutSet":false,"setWithoutGet":true,"enforceForClassMembers":true}]
-oxlint  error  array-callback-return
-oxlint  error  block-scoped-var
-oxlint  error  complexity  [{"max":20}]
-oxlint  error  default-case-last
-oxlint  error  eqeqeq  ["always"]
+eslint  error  accessor-pairs  [{"enforceForTSTypes":false,"enforceForClassMembers":true,"getWithoutSet":false,"setWithoutGet":true}]
+eslint  error  antfu/consistent-chaining
+eslint  error  antfu/top-level-function
+eslint  error  array-callback-return  [{"allowImplicit":false,"checkForEach":false,"allowVoid":false}]
+eslint  error  block-scoped-var
+eslint  error  complexity  [{"max":20}]
+eslint  error  default-case-last
+eslint  error  eqeqeq  ["always"]
 oxlint  error  for-direction
-oxlint  error  func-name-matching  ["always",{"includeCommonJSModuleExports":false}]
-oxlint  error  grouped-accessor-pairs
-oxlint  error  import/consistent-type-specifier-style  ["prefer-top-level"]
+eslint  error  func-name-matching  ["always",{"includeCommonJSModuleExports":false}]
+eslint  error  grouped-accessor-pairs  ["anyOrder",{"enforceForTSTypes":false}]
+eslint  error  import/consistent-type-specifier-style  ["prefer-top-level"]
+oxlint  error  import/default
 eslint  error  import/export
-oxlint  error  import/first
-oxlint  error  import/newline-after-import  [{"count":1}]
-oxlint  error  import/no-duplicates
-oxlint  error  import/no-mutable-exports
-oxlint  error  import/no-named-default
-oxlint  error  import/no-self-import
+eslint  error  import/first
+oxlint  error  import/namespace
+eslint  error  import/newline-after-import  [{"count":1}]
+eslint  error  import/no-duplicates
+eslint  error  import/no-mutable-exports
+eslint  error  import/no-named-default
+eslint  error  import/no-self-import
 eslint  error  import/no-useless-path-segments
-oxlint  error  import/no-webpack-loader-syntax
-oxlint  warn   jsdoc/check-access
+eslint  error  import/no-webpack-loader-syntax
+eslint  warn   jsdoc/check-access
 eslint  warn   jsdoc/check-alignment
 eslint  warn   jsdoc/check-param-names
-oxlint  warn   jsdoc/check-property-names
+eslint  warn   jsdoc/check-property-names
 eslint  warn   jsdoc/check-types
-oxlint  warn   jsdoc/empty-tags
-oxlint  warn   jsdoc/implements-on-classes
+eslint  warn   jsdoc/empty-tags
+eslint  warn   jsdoc/implements-on-classes
 eslint  warn   jsdoc/multiline-blocks
-oxlint  warn   jsdoc/no-defaults
+eslint  warn   jsdoc/no-defaults
 eslint  warn   jsdoc/no-multi-asterisks
-oxlint  warn   jsdoc/require-param-name
-oxlint  warn   jsdoc/require-property
-oxlint  warn   jsdoc/require-property-description
-oxlint  warn   jsdoc/require-property-name
+eslint  warn   jsdoc/require-param-name
+eslint  warn   jsdoc/require-property
+eslint  warn   jsdoc/require-property-description
+eslint  warn   jsdoc/require-property-name
+oxlint  error  jsdoc/require-property-type
 eslint  warn   jsdoc/require-returns-check
-oxlint  warn   jsdoc/require-returns-description
+eslint  warn   jsdoc/require-returns-description
+oxlint  error  jsdoc/require-yields
 eslint  warn   jsdoc/require-yields-check
-oxlint  error  max-depth  [{"max":5}]
-oxlint  error  max-nested-callbacks  [3]
-oxlint  error  max-params  [3]
-oxlint  error  new-cap  [{"capIsNew":false,"newIsCap":true,"properties":true}]
-oxlint  warn   no-alert
+eslint  error  max-depth  [{"max":5}]
+eslint  error  max-nested-callbacks  [3]
+eslint  error  max-params  [4]
+eslint  error  new-cap  [{"capIsNew":false,"capIsNewExceptions":[],"newIsCap":true,"newIsCapExceptions":[],"properties":true}]
+eslint  warn   no-alert
 oxlint  error  no-async-promise-executor
 oxlint  error  no-caller
-oxlint  error  no-case-declarations
+eslint  error  no-case-declarations
 oxlint  error  no-compare-neg-zero
 oxlint  error  no-cond-assign
-oxlint  warn   no-console
+eslint  warn   no-console  [{}]
 oxlint  error  no-constant-binary-expression
-oxlint  error  no-constant-condition  [{"checkLoops":false}]
-oxlint  error  no-constructor-return
+eslint  error  no-constant-condition  [{"checkLoops":false}]
+eslint  error  no-constructor-return
 oxlint  error  no-debugger
 oxlint  error  no-delete-var
 oxlint  error  no-dupe-else-if
 oxlint  error  no-duplicate-case
-oxlint  error  no-empty  [{"allowEmptyCatch":true}]
+eslint  error  no-empty  [{"allowEmptyCatch":true}]
 oxlint  error  no-empty-character-class
 oxlint  error  no-empty-pattern
 oxlint  error  no-empty-static-block
-oxlint  error  no-eq-null
+eslint  error  no-eq-null
 oxlint  error  no-eval
 oxlint  error  no-ex-assign
-oxlint  error  no-extend-native
-oxlint  error  no-extra-bind
+eslint  error  no-extend-native  [{"exceptions":[]}]
+eslint  error  no-extra-bind
 oxlint  error  no-extra-boolean-cast
-oxlint  error  no-fallthrough
+eslint  error  no-fallthrough  [{"allowEmptyCase":false,"reportUnusedFallthroughComment":false}]
 oxlint  error  no-global-assign
-oxlint  error  no-implicit-coercion  [{"allow":["!!"]}]
-oxlint  error  no-implied-eval
-oxlint  error  no-inner-declarations  ["both"]
+eslint  error  no-implicit-coercion  [{"allow":["!!"],"boolean":true,"disallowTemplateShorthand":false,"number":true,"string":true}]
+eslint  error  no-implied-eval
+eslint  error  no-inner-declarations  ["both",{"blockScopedFunctions":"allow"}]
 oxlint  error  no-invalid-regexp
 eslint  error  no-invalid-this  [{"capIsConstructor":true}]
-oxlint  error  no-irregular-whitespace  [{"skipComments":false,"skipRegExps":true,"skipStrings":true,"skipTemplates":true}]
+eslint  error  no-irregular-whitespace  [{"skipComments":false,"skipJSXText":false,"skipRegExps":true,"skipStrings":true,"skipTemplates":true}]
 oxlint  error  no-iterator
-oxlint  error  no-labels
-oxlint  error  no-lone-blocks
+eslint  error  no-labels  [{"allowLoop":false,"allowSwitch":false}]
+eslint  error  no-lone-blocks
 oxlint  error  no-loss-of-precision
 oxlint  error  no-misleading-character-class
-oxlint  error  no-multi-str
-oxlint  error  no-new
-oxlint  error  no-new-func
-oxlint  error  no-new-wrappers
+eslint  error  no-multi-str
+eslint  error  no-new
+eslint  error  no-new-func
+eslint  error  no-new-wrappers
 oxlint  error  no-nonoctal-decimal-escape
 eslint  error  no-octal
-oxlint  error  no-param-reassign
-oxlint  error  no-promise-executor-return
-oxlint  error  no-proto
-oxlint  error  no-prototype-builtins
-oxlint  error  no-regex-spaces
+eslint  error  no-param-reassign
+eslint  error  no-promise-executor-return  [{"allowVoid":false}]
+eslint  error  no-proto
+eslint  error  no-prototype-builtins
+eslint  error  no-regex-spaces
 eslint  error  no-restricted-syntax  ["TSEnumDeclaration[const=true]","TSExportAssignment"]
-oxlint  error  no-return-assign  ["always"]
+eslint  error  no-return-assign  ["always"]
 oxlint  error  no-self-assign
-oxlint  error  no-self-compare
-oxlint  error  no-sequences
+eslint  error  no-self-compare
+eslint  error  no-sequences  [{"allowInParentheses":true}]
 oxlint  error  no-shadow-restricted-names
 oxlint  error  no-sparse-arrays
-oxlint  error  no-template-curly-in-string
-oxlint  error  no-throw-literal
+eslint  error  no-template-curly-in-string
+eslint  error  no-throw-literal
 oxlint  error  no-unassigned-vars
 eslint  error  no-undef-init
-oxlint  error  no-unexpected-multiline
-oxlint  error  no-unmodified-loop-condition
+eslint  error  no-unexpected-multiline
+eslint  error  no-unmodified-loop-condition  [{"checkConditionalExpressions":false}]
 eslint  error  no-unreachable-loop  [{"ignore":[]}]
 oxlint  error  no-unsafe-finally
 oxlint  error  no-unsafe-optional-chaining
@@ -135,76 +142,95 @@ oxlint  error  no-unused-labels
 oxlint  error  no-unused-private-class-members
 eslint  error  no-useless-assignment
 oxlint  error  no-useless-backreference
-oxlint  error  no-useless-call
+eslint  error  no-useless-call
 oxlint  error  no-useless-catch
-oxlint  error  no-useless-computed-key
-oxlint  error  no-useless-concat
+eslint  error  no-useless-computed-key  [{"enforceForClassMembers":true}]
+eslint  error  no-useless-concat
 oxlint  error  no-useless-escape
 oxlint  error  no-useless-rename
-oxlint  error  no-var
-oxlint  error  object-shorthand  ["always",{"avoidQuotes":true,"ignoreConstructors":false}]
-oxlint  error  one-var  ["never"]
-eslint  error  perfectionist/sort-exports  [{"type":"natural","groups":["type-export","value-export"]}]
-eslint  error  perfectionist/sort-imports  [{"type":"natural","internalPattern":["^~/.*","^@/.*","^@ruleo/.*"],"newlinesBetween":0,"groups":["type","builtin","external","internal","parent","sibling","index","side-effect","style","unknown"]}]
-eslint  error  perfectionist/sort-named-exports  [{"type":"natural","groups":["type-export","value-export"]}]
-eslint  error  perfectionist/sort-named-imports  [{"type":"natural","groups":["type-import","value-import"]}]
-oxlint  error  prefer-arrow-callback  [{"allowNamedFunctions":false,"allowUnboundThis":true}]
-oxlint  error  prefer-const  [{"destructuring":"all","ignoreReadBeforeAssign":true}]
-oxlint  error  prefer-object-spread
-oxlint  error  prefer-promise-reject-errors
-oxlint  error  prefer-regex-literals  [{"disallowRedundantWrapping":true}]
-oxlint  error  prefer-rest-params
-oxlint  error  prefer-spread
-oxlint  error  prefer-template
-oxlint  error  preserve-caught-error
-oxlint  error  radix
-oxlint  error  require-await
+eslint  error  no-var
+eslint  error  no-warning-comments  [{"location":"start","terms":["oxlint-disable","v8 ignore","c8 ignore","istanbul ignore"]}]
+eslint  error  object-shorthand  ["always",{"avoidQuotes":true,"ignoreConstructors":false}]
+eslint  error  one-var  ["never"]
+oxlint  error  oxc/bad-array-method-on-arguments
+oxlint  error  oxc/bad-char-at-comparison
+oxlint  error  oxc/bad-comparison-sequence
+oxlint  error  oxc/bad-match-all-arg
+oxlint  error  oxc/bad-min-max-func
+oxlint  error  oxc/bad-object-literal-comparison
+oxlint  error  oxc/bad-replace-all-arg
+oxlint  error  oxc/const-comparisons
+oxlint  error  oxc/double-comparisons
+oxlint  error  oxc/erasing-op
+oxlint  error  oxc/missing-throw
+oxlint  error  oxc/number-arg-out-of-range
+oxlint  error  oxc/only-used-in-recursion
+oxlint  error  oxc/uninvoked-array-callback
+eslint  error  perfectionist/sort-exports  [{"type":"line-length","groups":["type-export","value-export"]}]
+eslint  error  perfectionist/sort-imports  [{"type":"line-length","internalPattern":["^~/.*","^@/.*","^@ruleo/.*"],"newlinesBetween":1,"groups":["type-import",["value-builtin","value-external"],"type-internal","value-internal",["type-parent","type-sibling","type-index"],["value-parent","value-sibling","value-index"],"ts-equals-import","style","unknown"]}]
+eslint  error  perfectionist/sort-named-exports  [{"type":"line-length","groups":["type-export","value-export"]}]
+eslint  error  perfectionist/sort-named-imports  [{"type":"line-length","groups":["type-import","value-import"]}]
+eslint  error  prefer-arrow-callback  [{"allowNamedFunctions":false,"allowUnboundThis":true}]
+eslint  error  prefer-const  [{"destructuring":"all","ignoreReadBeforeAssign":true}]
+eslint  error  prefer-object-spread
+eslint  error  prefer-promise-reject-errors  [{"allowEmptyReject":false}]
+eslint  error  prefer-regex-literals  [{"disallowRedundantWrapping":true}]
+eslint  error  prefer-rest-params
+eslint  error  prefer-spread
+eslint  error  prefer-template
+eslint  error  preserve-caught-error  [{"requireCatchParameter":false,"errorClassNames":[]}]
+eslint  error  radix
+eslint  error  require-await
 oxlint  error  require-yield
 eslint  error  strict  ["never"]
-oxlint  error  symbol-description
+eslint  error  symbol-description
+oxlint  error  typescript/no-unnecessary-parameter-property-assignment
+oxlint  error  typescript/no-useless-empty-export
 eslint  error  unicorn/better-dom-traversing
-oxlint  error  unicorn/catch-error-name
+eslint  error  unicorn/catch-error-name  [{"name":"error","ignore":[]}]
 eslint  error  unicorn/class-reference-in-static-methods  [{"preferThis":true,"preferSuper":true}]
-oxlint  error  unicorn/consistent-assert
+eslint  error  unicorn/consistent-assert
 eslint  error  unicorn/consistent-boolean-name  [{"checkVariables":"always","checkArguments":"always","checkFunctions":"always","checkMethods":"never","checkFields":"never","ignore":[],"wrappers":{}}]
 eslint  error  unicorn/consistent-class-member-order  [{"order":["static-field","static-block","static-method","private-field","public-field","constructor","private-method","public-method"]}]
 eslint  error  unicorn/consistent-compound-words  [{}]
 eslint  error  unicorn/consistent-conditional-object-spread  ["logical"]
-oxlint  error  unicorn/consistent-date-clone
-oxlint  error  unicorn/consistent-empty-array-spread
-oxlint  error  unicorn/consistent-existence-index-check
+eslint  error  unicorn/consistent-date-clone
+eslint  error  unicorn/consistent-empty-array-spread
+eslint  error  unicorn/consistent-existence-index-check
 eslint  error  unicorn/consistent-export-decorator-position  ["above"]
 eslint  error  unicorn/consistent-json-file-read  ["string"]
 eslint  error  unicorn/consistent-optional-chaining
-oxlint  error  unicorn/consistent-template-literal-escape
+eslint  error  unicorn/consistent-template-literal-escape
 eslint  error  unicorn/consistent-tuple-labels
 eslint  error  unicorn/default-export-style  [{"functions":"inline","classes":"inline"}]
 eslint  error  unicorn/dom-node-dataset  [{"preferAttributes":false}]
-oxlint  error  unicorn/error-message
-oxlint  error  unicorn/escape-case
+eslint  error  unicorn/error-message
+eslint  error  unicorn/escape-case  ["uppercase"]
 eslint  error  unicorn/expiring-todo-comments  [{"terms":["todo","fixme","xxx"],"ignore":[],"checkDates":false,"checkDatesOnPullRequests":false,"allowWarningComments":true}]
-oxlint  error  unicorn/explicit-length-check
-oxlint  error  unicorn/explicit-timer-delay
-oxlint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":true,"camelCase":true},"ignore":["^[A-Z]+\\..*$"]}]
+eslint  error  unicorn/explicit-length-check  [{"non-zero":"greater-than"}]
+eslint  error  unicorn/explicit-timer-delay  ["always"]
+eslint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":true,"camelCase":true},"ignore":["^[A-Z]+\\..*$"]}]
 eslint  error  unicorn/isolated-functions  [{"functions":["makeSynchronous","workerize"],"selectors":[],"comments":["@isolated"],"overrideGlobals":{}}]
 eslint  error  unicorn/logical-assignment-operators  ["always"]
-oxlint  error  unicorn/max-nested-calls
-oxlint  error  unicorn/new-for-builtins
-oxlint  error  unicorn/no-accessor-recursion
+eslint  error  unicorn/max-nested-calls  [{"max":3}]
+eslint  error  unicorn/name-replacements  [{"replacements":{"props":false},"allowList":{"tsconfigRootDir":true}}]
+eslint  error  unicorn/new-for-builtins
+eslint  error  unicorn/no-abusive-eslint-disable
+eslint  error  unicorn/no-accessor-recursion
 eslint  error  unicorn/no-accidental-bitwise-operator
-oxlint  error  unicorn/no-anonymous-default-export
-oxlint  error  unicorn/no-array-callback-reference
+eslint  error  unicorn/no-anonymous-default-export
+eslint  error  unicorn/no-array-callback-reference  [{"ignore":[]}]
 eslint  error  unicorn/no-array-concat-in-loop
-oxlint  error  unicorn/no-array-fill-with-reference-type
+eslint  error  unicorn/no-array-fill-with-reference-type
 eslint  error  unicorn/no-array-from-fill
-oxlint  error  unicorn/no-array-method-this-argument
-oxlint  error  unicorn/no-array-reverse
-oxlint  error  unicorn/no-array-sort
+eslint  error  unicorn/no-array-method-this-argument
+eslint  error  unicorn/no-array-reverse  [{"allowExpressionStatement":true}]
+eslint  error  unicorn/no-array-sort  [{"allowExpressionStatement":true}]
 eslint  error  unicorn/no-array-sort-for-min-max
 eslint  error  unicorn/no-array-splice
 eslint  error  unicorn/no-async-iterator-callback
 eslint  error  unicorn/no-async-promise-finally
-oxlint  error  unicorn/no-await-expression-member
+eslint  error  unicorn/no-await-expression-member
 oxlint  error  unicorn/no-await-in-promise-methods
 eslint  error  unicorn/no-blob-to-file
 eslint  error  unicorn/no-boolean-sort-comparator
@@ -215,11 +241,11 @@ eslint  error  unicorn/no-collection-bracket-access
 eslint  error  unicorn/no-computed-property-existence-check
 eslint  error  unicorn/no-conflicting-constraints
 eslint  error  unicorn/no-confusing-array-splice
-oxlint  error  unicorn/no-confusing-array-with
-oxlint  error  unicorn/no-console-spaces
+eslint  error  unicorn/no-confusing-array-with
+eslint  error  unicorn/no-console-spaces
 eslint  error  unicorn/no-constant-zero-expression
 eslint  error  unicorn/no-declarations-before-early-exit
-oxlint  error  unicorn/no-document-cookie
+eslint  error  unicorn/no-document-cookie
 eslint  error  unicorn/no-double-comparison
 eslint  error  unicorn/no-duplicate-if-branches
 eslint  error  unicorn/no-duplicate-logical-operands
@@ -231,13 +257,13 @@ eslint  error  unicorn/no-exports-in-scripts
 eslint  error  unicorn/no-for-each
 eslint  error  unicorn/no-for-loop
 eslint  error  unicorn/no-global-object-property-assignment
-oxlint  error  unicorn/no-immediate-mutation
+eslint  error  unicorn/no-immediate-mutation  [{"checkConditionals":false}]
 eslint  error  unicorn/no-impossible-length-comparison
 eslint  error  unicorn/no-incomplete-accessor-override
 eslint  error  unicorn/no-incorrect-query-selector
 eslint  error  unicorn/no-incorrect-template-string-interpolation
 eslint  error  unicorn/no-ineffective-csp-directives
-oxlint  error  unicorn/no-instanceof-builtins
+eslint  error  unicorn/no-instanceof-builtins  [{"useErrorIsError":false,"strategy":"loose","include":[],"exclude":[]}]
 eslint  error  unicorn/no-invalid-argument-count  [{}]
 eslint  error  unicorn/no-invalid-boolean-attribute-value
 eslint  error  unicorn/no-invalid-character-comparison
@@ -255,46 +281,46 @@ eslint  error  unicorn/no-invalid-well-known-symbol-methods
 eslint  error  unicorn/no-late-current-target-access
 eslint  error  unicorn/no-late-event-control
 eslint  error  unicorn/no-leading-empty-lines
-oxlint  error  unicorn/no-lonely-if
+eslint  error  unicorn/no-lonely-if
 eslint  error  unicorn/no-loop-iterable-mutation
-oxlint  error  unicorn/no-magic-array-flat-depth
+eslint  error  unicorn/no-magic-array-flat-depth
 eslint  error  unicorn/no-mismatched-map-key
 eslint  error  unicorn/no-misrefactored-assignment
 eslint  error  unicorn/no-multiple-promise-resolver-calls
 eslint  error  unicorn/no-named-default
 eslint  error  unicorn/no-negated-array-predicate
 eslint  error  unicorn/no-negated-comparison  [{"checkLogicalExpressions":false}]
-oxlint  error  unicorn/no-negated-condition
-oxlint  error  unicorn/no-negation-in-equality-check
+eslint  error  unicorn/no-negated-condition
+eslint  error  unicorn/no-negation-in-equality-check
 oxlint  error  unicorn/no-new-array
-oxlint  error  unicorn/no-new-buffer
+eslint  error  unicorn/no-new-buffer
 eslint  error  unicorn/no-non-function-verb-prefix  [{"verbs":["get","set","unset","delete","add","remove","destroy","create"],"ignore":[]}]
 eslint  error  unicorn/no-nonstandard-builtin-properties
-oxlint  error  unicorn/no-null
-oxlint  error  unicorn/no-object-as-default-parameter
+eslint  error  unicorn/no-null  [{"checkArguments":true,"checkStrictEquality":false}]
+eslint  error  unicorn/no-object-as-default-parameter
 eslint  error  unicorn/no-object-methods-with-collections
 eslint  error  unicorn/no-optional-chaining-on-undeclared-variable
 eslint  error  unicorn/no-prevent-default-in-passive-listener
-oxlint  error  unicorn/no-process-exit
+eslint  error  unicorn/no-process-exit
 eslint  error  unicorn/no-redundant-comparison
 eslint  error  unicorn/no-return-array-push
 eslint  error  unicorn/no-selector-as-dom-name
 eslint  error  unicorn/no-shorthand-property-overrides
 oxlint  error  unicorn/no-single-promise-in-promise-methods
-oxlint  error  unicorn/no-static-only-class
+eslint  error  unicorn/no-static-only-class
 eslint  error  unicorn/no-subtraction-comparison
 oxlint  error  unicorn/no-thenable
-oxlint  error  unicorn/no-this-assignment
+eslint  error  unicorn/no-this-assignment
 eslint  error  unicorn/no-this-outside-of-class
 eslint  error  unicorn/no-top-level-assignment-in-function
 eslint  error  unicorn/no-top-level-side-effects  [{"allow":{},"checkUnknownCalls":false}]
 eslint  error  unicorn/no-transition-all
-oxlint  error  unicorn/no-typeof-undefined
+eslint  error  unicorn/no-typeof-undefined  [{"checkGlobalVariables":false}]
 eslint  error  unicorn/no-uncalled-method
 eslint  error  unicorn/no-undeclared-class-members
-oxlint  error  unicorn/no-unnecessary-array-flat-depth
+eslint  error  unicorn/no-unnecessary-array-flat-depth
 eslint  error  unicorn/no-unnecessary-array-flat-map
-oxlint  error  unicorn/no-unnecessary-array-splice-count
+eslint  error  unicorn/no-unnecessary-array-splice-count
 oxlint  error  unicorn/no-unnecessary-await
 eslint  error  unicorn/no-unnecessary-boolean-comparison
 eslint  error  unicorn/no-unnecessary-fetch-options
@@ -302,12 +328,12 @@ eslint  error  unicorn/no-unnecessary-global-this
 eslint  error  unicorn/no-unnecessary-nested-ternary
 eslint  error  unicorn/no-unnecessary-parameters  [{"minimumCallCount":2}]
 eslint  error  unicorn/no-unnecessary-polyfills  [{}]
-oxlint  error  unicorn/no-unnecessary-slice-end
+eslint  error  unicorn/no-unnecessary-slice-end
 eslint  error  unicorn/no-unnecessary-splice
 eslint  error  unicorn/no-unnecessary-string-trim
-oxlint  error  unicorn/no-unreadable-array-destructuring
+eslint  error  unicorn/no-unreadable-array-destructuring  [{"maximumIgnoredElements":1}]
 eslint  error  unicorn/no-unreadable-for-of-expression
-oxlint  error  unicorn/no-unreadable-iife
+eslint  error  unicorn/no-unreadable-iife
 eslint  error  unicorn/no-unreadable-object-destructuring
 eslint  error  unicorn/no-unsafe-buffer-conversion
 eslint  error  unicorn/no-unsafe-json-serialization
@@ -320,125 +346,125 @@ eslint  error  unicorn/no-unused-iterator-helper
 eslint  error  unicorn/no-url-in-search-params
 eslint  error  unicorn/no-useless-boolean-cast
 eslint  error  unicorn/no-useless-coercion
-oxlint  error  unicorn/no-useless-collection-argument
+eslint  error  unicorn/no-useless-collection-argument
 eslint  error  unicorn/no-useless-compound-assignment
 eslint  error  unicorn/no-useless-concat
 eslint  error  unicorn/no-useless-continue
 eslint  error  unicorn/no-useless-delete-check
 eslint  error  unicorn/no-useless-else
-oxlint  error  unicorn/no-useless-error-capture-stack-trace
+eslint  error  unicorn/no-useless-error-capture-stack-trace
 oxlint  error  unicorn/no-useless-fallback-in-spread
 eslint  error  unicorn/no-useless-iterator-to-array
 oxlint  error  unicorn/no-useless-length-check
 eslint  error  unicorn/no-useless-logical-operand
 eslint  error  unicorn/no-useless-override
-oxlint  error  unicorn/no-useless-promise-resolve-reject
+eslint  error  unicorn/no-useless-promise-resolve-reject
 eslint  error  unicorn/no-useless-re-export
 eslint  error  unicorn/no-useless-recursion
 eslint  error  unicorn/no-useless-set-construction
 oxlint  error  unicorn/no-useless-spread
-oxlint  error  unicorn/no-useless-switch-case
+eslint  error  unicorn/no-useless-switch-case
 eslint  error  unicorn/no-useless-template-literals
-oxlint  error  unicorn/no-useless-undefined
+eslint  error  unicorn/no-useless-undefined  [{"checkArguments":true,"checkArrowFunctionBody":true}]
 eslint  error  unicorn/no-using-resource-escape
 eslint  error  unicorn/no-xor-as-exponentiation
-oxlint  error  unicorn/no-zero-fractions
-oxlint  error  unicorn/numeric-separators-style
+eslint  error  unicorn/no-zero-fractions
+eslint  error  unicorn/numeric-separators-style  [{"onlyIfContainsSeparator":false,"binary":{"minimumDigits":0,"groupLength":4},"octal":{"minimumDigits":0,"groupLength":4},"hexadecimal":{"minimumDigits":0,"groupLength":2},"number":{"minimumDigits":5,"groupLength":3,"fractionGroupLength":null}}]
 eslint  error  unicorn/operator-assignment  ["always"]
 eslint  error  unicorn/prefer-abort-signal-any
 eslint  error  unicorn/prefer-abort-signal-timeout
-oxlint  error  unicorn/prefer-add-event-listener
+eslint  error  unicorn/prefer-add-event-listener  [{"excludedPackages":["koa","sax"]}]
 eslint  error  unicorn/prefer-add-event-listener-options
 eslint  error  unicorn/prefer-aggregate-error
-oxlint  error  unicorn/prefer-array-find
-oxlint  error  unicorn/prefer-array-flat
-oxlint  error  unicorn/prefer-array-flat-map
+eslint  error  unicorn/prefer-array-find  [{"checkFromLast":true}]
+eslint  error  unicorn/prefer-array-flat  [{"functions":[]}]
+eslint  error  unicorn/prefer-array-flat-map
 eslint  error  unicorn/prefer-array-from-async
 eslint  error  unicorn/prefer-array-from-map
 eslint  error  unicorn/prefer-array-from-range
-oxlint  error  unicorn/prefer-array-index-of
+eslint  error  unicorn/prefer-array-index-of
 eslint  error  unicorn/prefer-array-iterable-methods
 eslint  error  unicorn/prefer-array-last-methods
 eslint  error  unicorn/prefer-array-slice
-oxlint  error  unicorn/prefer-array-some
-oxlint  error  unicorn/prefer-at
+eslint  error  unicorn/prefer-array-some
+eslint  error  unicorn/prefer-at  [{"getLastElementFunctions":[],"checkAllIndexAccess":false}]
 eslint  error  unicorn/prefer-await
-oxlint  error  unicorn/prefer-bigint-literals
-oxlint  error  unicorn/prefer-blob-reading-methods
+eslint  error  unicorn/prefer-bigint-literals
+eslint  error  unicorn/prefer-blob-reading-methods
 eslint  error  unicorn/prefer-block-statement-over-iife
 eslint  error  unicorn/prefer-boolean-return
-oxlint  error  unicorn/prefer-class-fields
-oxlint  error  unicorn/prefer-classlist-toggle
-oxlint  error  unicorn/prefer-code-point
+eslint  error  unicorn/prefer-class-fields
+eslint  error  unicorn/prefer-classlist-toggle
+eslint  error  unicorn/prefer-code-point
 eslint  error  unicorn/prefer-combined-guards  [{"checkCompoundConditions":false,"checkMultiStatementBodies":false}]
 eslint  error  unicorn/prefer-continue  [{"maximumStatements":1,"checkShortBodies":false}]
-oxlint  error  unicorn/prefer-date-now
-oxlint  error  unicorn/prefer-default-parameters
+eslint  error  unicorn/prefer-date-now
+eslint  error  unicorn/prefer-default-parameters  [{"checkFallbackExpressions":true}]
 eslint  error  unicorn/prefer-direct-iteration
-oxlint  error  unicorn/prefer-dom-node-append
+eslint  error  unicorn/prefer-dom-node-append
 eslint  error  unicorn/prefer-dom-node-html-methods  [{"checkGetHTML":true,"checkSetHTML":false}]
-oxlint  error  unicorn/prefer-dom-node-remove
+eslint  error  unicorn/prefer-dom-node-remove
 eslint  error  unicorn/prefer-dom-node-replace-children
-oxlint  error  unicorn/prefer-dom-node-text-content
+eslint  error  unicorn/prefer-dom-node-text-content
 eslint  error  unicorn/prefer-early-return  [{"maximumStatements":1,"checkShortBodies":false}]
 eslint  error  unicorn/prefer-else-if
 eslint  error  unicorn/prefer-escaped-irregular-whitespace
-oxlint  error  unicorn/prefer-event-target
-oxlint  error  unicorn/prefer-export-from
+eslint  error  unicorn/prefer-event-target
+eslint  error  unicorn/prefer-export-from  [{"checkUsedVariables":true}]
 eslint  error  unicorn/prefer-flat-math-min-max
 eslint  error  unicorn/prefer-get-or-insert-computed
 eslint  error  unicorn/prefer-global-number-constants
-oxlint  error  unicorn/prefer-global-this
+eslint  error  unicorn/prefer-global-this
 eslint  error  unicorn/prefer-group-by
 eslint  error  unicorn/prefer-has-check
 eslint  error  unicorn/prefer-hoisting-branch-code
 eslint  error  unicorn/prefer-https  [{"ignore":[]}]
 eslint  error  unicorn/prefer-identifier-import-export-specifiers
-oxlint  error  unicorn/prefer-includes
+eslint  error  unicorn/prefer-includes
 eslint  error  unicorn/prefer-includes-over-repeated-comparisons  [{"minimumComparisons":3}]
 eslint  error  unicorn/prefer-iterable-in-constructor
 eslint  error  unicorn/prefer-iterator-helpers
 eslint  error  unicorn/prefer-iterator-to-array
 eslint  error  unicorn/prefer-iterator-to-array-at-end
 eslint  error  unicorn/prefer-iterator-zip
-oxlint  error  unicorn/prefer-keyboard-event-key
+eslint  error  unicorn/prefer-keyboard-event-key
 eslint  error  unicorn/prefer-literal-ascii
 eslint  error  unicorn/prefer-location-assign
-oxlint  error  unicorn/prefer-logical-operator-over-ternary
+eslint  error  unicorn/prefer-logical-operator-over-ternary
 eslint  error  unicorn/prefer-map-from-entries
 eslint  error  unicorn/prefer-math-abs
 eslint  error  unicorn/prefer-math-constants
-oxlint  error  unicorn/prefer-math-min-max
-oxlint  error  unicorn/prefer-math-trunc
+eslint  error  unicorn/prefer-math-min-max
+eslint  error  unicorn/prefer-math-trunc
 eslint  error  unicorn/prefer-minimal-ternary  [{"checkVaryingBase":false,"checkComputedMemberAccess":false}]
-oxlint  error  unicorn/prefer-modern-dom-apis
-oxlint  error  unicorn/prefer-modern-math-apis
-oxlint  error  unicorn/prefer-module
-oxlint  error  unicorn/prefer-native-coercion-functions
-oxlint  error  unicorn/prefer-negative-index
-oxlint  error  unicorn/prefer-node-protocol
-oxlint  error  unicorn/prefer-number-coercion
+eslint  error  unicorn/prefer-modern-dom-apis
+eslint  error  unicorn/prefer-modern-math-apis
+eslint  error  unicorn/prefer-module
+eslint  error  unicorn/prefer-native-coercion-functions
+eslint  error  unicorn/prefer-negative-index
+eslint  error  unicorn/prefer-node-protocol
+eslint  error  unicorn/prefer-number-coercion
 eslint  error  unicorn/prefer-number-is-safe-integer
-oxlint  error  unicorn/prefer-number-properties
+eslint  error  unicorn/prefer-number-properties  [{"checkInfinity":false,"checkNaN":false}]
 eslint  error  unicorn/prefer-object-define-properties
 eslint  error  unicorn/prefer-object-destructuring-defaults
-oxlint  error  unicorn/prefer-object-from-entries
+eslint  error  unicorn/prefer-object-from-entries  [{"functions":[]}]
 eslint  error  unicorn/prefer-object-iterable-methods
 eslint  error  unicorn/prefer-observer-apis
-oxlint  error  unicorn/prefer-optional-catch-binding
+eslint  error  unicorn/prefer-optional-catch-binding
 eslint  error  unicorn/prefer-path2d
 eslint  error  unicorn/prefer-private-class-fields
 eslint  error  unicorn/prefer-promise-static-methods
 eslint  error  unicorn/prefer-promise-try
 eslint  error  unicorn/prefer-promise-with-resolvers
-oxlint  error  unicorn/prefer-prototype-methods
-oxlint  error  unicorn/prefer-query-selector
+eslint  error  unicorn/prefer-prototype-methods
+eslint  error  unicorn/prefer-query-selector  [{"allowWithVariables":false}]
 eslint  error  unicorn/prefer-queue-microtask  [{"checkSetImmediate":false,"checkSetTimeout":false}]
-oxlint  error  unicorn/prefer-reflect-apply
-oxlint  error  unicorn/prefer-regexp-test
-oxlint  error  unicorn/prefer-response-static-json
+eslint  error  unicorn/prefer-reflect-apply
+eslint  error  unicorn/prefer-regexp-test
+eslint  error  unicorn/prefer-response-static-json
 eslint  error  unicorn/prefer-scoped-selector
-oxlint  error  unicorn/prefer-set-has
+eslint  error  unicorn/prefer-set-has  [{"minimumItems":0}]
 eslint  error  unicorn/prefer-set-methods
 oxlint  error  unicorn/prefer-set-size
 eslint  error  unicorn/prefer-short-escape-sequences
@@ -446,27 +472,27 @@ eslint  error  unicorn/prefer-simple-condition-first
 eslint  error  unicorn/prefer-simple-sort-comparator
 eslint  error  unicorn/prefer-simplified-conditions  [{"negatedConditions":"simplify"}]
 eslint  error  unicorn/prefer-single-array-predicate
-oxlint  error  unicorn/prefer-single-call
+eslint  error  unicorn/prefer-single-call  [{"ignore":[]}]
 eslint  error  unicorn/prefer-single-object-destructuring
 eslint  error  unicorn/prefer-single-replace
 eslint  error  unicorn/prefer-smaller-scope
 eslint  error  unicorn/prefer-split-limit
-oxlint  error  unicorn/prefer-spread
+eslint  error  unicorn/prefer-spread
 eslint  error  unicorn/prefer-string-match-all
 eslint  error  unicorn/prefer-string-pad-start-end
-oxlint  error  unicorn/prefer-string-raw
+eslint  error  unicorn/prefer-string-raw
 eslint  error  unicorn/prefer-string-repeat  [{"minimumRepetitions":3}]
-oxlint  error  unicorn/prefer-string-replace-all
-oxlint  error  unicorn/prefer-string-slice
+eslint  error  unicorn/prefer-string-replace-all
+eslint  error  unicorn/prefer-string-slice
 oxlint  error  unicorn/prefer-string-starts-ends-with
-oxlint  error  unicorn/prefer-string-trim-start-end
-oxlint  error  unicorn/prefer-structured-clone
+eslint  error  unicorn/prefer-string-trim-start-end
+eslint  error  unicorn/prefer-structured-clone  [{"functions":[]}]
 eslint  error  unicorn/prefer-switch  [{"minimumCases":3,"emptyDefaultCase":"no-default-comment"}]
 eslint  error  unicorn/prefer-temporal-conversion
 oxlint  error  unicorn/prefer-ternary
 eslint  error  unicorn/prefer-then-catch
 eslint  error  unicorn/prefer-toggle-attribute
-oxlint  error  unicorn/prefer-type-error
+eslint  error  unicorn/prefer-type-error
 eslint  error  unicorn/prefer-type-literal-last
 eslint  error  unicorn/prefer-unary-minus
 eslint  error  unicorn/prefer-unicode-code-point-escapes
@@ -474,21 +500,23 @@ eslint  error  unicorn/prefer-url-can-parse
 eslint  error  unicorn/prefer-url-href
 eslint  error  unicorn/prefer-url-search-parameters
 eslint  error  unicorn/prefer-while-loop-condition
-oxlint  error  unicorn/relative-url-style
-oxlint  error  unicorn/require-array-join-separator
+eslint  error  unicorn/relative-url-style  ["never"]
+eslint  error  unicorn/require-array-join-separator
 eslint  error  unicorn/require-array-sort-compare
 eslint  error  unicorn/require-css-escape  [{"checkAllSelectors":false}]
-oxlint  error  unicorn/require-module-attributes
-oxlint  error  unicorn/require-module-specifiers
-oxlint  error  unicorn/require-number-to-fixed-digits-argument
+eslint  error  unicorn/require-module-attributes
+eslint  error  unicorn/require-module-specifiers
+eslint  error  unicorn/require-number-to-fixed-digits-argument
 eslint  error  unicorn/require-passive-events
 eslint  error  unicorn/require-proxy-trap-boolean-return
 eslint  error  unicorn/require-text-decoder-streaming
-oxlint  error  unicorn/switch-case-braces
-oxlint  error  unicorn/switch-case-break-position
-oxlint  error  unicorn/text-encoding-identifier-case
-oxlint  error  unicorn/throw-new-error
-oxlint  error  use-isnan  [{"enforceForIndexOf":true,"enforceForSwitchCase":true}]
-oxlint  error  valid-typeof  [{"requireStringLiterals":true}]
-oxlint  error  vars-on-top
-oxlint  error  yoda  ["never",{"onlyEquality":true}]
+eslint  error  unicorn/switch-case-braces  ["always"]
+eslint  error  unicorn/switch-case-break-position
+eslint  error  unicorn/text-encoding-identifier-case  [{"withDash":false}]
+eslint  error  unicorn/throw-new-error
+eslint  warn   unused-imports/no-unused-imports
+eslint  warn   unused-imports/no-unused-vars  [{"args":"after-used","argsIgnorePattern":"^_","ignoreRestSiblings":true,"vars":"all","varsIgnorePattern":"^_"}]
+eslint  error  use-isnan  [{"enforceForIndexOf":true,"enforceForSwitchCase":true}]
+eslint  error  valid-typeof  [{"requireStringLiterals":true}]
+eslint  error  vars-on-top
+eslint  error  yoda  ["never",{"exceptRange":false,"onlyEquality":true}]

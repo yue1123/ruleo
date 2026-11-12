@@ -1,4 +1,3 @@
-import type { Diagnostic } from './helpers.ts'
 /**
  * 第 1 层：样例测试。
  *
@@ -6,10 +5,14 @@ import type { Diagnostic } from './helpers.ts'
  * - 每个 `// expect: 规则名`（模板中用 `<!-- expect: 规则名 -->`）标记（作用于下一行）恰好被报告一次：没人报 = 规则静默失效，报两次 = 两个工具重复执行
  * - 没有标记之外的报错（没有标记的文件应当零报错）
  */
-import { readdirSync, readFileSync } from 'node:fs'
+
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { byText, EXPECT_MARKER, FIXTURES_DIR, runEslint, runOxlint } from './helpers.ts'
+import { it, expect, describe } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+
+import type { Diagnostic } from './helpers.ts'
+
+import { byText, runEslint, runOxlint, FIXTURES_DIR, EXPECT_MARKER } from './helpers.ts'
 
 function parseExpectations(file: string): string[] {
   const lines = readFileSync(path.join(FIXTURES_DIR, file), 'utf8').split('\n')

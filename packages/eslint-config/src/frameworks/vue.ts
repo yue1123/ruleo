@@ -1,7 +1,7 @@
-import type { Config, Rules } from './types.ts'
-import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
-import vuePlugin from 'eslint-plugin-vue'
-import { GLOB_VUE } from './globs.ts'
+import type { Rules, Config } from '../types.ts'
+
+import { GLOB_VUE } from '../globs.ts'
+import { pluginVue, vueTsConfigs, defineConfigWithVueTs } from '../modules.ts'
 
 /**
  * Vue 规则：eslint-plugin-vue flat/recommended + witheslint 的覆盖项（Prettier 模式）。
@@ -15,7 +15,7 @@ export function vue(): Config[] {
   return withVueTs([
     {
       // 标记位：defineConfigWithVueTs 会在这里插入 Vue + TS 的解析设置。
-      // 用 base（只有解析器、没有规则），TS 规则仍由 typescript.ts 统一定义
+      // 用 base（只有解析器、没有规则），TS 规则仍由 configs/typescript.ts 统一定义
       name: 'ruleo/vue/ts-setup',
       files: [GLOB_VUE],
       extends: [vueTsConfigs.base],
@@ -25,6 +25,13 @@ export function vue(): Config[] {
       files: [GLOB_VUE],
       rules: {
         ...recommendedRules(),
+
+        // 覆盖 @vue/eslint-config-typescript 设置的 block-lang（它只允许 script lang="ts"）
+        'vue/block-lang': [
+          'error',
+          { script: { lang: ['ts', 'tsx'] }, style: { lang: ['scss', 'css'] } },
+        ],
+        'vue/no-required-prop-with-default': ['error', { autofix: true }],
 
         'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
         'vue/component-name-in-template-casing': ['error', 'PascalCase'],
@@ -68,6 +75,41 @@ export function vue(): Config[] {
         'vue/require-default-prop': 'off',
         'vue/require-prop-types': 'off',
 
+        // 以下来自 aa
+        'vue/component-api-style': ['error', ['script-setup', 'composition']],
+        'vue/define-emits-declaration': ['error', 'type-literal'],
+        'vue/define-props-declaration': ['error', 'type-based'],
+        'vue/html-comment-content-newline': ['error', { singleline: 'never', multiline: 'always' }],
+        'vue/html-comment-content-spacing': ['error', 'always', { exceptions: ['-'] }],
+        'vue/no-multiple-objects-in-class': 'warn',
+        'vue/no-template-target-blank': [
+          'error',
+          { allowReferrer: true, enforceDynamicLinks: 'always' },
+        ],
+        'vue/no-undef-components': 'error',
+        'vue/no-undef-properties': 'error',
+        'vue/no-unused-emit-declarations': 'error',
+        'vue/no-use-v-else-with-v-for': 'error',
+        'vue/no-useless-mustaches': [
+          'error',
+          { ignoreIncludesComment: true, ignoreStringEscape: true },
+        ],
+        'vue/prefer-define-options': 'error',
+        'vue/prefer-true-attribute-shorthand': 'warn',
+        'vue/require-macro-variable-name': [
+          'error',
+          {
+            defineProps: 'props',
+            defineEmits: 'emits',
+            defineSlots: 'slots',
+            useSlots: 'slots',
+            useAttrs: 'attrs',
+          },
+        ],
+        'vue/require-prop-comment': ['warn', { type: 'JSDoc' }],
+        'vue/require-typed-ref': 'warn',
+        'vue/v-for-delimiter-style': ['error', 'in'],
+
         ...formattingRulesOff(),
       },
     },
@@ -76,7 +118,7 @@ export function vue(): Config[] {
 
 /** flat/recommended 中所有段的规则合并成一份（原配置的规则段没有 files，不能直接展开） */
 function recommendedRules(): Rules {
-  return Object.assign({}, ...vuePlugin.configs['flat/recommended'].map((config) => config.rules))
+  return Object.assign({}, ...pluginVue.configs['flat/recommended'].map((config) => config.rules))
 }
 
 /** 格式类规则交给 Prettier（对应 witheslint 中 stylistic: false 的分支） */

@@ -1,5 +1,5 @@
-// 注意：只用花括号写法，不要用 extglob（如 `?([cm])ts`）。
-// ESLint 两种都支持，但 oxlint 不认 extglob，生成到 .oxlintrc.json 的 overrides 会静默不生效。
+// 只用花括号写法，不用 extglob（如 `?([cm])ts`）：
+// 根目录 .oxlintrc.json 的 overrides 用的是同一批 glob，而 oxlint 不认 extglob（会静默不生效），两边保持一致。
 export const GLOB_JS = '**/*.{js,mjs,cjs}'
 export const GLOB_JSX = '**/*.{jsx,mjsx,cjsx}'
 export const GLOB_TS = '**/*.{ts,mts,cts}'

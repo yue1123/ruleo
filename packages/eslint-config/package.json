@@ -1,45 +1,75 @@
 {
   "name": "@ruleo/eslint-config",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
+  "files": [
+    "dist",
+    "oxlintrc.json"
+  ],
   "exports": {
     ".": "./src/index.ts",
+    "./oxlintrc.json": "./oxlintrc.json",
     "./rule-examples": "./test/rule-examples.ts",
     "./rule-catalog": "./test/rule-catalog.ts"
   },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./oxlintrc.json": "./oxlintrc.json"
+    }
+  },
   "scripts": {
-    "sync": "node scripts/sync-oxlint.ts",
+    "build": "tsdown",
+    "prepack": "tsdown",
     "typecheck": "tsc -p tsconfig.json && tsc -p test/fixtures/tsconfig.json",
     "lint": "oxlint --deny-warnings --ignore-pattern 'test/fixtures/**' && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix --ignore-pattern 'test/fixtures/**' && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typegen": "node scripts/typegen.ts"
   },
   "dependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint-react/eslint-plugin": "^5.28.8",
     "@eslint/js": "^10.0.1",
+    "@typescript-eslint/eslint-plugin": "^8.72.1",
+    "@vitest/eslint-plugin": "^1.6.28",
     "@vue/eslint-config-typescript": "^14.9.0",
+    "eslint-plugin-antfu": "^3.3.1",
     "eslint-plugin-import-x": "^4.17.1",
     "eslint-plugin-jsdoc": "^65.4.2",
     "eslint-plugin-oxlint": "^1.90.0",
     "eslint-plugin-perfectionist": "^5.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unicorn": "^79.0.0",
+    "eslint-plugin-unused-imports": "^4.4.1",
     "eslint-plugin-vue": "^10.12.0",
     "globals": "^17.14.0",
     "typescript-eslint": "^8.72.1",
     "vue-eslint-parser": "^10.4.1"
   },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "oxlint": "^1.90.0"
+  },
+  "peerDependenciesMeta": {
+    "oxlint": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@oxlint/migrate": "^1.90.0",
     "@ruleo/tsconfig": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/picomatch": "^4.0.3",
     "@types/react": "^19.3.0",
     "eslint": "^10.14.0",
+    "eslint-typegen": "^2.3.2",
     "oxlint": "^1.90.0",
     "picomatch": "^4.0.7",
     "prettier": "^3.9.10",
+    "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5",
     "vue": "^3.5.44"

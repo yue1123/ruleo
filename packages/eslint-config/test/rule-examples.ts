@@ -8,10 +8,19 @@
  * 两个文件都会被样例测试（expectations.test.ts）真实 lint，所以文档里的例子不会和规则脱节。
  * 新增例子：在 fixtures/examples/ 下建目录放两个文件，再在下面的 RULE_EXAMPLES 里登记。
  */
-import type { Diagnostic } from './helpers.ts'
-import { readdirSync, readFileSync } from 'node:fs'
+
 import path from 'node:path'
-import { EXPECT_MARKER, FIXTURES_DIR, ruleDocsUrl, runEslint, runOxlint } from './helpers.ts'
+import { readdirSync, readFileSync } from 'node:fs'
+
+import type { Diagnostic } from './helpers.ts'
+
+import {
+  runEslint,
+  runOxlint,
+  FIXTURES_DIR,
+  EXPECT_MARKER,
+  ruleDocumentationUrl,
+} from './helpers.ts'
 
 export const EXAMPLES_DIR = path.join(FIXTURES_DIR, 'examples')
 
@@ -82,7 +91,7 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
     title: '导入按分组排序',
     category: '导入导出',
     description:
-      '顺序：类型 → Node 内置 → 第三方 → 内部（@/、@ruleo/）→ 相对路径；花括号内按字母排序。全部可以用 pnpm lint:fix 自动修复。',
+      '顺序：类型导入 → Node 内置和第三方 → 内部（@/、@ruleo/）→ 相对路径，组之间空一行；组内和花括号内都按长度从短到长。全部可以用 pnpm lint:fix 自动修复。',
   },
   {
     id: 'eqeqeq',
@@ -92,7 +101,7 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
   },
   {
     id: 'max-params',
-    title: '参数不超过 3 个',
+    title: '参数不超过 4 个',
     category: 'JavaScript',
     description: '参数多了调用时容易传错顺序，改成一个对象参数，调用处能看到每个值的含义。',
   },
@@ -138,6 +147,27 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
     category: 'Vue',
     description:
       '项目统一用 TypeScript，不写 lang 时脚本按 JS 处理，类型检查和 TS 规则都不会生效。',
+  },
+  {
+    id: 'no-focused-tests',
+    title: '不残留 .only',
+    category: '测试',
+    description:
+      '调试时留下的 describe/it/test.only 会让同文件的其他测试被静默跳过，CI 显示通过却漏测。调试完删掉 .only。',
+  },
+  {
+    id: 'no-disabled-tests',
+    title: '不跳过测试',
+    category: '测试',
+    description:
+      '测试失败时用 .skip / xit 跳过比修好它省事，CI 却照样显示通过。修好测试；行为确实变了就改测试或删掉它。',
+  },
+  {
+    id: 'disable-comment',
+    title: '关掉规则要写原因',
+    category: '项目约定',
+    description:
+      'eslint-disable 必须点名规则并用「-- 原因」写明为什么，review 时才看得出是不是在绕过检查。oxlint 也认 eslint-disable，不要写 oxlint-disable。',
   },
 ]
 
@@ -193,7 +223,7 @@ async function buildSample(id: string, kind: ExampleKind): Promise<ExampleSample
       ...d,
       line: mapLine(d.line),
       endLine: mapLine(d.endLine),
-      url: ruleDocsUrl(d.rule),
+      url: ruleDocumentationUrl(d.rule),
     }))
     .toSorted((a, b) => a.line - b.line || a.column - b.column)
   return { file: path.join(id, fileName), lang: path.extname(fileName).slice(1), code, diagnostics }

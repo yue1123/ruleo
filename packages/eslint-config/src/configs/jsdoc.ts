@@ -1,12 +1,13 @@
-import type { Config } from './types.ts'
-import jsdocPlugin from 'eslint-plugin-jsdoc'
+import type { Config } from '../types.ts'
+
+import { pluginJsdoc } from '../modules.ts'
 
 /** JSDoc 规则：只检查已写注释的正确性，不强制写注释 */
 export function jsdoc(): Config[] {
   return [
     {
       name: 'ruleo/jsdoc',
-      plugins: { jsdoc: jsdocPlugin },
+      plugins: { jsdoc: pluginJsdoc },
       settings: { jsdoc: { mode: 'typescript' } },
       rules: {
         'jsdoc/check-access': 'warn',

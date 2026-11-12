@@ -1,5 +1,8 @@
 <script setup lang="ts">
-defineProps<{ users: { id: number; name: string }[] }>()
+defineProps<{
+  /** 要展示的用户 */
+  users: { id: number; name: string }[]
+}>()
 </script>
 
 <template>

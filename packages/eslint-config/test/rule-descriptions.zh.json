@@ -1,4 +1,8 @@
 {
+  "@eslint-community/eslint-comments/require-description": {
+    "en": "require include descriptions in ESLint directive-comments",
+    "zh": "ESLint 指令注释必须写明原因（`-- 原因`）"
+  },
   "@eslint-react/dom-no-dangerously-set-innerhtml": {
     "en": "Disallows DOM elements from using 'dangerouslySetInnerHTML'.",
     "zh": "禁止 DOM 元素使用 `dangerouslySetInnerHTML`"
@@ -239,6 +243,10 @@
     "en": "Enforce using a particular method signature syntax",
     "zh": "要求使用特定的方法签名写法"
   },
+  "@typescript-eslint/naming-convention": {
+    "en": "Enforce naming conventions for everything across a codebase",
+    "zh": "统一各类标识符的命名格式（变量、函数、类型、参数等）"
+  },
   "@typescript-eslint/no-array-constructor": {
     "en": "Disallow generic `Array` constructors",
     "zh": "禁止使用泛型 `Array` 构造函数"
@@ -311,10 +319,6 @@
     "en": "Disallow unused expressions",
     "zh": "禁止未使用的表达式"
   },
-  "@typescript-eslint/no-unused-vars": {
-    "en": "Disallow unused variables",
-    "zh": "禁止未使用的变量"
-  },
   "@typescript-eslint/no-use-before-define": {
     "en": "Disallow the use of variables before they are defined",
     "zh": "禁止在定义前使用变量"
@@ -338,6 +342,14 @@
   "accessor-pairs": {
     "en": "Enforce getter and setter pairs in objects and classes",
     "zh": "要求对象和类中的 getter 与 setter 成对出现"
+  },
+  "antfu/consistent-chaining": {
+    "en": "Enforce consistent line breaks for chaining member access",
+    "zh": "链式调用的换行保持一致：第一个调用换行，后面的都要换行"
+  },
+  "antfu/top-level-function": {
+    "en": "Enforce top-level functions to be declared with function keyword",
+    "zh": "顶层函数用 `function` 声明，不用箭头函数赋值给常量"
   },
   "array-callback-return": {
     "en": "Enforce `return` statements in callbacks of array methods",
@@ -383,6 +395,10 @@
     "en": "Enforce or ban the use of inline type-only markers for named imports.",
     "zh": "要求或禁止在命名导入中使用内联 `type` 标记"
   },
+  "import/default": {
+    "en": "Ensure a default export is present, given a default import.",
+    "zh": "默认导入的模块必须有默认导出"
+  },
   "import/export": {
     "en": "Forbid any invalid exports, i.e. re-export of the same name.",
     "zh": "禁止无效的导出，如重复导出同一个名称"
@@ -390,6 +406,10 @@
   "import/first": {
     "en": "Ensure all imports appear before other statements.",
     "zh": "确保所有导入语句位于其他语句之前"
+  },
+  "import/namespace": {
+    "en": "Ensure imported namespaces contain dereferenced properties as they are dereferenced.",
+    "zh": "通过命名空间导入访问的属性必须是该模块实际导出的"
   },
   "import/newline-after-import": {
     "en": "Enforce a newline after import statements.",
@@ -475,6 +495,10 @@
     "en": "Requires that all `@property` tags have names.",
     "zh": "要求所有 `@property` 标签都有属性名"
   },
+  "jsdoc/require-property-type": {
+    "en": "Requires that each `@property` tag has a type value (in curly brackets).",
+    "zh": "每个 `@property` 标签都要写类型（花括号内）"
+  },
   "jsdoc/require-returns-check": {
     "en": "Requires a return statement in function body if a `@returns` tag is specified in JSDoc comment(and reports if multiple `@returns` tags are present).",
     "zh": "写了 `@returns` 标签时要求函数体中有 `return` 语句（并在出现多个 `@returns` 时报错）"
@@ -482,6 +506,10 @@
   "jsdoc/require-returns-description": {
     "en": "Requires that the `@returns` tag has a `description` value (not including `void`/`undefined` type returns).",
     "zh": "要求 `@returns` 标签有描述（返回 `void`/`undefined` 时除外）"
+  },
+  "jsdoc/require-yields": {
+    "en": "Requires yields are documented with `@yields` tags.",
+    "zh": "生成器的产出值要用 `@yields` 标签说明"
   },
   "jsdoc/require-yields-check": {
     "en": "Ensures that if a `@yields` is present that a `yield` (or `yield` with a value) is present in the function body (or that if a `@next` is present that there is a yield with a return value present).",
@@ -835,10 +863,6 @@
     "en": "Disallow unused private class members",
     "zh": "禁止未使用的类私有成员"
   },
-  "no-unused-vars": {
-    "en": "Disallow unused variables",
-    "zh": "禁止未使用的变量"
-  },
   "no-use-before-define": {
     "en": "Disallow the use of variables before they are defined",
     "zh": "禁止在变量定义之前使用它"
@@ -882,6 +906,10 @@
   "no-var": {
     "en": "Require `let` or `const` instead of `var`",
     "zh": "要求使用 `let` 或 `const` 而不是 `var`"
+  },
+  "no-warning-comments": {
+    "en": "Disallow specified warning terms in comments",
+    "zh": "禁止注释中出现指定的词（本仓库用于禁止 oxlint-disable 和覆盖率的 ignore 注释）"
   },
   "no-with": {
     "en": "Disallow `with` statements",
@@ -1135,9 +1163,17 @@
     "en": "Limit the depth of nested calls.",
     "zh": "限制嵌套调用的深度"
   },
+  "unicorn/name-replacements": {
+    "en": "Enforce replacements for variable, property, and filenames.",
+    "zh": "变量名和文件名不用缩写（如 `e` → `error`、`dir` → `directory`）"
+  },
   "unicorn/new-for-builtins": {
     "en": "Enforce correct use of `new` for builtin constructors.",
     "zh": "强制对内置构造函数正确使用 `new`"
+  },
+  "unicorn/no-abusive-eslint-disable": {
+    "en": "Enforce specifying rules to disable in `eslint-disable` comments.",
+    "zh": "`eslint-disable` 注释必须点名要关闭的规则"
   },
   "unicorn/no-accessor-recursion": {
     "en": "Disallow recursive access to `this` within getters and setters.",
@@ -2331,6 +2367,14 @@
     "en": "Require `new` when creating an error.",
     "zh": "要求创建错误时使用 `new`"
   },
+  "unused-imports/no-unused-imports": {
+    "en": "Disallow unused variables",
+    "zh": "禁止未使用的 import（可自动删除）"
+  },
+  "unused-imports/no-unused-vars": {
+    "en": "Disallow unused variables",
+    "zh": "禁止未使用的变量（以 `_` 开头的除外）"
+  },
   "use-isnan": {
     "en": "Require calls to `isNaN()` when checking for `NaN`",
     "zh": "要求判断 `NaN` 时使用 `isNaN()`"
@@ -2342,6 +2386,14 @@
   "vars-on-top": {
     "en": "Require `var` declarations be placed at the top of their containing scope",
     "zh": "要求 `var` 声明放在所在作用域的顶部"
+  },
+  "vitest/no-disabled-tests": {
+    "en": "disallow disabled tests",
+    "zh": "禁止跳过测试（.skip、xit 等）"
+  },
+  "vitest/no-focused-tests": {
+    "en": "disallow focused tests",
+    "zh": "禁止聚焦测试（.only）"
   },
   "vue/attribute-hyphenation": {
     "en": "enforce attribute naming style on custom components in template",
@@ -2363,6 +2415,10 @@
     "en": "support comment-directives in `<template>`",
     "zh": "支持在 `<template>` 中使用注释指令"
   },
+  "vue/component-api-style": {
+    "en": "enforce component API style",
+    "zh": "组件只能用 `<script setup>` 或 Composition API，不能用 Options API"
+  },
   "vue/component-definition-name-casing": {
     "en": "enforce specific casing for component definition name",
     "zh": "强制组件定义名使用指定的大小写风格"
@@ -2379,9 +2435,17 @@
     "en": "enforce specific casing for custom event name",
     "zh": "强制自定义事件名使用指定的大小写风格"
   },
+  "vue/define-emits-declaration": {
+    "en": "enforce declaration style of `defineEmits`",
+    "zh": "`defineEmits` 用类型字面量声明"
+  },
   "vue/define-macros-order": {
     "en": "enforce order of compiler macros (`defineProps`, `defineEmits`, etc.)",
     "zh": "强制编译器宏（`defineProps`、`defineEmits` 等）的顺序"
+  },
+  "vue/define-props-declaration": {
+    "en": "enforce declaration style of `defineProps`",
+    "zh": "`defineProps` 用类型声明（不用运行时对象）"
   },
   "vue/dot-notation": {
     "en": "Enforce dot notation whenever possible in `<template>`",
@@ -2394,6 +2458,14 @@
   "vue/first-attribute-linebreak": {
     "en": "enforce the location of first attribute",
     "zh": "强制第一个属性的位置"
+  },
+  "vue/html-comment-content-newline": {
+    "en": "enforce unified line break in HTML comments",
+    "zh": "HTML 注释的换行风格统一：单行注释不换行，多行注释首尾换行"
+  },
+  "vue/html-comment-content-spacing": {
+    "en": "enforce unified spacing in HTML comments",
+    "zh": "HTML 注释内容与 `<!--` / `-->` 之间留空格"
   },
   "vue/jsx-uses-vars": {
     "en": "prevent variables used in JSX to be marked as unused",
@@ -2535,6 +2607,10 @@
     "en": "Disallow literal numbers that lose precision in `<template>`",
     "zh": "禁止在 `<template>` 中使用会丢失精度的数字字面量"
   },
+  "vue/no-multiple-objects-in-class": {
+    "en": "disallow passing multiple objects in an array to class",
+    "zh": "`:class` 的数组里不能放多个对象"
+  },
   "vue/no-multiple-slot-args": {
     "en": "disallow passing multiple arguments to scoped slots",
     "zh": "禁止向作用域插槽传入多个参数"
@@ -2595,13 +2671,33 @@
     "en": "disallow variable declarations from shadowing variables declared in the outer scope",
     "zh": "禁止变量声明遮蔽外层作用域中的同名变量"
   },
+  "vue/no-template-target-blank": {
+    "en": "disallow target=\"_blank\" attribute without rel=\"noopener noreferrer\"",
+    "zh": "`target=\"_blank\"` 必须同时写 `rel=\"noopener noreferrer\"`"
+  },
   "vue/no-textarea-mustache": {
     "en": "disallow mustaches in `<textarea>`",
     "zh": "禁止在 `<textarea>` 中使用插值（mustache）"
   },
+  "vue/no-this-in-before-route-enter": {
+    "en": "disallow `this` usage in a `beforeRouteEnter` method",
+    "zh": "禁止在 `beforeRouteEnter` 中使用 `this`"
+  },
+  "vue/no-undef-components": {
+    "en": "disallow use of undefined components in `<template>`",
+    "zh": "模板里不能使用未定义（未导入、未注册）的组件"
+  },
+  "vue/no-undef-properties": {
+    "en": "disallow undefined properties",
+    "zh": "禁止使用未定义的属性（props、data、computed 等中都没有）"
+  },
   "vue/no-unused-components": {
     "en": "disallow registering components that are not used inside templates",
     "zh": "禁止注册模板中未使用的组件"
+  },
+  "vue/no-unused-emit-declarations": {
+    "en": "disallow unused emit declarations",
+    "zh": "禁止声明了却从未触发的事件"
   },
   "vue/no-unused-refs": {
     "en": "disallow unused refs",
@@ -2615,9 +2711,17 @@
     "en": "disallow use computed property like method",
     "zh": "禁止像方法一样调用计算属性"
   },
+  "vue/no-use-v-else-with-v-for": {
+    "en": "disallow using `v-else-if`/`v-else` on the same element as `v-for`",
+    "zh": "`v-else-if` / `v-else` 不能和 `v-for` 写在同一个元素上"
+  },
   "vue/no-use-v-if-with-v-for": {
     "en": "disallow using `v-if` on the same element as `v-for`",
     "zh": "禁止在同一元素上同时使用 `v-if` 和 `v-for`"
+  },
+  "vue/no-useless-mustaches": {
+    "en": "disallow unnecessary mustache interpolations",
+    "zh": "禁止不必要的插值（如 `{{ '文本' }}`）"
   },
   "vue/no-useless-template-attributes": {
     "en": "disallow useless attribute on `<template>`",
@@ -2655,6 +2759,10 @@
     "en": "require or disallow padding lines between blocks",
     "zh": "要求或禁止块之间有空行"
   },
+  "vue/prefer-define-options": {
+    "en": "enforce use of `defineOptions` instead of default export",
+    "zh": "用 `defineOptions` 代替额外的 `export default` 声明组件选项"
+  },
   "vue/prefer-import-from-vue": {
     "en": "enforce import from 'vue' instead of import from '@vue/*'",
     "zh": "要求从 `vue` 导入，而不是从 `@vue/*` 导入"
@@ -2667,6 +2775,10 @@
     "en": "Require template literals instead of string concatenation in `<template>`",
     "zh": "要求在 `<template>` 中使用模板字符串而不是字符串拼接"
   },
+  "vue/prefer-true-attribute-shorthand": {
+    "en": "require shorthand form attribute when `v-bind` value is `true`",
+    "zh": "`v-bind` 的值为 `true` 时用简写（`:disabled=\"true\"` → `disabled`）"
+  },
   "vue/prop-name-casing": {
     "en": "enforce specific casing for the Prop name in Vue components",
     "zh": "强制 Vue 组件中 prop 名使用指定的大小写风格"
@@ -2678,6 +2790,14 @@
   "vue/require-explicit-emits": {
     "en": "require `emits` option with name triggered by `$emit()`",
     "zh": "要求通过 `$emit()` 触发的事件在 `emits` 选项中声明"
+  },
+  "vue/require-macro-variable-name": {
+    "en": "require a certain macro variable name",
+    "zh": "宏的返回值用约定的变量名（`props`、`emits`、`slots`、`attrs`）"
+  },
+  "vue/require-prop-comment": {
+    "en": "require props to have a comment",
+    "zh": "每个 prop 都要写 JSDoc 注释"
   },
   "vue/require-prop-type-constructor": {
     "en": "require prop type to be a constructor",
@@ -2694,6 +2814,10 @@
   "vue/require-toggle-inside-transition": {
     "en": "require control the display of the content inside `<transition>`",
     "zh": "要求在 `<transition>` 内部控制内容的显示"
+  },
+  "vue/require-typed-ref": {
+    "en": "require `ref` and `shallowRef` functions to be strongly typed",
+    "zh": "`ref` / `shallowRef` 无法推断类型时必须写泛型参数"
   },
   "vue/require-v-for-key": {
     "en": "require `v-bind:key` with `v-for` directives",
@@ -2722,6 +2846,10 @@
   "vue/v-bind-style": {
     "en": "enforce `v-bind` directive style",
     "zh": "强制 `v-bind` 指令的写法风格"
+  },
+  "vue/v-for-delimiter-style": {
+    "en": "enforce `v-for` directive's delimiter style",
+    "zh": "`v-for` 统一用 `in` 作为分隔符"
   },
   "vue/v-on-event-hyphenation": {
     "en": "enforce v-on event naming style on custom components in template",

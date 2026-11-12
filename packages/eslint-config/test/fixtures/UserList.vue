@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-const props = defineProps<{ users: string[] }>()
+const props = defineProps<{
+  /** 用户名列表 */
+  users: string[]
+}>()
 const keyword = ref('')
 
 // expect: @typescript-eslint/no-explicit-any

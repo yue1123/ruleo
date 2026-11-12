@@ -1,5 +1,5 @@
 // 应当零报错：测试文件把 max-nested-callbacks 放宽到 5（这里有 4 层）
-import { describe, expect, it } from 'vitest'
+import { it, expect, describe } from 'vitest'
 
 describe('a', () => {
   describe('b', () => {

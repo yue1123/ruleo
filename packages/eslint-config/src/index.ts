@@ -1,34 +1,32 @@
 import type { Config, Options } from './types.ts'
-import oxlint from 'eslint-plugin-oxlint'
-import { disables } from './disables.ts'
-import { GLOB_IGNORES } from './globs.ts'
-import { imports } from './imports.ts'
-import { javascript } from './javascript.ts'
-import { jsdoc } from './jsdoc.ts'
-import { OXLINT_CONFIG_PATH, oxlintOverlapOff } from './oxlint.ts'
-import { project } from './project.ts'
-import { react } from './react.ts'
-import { sorting } from './sorting.ts'
-import { typescript } from './typescript.ts'
-import { unicorn } from './unicorn.ts'
-import { vue } from './vue.ts'
 
-export type { OxlintConfigFile } from './oxlint.ts'
+import { vue } from './frameworks/vue.ts'
+import { GLOB_IGNORES } from './globs.ts'
+import { antfu } from './configs/antfu.ts'
+import { jsdoc } from './configs/jsdoc.ts'
+import { tests } from './configs/tests.ts'
+import { pluginOxlint } from './modules.ts'
+import { react } from './frameworks/react.ts'
+import { imports } from './configs/imports.ts'
+import { project } from './configs/project.ts'
+import { sorting } from './configs/sorting.ts'
+import { unicorn } from './configs/unicorn.ts'
+import { comments } from './configs/comments.ts'
+import { disables } from './configs/disables.ts'
+import { resolveOxlintConfig } from './oxlint.ts'
+import { javascript } from './configs/javascript.ts'
+import { typescript } from './configs/typescript.ts'
+
 export type { Config, Options } from './types.ts'
-export {
-  OXLINT_CONFIG_PATH,
-  readOxlintConfig,
-  readOxlintEnabledRules,
-  toEslintRuleNames,
-} from './oxlint.ts'
+export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
 
 /**
  * 生成 ESLint flat config。
  *
- * 这里是 lint 规则的唯一来源：
- * - oxlint 能跑的规则 → 通过 `pnpm lint:sync` 生成到 .oxlintrc.json，由 oxlint 执行
- * - oxlint 不支持的规则 → 留在 ESLint 执行
- * - `oxlint: true` 时在末尾关掉 ESLint 里已由 oxlint 执行的规则
+ * ESLint 为主、oxlint 为辅：
+ * - 规则在这里定义，ESLint 按这份配置执行
+ * - oxlint 按使用方根目录的 .oxlintrc.json（extends 本包的 oxlintrc.json）先跑一批规则（快速反馈）
+ * - 开启 `oxlint` 时在末尾关掉 ESLint 里已由 oxlint 执行的规则，避免重复
  */
 export function defineConfig(options: Options, ...userConfigs: Config[]): Config[] {
   const {
@@ -44,11 +42,14 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     // 显式指定 tsconfigRootDir，避免 typescript-eslint 在多包同进程时推断失败（见 Options.tsconfigRootDir）
     { name: 'ruleo/tsconfig-root-dir', languageOptions: { parserOptions: { tsconfigRootDir } } },
     ...javascript(),
+    ...comments(),
     ...typescript(),
     ...unicorn(),
     ...imports(),
     ...jsdoc(),
     ...sorting(),
+    ...antfu(),
+    ...tests(),
     ...(enableReact ? react() : []),
     ...(enableVue ? vue() : []),
     ...project(),
@@ -56,8 +57,10 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ...userConfigs,
   ]
 
-  if (withOxlint) {
-    configs.push(...oxlint.buildFromOxlintConfigFile(OXLINT_CONFIG_PATH), oxlintOverlapOff())
+  if (withOxlint !== false) {
+    configs.push(
+      ...pluginOxlint.buildFromOxlintConfigFile(resolveOxlintConfig(withOxlint, tsconfigRootDir)),
+    )
   }
   return configs
 }

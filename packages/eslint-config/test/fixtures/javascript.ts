@@ -4,8 +4,8 @@ export function isEqual(a: number, b: number): boolean {
 }
 
 // expect: max-params
-export function sum(a: number, b: number, c: number, d: number): number {
-  return a + b + c + d
+export function sum(a: number, b: number, c: number, d: number, f: number): number {
+  return a + b + c + d + f
 }
 
 export function greet(name: string): string {

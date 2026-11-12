@@ -2,19 +2,16 @@
  * lint 配置测试的共用工具：真实运行 oxlint / ESLint，或计算每个文件实际生效的规则。
  */
 import type { Linter } from 'eslint'
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
-import { builtinRules } from 'eslint/use-at-your-own-risk'
 import picomatch from 'picomatch'
-import {
-  defineConfig,
-  OXLINT_CONFIG_PATH,
-  readOxlintConfig,
-  toEslintRuleNames,
-} from '../src/index.ts'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
+
+import { defineConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from '../src/index.ts'
 
 export const FIXTURES_DIR = fileURLToPath(new URL('fixtures', import.meta.url))
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -112,7 +109,7 @@ export function oxlintCodeToEslintRule(code: string): string {
   return toEslintRuleNames(`${plugin}/${match.groups.rule}`)[0]!
 }
 
-/** 用仓库根目录的 .oxlintrc.json 真实运行 oxlint */
+/** 用本包的 oxlintrc.json 真实运行 oxlint */
 export function runOxlint(file: string): Diagnostic[] {
   const { stdout, stderr } = spawnSync(
     OXLINT_BIN,
@@ -141,7 +138,25 @@ type RuleEntry = Linter.RuleEntry
 
 export function isEnabled(entry: RuleEntry | undefined): boolean {
   const severity = Array.isArray(entry) ? entry[0] : entry
-  return ![undefined, 'off', 0].includes(severity)
+  // `allow` 是 oxlint --print-config 输出中 off 的写法
+  return ![undefined, 'off', 'allow', 0].includes(severity as string)
+}
+
+/** ESLint 对某个文件解析出的全部规则，包括显式关闭的（文件不需要真实存在） */
+async function eslintConfigRulesForFile(
+  file: string,
+  isOxlintSplit: boolean,
+): Promise<Record<string, RuleEntry | undefined>> {
+  const config = (await createEslint(isOxlintSplit).calculateConfigForFile(
+    path.join(FIXTURES_DIR, file),
+  )) as Linter.Config | undefined
+  return config?.rules ?? {}
+}
+
+/** 源配置（不分工）中对某个文件显式关闭的规则 */
+export async function eslintDisabledRulesForFile(file: string): Promise<Set<string>> {
+  const rules = await eslintConfigRulesForFile(file, false)
+  return new Set(Object.keys(rules).filter((rule) => !isEnabled(rules[rule])))
 }
 
 /** ESLint 对某个文件实际启用的规则（文件不需要真实存在） */
@@ -149,15 +164,40 @@ export async function eslintRulesForFile(
   file: string,
   isOxlintSplit: boolean,
 ): Promise<Record<string, RuleEntry>> {
-  const config = (await createEslint(isOxlintSplit).calculateConfigForFile(
-    path.join(FIXTURES_DIR, file),
-  )) as Linter.Config | undefined
   const enabled: Record<string, RuleEntry> = {}
-  const entries = Object.entries(config?.rules ?? {})
+  const entries = Object.entries(await eslintConfigRulesForFile(file, isOxlintSplit))
   for (const [rule, entry] of entries) {
     if (entry !== undefined && isEnabled(entry)) enabled[rule] = entry
   }
   return enabled
+}
+
+interface OxlintRuleInfo {
+  /** 所属插件，核心规则是 `eslint` */
+  scope: string
+  value: string
+  category: string
+  /** 需要类型信息：只有加 `--type-aware` 才会执行，我们没有开启 */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- 字段名来自 oxlint --rules 的 JSON 输出
+  type_aware: boolean
+}
+
+/** 运行 oxlint 并解析它输出的 JSON，同一组参数只运行一次 */
+const oxlintJsonCache = new Map<string, unknown>()
+
+function oxlintJson(cliArguments: string[]): unknown {
+  const key = cliArguments.join(' ')
+  if (!oxlintJsonCache.has(key)) {
+    const { stdout, stderr } = spawnSync(OXLINT_BIN, cliArguments, { encoding: 'utf8' })
+    if (!stdout) throw new Error(`oxlint ${key} 没有输出：${stderr}`)
+    oxlintJsonCache.set(key, JSON.parse(stdout))
+  }
+  return oxlintJsonCache.get(key)
+}
+
+/** oxlint 当前版本内置的全部规则及其分类 */
+function readOxlintRuleList(): OxlintRuleInfo[] {
+  return oxlintJson(['--rules', '--format', 'json']) as OxlintRuleInfo[]
 }
 
 function requiredOxlintPlugin(oxlintRule: string): string | undefined {
@@ -173,33 +213,74 @@ export interface OxlintRule {
   entry: RuleEntry
 }
 
+interface ResolvedOxlintConfig {
+  plugins?: string[]
+  categories?: Record<string, RuleEntry>
+  rules?: Record<string, RuleEntry>
+  overrides?: { files: string[]; plugins?: string[] | null; rules?: Record<string, RuleEntry> }[]
+}
+
+/**
+ * oxlint 实际使用的配置：oxlintrc.json 里只写了规则分类（categories），
+ * 具体开了哪些规则由 oxlint 的版本决定，所以用 `--print-config` 让它自己展开。
+ */
+function readResolvedOxlintConfig(): ResolvedOxlintConfig {
+  return oxlintJson(['--print-config', '-c', OXLINT_CONFIG_PATH]) as ResolvedOxlintConfig
+}
+
 /**
  * 模拟 oxlint 对某个文件实际启用的规则。
  * oxlint 的 --print-config 不能按文件解析，所以这里按 oxlint 的语义计算：
  * - overrides 的 files 用 picomatch 匹配，并关闭 extglob（oxlint 不支持 extglob）
- * - 规则所属插件必须在顶层或匹配到的 override 中启用，否则 oxlint 不会执行
+ * - 对这个文件生效的插件 = 顶层的 + 匹配到的 override 里的
+ * - 先按 categories 开启这些插件中属于该分类的规则，再叠加显式写出的 rules
+ * - 需要类型信息的规则不会执行（没有开启 --type-aware）
  */
 export function oxlintRulesForFile(file: string): OxlintRule[] {
-  const config = readOxlintConfig()
-  if (!config) throw new Error(`找不到 ${OXLINT_CONFIG_PATH}，先运行 pnpm lint:sync`)
+  const config = readResolvedOxlintConfig()
   const relative = path.relative(OXLINT_CONFIG_DIR, path.join(FIXTURES_DIR, file))
 
-  const plugins = new Set(config.plugins)
-  let rules: Record<string, RuleEntry> = { ...config.rules }
+  const plugins = new Set(['eslint', ...(config.plugins ?? [])])
+  const explicit: Record<string, RuleEntry> = {}
   const overrides = config.overrides ?? []
   for (const override of overrides) {
     if (!picomatch.isMatch(relative, override.files, { noextglob: true, dot: true })) continue
     const overridePlugins = override.plugins ?? []
     for (const plugin of overridePlugins) plugins.add(plugin)
-    rules = { ...rules, ...override.rules }
+    const overrideRules = Object.entries(override.rules ?? {})
+    for (const [name, entry] of overrideRules) explicit[name] = flattenOverrideEntry(entry)
   }
+
+  const ruleList = readOxlintRuleList()
+  const typeAware = new Set(ruleList.filter((r) => r.type_aware).map((r) => oxlintRuleName(r)))
+  const rules: Record<string, RuleEntry> = {}
+  for (const rule of ruleList) {
+    const severity = config.categories?.[rule.category]
+    if (severity !== undefined && plugins.has(rule.scope.replaceAll('_', '-'))) {
+      rules[oxlintRuleName(rule)] = severity
+    }
+  }
+  // --print-config 的顶层 rules 已经包含顶层插件按分类展开的结果和显式写出的规则
+  Object.assign(rules, config.rules, explicit)
 
   return Object.entries(rules)
     .filter(([name, entry]) => {
       const plugin = requiredOxlintPlugin(name)
-      return isEnabled(entry) && (!plugin || plugins.has(plugin))
+      return isEnabled(entry) && (!plugin || plugins.has(plugin)) && !typeAware.has(name)
     })
     .map(([name, entry]) => ({ name, eslintNames: toEslintRuleNames(name), entry }))
+}
+
+/** --print-config 把 override 里带选项的规则输出成 `[级别, [选项...]]`，还原成 `[级别, ...选项]` */
+function flattenOverrideEntry(entry: RuleEntry): RuleEntry {
+  if (!Array.isArray(entry) || entry.length !== 2 || !Array.isArray(entry[1])) return entry
+  return [entry[0], ...(entry[1] as unknown[])] as RuleEntry
+}
+
+/** 规则在 oxlintrc.json 中的写法：核心规则不带前缀，其余是 `插件/规则` */
+function oxlintRuleName(rule: OxlintRuleInfo): string {
+  const scope = rule.scope.replaceAll('_', '-')
+  return scope === 'eslint' ? rule.value : `${scope}/${rule.value}`
 }
 
 /** 在源配置中找到这条 oxlint 规则对应的 ESLint 规则名（扩展规则可能对应多个名字中的一个） */
@@ -281,10 +362,16 @@ export function sampleFilesForConfigGlobs(): string[] {
   return [...new Set(samples)].toSorted(byText)
 }
 
-/** 统一严重级别写法：ESLint 解析后是数字，oxlint 配置里是字符串 */
+/** 统一严重级别写法：ESLint 解析后是数字，oxlint 输出的是 deny / warn / allow */
 export function normalizeEntry(entry: RuleEntry): { severity: string; options: unknown[] } {
   const [severity, ...options] = Array.isArray(entry) ? entry : [entry]
-  const names: Record<string, string> = { '0': 'off', '1': 'warn', '2': 'error' }
+  const names: Record<string, string> = {
+    '0': 'off',
+    '1': 'warn',
+    '2': 'error',
+    allow: 'off',
+    deny: 'error',
+  }
   return { severity: names[String(severity)] ?? String(severity), options }
 }
 
@@ -317,7 +404,7 @@ function buildRuleIndex(): Map<string, RuleDefinition> {
 }
 
 /** 规则的官方文档链接（来自规则的 meta.docs.url） */
-export function ruleDocsUrl(rule: string): string | undefined {
+export function ruleDocumentationUrl(rule: string): string | undefined {
   return RULE_INDEX.get(rule)?.meta?.docs?.url
 }
 
@@ -341,8 +428,9 @@ export function ruleMeta(rule: string): RuleMeta {
   }
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 function deepMerge(base: unknown, override: unknown): unknown {
   if (override === undefined) return base

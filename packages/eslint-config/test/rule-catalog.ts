@@ -6,9 +6,12 @@
  * rule-catalog.test.ts 保证 REPRESENTATIVE_FILES 覆盖了配置中每个 glob 下的所有规则，
  * 并且每条规则都有中文说明（rule-descriptions.zh.json）。
  */
-import type { EffectiveRule, Tool } from './helpers.ts'
+
 import { readFileSync } from 'node:fs'
-import { effectiveRulesForFile, REPRESENTATIVE_FILES, ruleMeta } from './helpers.ts'
+
+import type { Tool, EffectiveRule } from './helpers.ts'
+
+import { ruleMeta, REPRESENTATIVE_FILES, effectiveRulesForFile } from './helpers.ts'
 
 /**
  * 规则说明的中文翻译。同时记下翻译时的英文原文：
