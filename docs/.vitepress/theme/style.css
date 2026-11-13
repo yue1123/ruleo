@@ -1,0 +1,80 @@
+/*
+ * 配色和字体参考 aihero.dev：亮色是冷灰白底 + 近黑文字，暗色是纯黑底 + 暖白文字 + 金黄强调色。
+ * 只改颜色和字体变量，不改布局。字体从 Google Fonts 加载（见 config.ts 的 head）。
+ * 选择器写成 html:root / html.dark：优先级高于默认主题的 :root、:root:where(:lang(zh))、.dark，不受样式加载顺序影响
+ */
+
+html:root {
+  /* Geist 不含中文，中文回退到系统字体；Punctuation SC 是默认主题用来压缩中文标点宽度的本地字体 */
+  --vp-font-family-base:
+    'Punctuation SC', 'Geist', ui-sans-serif, system-ui, -apple-system, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji';
+  --vp-font-family-mono:
+    'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+
+  /* 亮色 */
+  --vp-c-bg: #fbfbfc;
+  --vp-c-bg-alt: #f5f6f8;
+  --vp-c-bg-soft: #f1f2f5;
+  --vp-c-bg-elv: #ffffff;
+
+  --vp-c-text-1: #14161a;
+  --vp-c-text-2: rgba(20, 22, 26, 0.7);
+  --vp-c-text-3: rgba(20, 22, 26, 0.52);
+
+  --vp-c-divider: rgba(20, 22, 26, 0.1);
+  --vp-c-border: rgba(20, 22, 26, 0.14);
+  --vp-c-gutter: rgba(20, 22, 26, 0.07);
+
+  --vp-c-default-soft: rgba(20, 22, 26, 0.06);
+
+  /* 亮色下强调色就是近黑色（链接靠下划线区分），金黄只用在按钮上 */
+  --vp-c-brand-1: #14161a;
+  --vp-c-brand-2: rgba(20, 22, 26, 0.8);
+  --vp-c-brand-3: #14161a;
+  --vp-c-brand-soft: rgba(20, 22, 26, 0.06);
+
+  --vp-button-brand-bg: #f5c451;
+  --vp-button-brand-border: #f5c451;
+  --vp-button-brand-text: #191510;
+  --vp-button-brand-hover-bg: #eab534;
+  --vp-button-brand-hover-border: #eab534;
+  --vp-button-brand-hover-text: #191510;
+  --vp-button-brand-active-bg: #eab534;
+  --vp-button-brand-active-border: #eab534;
+  --vp-button-brand-active-text: #191510;
+
+  --vp-code-color: #14161a;
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+
+html.dark {
+  --vp-c-bg: #0b0b0b;
+  --vp-c-bg-alt: #080808;
+  --vp-c-bg-soft: #100f0e;
+  --vp-c-bg-elv: #100f0e;
+
+  --vp-c-text-1: #f4f3f1;
+  --vp-c-text-2: rgba(244, 243, 241, 0.6);
+  --vp-c-text-3: rgba(244, 243, 241, 0.42);
+
+  --vp-c-divider: rgba(255, 255, 255, 0.08);
+  --vp-c-border: rgba(255, 255, 255, 0.12);
+  --vp-c-gutter: #000000;
+
+  --vp-c-default-soft: rgba(255, 255, 255, 0.07);
+
+  --vp-c-brand-1: #f5c451;
+  --vp-c-brand-2: #ffd873;
+  --vp-c-brand-3: #f5c451;
+  --vp-c-brand-soft: rgba(245, 196, 81, 0.14);
+
+  --vp-code-color: #f5c451;
+
+  --vp-button-brand-hover-bg: #ffd873;
+  --vp-button-brand-hover-border: #ffd873;
+  --vp-button-brand-active-bg: #ffd873;
+  --vp-button-brand-active-border: #ffd873;
+}

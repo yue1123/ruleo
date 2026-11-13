@@ -1,10 +1,9 @@
+import { render } from 'pele'
 import { defineConfig } from 'vitepress'
 import { createRequire } from 'node:module'
-import markdownItPele, { renderPele } from 'markdown-it-pele'
+import markdownItPele from 'markdown-it-pele'
 
-function throwError(error: unknown): never {
-  throw error
-}
+import { sketch } from './sketch.ts'
 
 interface IconifySet {
   prefix: string
@@ -40,16 +39,19 @@ const PELE_THEME = `
   --pele-bg: var(--vp-c-bg);
   --pele-fg: var(--vp-c-text-1);
   --pele-muted: var(--vp-c-text-2);
+  /* 手绘线条用深色、加粗（见下方 .pele-sketch），接近 Excalidraw 的默认笔触 */
   --pele-line: var(--vp-c-text-2);
   --pele-surface: var(--vp-c-bg-soft);
   --pele-surface-alt: var(--vp-c-default-soft);
-  --pele-border: var(--vp-c-border);
+  --pele-border: var(--vp-c-text-2);
   --pele-accent: var(--vp-c-brand-1);
-  --pele-font: var(--vp-font-family-base);
+  /* 手绘风格的图配手写字体：英文 Patrick Hand，中文霞鹜文楷 */
+  --pele-font: 'Patrick Hand', 'LXGW WenKai TC', var(--vp-font-family-base);
   --pele-font-mono: var(--vp-font-family-mono);
   margin: 16px 0;
   overflow-x: auto;
 }
+.pele-diagram .pele-sketch { stroke-width: 1.5px; }
 `
 
 // 文档里手写的示意图（终端输出、弹窗）的样式，以及 mermaid 图里用 `class 节点 ghHit` 标出的节点的样式。
@@ -85,23 +87,6 @@ const FIGURE_STYLE = `
 }
 `
 
-// 主题色：淡一些的蓝色，替换 VitePress 默认的靛蓝。
-// 选择器写成 html:root / html.dark，优先级高于默认主题的 :root / .dark，不受样式加载顺序影响
-const BRAND_THEME = `
-html:root {
-  --vp-c-brand-1: #3672b9;
-  --vp-c-brand-2: #4f8bd0;
-  --vp-c-brand-3: #4580c9;
-  --vp-c-brand-soft: rgba(79, 139, 208, 0.14);
-}
-html.dark {
-  --vp-c-brand-1: #93bdec;
-  --vp-c-brand-2: #6fa4e0;
-  --vp-c-brand-3: #4a84cc;
-  --vp-c-brand-soft: rgba(111, 164, 224, 0.16);
-}
-`
-
 export default defineConfig({
   lang: 'zh-CN',
   title: 'ruleo',
@@ -109,7 +94,17 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['style', {}, BRAND_THEME],
+    // 字体（Google Fonts）：Geist / Geist Mono 是正文和代码字体（见 theme/style.css），
+    // Patrick Hand / 霞鹜文楷是图里的手写字体（见 PELE_THEME）
+    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
+    [
+      'link',
+      {
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Patrick+Hand&family=LXGW+WenKai+TC&display=swap',
+      },
+    ],
     ['style', {}, PELE_THEME],
     ['style', {}, FIGURE_STYLE],
   ],
@@ -118,11 +113,13 @@ export default defineConfig({
       // ```mermaid 代码块在构建时渲染成内联 SVG，浏览器端不需要 JS
       md.use(markdownItPele, {
         lang: ['pele', 'mermaid'],
-        // v-pre：图里的 {{ }} 不被 Vue 当成插值。
-        // 自定义 render 后，renderPele 不会用到这里的 onError，要显式传给它：
-        // 图的语法写错时让构建失败，而不是把报错渲染到页面上
-        render: (block) =>
-          `<div class="pele-diagram" v-pre>${renderPele(block, { onError: throwError, pele: { icons: resolveIcon } })}</div>`,
+        // 直接调 pele 的 render() 拿到 RenderResult，再把其中的 svg 交给 sketch 改成手绘风格（见 sketch.ts）。
+        // 图的语法写错时 render() 抛出 PeleError，构建随之失败，而不是把报错渲染到页面上。
+        // v-pre：图里的 {{ }} 不被 Vue 当成插值
+        render: ({ source }) => {
+          const result = render(source, { icons: resolveIcon })
+          return `<div class="pele-diagram" v-pre>${sketch(result.svg)}</div>\n`
+        },
       })
     },
   },

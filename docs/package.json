@@ -18,6 +18,8 @@
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
     "markdown-it-pele": "^1.0.1",
+    "pele": "^1.13.0",
+    "roughjs": "^4.6.6",
     "shiki": "^2.5.0",
     "typescript": "~6.0.3",
     "vitepress": "^1.6.4",
