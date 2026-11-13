@@ -20,11 +20,6 @@ import RulesPage from '../.vitepress/components/rule-explorer/RulesPage.vue'
 - 规则列表在构建文档时直接从 `packages/eslint-config` 的规则配置计算，和规则快照使用同一个函数。新增、删除或修改规则后重新构建，页面就会同步；`pnpm verify` 中的 `rule-catalog.test.ts` 保证没有规则被漏掉。
 - 正反例在构建时对 `packages/eslint-config/test/fixtures/examples/` 真实运行 oxlint + ESLint，页面展示的就是实际报错；同一批文件也由样例测试检查，规则一改，例子跟不上就会测试失败。
 
-::: details 如何新增一个正反例
-
-1. 在 `packages/eslint-config/test/fixtures/examples/<id>/` 下放两个文件：以 `bad` 开头的反例（用 `// expect: 规则名` 标记下一行的报错），以 `good` 开头的正例（必须零报错）。Vue 文件用 `BadXxx.vue` / `GoodXxx.vue`。
-2. 在 `packages/eslint-config/test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因。
-3. 运行 `pnpm verify`，再 `pnpm docs:dev` 查看效果。
-   :::
+怎么使用、怎么调整这些规则，见 [ESLint 指南](/eslint/)；新增正反例见 [编写与测试规则](/eslint/contributing#examples)。
 
 <RulesPage :data="data" />

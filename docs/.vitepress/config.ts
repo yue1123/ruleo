@@ -129,11 +129,44 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
+      { text: 'ESLint', link: '/eslint/' },
       { text: 'Git hooks', link: '/git-hooks/' },
       { text: '架构决策', link: '/decisions/' },
       { text: 'Lint 规则', link: '/rules/' },
     ],
     sidebar: {
+      '/eslint/': [
+        {
+          text: '入门',
+          items: [
+            { text: '介绍', link: '/eslint/' },
+            { text: '快速开始', link: '/eslint/getting-started' },
+            { text: '日常使用', link: '/eslint/daily-use' },
+          ],
+        },
+        {
+          text: '使用指南',
+          items: [
+            { text: '配置与定制', link: '/eslint/configuration' },
+            { text: '排错与常见问题', link: '/eslint/troubleshooting' },
+          ],
+        },
+        {
+          text: '深入理解',
+          items: [
+            { text: '工作原理', link: '/eslint/how-it-works' },
+            { text: '设计理念', link: '/eslint/design' },
+          ],
+        },
+        {
+          text: '参考',
+          items: [{ text: '全部规则', link: '/rules/' }],
+        },
+        {
+          text: '开发',
+          items: [{ text: '编写与测试规则', link: '/eslint/contributing' }],
+        },
+      ],
       '/git-hooks/': [
         {
           text: '入门',

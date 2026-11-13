@@ -9,6 +9,12 @@ hero:
     - theme: brand
       text: 架构决策
       link: /decisions/
+    - theme: alt
+      text: ESLint
+      link: /eslint/
+    - theme: alt
+      text: Git hooks
+      link: /git-hooks/
 
 features:
   - title: 规则写进工具
