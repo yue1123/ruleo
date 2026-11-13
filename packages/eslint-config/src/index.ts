@@ -1,11 +1,9 @@
 import type { Config, Options } from './types.ts'
 
 import { vue } from './frameworks/vue.ts'
-import { GLOB_IGNORES } from './globs.ts'
 import { antfu } from './configs/antfu.ts'
 import { jsdoc } from './configs/jsdoc.ts'
 import { tests } from './configs/tests.ts'
-import { pluginOxlint } from './modules.ts'
 import { react } from './frameworks/react.ts'
 import { imports } from './configs/imports.ts'
 import { project } from './configs/project.ts'
@@ -13,9 +11,11 @@ import { sorting } from './configs/sorting.ts'
 import { unicorn } from './configs/unicorn.ts'
 import { comments } from './configs/comments.ts'
 import { disables } from './configs/disables.ts'
-import { resolveOxlintConfig } from './oxlint.ts'
 import { javascript } from './configs/javascript.ts'
 import { typescript } from './configs/typescript.ts'
+import { pluginVue, pluginOxlint } from './modules.ts'
+import { oxlintDirectives, resolveOxlintConfig } from './oxlint.ts'
+import { GLOB_JS, GLOB_TS, GLOB_JSX, GLOB_TSX, GLOB_VUE, GLOB_IGNORES } from './globs.ts'
 
 export type { Config, Options } from './types.ts'
 export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
@@ -26,7 +26,8 @@ export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlin
  * ESLint 为主、oxlint 为辅：
  * - 规则在这里定义，ESLint 按这份配置执行
  * - oxlint 按使用方根目录的 .oxlintrc.json（extends 本包的 oxlintrc.json）先跑一批规则（快速反馈）
- * - 开启 `oxlint` 时在末尾关掉 ESLint 里已由 oxlint 执行的规则，避免重复
+ * - 开启 `oxlint` 时在末尾关掉 ESLint 里已由 oxlint 执行的规则，避免重复；
+ *   压掉这些规则的 eslint-disable 注释不报「未使用」（见 oxlintDirectives）
  */
 export function defineConfig(options: Options, ...userConfigs: Config[]): Config[] {
   const {
@@ -36,6 +37,11 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     oxlint: withOxlint = true,
     ignores = [],
   } = options
+
+  const oxlintConfigs: Config[] =
+    withOxlint === false
+      ? []
+      : pluginOxlint.buildFromOxlintConfigFile(resolveOxlintConfig(withOxlint, tsconfigRootDir))
 
   const configs: Config[] = [
     { name: 'ruleo/ignores', ignores: [...GLOB_IGNORES, ...ignores] },
@@ -54,13 +60,15 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ...(enableVue ? vue() : []),
     ...project(),
     ...disables(),
+    // 排在使用方配置之前：使用方给同类文件设置自己的 processor 时，以使用方的为准
+    ...oxlintDirectives(oxlintConfigs, {
+      tsconfigRootDir,
+      files: [GLOB_JS, GLOB_JSX, GLOB_TS, GLOB_TSX],
+      vueFiles: [GLOB_VUE],
+      vueProcessor: enableVue ? pluginVue.processors.vue : undefined,
+    }),
     ...userConfigs,
+    ...oxlintConfigs,
   ]
-
-  if (withOxlint !== false) {
-    configs.push(
-      ...pluginOxlint.buildFromOxlintConfigFile(resolveOxlintConfig(withOxlint, tsconfigRootDir)),
-    )
-  }
   return configs
 }

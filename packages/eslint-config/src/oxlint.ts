@@ -1,13 +1,17 @@
-import type { ESLint } from 'eslint'
 /**
- * oxlint 分工相关：查找使用方的 .oxlintrc.json，以及 oxlint 规则名到 ESLint 规则名的换算。
+ * oxlint 分工相关：查找使用方的 .oxlintrc.json、oxlint 规则名到 ESLint 规则名的换算，
+ * 以及压掉 oxlint 规则的 eslint-disable 注释在 ESLint 一侧的处理。
  */
+
+import type { Linter, ESLint } from 'eslint'
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { tseslint, pluginReactHooks } from './modules.ts'
+import type { Config } from './types.ts'
+
+import { tseslint, minimatch, pluginReactHooks } from './modules.ts'
 
 /**
  * 本包随包发布的 oxlint 配置（手写），路径相对本包自身，安装到任何项目里都存在。
@@ -81,4 +85,107 @@ export function toEslintRuleNames(name: string): string[] {
     return TS_EXTENSION_RULES.has(rule) ? [rule, `@typescript-eslint/${rule}`] : [rule]
   }
   return [`${mapped}/${rule}`]
+}
+
+/** ESLint 报告未使用的 eslint-disable 注释时的文字，括号里是点名的规则：`'a'`、`'a' or 'b'`、`'a', 'b', or 'c'` */
+const UNUSED_DISABLE_DIRECTIVE =
+  /^Unused eslint-disable directive \(no problems were reported from (?<rules>.+)\)\.$/
+
+/**
+ * 压掉 oxlint 规则的 eslint-disable 注释，在 ESLint 里不报「未使用」。
+ *
+ * oxlint 认 `eslint-disable` 注释，所以压掉 oxlint 执行的规则也写 `eslint-disable`。
+ * 但这条规则在 ESLint 里是关掉的，ESLint 看不到它的报错，会把注释报成未使用（reportUnusedDisableDirectives）。
+ * oxlint 自己的 `--report-unused-disable-directives` 也不能代替：它反过来把压掉 ESLint 规则的注释都报成未使用。
+ *
+ * 所以给脚本文件加一个 processor，在 ESLint 的结果里去掉这类报错：只去掉在这个文件上交给了 oxlint 的规则，
+ * 点名 ESLint 规则的注释照常检查。代价是压掉 oxlint 规则的注释不再检查是否过期。
+ *
+ * processor 只能有一个，`.vue` 已经有 eslint-plugin-vue 的 processor（处理模板里的注释），传入 `vueProcessor` 时包在它外面。
+ * @param oxlintConfigs eslint-plugin-oxlint 生成的配置：每段关掉一批由 oxlint 执行的规则，`files` 是它们生效的文件
+ */
+export function oxlintDirectives(
+  oxlintConfigs: Config[],
+  options: {
+    tsconfigRootDir: string
+    files: string[]
+    vueFiles: string[]
+    vueProcessor?: Linter.Processor
+  },
+): Config[] {
+  if (oxlintConfigs.length === 0) return []
+  const { tsconfigRootDir, files, vueFiles, vueProcessor } = options
+
+  /** 在这个文件上由 oxlint 执行（ESLint 里关掉）的规则；glob 按 ESLint 的方式相对配置目录匹配 */
+  const oxlintRulesFor = (filename: string): Set<string> => {
+    const relative = path.relative(tsconfigRootDir, path.resolve(tsconfigRootDir, filename))
+    const rules = new Set<string>()
+    for (const config of oxlintConfigs) {
+      const globs = config.files?.flat()
+      const matches =
+        !globs ||
+        globs.some((glob) => typeof glob === 'string' && minimatch(relative, glob, { dot: true }))
+      if (!matches) continue
+      const offRules = Object.keys(config.rules ?? {})
+      for (const rule of offRules) rules.add(rule)
+    }
+    return rules
+  }
+
+  /**
+   * 去掉报告里由 oxlint 执行的规则：全部是就整条去掉；只有一部分是时只报其余的规则，
+   * 并去掉自动修复（ESLint 的修复会把点名的规则一起从注释里删掉）
+   */
+  const withoutOxlintRules = (
+    message: Linter.LintMessage,
+    oxlintRules: Set<string>,
+  ): Linter.LintMessage[] => {
+    const description =
+      message.ruleId === null
+        ? UNUSED_DISABLE_DIRECTIVE.exec(message.message)?.groups?.rules
+        : undefined
+    if (!description) return [message]
+    const named = Array.from(
+      description.matchAll(/'(?<rule>[^']+)'/g),
+      (match) => match.groups?.rule ?? '',
+    )
+    const eslintRules = named.filter((rule) => !oxlintRules.has(rule))
+    if (eslintRules.length === named.length) return [message]
+    if (eslintRules.length === 0) return []
+    const { fix: _fix, ...rest } = message
+    const list = eslintRules.map((rule) => `'${rule}'`).join(', ')
+    return [
+      {
+        ...rest,
+        message: `Unused eslint-disable directive (no problems were reported from ${list}).`,
+      },
+    ]
+  }
+
+  const processor = (inner?: Linter.Processor): Linter.Processor => ({
+    // ESLint 的缓存要求 processor 带 meta（用来计算配置的 hash）
+    meta: {
+      name: `@ruleo/eslint-config/oxlint-directives${inner?.meta?.name ? `+${inner.meta.name}` : ''}`,
+    },
+    supportsAutofix: !inner || inner.supportsAutofix === true,
+    preprocess: (text, filename) => (inner?.preprocess ? inner.preprocess(text, filename) : [text]),
+    postprocess: (messages, filename) => {
+      const merged = inner?.postprocess ? inner.postprocess(messages, filename) : messages.flat()
+      const oxlintRules = oxlintRulesFor(filename)
+      return merged.flatMap((message) => withoutOxlintRules(message, oxlintRules))
+    },
+  })
+
+  return [
+    { name: 'ruleo/oxlint/directives', files, processor: processor() },
+    ...(vueProcessor
+      ? [
+          {
+            name: 'ruleo/oxlint/directives-vue',
+            files: vueFiles,
+            processor: processor(vueProcessor),
+          },
+        ]
+      : []),
+  ]
 }

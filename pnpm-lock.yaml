@@ -183,6 +183,9 @@ importers:
       globals:
         specifier: ^17.14.0
         version: 17.14.0
+      minimatch:
+        specifier: ^10.2.6
+        version: 10.2.6
       typescript-eslint:
         specifier: ^8.72.1
         version: 8.72.1(eslint@10.14.0(jiti@2.7.0))(typescript@6.0.3)
