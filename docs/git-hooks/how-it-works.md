@@ -119,7 +119,7 @@ tsc 读的是磁盘上的文件，而不是暂存区。lefthook 只会暂时移�
 
 ```
 要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：
-  packages/ui/src/Button.tsx
+  apps/web/src/App.tsx
 把它们 git add 进这次提交；或先 git stash push --keep-index --include-untracked 收起来，提交后 git stash pop
 ```
 

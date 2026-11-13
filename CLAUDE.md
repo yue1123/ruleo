@@ -10,13 +10,12 @@
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
 - `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看不分工时的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `packages/eslint-config/test/__snapshots__/rules.*.txt`
 - `pnpm docs:dev` / `pnpm docs:build`：文档站（VitePress，`docs/`）
-- 单个包：`pnpm --filter @ruleo/web test`、`pnpm --filter @ruleo/ui lint`
+- 单个包：`pnpm --filter @ruleo/web test`、`pnpm --filter @ruleo/eslint-config lint`
 
 ## 目录结构
 
 ```
 apps/web/            # 主应用（React + Vite）
-packages/ui/         # @ruleo/ui 基础组件库，业务代码的 UI 原子组件都从这里取
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
@@ -89,7 +88,7 @@ router → pages → components → hooks → api / stores → types / utils
 | `types/`      | 领域模型类型                                                         | 不能依赖任何层         |
 | `utils/`      | 纯函数                                                               | 只能依赖 types         |
 
-新增功能时参照现有的完整链路：`types/user.ts → api/user.ts → hooks/useUsers.ts → components/UserCard.tsx → pages/UserListPage.tsx → router/index.tsx`。
+`apps/web` 目前只是一个 Hello World（`src/App.tsx`），用来调试模板；新增功能时按上表建对应目录。
 
 ## 代码约定
 
@@ -98,7 +97,6 @@ router → pages → components → hooks → api / stores → types / utils
 - 类型导入使用 `import type`
 - 文件开头的说明注释和第一条 import 之间空一行：紧贴着的注释会被当成那条 import 的注释，`lint:fix` 排序时跟着它一起移走
 - 测试和源文件放在一起：`Xxx.tsx` 旁边放 `Xxx.test.tsx`（Vitest + Testing Library，已开启 globals）
-- 新增 UI 原子组件放 `packages/ui/src/`，并在 `src/index.ts` 中导出
 
 ## 已知约束
 

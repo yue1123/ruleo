@@ -33,7 +33,6 @@ router → pages → components → hooks → api / stores → types / utils
 - **选传统分层而不是 feature-sliced 等方案**：分层是最常见的组织方式，人和 AI 都无需额外学习；项目当前规模下，按技术职责分层已经够用。
 - **用工具强制**：口头约定在 code review 里很容易漏掉。dependency-cruiser 的每条规则都带有 `comment`，违规时报错信息直接告诉你"应该怎么改"，AI 可以根据报错自行修正。
 - **api 层做 DTO → 领域模型转换**：后端字段变化只影响 api 层，上层只依赖 `types/` 中的领域模型。
-- **一条完整的参考链路**：`types/user.ts → api/user.ts → hooks/useUsers.ts → components/UserCard.tsx → pages/UserListPage.tsx → router/index.tsx`。新增功能时照着抄，结构自然一致。
 
 ## 代价与约束
 

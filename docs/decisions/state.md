@@ -14,8 +14,8 @@
 
 ## 决策
 
-- 服务端数据：在 `hooks/` 中用 TanStack Query 封装成 `useXxx`（如 `hooks/useUsers.ts`），请求函数来自 `api/`
-- 客户端 UI 状态：放在 `stores/`，用 zustand（如 `stores/ui.ts`）
+- 服务端数据：在 `hooks/` 中用 TanStack Query 封装成 `useXxx`，请求函数来自 `api/`
+- 客户端 UI 状态：放在 `stores/`，用 zustand
 - 由 dependency-cruiser 规则保证 `stores/` 不能引用 `api/`、`hooks/`
 
 ## 原因

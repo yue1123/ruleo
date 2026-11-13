@@ -317,7 +317,7 @@ describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配�
     { files: ['.env.local'], blocked: true },
     { files: ['apps/web/.env.production'], blocked: true },
     { files: ['dist/index.js'], blocked: true },
-    { files: ['packages/ui/dist/a/index.js'], blocked: true },
+    { files: ['packages/foo/dist/a/index.js'], blocked: true },
     { files: ['.env.example', 'apps/web/.env.example'], blocked: false },
     { files: ['docs/distribution.md', 'src/dist.ts'], blocked: false },
     { files: ['.envrc', '.env-cmdrc', 'apps/web/.envrc.example'], blocked: false },
