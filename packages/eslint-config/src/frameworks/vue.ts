@@ -4,8 +4,7 @@ import { GLOB_VUE } from '../globs.ts'
 import { pluginVue, vueTsConfigs, defineConfigWithVueTs } from '../modules.ts'
 
 /**
- * Vue 规则：eslint-plugin-vue flat/recommended + witheslint 的覆盖项（Prettier 模式）。
- * 参考 witheslint `packages/integrations/vue/src/preset.ts`。
+ * Vue 规则：eslint-plugin-vue flat/recommended + 本包的覆盖项（Prettier 模式）。
  *
  * - `.vue` 的解析交给 Vue 官方的 @vue/eslint-config-typescript（create-vue 同款），见 withVueTs()
  * - flat/recommended 中的规则段没有限定 files，这里统一收拢到 `**\/*.vue`，避免作用到 .ts/.tsx
@@ -121,7 +120,7 @@ function recommendedRules(): Rules {
   return Object.assign({}, ...pluginVue.configs['flat/recommended'].map((config) => config.rules))
 }
 
-/** 格式类规则交给 Prettier（对应 witheslint 中 stylistic: false 的分支） */
+/** 格式类规则交给 Prettier */
 function formattingRulesOff(): Rules {
   const rules = [
     'array-bracket-newline',

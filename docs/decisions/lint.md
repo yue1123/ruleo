@@ -17,7 +17,7 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 决策
 
-- 规则在 `packages/eslint-config/src/` 中定义，默认规则集参考 witheslint（js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue）。ESLint 按它执行，规则以它为准
+- 规则在 `packages/eslint-config/src/` 中定义，默认规则集包括 js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue。ESLint 按它执行，规则以它为准
 - oxlint 配置 `packages/eslint-config/oxlintrc.json` 是手写的，随包发布，做法与 create-vue 模板相同：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则
 - 使用方在项目根目录的 `.oxlintrc.json` 里 `extends` 它，只补 `env` 和 `ignorePatterns`（oxlint 的 extends 不继承这两项）；本仓库根目录也这样引用
 - `defineConfig` 从 `tsconfigRootDir` 向上找到最近的 `.oxlintrc.json`，由 `eslint-plugin-oxlint` 读取并自动关闭 oxlint 已经在跑的规则，**每条规则只由一个工具执行**。读的是使用方实际运行的配置，使用方在 oxlint 里增删规则时 ESLint 跟着变

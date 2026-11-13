@@ -2,7 +2,7 @@ import type { Config } from '../types.ts'
 
 import { pluginUnicorn } from '../modules.ts'
 
-/** unicorn recommended + witheslint 的覆盖项（Prettier 模式：关闭与格式化冲突的规则） */
+/** unicorn recommended + 本包的覆盖项（Prettier 模式：关闭与格式化冲突的规则） */
 export function unicorn(): Config[] {
   return [
     {

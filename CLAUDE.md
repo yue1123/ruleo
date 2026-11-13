@@ -25,7 +25,7 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 
 ## Lint：ESLint 为主，oxlint 为辅
 
-- 规则在 `packages/eslint-config/src/` 中定义（默认规则集参考 witheslint：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue），ESLint 按它执行，**改规则只改这里**
+- 规则在 `packages/eslint-config/src/` 中定义（默认规则集：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue），ESLint 按它执行，**改规则只改这里**
 - `src/` 的结构：`configs/` 放通用规则（每组一个文件，`project.ts` / `disables.ts` 是本项目约定和按文件类型放宽，排在最后），`frameworks/` 放按开关启用的 `react.ts` / `vue.ts`；第一层是入口 `index.ts` 和各处共用的 `types.ts`、`globs.ts`、`modules.ts`、`oxlint.ts`；`generated/` 放脚本生成的文件（`rule-options.d.ts`），不要手改，本包的 ESLint 忽略整个目录
 - 外部模块（插件、预设）统一在 `src/modules.ts` 中引入并用 `@see` 注明源码地址，`src/` 其他文件从 `./modules.ts` 引用（本包 `eslint.config.ts` 的 `no-restricted-imports` 会拦下直接引用）。新增插件时在这里加一条
 - oxlint 规则写在 `packages/eslint-config/oxlintrc.json`（手写，随包发布，create-vue 模板的做法）：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则。没有生成脚本，改规则后不需要同步

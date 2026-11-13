@@ -4,8 +4,8 @@ import { tseslint } from '../modules.ts'
 import { GLOB_TS, GLOB_CJS, GLOB_TSX, GLOB_VUE } from '../globs.ts'
 
 /**
- * TypeScript 规则：typescript-eslint strict + witheslint 的覆盖项。
- * 与 witheslint 不同：不关闭 strict 中的 `no-explicit-any`（保持 error），any 会让 agent 绕过类型检查。
+ * TypeScript 规则：typescript-eslint strict + 本包的覆盖项。
+ * 保留 strict 中的 `no-explicit-any`（error），any 会让 agent 绕过类型检查。
  * 同样作用于 .vue（假定 `<script lang="ts">`），解析器由 frameworks/vue.ts 中的 vue-eslint-parser 嵌套调用。
  * 保留 `@typescript-eslint/` 原始前缀，方便 agent 查文档、oxlint 对齐规则名。
  */
