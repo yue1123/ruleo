@@ -10,6 +10,8 @@
 # 一次确认对所有调用本脚本的 job 都有效。
 set -eu
 
+echo 'test------------------------------------------------'
+
 mode=${1:-check}
 [ $# -gt 0 ] && shift
 
@@ -25,7 +27,39 @@ is_agent() {
 }
 
 approval_file=$(git rev-parse --git-path risky-paths-approved)
+# 被拦下的关键路径文件：第一行是暂存区 hash，其余每行一个文件；approve 时单独列出，人知道该先看哪几处
+pending_file=$(git rev-parse --git-path risky-paths-pending)
 staged_hash=$(git diff --cached --no-color --no-ext-diff | git hash-object --stdin)
+
+# 每个文件一行，带暂存改动的增删行数：「  path（+3 -1）」
+list_files() {
+  for file in "$@"; do
+    counts=$(git diff --cached --numstat -- "$file" | awk '{ printf "+%s -%s", $1, $2; exit }')
+    printf '  %s%s\n' "$file" "${counts:+（${counts}）}"
+  done
+}
+
+# 放在报错第一行的简短清单：最多 3 个文件名，多出的写「等 N 个文件」
+summary() {
+  shown=0 text=''
+  for file in "$@"; do
+    [ $shown -eq 3 ] && break
+    text="${text:+${text}、}$file"
+    shown=$((shown + 1))
+  done
+  [ $# -gt 3 ] && text="$text 等 $# 个文件"
+  printf '%s' "$text"
+}
+
+# 记下这次被拦下的文件（多个 job 调用时累加；暂存区变了就重新记）
+record_pending() {
+  if [ ! -f "$pending_file" ] || [ "$(head -n 1 "$pending_file")" != "$staged_hash" ]; then
+    echo "$staged_hash" > "$pending_file"
+  fi
+  for file in "$@"; do
+    tail -n +2 "$pending_file" | grep -qxF -- "$file" || echo "$file" >> "$pending_file"
+  done
+}
 
 case $mode in
   approve)
@@ -33,21 +67,35 @@ case $mode in
       echo '暂存区没有改动'
       exit 0
     fi
+    if [ -f "$pending_file" ] && [ "$(head -n 1 "$pending_file")" = "$staged_hash" ]; then
+      # 逐行读入位置参数（文件名可能含空格）
+      set --
+      while IFS= read -r file; do if [ -n "$file" ]; then set -- "$@" "$file"; fi; done <<EOF_PENDING
+$(tail -n +2 "$pending_file")
+EOF_PENDING
+      printf '被拦下的关键配置（请重点查看）：\n'
+      list_files "$@"
+      printf '\n暂存区的全部改动：\n'
+    fi
     git diff --cached --stat
     echo "$staged_hash" > "$approval_file"
+    rm -f "$pending_file"
     echo '已确认以上暂存的改动；暂存区再有变化需要重新确认'
     ;;
   check)
     [ $# -eq 0 ] && exit 0
-    list=$(printf '  %s\n' "$@")
     if ! is_agent; then
-      printf '提示：以下关键配置有改动，提交前请确认是有意为之：\n%s\n' "$list"
+      printf '提示：关键配置有改动，提交前请确认是有意为之：%s\n' "$(summary "$@")"
+      list_files "$@"
       exit 0
     fi
     if [ -f "$approval_file" ] && [ "$(cat "$approval_file")" = "$staged_hash" ]; then
       exit 0
     fi
-    printf '以下关键配置有改动，需要人工确认：\n%s\n' "$list"
+    record_pending "$@"
+    # 第一行就带上文件名：VS Code 等 Git 客户端的弹窗只显示第一行
+    printf '关键配置有改动，需要人工确认：%s\n' "$(summary "$@")"
+    list_files "$@"
     exit 1
     ;;
   *)

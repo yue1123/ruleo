@@ -129,7 +129,7 @@ describe('risky-paths', () => {
     await stageConfig(repository)
     const result = await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
     expect(result.status).toBe(1)
-    expect(result.output).toContain('  tsconfig.json')
+    expect(result.output).toContain('  tsconfig.json（+1 -1）')
     expect(await statusOf(repository.script('risky-paths', ['check'], AGENT_ENV))).toBe(0)
   })
 
@@ -149,6 +149,32 @@ describe('risky-paths', () => {
     expect(await statusOf(repository.script('risky-paths', ['check', 'tsconfig.json'], env))).toBe(
       status,
     )
+  })
+
+  it('报错第一行带上文件名，超过 3 个只写前 3 个和总数', async () => {
+    const repository = await baseRepository()
+    await stageConfig(repository)
+    const one = await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
+    expect(one.output.split('\n', 1)[0]).toBe('关键配置有改动，需要人工确认：tsconfig.json')
+    const many = await repository.script('risky-paths', ['check', 'a', 'b', 'c', 'd'], AGENT_ENV)
+    expect(many.output.split('\n', 1)[0]).toBe('关键配置有改动，需要人工确认：a、b、c 等 4 个文件')
+  })
+
+  it('approve 先列出被拦下的文件，再列出暂存区的全部改动；没被拦过时只列全部改动', async () => {
+    const repository = await baseRepository()
+    await repository.write('README.md', 'a\n')
+    await repository.stage('README.md')
+    expect(await outputOf(repository.script('risky-paths', ['approve']))).not.toContain(
+      '被拦下的关键配置',
+    )
+
+    await stageConfig(repository)
+    await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
+    const output = await outputOf(repository.script('risky-paths', ['approve']))
+    expect(output).toMatch(
+      /被拦下的关键配置[^\n]*\n {2}tsconfig\.json（\+1 -1）\n\n暂存区的全部改动/,
+    )
+    expect(output).toContain('README.md')
   })
 
   it('人提交只提示，不阻断', async () => {

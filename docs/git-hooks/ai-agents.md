@@ -58,6 +58,14 @@ sequenceDiagram
   end
 ```
 
+被拦下时，报错第一行就是命中的文件（最多列 3 个，多的写总数；VS Code 等 Git 客户端的弹窗只显示这一行），下面再逐个列出，带暂存改动的增删行数：
+
+```
+关键配置有改动，需要人工确认：tsconfig.json、eslint.config.ts
+  tsconfig.json（+1 -1）
+  eslint.config.ts（+2 -0）
+```
+
 agent 看到的 `fail_text` 要求它：
 
 1. 能去掉的先去掉，改代码让检查通过
@@ -70,7 +78,7 @@ agent 看到的 `fail_text` 要求它：
 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve
 ```
 
-它会先列出 `git diff --cached --stat`，然后记下确认。在 Claude Code 里可以用 `!` 前缀直接运行。之后 agent 再提交就能通过。
+它先单独列出被拦下的关键配置文件（应该重点看的几处），再列出暂存区的全部改动（`git diff --cached --stat`），然后记下确认。多个关键路径 job 时（如使用方另加的 `risky-paths-local`），先拦下的 job 之后的 job 不再执行，单独列出的只有那个 job 命中的文件，其余的仍在全部改动里。在 Claude Code 里可以用 `!` 前缀直接运行。之后 agent 再提交就能通过。
 
 ### 确认绑定的是暂存区内容
 
