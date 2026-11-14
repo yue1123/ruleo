@@ -155,9 +155,11 @@ describe('risky-paths', () => {
     const repository = await baseRepository()
     await stageConfig(repository)
     const one = await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
-    expect(one.output.split('\n', 1)[0]).toBe('关键配置有改动，需要人工确认：tsconfig.json')
+    expect(one.output.split('\n', 1)[0]).toBe('本次更改了以下关键配置，需要人工确认：tsconfig.json')
     const many = await repository.script('risky-paths', ['check', 'a', 'b', 'c', 'd'], AGENT_ENV)
-    expect(many.output.split('\n', 1)[0]).toBe('关键配置有改动，需要人工确认：a、b、c 等 4 个文件')
+    expect(many.output.split('\n', 1)[0]).toBe(
+      '本次更改了以下关键配置，需要人工确认：a、b、c 等 4 个文件',
+    )
   })
 
   it('approve 先列出被拦下的文件，再列出暂存区的全部改动；没被拦过时只列全部改动', async () => {
@@ -165,16 +167,31 @@ describe('risky-paths', () => {
     await repository.write('README.md', 'a\n')
     await repository.stage('README.md')
     expect(await outputOf(repository.script('risky-paths', ['approve']))).not.toContain(
-      '被拦下的关键配置',
+      '本次更改了以下关键配置',
     )
 
     await stageConfig(repository)
     await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
     const output = await outputOf(repository.script('risky-paths', ['approve']))
     expect(output).toMatch(
-      /被拦下的关键配置[^\n]*\n {2}tsconfig\.json（\+1 -1）\n\n暂存区的全部改动/,
+      /本次更改了以下关键配置[^\n]*\n {2}tsconfig\.json（\+1 -1）\n\n暂存区的全部改动/,
     )
     expect(output).toContain('README.md')
+  })
+
+  it('approve 在终端里运行时不打开分页器（否则停在 (END) 等按键，确认还没写入）', async () => {
+    const repository = await baseRepository()
+    await stageConfig(repository)
+    // 用 script 命令给脚本一个真实的终端：git 只在输出到终端时才调用分页器
+    const command = ['sh', path.join(SCRIPTS_DIR, 'risky-paths.sh'), 'approve']
+    // macOS 的 script 是 BSD 版本，Linux 是 util-linux 版本，参数写法不同
+    const cliArguments =
+      process.platform === 'darwin'
+        ? ['-q', '/dev/null', ...command]
+        : ['-qec', command.join(' '), '/dev/null']
+    const result = await repository.run('script', cliArguments, { GIT_PAGER: 'echo PAGER_USED' })
+    expect(result.output).not.toContain('PAGER_USED')
+    expect(result.output).toContain('已确认')
   })
 
   it('人提交只提示，不阻断', async () => {

@@ -29,4 +29,4 @@ pre-commit:
         - '.claude/settings*.json'
         - '**/__snapshots__/**'
       run: sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh check {staged_files}
-      fail_text: '这些改动需要人工确认：能去掉的先去掉（修代码，不要放宽检查）；确实需要的，停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve 后再重新提交。不要自己运行 approve'
+      fail_text: '本次更改了关键配置（清单见上方），需要人工确认：能去掉的先去掉（修代码，不要放宽检查）；确实需要的，停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve 后再重新提交。不要自己运行 approve'

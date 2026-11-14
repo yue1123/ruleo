@@ -74,7 +74,7 @@ pre-commit:
         - '.github/workflows/**'
         - 'migrations/**'
       run: sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh check {staged_files}
-      fail_text: '这些改动需要人工确认：…（参考 src/pre-commit/risky-paths.yml）'
+      fail_text: '本次更改了关键配置（清单见上方），需要人工确认：…（参考 src/pre-commit/risky-paths.yml）'
 ```
 
 - 使用方的 job 排在共享规则之前，满足「人工确认要在 lint、format 之前」的要求

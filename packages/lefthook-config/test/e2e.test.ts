@@ -386,7 +386,7 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('risky-paths'))
     // 第一行就带上文件名：Git 客户端的弹窗只显示第一行
-    expect(firstLine(result)).toBe(`关键配置有改动，需要人工确认：${file}`)
+    expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
   })
 
   it('使用方加的关键路径生效，同一个包里不在 glob 内的文件（如测试）不受影响', async () => {
@@ -412,7 +412,7 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     // approve 单独列出被拦下的文件（piped：先执行的使用方 job 拦下后，共享规则不再执行，tsconfig.json 只出现在全部改动里）
     const approved = await outputOf(repository.script('risky-paths', ['approve']))
     expect(approved).toMatch(
-      /被拦下的关键配置[^\n]*\n {2}packages\/hooks\/rules\/a\.yml（\+1 -0）\n\n暂存区的全部改动/,
+      /本次更改了以下关键配置[^\n]*\n {2}packages\/hooks\/rules\/a\.yml（\+1 -0）\n\n暂存区的全部改动/,
     )
     expect(approved).toContain('tsconfig.json')
     const result = await repository.commit('chore: config', AGENT_ENV)

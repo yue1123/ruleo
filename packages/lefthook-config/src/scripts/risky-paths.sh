@@ -71,11 +71,12 @@ case $mode in
       while IFS= read -r file; do if [ -n "$file" ]; then set -- "$@" "$file"; fi; done <<EOF_PENDING
 $(tail -n +2 "$pending_file")
 EOF_PENDING
-      printf '被拦下的关键配置（请重点查看）：\n'
+      printf '本次更改了以下关键配置（请重点查看）：\n'
       list_files "$@"
       printf '\n暂存区的全部改动：\n'
     fi
-    git diff --cached --stat
+    # 不用分页器：在终端里运行时 git 会停在 (END) 等按键，确认要等退出分页器才写入
+    git --no-pager diff --cached --stat
     echo "$staged_hash" > "$approval_file"
     rm -f "$pending_file"
     echo '已确认以上暂存的改动；暂存区再有变化需要重新确认'
@@ -83,7 +84,7 @@ EOF_PENDING
   check)
     [ $# -eq 0 ] && exit 0
     if ! is_agent; then
-      printf '提示：关键配置有改动，提交前请确认是有意为之：%s\n' "$(summary "$@")"
+      printf '提示：本次更改了以下关键配置，提交前请确认是有意为之：%s\n' "$(summary "$@")"
       list_files "$@"
       exit 0
     fi
@@ -92,7 +93,7 @@ EOF_PENDING
     fi
     record_pending "$@"
     # 第一行就带上文件名：VS Code 等 Git 客户端的弹窗只显示第一行
-    printf '关键配置有改动，需要人工确认：%s\n' "$(summary "$@")"
+    printf '本次更改了以下关键配置，需要人工确认：%s\n' "$(summary "$@")"
     list_files "$@"
     exit 1
     ;;
