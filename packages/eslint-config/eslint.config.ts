@@ -20,7 +20,7 @@ export default defineConfig(
             {
               regex: String.raw`^(?!\.|node:|eslint$)`,
               message:
-                '外部模块统一在 src/modules.ts 中引入（注明源码地址），这里从 ./modules.ts 引用',
+                'eslint插件模块统一在 src/modules.ts 中引入（注明源码地址），这里从 ./modules.ts 引用',
             },
           ],
         },
