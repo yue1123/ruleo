@@ -67,7 +67,7 @@ hook 不应该重新实现一套 lint。分工是：
 - `@ts-ignore` 要写原因，`@ts-nocheck` 不允许
 - 测试不能 `.skip` / `xit`，覆盖率的 ignore 注释不允许
 
-这些 lint 规则不在本包里，由你项目的 lint 配置提供。搭配 `@ruleo/eslint-config` 使用时已经全部包含，见 [ESLint：压掉一条规则](/eslint/daily-use#disable)。
+这些 lint 规则不在本包里，由你项目的 lint 配置提供。搭配 `@ruleo/eslint-config` 使用时已经全部包含，见 [ESLint：处理 lint 报错](/eslint/fixing#disable)。
 
 ### 装了哪个工具就跑哪个，但不静默失效 {#installed-tools}
 

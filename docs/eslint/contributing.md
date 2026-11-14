@@ -1,8 +1,8 @@
-# 编写与测试规则
+# 维护本包
 
 这篇面向要修改 `@ruleo/eslint-config` 本身的人。只是在项目里使用的话，不需要读这篇。
 
-动手之前建议先读 [工作原理](./how-it-works)（配置的组成顺序、和 oxlint 的分工）和 [设计理念](./design)（什么样的规则该加）。
+动手之前建议先读 [规则集的构成](./ruleset)（规则怎么叠起来、哪些地方故意从严）和 [与 oxlint 分工](./oxlint)。
 
 ## 在源码仓库里开发 {#dev}
 
@@ -86,7 +86,7 @@ packages/eslint-config/
 1. `pnpm add` 到本包的 `dependencies`（运行时要用，不能放 `devDependencies`）
 2. 在 `src/modules.ts` 引入，用 `@see` 注明源码地址
 3. 在 `src/configs/` 新建一个文件写规则，再在 `src/index.ts` 里按顺序加上
-4. 用社区通用的前缀注册插件（见 [设计理念](./design#prefix)）。oxlint 也支持这个插件、但规则名的写法不同时，在 `src/oxlint.ts` 的 `toEslintRuleNames` 里补上换算
+4. 用社区通用的前缀注册插件（见 [规则集的构成](./ruleset#prefix)）。oxlint 也支持这个插件、但规则名的写法不同时，在 `src/oxlint.ts` 的 `toEslintRuleNames` 里补上换算
 5. 运行 `pnpm --filter @ruleo/eslint-config typegen` 重新生成规则类型，否则 `typegen.test.ts` 失败
 6. 按 [改一条规则](#change-rule) 的步骤更新快照、补中文说明
 

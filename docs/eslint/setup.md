@@ -1,4 +1,4 @@
-# 快速开始
+# 接入项目
 
 按下面五步接入。文档按 pnpm 项目编写，没有适配其他包管理器。
 
@@ -11,7 +11,7 @@ pnpm add -D eslint oxlint jiti @ruleo/eslint-config
 ```
 
 - `eslint`（10 及以上）是必需的 peer 依赖
-- `oxlint` 是可选的 peer 依赖，不装就全部由 ESLint 执行，见 [配置与定制：不使用 oxlint](./configuration#without-oxlint)
+- `oxlint` 是可选的 peer 依赖，不装就全部由 ESLint 执行，见 [与 oxlint 分工：不使用 oxlint](./oxlint#without-oxlint)
 - `jiti` 让 ESLint 能加载 TypeScript 写的 `eslint.config.ts`；配置文件写成 `eslint.config.mjs` 时不需要
 
 各个插件（typescript-eslint、unicorn、perfectionist……）是本包的 `dependencies`，不用自己装。
@@ -48,7 +48,7 @@ React 项目加 `react: true`，Vue 项目加 `vue: true`：
 export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })
 ```
 
-`tsconfigRootDir` 是必填的，每个包都传 `import.meta.dirname`。不传时，编辑器同时打开多个包会报解析错误，原因见 [排错与常见问题](./troubleshooting#tsconfig-root-dir)。
+`tsconfigRootDir` 是必填的，每个包都传 `import.meta.dirname`。不传时，编辑器同时打开多个包会报解析错误，原因见 [常见问题](./faq#tsconfig-root-dir)。
 
 ESLint 会从这个目录向上找最近的 `.oxlintrc.json`，关掉 oxlint 已经在跑的规则。找不到时直接报错，所以第 2 步不能省。
 
@@ -121,6 +121,6 @@ ESLint 的结果里没有 `no-self-assign`，说明分工生效了：这条规�
 
 ## 下一步
 
-- 写代码时会遇到什么、报错了怎么处理：[日常使用](./daily-use)
-- 想调整规则：[配置与定制](./configuration)
+- 把 [处理 lint 报错](./fixing) 发给团队里写代码的人（和 agent）：它讲的是接入之后每天会遇到什么
+- 想调整规则：[定制规则](./customize)
 - 搭配 Git hooks 在提交时自动检查和修复：[Git hooks 快速开始](/git-hooks/getting-started)

@@ -133,36 +133,25 @@ export default defineConfig({
     ],
     sidebar: {
       '/eslint/': [
+        { text: '概览', link: '/eslint/' },
         {
-          text: '入门',
+          text: '使用',
           items: [
-            { text: '介绍', link: '/eslint/' },
-            { text: '快速开始', link: '/eslint/getting-started' },
-            { text: '日常使用', link: '/eslint/daily-use' },
+            { text: '接入项目', link: '/eslint/setup' },
+            { text: '处理 lint 报错', link: '/eslint/fixing' },
+            { text: '定制规则', link: '/eslint/customize' },
           ],
         },
         {
-          text: '使用指南',
+          text: '规则集',
           items: [
-            { text: '配置与定制', link: '/eslint/configuration' },
-            { text: '排错与常见问题', link: '/eslint/troubleshooting' },
+            { text: '规则集的构成', link: '/eslint/ruleset' },
+            { text: '全部规则', link: '/rules/' },
           ],
         },
-        {
-          text: '深入理解',
-          items: [
-            { text: '工作原理', link: '/eslint/how-it-works' },
-            { text: '设计理念', link: '/eslint/design' },
-          ],
-        },
-        {
-          text: '参考',
-          items: [{ text: '全部规则', link: '/rules/' }],
-        },
-        {
-          text: '开发',
-          items: [{ text: '编写与测试规则', link: '/eslint/contributing' }],
-        },
+        { text: '与 oxlint 分工', link: '/eslint/oxlint' },
+        { text: '常见问题', link: '/eslint/faq' },
+        { text: '维护本包', link: '/eslint/contributing' },
       ],
       '/git-hooks/': [
         {
