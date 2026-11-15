@@ -1,0 +1,59 @@
+/**
+ * 对外的选项类型。各功能的选项直接沿用对应插件自己的类型，不另起一套。
+ */
+
+import type { Options } from '@vitejs/plugin-legacy'
+import type { compression } from 'vite-plugin-compression2'
+import type { PluginVisualizerOptions } from 'rollup-plugin-visualizer'
+
+import type { EnvironmentOptions } from './features/environment.ts'
+
+/** `false` 关闭，`true` 用默认选项开启，写对象则开启并覆盖默认选项（浅合并） */
+export type Feature<T> = boolean | T
+
+export type CompressionOptions = NonNullable<Parameters<typeof compression>[0]>
+export type AnalyzeOptions = PluginVisualizerOptions
+export type LegacyOptions = Options
+
+export interface ConventionsOptions {
+  /**
+   * 路径别名只在 tsconfig 的 `paths` 里写：打开 Vite 原生的 `resolve.tsconfigPaths`，
+   * 并拦下与 `paths` 重复的 `resolve.alias`。
+   * @default true
+   */
+  paths?: boolean
+  /**
+   * 环境变量解析成布尔值、数字、JSON，并根据要提交的 `.env*` 文件生成
+   * `ImportMetaEnv` 的类型（默认写到 `src/environment.d.ts`，dev 和 build 时更新）。
+   * @default true
+   */
+  env?: Feature<EnvironmentOptions>
+  /**
+   * 注入全局常量 `__APP_METADATA__`（版本号、构建时间、git commit），
+   * 类型在 `@ruleo/vite-config/client`。
+   * @default true
+   */
+  metadata?: boolean
+  /**
+   * @vitejs/plugin-legacy，只在 build 时生效。是否需要兼容旧浏览器取决于项目，所以默认关闭。
+   * @default false
+   */
+  legacy?: Feature<LegacyOptions>
+  /**
+   * vite-plugin-compression2：构建时额外产出 .gz / .br，只在 build 时生效。
+   * 服务器是否直接读取预压缩文件取决于部署，所以默认关闭。
+   * @default false
+   */
+  compression?: Feature<CompressionOptions>
+  /**
+   * rollup-plugin-visualizer：构建时生成体积分析报告，只在 build 时生效，
+   * 默认写到 `node_modules/.cache/analyze/stats.html`，不自动打开浏览器。
+   * 临时开启可以写成 `analyze: process.env.ANALYZE === '1'`。
+   * @default false
+   */
+  analyze?: Feature<AnalyzeOptions>
+}
+
+export type ConventionName = keyof ConventionsOptions
+
+export { type EnvironmentOptions } from './features/environment.ts'

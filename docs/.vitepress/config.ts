@@ -130,6 +130,7 @@ export default defineConfig({
       { text: '样式检查', link: '/stylelint/' },
       { text: 'Git hooks', link: '/git-hooks/' },
       { text: '依赖检查', link: '/depcheck/' },
+      { text: '构建配置', link: '/vite/' },
       { text: '架构决策', link: '/decisions/' },
       { text: 'Lint 规则', link: '/rules/' },
     ],
@@ -229,6 +230,20 @@ export default defineConfig({
         { text: '常见问题', link: '/depcheck/faq' },
         { text: '维护本包', link: '/depcheck/contributing' },
       ],
+      '/vite/': [
+        { text: '概览', link: '/vite/' },
+        {
+          text: '使用',
+          items: [
+            { text: '接入项目', link: '/vite/setup' },
+            { text: '约定详解', link: '/vite/conventions' },
+            { text: '测试配置', link: '/vite/testing' },
+            { text: '处理报错', link: '/vite/fixing' },
+          ],
+        },
+        { text: '常见问题', link: '/vite/faq' },
+        { text: '维护本包', link: '/vite/contributing' },
+      ],
       '/decisions/': [
         {
           text: '架构决策',
@@ -240,6 +255,7 @@ export default defineConfig({
             { text: '样式检查：stylelint', link: '/decisions/stylelint' },
             { text: '应用分层与依赖约束', link: '/decisions/layering' },
             { text: '依赖检查：dependency-cruiser', link: '/decisions/depcheck' },
+            { text: 'Vite 共享配置：conventions()', link: '/decisions/vite-config' },
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
             { text: '文档站：VitePress', link: '/decisions/docs-site' },
             { text: 'Git hooks：lefthook', link: '/decisions/git-hooks' },

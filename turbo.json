@@ -26,6 +26,7 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/depcruise-config/src/**"]
     },
     "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/vite-config/src/**"],
       "outputs": []
     },
     "lint:fix": {

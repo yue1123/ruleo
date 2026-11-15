@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`全部关闭 > build 时的插件 1`] = `
+[
+  "ruleo:checks",
+]
+`;
+
+exports[`全部关闭 > serve 时的插件 1`] = `
+[
+  "ruleo:checks",
+]
+`;
+
+exports[`全部开启 > build 时的插件 1`] = `
+[
+  "ruleo:paths",
+  "ruleo:metadata",
+  "ruleo:env",
+  "vite:legacy-config",
+  "vite:legacy-generate-polyfill-chunk",
+  "visualizer",
+  "ruleo:checks",
+  "vite:legacy-post-process",
+  "vite-plugin-compression",
+  "vite-plugin-compression:runner",
+]
+`;
+
+exports[`全部开启 > serve 时的插件 1`] = `
+[
+  "ruleo:paths",
+  "ruleo:metadata",
+  "ruleo:env",
+  "vite:legacy-config",
+  "visualizer",
+  "ruleo:checks",
+]
+`;
+
+exports[`默认 > build 时的插件 1`] = `
+[
+  "ruleo:paths",
+  "ruleo:metadata",
+  "ruleo:env",
+  "ruleo:checks",
+]
+`;
+
+exports[`默认 > serve 时的插件 1`] = `
+[
+  "ruleo:paths",
+  "ruleo:metadata",
+  "ruleo:env",
+  "ruleo:checks",
+]
+`;

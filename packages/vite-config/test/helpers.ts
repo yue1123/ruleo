@@ -1,0 +1,85 @@
+/**
+ * 测试用的临时项目：写入文件，用真实的 Vite 解析配置或构建。
+ * node_modules 软链到本包的 node_modules，临时项目里能解析到 vite、vitest、jsdom。
+ */
+
+import type { InlineConfig, PluginOption, ResolvedConfig } from 'vite'
+
+import path from 'node:path'
+import { tmpdir } from 'node:os'
+import { afterAll } from 'vitest'
+import { fileURLToPath } from 'node:url'
+import { build, resolveConfig } from 'vite'
+import { rmSync, mkdirSync, symlinkSync, mkdtempSync, writeFileSync } from 'node:fs'
+
+export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+const temporaryDirectories: string[] = []
+
+afterAll(() => {
+  for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
+})
+
+/** 默认的项目文件：package.json 带版本号，tsconfig 写了 `@/*` 路径别名 */
+const BASE_FILES: Record<string, string> = {
+  'package.json': JSON.stringify({ name: 'app', version: '1.2.3', private: true, type: 'module' }),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { paths: { '@/*': ['./src/*'] } },
+    include: ['src'],
+  }),
+  'index.html':
+    '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>\n',
+  'src/util.ts': 'export const answer = 42\n',
+  'src/main.ts': "import { answer } from '@/util'\n\nconsole.log(answer, __APP_METADATA__)\n",
+}
+
+/** 创建临时项目，`files` 覆盖或追加到默认文件上，值为 `null` 的文件不写 */
+export function createProject(files: Record<string, string | null> = {}): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'vite-config-'))
+  temporaryDirectories.push(root)
+  symlinkSync(path.join(PKG_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir')
+  const entries = Object.entries({ ...BASE_FILES, ...files })
+  for (const [file, content] of entries) {
+    if (content === null) continue
+    const target = path.join(root, file)
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, content)
+  }
+  return root
+}
+
+function inlineConfig(root: string, plugins: PluginOption[], extra: InlineConfig): InlineConfig {
+  return { root, configFile: false, logLevel: 'silent', ...extra, plugins }
+}
+
+export function resolveIn(
+  root: string,
+  plugins: PluginOption[],
+  command: 'build' | 'serve' = 'build',
+  extra: InlineConfig = {},
+): Promise<ResolvedConfig> {
+  return resolveConfig(inlineConfig(root, plugins, extra), command)
+}
+
+/** 真实构建，产物写到 `<root>/dist`，不压缩，方便断言内容 */
+export async function buildIn(
+  root: string,
+  plugins: PluginOption[],
+  extra: InlineConfig = {},
+): Promise<void> {
+  await build(inlineConfig(root, plugins, { ...extra, build: { minify: false, ...extra.build } }))
+}
+
+/** 只保留插件名里不属于 Vite 内置的部分，便于快照 */
+export async function pluginNames(
+  root: string,
+  plugins: PluginOption[],
+  command: 'build' | 'serve',
+): Promise<string[]> {
+  const [baseline, resolved] = await Promise.all([
+    resolveIn(root, [], command),
+    resolveIn(root, plugins, command),
+  ])
+  const builtIn = new Set(baseline.plugins.map((plugin) => plugin.name))
+  return resolved.plugins.map((plugin) => plugin.name).filter((name) => !builtIn.has(name))
+}

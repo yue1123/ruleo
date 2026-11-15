@@ -21,6 +21,7 @@
     "@ruleo/depcruise-config": "workspace:*",
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/tsconfig": "workspace:*",
+    "@ruleo/vite-config": "workspace:*",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
