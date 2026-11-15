@@ -1,0 +1,12 @@
+// SCSS 专属规则
+.base {
+  color: red;
+}
+
+.button {
+  // expect: scss/at-extend-no-missing-placeholder
+  @extend .base;
+}
+
+// expect: scss/at-rule-no-unknown
+@unknown-rule foo;

@@ -1,0 +1,28 @@
+// SCSS 语法：变量、模块、嵌套、mixin、占位符、// 注释都能解析，零报错
+@use 'sass:math';
+
+$gap: 8px;
+
+%reset {
+  margin: 0;
+}
+
+@mixin center {
+  display: flex;
+  align-items: center;
+}
+
+.list {
+  @extend %reset;
+  @include center;
+
+  gap: math.div($gap, 2);
+
+  &__item {
+    padding: $gap;
+
+    &:hover {
+      color: red;
+    }
+  }
+}

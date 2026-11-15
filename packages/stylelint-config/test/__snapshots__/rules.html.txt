@@ -1,0 +1,48 @@
+annotation-no-unknown
+at-charset-rule-no-invalid
+at-rule-descriptor-no-unknown
+at-rule-descriptor-value-no-unknown
+at-rule-no-deprecated
+at-rule-no-unknown
+at-rule-prelude-no-invalid [{"ignoreAtRules":["media"]}]
+block-no-empty
+comment-no-empty
+custom-property-no-missing-var-function
+declaration-block-no-duplicate-custom-properties
+declaration-block-no-duplicate-properties [{"ignore":["consecutive-duplicates-with-different-syntaxes"]}]
+declaration-block-no-shorthand-property-overrides
+declaration-property-value-keyword-no-deprecated
+declaration-property-value-no-unknown
+font-family-no-duplicate-names
+font-family-no-missing-generic-family-keyword
+function-calc-no-unspaced-operator
+keyframe-block-no-duplicate-selectors
+keyframe-declaration-no-important
+media-feature-name-no-unknown
+media-feature-name-value-no-unknown
+media-query-no-invalid
+media-type-no-deprecated
+named-grid-areas-no-invalid
+nesting-selector-no-missing-scoping-root
+no-descending-specificity
+no-duplicate-at-import-rules
+no-duplicate-selectors
+no-empty-source
+no-invalid-double-slash-comments
+no-invalid-position-at-import-rule
+no-invalid-position-declaration
+no-irregular-whitespace
+order/properties-order 16 组
+property-no-deprecated
+property-no-unknown
+ruleo/media-prefers-reduced-motion
+selector-anb-no-unmatchable
+selector-no-deprecated
+selector-no-invalid
+selector-no-unmatchable
+selector-pseudo-class-no-unknown
+selector-pseudo-element-no-unknown
+selector-type-no-unknown [{"ignore":["custom-elements"]}]
+string-no-newline [{"ignore":["at-rule-preludes","declaration-values"]}]
+syntax-string-no-invalid
+value-no-invalid

@@ -127,6 +127,7 @@ export default defineConfig({
     nav: [
       { text: '首页', link: '/' },
       { text: 'ESLint', link: '/eslint/' },
+      { text: '样式检查', link: '/stylelint/' },
       { text: 'Git hooks', link: '/git-hooks/' },
       { text: '依赖检查', link: '/depcheck/' },
       { text: '架构决策', link: '/decisions/' },
@@ -153,6 +154,26 @@ export default defineConfig({
         { text: '与 oxlint 分工', link: '/eslint/oxlint' },
         { text: '常见问题', link: '/eslint/faq' },
         { text: '维护本包', link: '/eslint/contributing' },
+      ],
+      '/stylelint/': [
+        { text: '概览', link: '/stylelint/' },
+        {
+          text: '使用',
+          items: [
+            { text: '接入项目', link: '/stylelint/setup' },
+            { text: '处理报错', link: '/stylelint/fixing' },
+            { text: '定制规则', link: '/stylelint/customize' },
+          ],
+        },
+        {
+          text: '规则集',
+          items: [
+            { text: '规则集的构成', link: '/stylelint/ruleset' },
+            { text: '减弱动态效果', link: '/stylelint/reduced-motion' },
+          ],
+        },
+        { text: '常见问题', link: '/stylelint/faq' },
+        { text: '维护本包', link: '/stylelint/contributing' },
       ],
       '/git-hooks/': [
         {
@@ -216,6 +237,7 @@ export default defineConfig({
             { text: 'Monorepo：pnpm + Turborepo', link: '/decisions/monorepo' },
             { text: 'TypeScript 配置', link: '/decisions/typescript' },
             { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/decisions/lint' },
+            { text: '样式检查：stylelint', link: '/decisions/stylelint' },
             { text: '应用分层与依赖约束', link: '/decisions/layering' },
             { text: '依赖检查：dependency-cruiser', link: '/decisions/depcheck' },
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },

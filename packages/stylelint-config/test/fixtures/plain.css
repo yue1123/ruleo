@@ -1,0 +1,43 @@
+/* 标准 CSS：官方 recommended + 属性顺序 + 减弱动态效果 */
+
+.card {
+  position: relative;
+  display: flex;
+  /* expect: property-no-unknown */
+  colr: red;
+}
+
+/* expect: no-duplicate-selectors */
+.card {
+  color: blue;
+}
+
+.title {
+  color: red;
+  /* expect: order/properties-order */
+  display: block;
+}
+
+.button {
+  /* expect: ruleo/media-prefers-reduced-motion */
+  transition: color 0.2s;
+}
+
+/* word-spacing 属于文字组（不在 SVG 组），排在 background 前不报错 */
+.text {
+  font-size: 12px;
+  color: red;
+  word-spacing: 1px;
+  background: white;
+}
+
+/* .css 不按 SCSS 解析：SCSS 的 at-rule 在这里是未知的 */
+/* expect: at-rule-no-unknown */
+@mixin foo {
+  color: red;
+}
+
+.icon {
+  /* expect: declaration-property-value-no-unknown */
+  width: 10pxx;
+}

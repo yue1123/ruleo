@@ -19,6 +19,7 @@ apps/web/            # 主应用（React + Vite）
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
+packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
@@ -69,6 +70,16 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
   - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新
   - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
 - oxlint 与 ESLint 的规则名对应关系在 `src/oxlint.ts` 的 `toEslintRuleNames`（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`）
+
+## 样式检查（`packages/stylelint-config/`）
+
+- 基础规则直接继承官方 `stylelint-config-recommended` / `-scss` / `-vue/scss` / `stylelint-config-html`，按扩展名指定语法（`.css` 标准、`.scss` postcss-scss、`.vue` / HTML 类 postcss-html）；不含格式规则
+- 外部模块统一在 `src/modules.ts` 里从本包位置解析成绝对路径（使用方用 pnpm 时写包名找不到），新增预设或插件时在这里加
+- `defineConfig` 只接受一个选项对象，字段沿用 stylelint 原生的 `rules` / `overrides` / `ignoreFiles` / `extends` / `plugins`：`defineConfig({ ignoreFiles: [...], rules: { 'xxx': null } })`。**与 ESLint 的 `defineConfig(options, ...userConfigs)` 不同是有意的**，不要对齐，原因见 `docs/decisions/stylelint.md`
+- 自定义规则 `ruleo/media-prefers-reduced-motion` 在 `src/rules/`，默认开启；改行为时先在 `test/media-prefers-reduced-motion.test.ts` 加用例
+- 与旧版共享配置的差异记录在 `src/configs/legacy-differences.ts`（待用户确认，**不要自行改回或删除**），`legacy-differences.test.ts` 保证记录与实际一致；确认后要保留旧行为的写进 `src/configs/project.ts`
+- 测试：`fixtures/` 样例（`expect: 规则名` 标记下一行）、`__snapshots__/rules.*.txt` 规则快照（看过 diff 再 `-u`）、`package.test.ts` 打包后真实安装运行；新增按文件类型区分的设置时在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 加代表文件
+- 文档在文档站的「样式检查」（`docs/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `reduced-motion.md`）
 
 ## apps/web 分层规则
 

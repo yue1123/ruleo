@@ -1,0 +1,51 @@
+at-rule-no-deprecated
+block-no-empty
+color-no-invalid-hex
+custom-property-no-missing-var-function
+declaration-block-no-duplicate-custom-properties
+declaration-block-no-duplicate-properties [{"ignore":["consecutive-duplicates-with-different-syntaxes"]}]
+declaration-block-no-shorthand-property-overrides
+declaration-property-value-keyword-no-deprecated
+font-family-no-duplicate-names
+font-family-no-missing-generic-family-keyword
+function-calc-no-unspaced-operator
+function-linear-gradient-no-nonstandard-direction
+keyframe-block-no-duplicate-selectors
+keyframe-declaration-no-important
+media-feature-name-no-unknown
+media-type-no-deprecated
+named-grid-areas-no-invalid
+nesting-selector-no-missing-scoping-root [{"ignoreAtRules":["mixin"]}]
+no-duplicate-at-import-rules
+no-empty-source
+no-invalid-double-slash-comments
+no-invalid-position-at-import-rule [{"ignoreAtRules":["use","forward"]}]
+no-invalid-position-declaration [{"ignoreAtRules":["mixin"]}]
+no-irregular-whitespace
+order/properties-order 16 组
+property-no-deprecated
+property-no-unknown
+ruleo/media-prefers-reduced-motion
+scss/at-extend-no-missing-placeholder
+scss/at-if-no-null
+scss/at-rule-no-unknown
+scss/comment-no-empty
+scss/declaration-nested-properties-no-divided-groups
+scss/dollar-variable-no-missing-interpolation
+scss/function-quote-no-quoted-strings-inside
+scss/function-unquote-no-unquoted-strings-inside
+scss/load-no-partial-leading-underscore
+scss/load-partial-extension
+scss/no-duplicate-mixins
+scss/no-global-function-names
+scss/operator-no-newline-after
+scss/operator-no-newline-before
+scss/operator-no-unspaced
+selector-anb-no-unmatchable
+selector-no-deprecated
+selector-pseudo-class-no-unknown
+selector-pseudo-element-no-unknown
+selector-type-no-unknown [{"ignore":["custom-elements"]}]
+string-no-newline
+syntax-string-no-invalid
+unit-no-unknown
