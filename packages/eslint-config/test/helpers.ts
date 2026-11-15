@@ -331,6 +331,7 @@ export const REPRESENTATIVE_FILES = {
   config: 'vite.config.ts',
   vitepress: '.vitepress/config.ts',
   vitepressData: '.vitepress/loaders/example.data.ts',
+  vitepressPaths: 'packages/[slug].paths.ts',
   script: 'scripts/example.ts',
 } as const
 

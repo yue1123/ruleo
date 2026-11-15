@@ -1,4 +1,5 @@
 import { render } from 'pele'
+import Icons from 'unplugin-icons/vite'
 import { defineConfig } from 'vitepress'
 import { createRequire } from 'node:module'
 import markdownItPele from 'markdown-it-pele'
@@ -12,8 +13,18 @@ interface IconifySet {
   icons: Record<string, { body: string; width?: number; height?: number }>
 }
 
+const require = createRequire(import.meta.url)
+
 // Tree view 里 `defaultIconPack: tabler` 的图标（Iconify 的 JSON 图标集）
-const TABLER_ICONS = createRequire(import.meta.url)('@iconify-json/tabler/icons.json') as IconifySet
+const TABLER_ICONS = require('@iconify-json/tabler/icons.json') as IconifySet
+
+// 品牌图标（导航栏的 npm 等），和 VitePress 社交链接内置的图标同一来源
+const SIMPLE_ICONS = require('@iconify-json/simple-icons/icons.json') as IconifySet
+
+const ICON_SETS: Record<string, IconifySet> = {
+  [TABLER_ICONS.prefix]: TABLER_ICONS,
+  [SIMPLE_ICONS.prefix]: SIMPLE_ICONS,
+}
 
 // pele 内置的文件夹、文件图标也换成 Tabler 的，和其他图标保持同一种线条风格
 const BUILTIN_ALIASES: Record<string, string> = {
@@ -31,6 +42,24 @@ function resolveIcon(name: string): string | undefined {
   const width = icon.width ?? TABLER_ICONS.width ?? 16
   const height = icon.height ?? TABLER_ICONS.height ?? 16
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${icon.body}</svg>`
+}
+
+/**
+ * 导航栏里用图标代替文字的链接：图标按 Iconify 的「图标集:名字」取，文字用于读屏和移动端菜单。
+ * VitePress 用 v-html 渲染导航的 text，所以这里返回 HTML；对应的样式在 theme/style.css 的 .nav-icon。
+ * 页面组件里的图标用 unplugin-icons 引入（`~icons/图标集/名字`），见 vite.plugins
+ */
+function navIcon(id: string, label: string): string {
+  const [prefix = '', name = ''] = id.split(':', 2)
+  const set = ICON_SETS[prefix]
+  const icon = set?.icons[name]
+  if (!set || !icon)
+    throw new Error(`找不到图标 ${id}，可用的图标集：${Object.keys(ICON_SETS).join('、')}`)
+  const size = set.width ?? 24
+  // 自闭合的 <path ... /> 写成 <path ...></path>：浏览器解析后就是这样，
+  // Vue hydration 会逐字比对 v-html 的 innerHTML，写法不同就报 mismatch
+  const body = icon.body.replaceAll(/<(\w+)([^>]*?)\s*\/>/g, '<$1$2></$1>')
+  return `<svg class="nav-icon" viewBox="0 0 ${size} ${size}" aria-hidden="true">${body}</svg><span class="nav-icon-label">${label}</span>`
 }
 
 // pele 图表的配色用 CSS 变量，对应到 VitePress 的主题变量，暗色模式下跟着切换
@@ -108,6 +137,10 @@ export default defineConfig({
     ['style', {}, PELE_THEME],
     ['style', {}, FIGURE_STYLE],
   ],
+  vite: {
+    // 组件里用 `import IconX from '~icons/tabler/x'` 引入 Iconify 图标，按需打包，不加载整个图标集
+    plugins: [Icons({ compiler: 'vue3' })],
+  },
   markdown: {
     config(md) {
       // ```mermaid 代码块在构建时渲染成内联 SVG，浏览器端不需要 JS
@@ -123,6 +156,12 @@ export default defineConfig({
       })
     },
   },
+  // 包详情页（packages/[slug].md）的标题和描述取自路由参数，否则所有详情页同名
+  transformPageData(pageData) {
+    const detail = pageData.params?.pkg as { name: string; description?: string } | undefined
+    if (!detail) return
+    return { title: detail.name, description: detail.description ?? pageData.description }
+  },
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
@@ -133,6 +172,11 @@ export default defineConfig({
       { text: '构建配置', link: '/vite/' },
       { text: '架构决策', link: '/decisions/' },
       { text: 'Lint 规则', link: '/rules/' },
+      {
+        text: navIcon('simple-icons:npm', 'Packages'),
+        link: '/packages/',
+        activeMatch: '^/packages/',
+      },
     ],
     sidebar: {
       '/eslint/': [
@@ -259,6 +303,7 @@ export default defineConfig({
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
             { text: '文档站：VitePress', link: '/decisions/docs-site' },
             { text: 'Git hooks：lefthook', link: '/decisions/git-hooks' },
+            { text: '包列表：构建时从 GitLab 拉取', link: '/decisions/packages-page' },
           ],
         },
       ],

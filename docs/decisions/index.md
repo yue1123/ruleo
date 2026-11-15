@@ -13,6 +13,7 @@
 | [Vite 共享配置](./vite-config)  | 做成插件 `conventions()` / `testing()`，只补缺省值、违反约定直接报错，规则在 `@ruleo/vite-config` |
 | [状态管理](./state)             | 服务端数据用 TanStack Query，客户端 UI 状态用 zustand                                            |
 | [文档站](./docs-site)           | VitePress                                                                                        |
+| [包列表](./packages-page)       | 构建时从 GitLab 拉取，描述和 README 读自 tarball，浏览器不请求 GitLab                            |
 | [Git hooks](./git-hooks)        | lefthook，规则在 `@ruleo/lefthook-config`；pre-commit 检查暂存文件和受影响包的类型，暂未自动安装  |
 
 ## 怎么写一篇决策

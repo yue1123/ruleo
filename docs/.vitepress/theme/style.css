@@ -78,3 +78,26 @@ html.dark {
   --vp-button-brand-active-bg: #ffd873;
   --vp-button-brand-active-border: #ffd873;
 }
+
+/* 导航栏里用图标代替文字的链接（见 config.ts 的 navIcon）：顶部导航只显示图标，文字留给读屏；移动端菜单图标和文字都显示 */
+.nav-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+.VPNavBarMenuLink .nav-icon-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.VPNavScreenMenuLink .nav-icon {
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+}

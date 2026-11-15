@@ -39,6 +39,7 @@ export const FILE_KIND_LABELS: Record<FileKindId, string> = {
   config: '工具配置',
   vitepress: 'VitePress 配置',
   vitepressData: 'VitePress 数据加载器',
+  vitepressPaths: 'VitePress 动态路由',
   script: '脚本',
 }
 

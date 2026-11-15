@@ -84,16 +84,16 @@ flowchart TB
 
 同一套规则作用于不同类型的文件时，有些地方要放宽或补充：
 
-| 文件                                                                                 | 和普通 `.ts` 文件的区别                                                    |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `.js`                                                                                | 没有 TypeScript 规则                                                       |
-| `.vue`                                                                               | 命名规范（`naming-convention`）不检查；允许 `export default`               |
-| `.jsx` / `.tsx`                                                                      | `react: true` 时开启 React 规则                                            |
-| 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                           | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
-| `.d.ts`                                                                              | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
-| 运行在 Node 上的文件：`*.config.*`、`scripts/`、`.cjs`、VitePress 的配置和数据加载器 | 有 Node 全局变量；允许 `export default`（工具的配置文件需要默认导出）      |
-| `scripts/`                                                                           | 允许 `console`                                                             |
-| `.cjs`                                                                               | 允许 `require`                                                             |
+| 文件                                                                                                         | 和普通 `.ts` 文件的区别                                                    |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `.js`                                                                                                        | 没有 TypeScript 规则                                                       |
+| `.vue`                                                                                                       | 命名规范（`naming-convention`）不检查；允许 `export default`               |
+| `.jsx` / `.tsx`                                                                                              | `react: true` 时开启 React 规则                                            |
+| 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                                                   | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
+| `.d.ts`                                                                                                      | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
+| 运行在 Node 上的文件：`*.config.*`、`scripts/`、`.cjs`、VitePress 的配置、数据加载器和动态路由的 `*.paths.*` | 有 Node 全局变量；允许 `export default`（工具的配置文件需要默认导出）      |
+| `scripts/`                                                                                                   | 允许 `console`                                                             |
+| `.cjs`                                                                                                       | 允许 `require`                                                             |
 
 ## Vue 文件 {#vue}
 

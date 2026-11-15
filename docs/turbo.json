@@ -4,6 +4,9 @@
   "tasks": {
     "build": {
       "outputs": [".vitepress/dist/**"],
+      "env": ["GITLAB_API_URL", "GITLAB_PACKAGES_GROUP"],
+      "passThroughEnv": ["GITLAB_PACKAGES_TOKEN", "CI_API_V4_URL", "CI"],
+      "cache": false,
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.oxlintrc.json",

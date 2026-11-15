@@ -12,18 +12,25 @@
     "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json"
   },
   "devDependencies": {
+    "@iconify-json/simple-icons": "^1.2.102",
     "@iconify-json/tabler": "^1.2.43",
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/tsconfig": "workspace:*",
     "@types/node": "^24.19.2",
+    "@types/semver": "^7.8.0",
     "eslint": "^10.14.0",
+    "markdown-it": "^15.0.3",
     "markdown-it-pele": "^1.0.1",
     "pele": "^1.13.0",
     "roughjs": "^4.6.6",
     "shiki": "^2.5.0",
     "typescript": "~6.0.3",
+    "unplugin-icons": "^24.0.0",
     "vitepress": "^1.6.4",
     "vue": "^3.5.44",
     "vue-tsc": "^3.3.14"
+  },
+  "dependencies": {
+    "semver": "^7.8.5"
   }
 }
