@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
-    "depcheck": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
+    "depcheck": "depcruise src --config .dependency-cruiser.ts --output-type err-long",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content"
   },
   "dependencies": {
@@ -18,6 +18,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@ruleo/depcruise-config": "workspace:*",
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/tsconfig": "workspace:*",
     "@testing-library/dom": "^10.4.2",

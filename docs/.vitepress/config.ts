@@ -128,6 +128,7 @@ export default defineConfig({
       { text: '首页', link: '/' },
       { text: 'ESLint', link: '/eslint/' },
       { text: 'Git hooks', link: '/git-hooks/' },
+      { text: '依赖检查', link: '/depcheck/' },
       { text: '架构决策', link: '/decisions/' },
       { text: 'Lint 规则', link: '/rules/' },
     ],
@@ -186,6 +187,27 @@ export default defineConfig({
           items: [{ text: '编写与测试规则', link: '/git-hooks/contributing' }],
         },
       ],
+      '/depcheck/': [
+        { text: '概览', link: '/depcheck/' },
+        {
+          text: '使用',
+          items: [
+            { text: '接入项目', link: '/depcheck/setup' },
+            { text: '处理报错', link: '/depcheck/fixing' },
+            { text: '定制规则', link: '/depcheck/customize' },
+          ],
+        },
+        {
+          text: '规则',
+          items: [
+            { text: 'Vue 预设', link: '/depcheck/vue' },
+            { text: 'React 预设', link: '/depcheck/react' },
+            { text: '通用规则', link: '/depcheck/common' },
+          ],
+        },
+        { text: '常见问题', link: '/depcheck/faq' },
+        { text: '维护本包', link: '/depcheck/contributing' },
+      ],
       '/decisions/': [
         {
           text: '架构决策',
@@ -195,6 +217,7 @@ export default defineConfig({
             { text: 'TypeScript 配置', link: '/decisions/typescript' },
             { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/decisions/lint' },
             { text: '应用分层与依赖约束', link: '/decisions/layering' },
+            { text: '依赖检查：dependency-cruiser', link: '/decisions/depcheck' },
             { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
             { text: '文档站：VitePress', link: '/decisions/docs-site' },
             { text: 'Git hooks：lefthook', link: '/decisions/git-hooks' },

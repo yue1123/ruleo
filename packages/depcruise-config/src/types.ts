@@ -1,0 +1,84 @@
+import type { ICruiseOptions, IForbiddenRuleType } from 'dependency-cruiser'
+
+import type { RuleName } from './rule-names.ts'
+
+export type Framework = 'react' | 'vue'
+
+/** 一层：规则里用 `name` 指代它，`directories` 是属于这一层的目录（可以有多个别名，如 Vue 的 `views` / `pages`） */
+export interface Layer {
+  name: string
+  directories: readonly string[]
+}
+
+/** 一条分层规则：`from` 层不能引用 `to` 中的任何一层，违规时报 `comment` */
+export interface LayerRule {
+  from: string
+  to: readonly string[]
+  /** 违规时的报错，写清楚应该怎么改：AI 会照着报错修改代码 */
+  comment: string
+}
+
+/** 生成规则时可用的路径正则片段（都已转义，可以直接拼进正则） */
+export interface RuleContext {
+  /** 源码目录，如 `src`；拼成 `^${root}/` 匹配源码目录下的文件 */
+  root: string
+  /** 匹配某几层下所有文件的正则，如 `^src/(views|pages)/` */
+  layers: (names: readonly string[]) => string
+}
+
+/** 一个框架的预设：层按从上到下排列，依赖只能从上往下；再加上分层以外的规则 */
+export interface FrameworkPreset {
+  layers: readonly Layer[]
+  rules: readonly LayerRule[]
+  /** 分层以外的规则（通用依赖卫生、框架特有的约束） */
+  extraRules?: (context: RuleContext) => IForbiddenRuleType[]
+}
+
+/** 规则的级别：`off` 关闭，其余对应 dependency-cruiser 的 severity */
+export type RuleLevel = 'off' | 'info' | 'warn' | 'error'
+
+/** 调整一条规则：改级别、追加例外，规则的其余内容沿用包里的定义 */
+export interface RuleOverride {
+  /** 不写时沿用规则原来的级别 */
+  severity?: RuleLevel
+  /**
+   * 追加的例外（正则），加在内置例外的后面，不会替换它们：
+   * - `from`：引用方，即写 import 的文件，如 `'^src/mocks/'`
+   * - `to`：被引用的文件或包；`no-unused-files` 报告的文件也在这一侧，如 `'^src/modules/'`
+   */
+  exclude?: {
+    from?: readonly string[]
+    to?: readonly string[]
+  }
+}
+
+/** `rules` 里每条规则的写法：只写级别，或者写对象同时调整级别和例外 */
+export type RuleSetting = RuleLevel | RuleOverride
+
+/**
+ * `F` 是框架，决定 `rules` 里能写哪些规则名；`Custom` 是 `forbidden` 里追加的规则名，由 defineConfig 自动推断
+ */
+export interface DefineConfigOptions<
+  F extends Framework = Framework,
+  Custom extends string = never,
+> {
+  /** 用哪个框架的预设（目录名、允许的依赖、报错文字和预设里的规则不同），见 `src/frameworks/` */
+  framework: F
+  /** 被检查的源码目录，相对运行 depcruise 的目录（通常是包根目录），默认 `src` */
+  sourceDirectory?: string
+  /** 用来解析路径别名（如 `@/`）的 tsconfig，相对运行 depcruise 的目录，默认 `tsconfig.json` */
+  tsConfig?: string
+  /**
+   * 按规则名关闭、调整级别或追加例外，规则的其余内容沿用包里的定义：
+   * `{ 'views-not-to-other-views': 'off', 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }`。
+   * 也可以调整 `forbidden` 里追加的规则；写了不存在的规则名时直接报错。规则名可以用 `ruleNames(framework)` 查看
+   */
+  rules?: Partial<Record<RuleName<F> | NoInfer<Custom>, RuleSetting>>
+  /**
+   * 追加的规则。与内置规则同名时整条替换内置规则，用于改规则的匹配条件本身；
+   * 只改级别、关闭或加例外请用 `rules`
+   */
+  forbidden?: (IForbiddenRuleType & { name?: Custom })[]
+  /** 与内置的 `options` 浅合并：同名字段整个替换（如改 `exclude` 时要自己带上测试文件的排除） */
+  options?: ICruiseOptions
+}

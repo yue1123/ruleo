@@ -19,6 +19,7 @@ apps/web/            # 主应用（React + Vite）
 packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
+packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 ```
@@ -71,7 +72,7 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 
 ## apps/web 分层规则
 
-依赖只能从上往下，由 `apps/web/.dependency-cruiser.cjs` 强制检查：
+依赖只能从上往下，由 `apps/web/.dependency-cruiser.ts` 引用 `@ruleo/depcruise-config`（`framework: 'react'`）强制检查，类型引用（`import type`）也算：
 
 ```
 router → pages → components → hooks → api / stores → types / utils
@@ -89,6 +90,20 @@ router → pages → components → hooks → api / stores → types / utils
 | `utils/`      | 纯函数                                                               | 只能依赖 types         |
 
 `apps/web` 目前只是一个 Hello World（`src/App.tsx`），用来调试模板；新增功能时按上表建对应目录。
+
+### 依赖检查的共享包（`packages/depcruise-config/`）
+
+- 每个框架一套预设，`defineConfig({ framework })` 全开；`rules` 按规则名调整：写级别字符串（`'off'` / `'warn'` …），或写对象 `{ severity?, exclude?: { from?, to? } }`，`exclude` 的正则追加到内置规则的 `pathNot` 后面（`src/rule-settings.ts`）；规则名写错、正则写错都会报错。改规则的匹配条件本身才在 `forbidden` 里写同名规则整条替换；存量违规用 dependency-cruiser 的 baseline（`--ignore-known`）
+- `src/frameworks/` 每个框架一个文件：分层（层、目录、禁止的依赖、报错文字）+ 框架特有的规则 + 选用哪些通用规则；`src/rules/` 放与框架无关的规则（`layers.ts` 把分层定义转成规则、`circular.ts`、`hygiene.ts` 依赖卫生）；共用的路径正则在 `src/patterns.ts`，解析选项在 `src/options.ts`
+- Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束
+- React 预设（面向 Vite + React Router + TanStack Query + zustand 的单页应用）：分层 `router → pages → components → hooks → api / stores → types / utils`（`services/`、`store/`、`lib/` 分别算 api、stores、utils 层；zustand store 不能调 api）+ 依赖卫生 + React 特有约束（页面之间不互相引用、api / stores / types / utils 不碰 JSX 文件但 hooks 可以是 .tsx、请求库只在 api 层）
+- 两个预设都有、只是参数不同的规则写成 `src/rules/` 下的构造函数（`pages.ts`、`http-client.ts`），由各预设传入目录名和报错文字
+- 测试文件不是被排除，而是 `doNotFollow`：留在依赖图里（`not-to-test` 才能发现业务代码引用测试文件），但不看它们自己的依赖
+- 每条规则的 `comment` 就是报错，要写明「应该怎么改」
+- `rules` 选项的规则名类型从预设推导（`src/rule-names.ts`）：新规则用 `src/rules/define.ts` 的 `defineRules` 定义，预设写成 `as const satisfies FrameworkPreset`，否则规则名退化成 `string`；改规则时同步更新 `test/rule-names.test.ts` 里独立手写的规则名清单
+- 测试（`test/`）真实运行 depcruise：`layers.test.ts` 的 `EXPECTATIONS` 是**独立手写**的期望依赖表，改分层时两边都要改；新增框架时在这里加一份。新规则至少一个「拦下」和一个「放行」用例，规则里每个例外（`pathNot` 等）都要有用例，去掉例外时测试应当失败
+- 为什么不用 ESLint 规则做分层，见 `docs/decisions/depcheck.md`
+- 文档在文档站的「依赖检查」（`docs/depcheck/`，给人看的：每条规则讲为什么、怎么改，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新 `docs/depcheck/vue.md` 和 `customize.md`
 
 ## 代码约定
 

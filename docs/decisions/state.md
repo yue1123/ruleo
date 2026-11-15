@@ -28,3 +28,11 @@
 
 - 需要理解 Query 的 key 设计和失效策略。
 - 如果某个客户端状态需要和服务端数据联动，应在 hooks 层组合，而不是在 store 里发请求。
+
+## Vue 项目：Pinia 可以调用 api
+
+2026-11-15 补充。以上决策针对 React（`apps/web`）。Vue 项目的客户端状态用 Pinia，**允许 store 的 action 调用 `api/`**：
+
+- Pinia 在 action 里发请求是 Vue 社区的常见写法，官方文档也这样示范；禁止它会让大部分现成的 Vue 代码和教程都不合规
+- 服务端数据仍推荐在 `composables/` 里用 `@tanstack/vue-query` 封装，store 调 api 是允许而不是推荐
+- store 仍然不能引用 UI 层和 `composables/`，组件不能直接调 `api/`，由 `@ruleo/depcruise-config` 的 Vue 分层检查

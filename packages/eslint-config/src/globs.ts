@@ -8,9 +8,10 @@ export const GLOB_VUE = '**/*.vue'
 export const GLOB_DTS = '**/*.d.{ts,mts,cts}'
 export const GLOB_CJS = '**/*.cjs'
 export const GLOB_TESTS = ['**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}', '**/__tests__/**']
-/** 运行在 Node 环境的文件：构建配置（含 VitePress 的 .vitepress/config.ts 和数据加载器）、脚本、CJS */
+/** 运行在 Node 环境的文件：构建配置（含 VitePress 的 .vitepress/config.ts 和数据加载器、dependency-cruiser 配置）、脚本、CJS */
 export const GLOB_NODE = [
   '**/*.config.{js,mjs,cjs,ts,mts,cts}',
+  '**/.dependency-cruiser.{js,mjs,cjs,ts,mts,cts}',
   '**/.vitepress/config.{js,mjs,cjs,ts,mts,cts}',
   '**/.vitepress/**/*.data.{js,mjs,cjs,ts,mts,cts}',
   '**/scripts/**',

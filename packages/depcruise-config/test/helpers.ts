@@ -1,0 +1,112 @@
+/**
+ * 测试用的临时项目：写入文件、生成配置、真实运行 depcruise，返回违规列表。
+ */
+
+import type { ICruiseResult } from 'dependency-cruiser'
+
+import path from 'node:path'
+import { tmpdir } from 'node:os'
+import { afterAll } from 'vitest'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { rmSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+
+import type { Framework, DefineConfigOptions } from '../src/index.ts'
+
+import { defineConfig } from '../src/index.ts'
+
+const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const DEPCRUISE = path.join(PKG_ROOT, 'node_modules/.bin/depcruise')
+
+const temporaryDirectories: string[] = []
+
+afterAll(() => {
+  for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
+})
+
+/** 一个值引用的模块：`import { value } from '<specifier>'` */
+export function importValue(specifier: string): string {
+  return `import { value } from '${specifier}'\n\nexport const copy = value\n`
+}
+
+/** 被引用的模块：同时导出值和类型 */
+export const MODULE = 'export const value = 1\nexport type Value = number\n'
+
+/**
+ * 临时项目里的 package.json 和 node_modules 下的假包：`installed` 都会装上，
+ * 其中 `dependencies` / `devDependencies` 写进 package.json，其余的是装了但没声明的包
+ */
+export function packages({
+  dependencies = [],
+  devDependencies = [],
+  installed = [],
+}: {
+  dependencies?: string[]
+  devDependencies?: string[]
+  installed?: string[]
+}): Record<string, string> {
+  const toVersions = (names: string[]) => Object.fromEntries(names.map((name) => [name, '1.0.0']))
+  const files: Record<string, string> = {
+    'package.json': JSON.stringify({
+      name: 'consumer',
+      dependencies: toVersions(dependencies),
+      devDependencies: toVersions(devDependencies),
+    }),
+  }
+  for (const name of [...dependencies, ...devDependencies, ...installed]) {
+    files[`node_modules/${name}/package.json`] = JSON.stringify({ name, main: 'index.js' })
+    files[`node_modules/${name}/index.js`] = 'module.exports = {}\n'
+    files[`node_modules/${name}/index.d.ts`] =
+      'export declare const value: number\nexport type Value = number\n'
+  }
+  return files
+}
+
+/** `.vue` 单文件组件，`script` 是 `<script setup lang="ts">` 的内容 */
+export function vueComponent(script: string): string {
+  return `<script setup lang="ts">\n${script}</script>\n\n<template>\n  <div />\n</template>\n`
+}
+
+/**
+ * 在临时目录写入文件（键是相对路径），运行 depcruise，
+ * 返回排好序的违规 `from -> to (规则名)`。
+ */
+export function cruise(
+  files: Record<string, string>,
+  // 自定义规则名放宽成 string：测试里会用 forbidden 追加或替换规则
+  options: Partial<DefineConfigOptions<Framework, string>> = {},
+): string[] {
+  const directory = mkdtempSync(path.join(tmpdir(), 'depcruise-config-'))
+  temporaryDirectories.push(directory)
+  const sourceDirectory = options.sourceDirectory ?? 'src'
+  const config = defineConfig({ framework: 'vue', ...options })
+  const allFiles: Record<string, string> = {
+    // 根目录的 env.d.ts 保证 tsconfig 总有输入：只有 .vue 没有 .ts 时 TypeScript 会报 TS18003，depcruise 随之退出
+    'env.d.ts': 'export {}\n',
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { paths: { '@/*': [`./${sourceDirectory}/*`] } },
+      include: ['env.d.ts', `${sourceDirectory}/**/*`],
+    }),
+    '.dependency-cruiser.json': JSON.stringify(config),
+    ...files,
+  }
+  for (const [file, content] of Object.entries(allFiles)) {
+    mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
+    writeFileSync(path.join(directory, file), content)
+  }
+  const result = spawnSync(
+    DEPCRUISE,
+    [sourceDirectory, '--config', '.dependency-cruiser.json', '--output-type', 'json'],
+    { cwd: directory, encoding: 'utf8' },
+  )
+  let parsed: ICruiseResult
+  try {
+    parsed = JSON.parse(result.stdout) as ICruiseResult
+  } catch {
+    throw new Error(`depcruise 没有输出结果：\n${result.stdout}${result.stderr}`)
+  }
+  const { summary } = parsed
+  return summary.violations
+    .map(({ from, to, rule }) => `${from} -> ${to} (${rule.name})`)
+    .toSorted((a, b) => a.localeCompare(b))
+}

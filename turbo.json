@@ -22,7 +22,9 @@
         "$TURBO_ROOT$/packages/eslint-config/src/**"
       ]
     },
-    "depcheck": {},
+    "depcheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/depcruise-config/src/**"]
+    },
     "test": {
       "outputs": []
     },

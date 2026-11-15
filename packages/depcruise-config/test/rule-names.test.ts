@@ -1,0 +1,90 @@
+/**
+ * 规则名的类型（src/rule-names.ts 从预设推导）要和运行时的 ruleNames() 一致，并且能拦下写错的规则名。
+ *
+ * 期望的规则名在这里独立写一遍：类型和运行时都和它比，任何一边推导错了都会失败。
+ * 类型断言（expectTypeOf、@ts-expect-error）由 typecheck（tsc）检查，运行时断言由 vitest 检查。
+ */
+
+import { it, expect, describe, expectTypeOf } from 'vitest'
+
+import type { RuleName } from '../src/index.ts'
+
+import { ruleNames, defineConfig } from '../src/index.ts'
+
+const VUE = [
+  'views-not-to-router',
+  'components-not-to-views-router',
+  'components-not-to-api',
+  'composables-not-to-views-router-components',
+  'stores-not-to-views-router-components-composables',
+  'api-not-to-views-router-components-composables-stores',
+  'utils-not-to-views-router-components-composables-stores-api',
+  'types-not-to-views-router-components-composables-stores-api-utils',
+  'no-circular',
+  'no-non-package-json',
+  'not-to-unresolvable',
+  'not-to-dev-dep',
+  'not-to-test',
+  'no-unused-files',
+  'views-not-to-other-views',
+  'logic-not-to-vue',
+  'no-vue-in-logic-layers',
+  'http-client-only-in-api',
+] as const
+
+const REACT = [
+  'pages-not-to-router',
+  'components-not-to-pages-router',
+  'components-not-to-api',
+  'hooks-not-to-pages-router-components',
+  'api-not-to-pages-router-components-hooks-stores',
+  'stores-not-to-pages-router-components-hooks-api',
+  'utils-not-to-pages-router-components-hooks-api-stores',
+  'types-not-to-pages-router-components-hooks-api-stores-utils',
+  'no-circular',
+  'no-non-package-json',
+  'not-to-unresolvable',
+  'not-to-dev-dep',
+  'not-to-test',
+  'no-unused-files',
+  'pages-not-to-other-pages',
+  'logic-not-to-jsx',
+  'no-jsx-in-logic-layers',
+  'http-client-only-in-api',
+] as const
+
+describe('规则名', () => {
+  it('Vue：类型和运行时都与期望一致', () => {
+    expectTypeOf<RuleName<'vue'>>().toEqualTypeOf<(typeof VUE)[number]>()
+    expect(ruleNames('vue')).toEqual(VUE)
+  })
+
+  it('React：类型和运行时都与期望一致', () => {
+    expectTypeOf<RuleName<'react'>>().toEqualTypeOf<(typeof REACT)[number]>()
+    expect(ruleNames('react')).toEqual(REACT)
+  })
+})
+
+describe('rules 选项的类型检查', () => {
+  it('内置规则名和 forbidden 里追加的规则名都可以写', () => {
+    const config = defineConfig({
+      framework: 'vue',
+      forbidden: [{ name: 'no-lodash', severity: 'error', from: {}, to: { path: '^lodash' } }],
+      rules: { 'views-not-to-other-views': 'off', 'no-lodash': 'warn' },
+    })
+    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('views-not-to-other-views')
+  })
+
+  it('写错时在类型检查阶段就报错', () => {
+    expect(() =>
+      // @ts-expect-error 规则名拼错
+      defineConfig({ framework: 'vue', rules: { 'views-not-to-other-view': 'off' } }),
+    ).toThrow('不存在的规则')
+    expect(() =>
+      // @ts-expect-error React 预设的规则名不能用在 Vue 预设上
+      defineConfig({ framework: 'vue', rules: { 'pages-not-to-router': 'off' } }),
+    ).toThrow('不存在的规则')
+    // @ts-expect-error 级别只能是 off / info / warn / error
+    expect(defineConfig({ framework: 'vue', rules: { 'no-circular': 'warning' } })).toBeDefined()
+  })
+})

@@ -1,0 +1,211 @@
+/**
+ * defineConfig 的选项：替换内置规则、合并 options、参数校验。
+ */
+
+import { it, expect, describe } from 'vitest'
+
+import type { Framework } from '../src/index.ts'
+
+import { ruleNames, defineConfig } from '../src/index.ts'
+import { MODULE, cruise, packages, importValue } from './helpers.ts'
+
+describe('defineConfig', () => {
+  it('forbidden 里同名的规则整条替换内置规则', () => {
+    const violations = cruise(
+      { 'src/api/index.ts': MODULE, 'src/components/Button.ts': importValue('../api/index') },
+      { forbidden: [{ name: 'components-not-to-api', severity: 'ignore', from: {}, to: {} }] },
+    )
+    expect(violations).toEqual([])
+  })
+
+  it('forbidden 里的新规则追加在内置规则之后', () => {
+    const config = defineConfig({
+      framework: 'vue',
+      forbidden: [{ name: 'no-lodash', severity: 'error', from: {}, to: { path: '^lodash' } }],
+    })
+    expect(config.forbidden!.map((rule) => rule.name)).toEqual([...ruleNames('vue'), 'no-lodash'])
+  })
+
+  it('options 与内置选项浅合并', () => {
+    const config = defineConfig({ framework: 'vue', options: { exclude: { path: 'generated' } } })
+    expect(config.options!.exclude).toEqual({ path: 'generated' })
+    expect(config.options!.tsPreCompilationDeps).toBe(true)
+  })
+
+  it('tsConfig 可以指定其他文件', () => {
+    const config = defineConfig({ framework: 'vue', tsConfig: 'tsconfig.app.json' })
+    expect(config.options!.tsConfig).toEqual({ fileName: 'tsconfig.app.json' })
+  })
+
+  it('不支持的 framework 直接报错', () => {
+    expect(() => defineConfig({ framework: 'svelte' as Framework })).toThrow('不支持的 framework')
+  })
+
+  it('每个框架的规则名不重复', () => {
+    for (const framework of ['vue', 'react'] as const) {
+      const names = ruleNames(framework)
+      expect(new Set(names).size).toBe(names.length)
+    }
+  })
+})
+
+describe('rules：按规则名关闭或调整级别', () => {
+  const FILES = {
+    'src/api/index.ts': MODULE,
+    'src/components/Button.ts': importValue('../api/index'),
+  }
+
+  it("'off' 关闭规则：配置里不再有它，也不再报", () => {
+    const config = defineConfig({ framework: 'vue', rules: { 'components-not-to-api': 'off' } })
+    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('components-not-to-api')
+    expect(cruise(FILES, { rules: { 'components-not-to-api': 'off' } })).toEqual([])
+  })
+
+  it('调整级别时规则内容沿用包里的定义', () => {
+    const builtIn = defineConfig({ framework: 'vue' }).forbidden!
+    const adjusted = defineConfig({
+      framework: 'vue',
+      rules: { 'no-unused-files': 'error' },
+    }).forbidden!
+    const before = builtIn.find((rule) => rule.name === 'no-unused-files')!
+    const after = adjusted.find((rule) => rule.name === 'no-unused-files')!
+    expect(before.severity).toBe('warn')
+    expect(after).toEqual({ ...before, severity: 'error' })
+  })
+
+  it('降为警告后照样报出来，级别是 warn', () => {
+    const config = defineConfig({ framework: 'vue', rules: { 'components-not-to-api': 'warn' } })
+    const rule = config.forbidden!.find((candidate) => candidate.name === 'components-not-to-api')
+    expect(rule?.severity).toBe('warn')
+    expect(cruise(FILES, { rules: { 'components-not-to-api': 'warn' } })).toEqual([
+      'src/components/Button.ts -> src/api/index.ts (components-not-to-api)',
+    ])
+  })
+
+  it('也能调整 forbidden 里追加的规则', () => {
+    const config = defineConfig({
+      framework: 'vue',
+      forbidden: [{ name: 'no-lodash', severity: 'error', from: {}, to: { path: '^lodash' } }],
+      rules: { 'no-lodash': 'off' },
+    })
+    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('no-lodash')
+  })
+
+  it('写了不存在的规则名直接报错，并列出可用的规则（给没有类型检查的 .mjs 配置兜底）', () => {
+    expect(() =>
+      // @ts-expect-error 规则名拼错在类型检查时就会报错
+      defineConfig({ framework: 'vue', rules: { 'views-not-to-other-view': 'off' } }),
+    ).toThrow(/不存在的规则：views-not-to-other-view。可用的规则：.*views-not-to-other-views/)
+  })
+})
+
+describe('rules 的对象写法：调整级别、追加例外', () => {
+  const ruleOf = (config: ReturnType<typeof defineConfig>, name: string) =>
+    config.forbidden!.find((rule) => rule.name === name)!
+  // 内置规则都有 to；dependency-cruiser 的规则类型里有一种用 module 代替 to，所以要先断言
+  const pathNotOf = (rule: unknown) => (rule as { to: { pathNot?: string[] } }).to.pathNot
+
+  it('exclude.to：no-unused-files 不报被排除目录下的文件，其他未使用的文件照报', () => {
+    const files = {
+      'src/main.ts': "import { value } from './utils/used'\n\nexport const copy = value\n",
+      'src/utils/used.ts': MODULE,
+      'src/utils/unused.ts': MODULE,
+      'src/modules/loaded-by-glob.ts': MODULE,
+    }
+    expect(cruise(files)).toEqual([
+      'src/modules/loaded-by-glob.ts -> src/modules/loaded-by-glob.ts (no-unused-files)',
+      'src/utils/unused.ts -> src/utils/unused.ts (no-unused-files)',
+    ])
+    expect(
+      cruise(files, { rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } } }),
+    ).toEqual(['src/utils/unused.ts -> src/utils/unused.ts (no-unused-files)'])
+  })
+
+  it('exclude.to：not-to-unresolvable 放过额外的虚拟模块', () => {
+    const files = { 'src/utils/a.ts': importValue('#imports') }
+    expect(cruise(files)).toEqual(['src/utils/a.ts -> #imports (not-to-unresolvable)'])
+    expect(
+      cruise(files, { rules: { 'not-to-unresolvable': { exclude: { to: ['^#imports$'] } } } }),
+    ).toEqual([])
+  })
+
+  it('exclude.from：not-to-dev-dep 放过只在开发时加载的目录', () => {
+    const files = {
+      ...packages({ devDependencies: ['msw'] }),
+      'src/mocks/browser.ts': importValue('msw'),
+      'src/utils/a.ts': importValue('msw'),
+    }
+    expect(
+      cruise(files, { rules: { 'not-to-dev-dep': { exclude: { from: ['^src/mocks/'] } } } }),
+    ).toEqual(['src/utils/a.ts -> node_modules/msw/index.js (not-to-dev-dep)'])
+  })
+
+  it('例外追加在内置例外后面，内置的仍然保留', () => {
+    const builtIn = ruleOf(defineConfig({ framework: 'vue' }), 'no-unused-files')
+    const adjusted = ruleOf(
+      defineConfig({
+        framework: 'vue',
+        rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } },
+      }),
+      'no-unused-files',
+    )
+    expect(pathNotOf(adjusted)).toEqual([...pathNotOf(builtIn)!, '^src/modules/'])
+    // 除了 to.pathNot，其余都和内置规则一样
+    expect({ ...adjusted, to: undefined }).toEqual({ ...builtIn, to: undefined })
+  })
+
+  it('原来没有 pathNot 的规则，例外成为第一个 pathNot', () => {
+    const rule = ruleOf(
+      defineConfig({
+        framework: 'vue',
+        rules: { 'not-to-dev-dep': { exclude: { to: ['^node_modules/msw/'] } } },
+      }),
+      'not-to-dev-dep',
+    )
+    expect(pathNotOf(rule)).toEqual(['^node_modules/msw/'])
+  })
+
+  it('不写 severity 时沿用原来的级别；写了就改级别', () => {
+    const keep = defineConfig({
+      framework: 'vue',
+      rules: { 'no-unused-files': { exclude: { to: ['^x/'] } } },
+    })
+    const change = defineConfig({
+      framework: 'vue',
+      rules: { 'no-unused-files': { severity: 'error' } },
+    })
+    expect(ruleOf(keep, 'no-unused-files').severity).toBe('warn')
+    expect(ruleOf(change, 'no-unused-files').severity).toBe('error')
+  })
+
+  it("severity: 'off' 和字符串 'off' 一样关闭规则", () => {
+    const config = defineConfig({ framework: 'vue', rules: { 'no-circular': { severity: 'off' } } })
+    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('no-circular')
+  })
+
+  it('例外的正则写错时直接报错，指出是哪条规则的哪一侧', () => {
+    expect(() =>
+      defineConfig({
+        framework: 'vue',
+        rules: { 'no-unused-files': { exclude: { to: ['^src/(modules/'] } } },
+      }),
+    ).toThrow("rules['no-unused-files'].exclude.to 里的正则写错了：^src/(modules/")
+  })
+
+  it('写错字段名时报类型错误', () => {
+    const wrongExcludeKey = () =>
+      defineConfig({
+        framework: 'vue',
+        // @ts-expect-error exclude 只有 from 和 to
+        rules: { 'no-circular': { exclude: { files: ['^x/'] } } },
+      })
+    const wrongSeverityKey = () =>
+      defineConfig({
+        framework: 'vue',
+        // @ts-expect-error 字段是 severity 不是 level
+        rules: { 'no-circular': { level: 'warn' } },
+      })
+    expect(wrongExcludeKey).not.toThrow()
+    expect(wrongSeverityKey).not.toThrow()
+  })
+})

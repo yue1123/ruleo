@@ -1,0 +1,142 @@
+/**
+ * 通用的依赖卫生规则（rules/hygiene.ts）：每条至少一个「拦下」和一个「放行」。
+ */
+
+import { it, expect, describe } from 'vitest'
+
+import { MODULE, cruise, packages, importValue, vueComponent } from './helpers.ts'
+
+describe('no-non-package-json：引用的包要在 package.json 里声明', () => {
+  it('装了但没声明的包', () => {
+    const violations = cruise({
+      ...packages({ installed: ['lodash'] }),
+      'src/utils/a.ts': importValue('lodash'),
+    })
+    expect(violations).toEqual([
+      'src/utils/a.ts -> node_modules/lodash/index.js (no-non-package-json)',
+    ])
+  })
+
+  it('声明在 dependencies 里的包', () => {
+    const violations = cruise({
+      ...packages({ dependencies: ['lodash'] }),
+      'src/utils/a.ts': importValue('lodash'),
+    })
+    expect(violations).toEqual([])
+  })
+})
+
+describe('not-to-unresolvable：引用的路径要能解析', () => {
+  it('不存在的文件', () => {
+    const violations = cruise({ 'src/utils/a.ts': importValue('./missing') })
+    expect(violations).toEqual(['src/utils/a.ts -> ./missing (not-to-unresolvable)'])
+  })
+
+  it.each(['virtual:uno.css', '~icons/mdi/home', 'vue-router/auto-routes'])(
+    '构建插件的虚拟模块 %s',
+    (specifier) => {
+      const violations = cruise({ 'src/utils/a.ts': importValue(specifier) })
+      expect(violations).toEqual([])
+    },
+  )
+
+  it('Vite 带查询参数的资源引用', () => {
+    const violations = cruise({
+      'src/assets/logo.svg': '<svg />\n',
+      'src/utils/a.ts': importValue('../assets/logo.svg?url'),
+    })
+    expect(violations).toEqual([])
+  })
+})
+
+describe('not-to-dev-dep：业务代码不引用 devDependencies', () => {
+  const PACKAGES = packages({ devDependencies: ['vitest'] })
+
+  it('业务代码引用开发依赖', () => {
+    const violations = cruise({ ...PACKAGES, 'src/utils/a.ts': importValue('vitest') })
+    expect(violations).toEqual(['src/utils/a.ts -> node_modules/vitest/index.js (not-to-dev-dep)'])
+  })
+
+  it('.vue 组件引用开发依赖', () => {
+    const violations = cruise({
+      ...PACKAGES,
+      'src/components/A.vue': vueComponent("import { value } from 'vitest'\nconst copy = value\n"),
+    })
+    expect(violations).toEqual([
+      'src/components/A.vue -> node_modules/vitest/index.js (not-to-dev-dep)',
+    ])
+  })
+
+  it.each([
+    [
+      '只引用类型',
+      'src/utils/a.ts',
+      "import type { Value } from 'vitest'\n\nexport type Copy = Value\n",
+    ],
+    ['测试文件', 'src/utils/a.test.ts', importValue('vitest')],
+    ['测试初始化文件', 'src/test-setup.ts', "import 'vitest'\n"],
+    ['Testing Library 惯例的 test-utils', 'src/utils/test-utils.tsx', importValue('vitest')],
+    ['Bulletproof React 惯例的 testing/ 目录', 'src/testing/mocks.ts', importValue('vitest')],
+    ['类型声明文件里的三斜线引用', 'src/env.d.ts', '/// <reference types="vitest" />\n'],
+  ])('%s', (_, file, source) => {
+    expect(cruise({ ...PACKAGES, [file]: source })).toEqual([])
+  })
+})
+
+describe('not-to-test：业务代码不引用测试文件', () => {
+  it('业务代码引用测试文件', () => {
+    const violations = cruise({
+      'src/utils/a.test.ts': MODULE,
+      'src/utils/b.ts': importValue('./a.test'),
+    })
+    expect(violations).toEqual(['src/utils/b.ts -> src/utils/a.test.ts (not-to-test)'])
+  })
+
+  it('测试文件之间互相引用', () => {
+    const violations = cruise({
+      'src/utils/a.test.ts': MODULE,
+      'src/utils/b.test.ts': importValue('./a.test'),
+    })
+    expect(violations).toEqual([])
+  })
+})
+
+describe('no-unused-files：从 main.ts 引用不到的文件（警告）', () => {
+  const APP = {
+    'src/main.ts': "import App from './App.vue'\n\nexport const app = App\n",
+    'src/App.vue': vueComponent(
+      "import Used from '@/components/Used.vue'\nconst routes = [{ component: () => import('@/views/Home.vue') }]\nconst all = [Used, routes]\n",
+    ),
+    'src/components/Used.vue': vueComponent(''),
+    'src/views/Home.vue': vueComponent(''),
+    'src/env.d.ts': 'declare const VERSION: string\n',
+    'src/utils/a.test.ts': MODULE,
+  }
+
+  it('报出引用不到的文件；动态 import 的页面、类型声明和测试文件不报', () => {
+    const violations = cruise({ ...APP, 'src/components/Unused.vue': vueComponent('') })
+    // 引用不到的文件报在它自己身上（from 和 to 都是它）
+    expect(violations).toEqual([
+      'src/components/Unused.vue -> src/components/Unused.vue (no-unused-files)',
+    ])
+  })
+
+  it('React 的入口 main.tsx 同样适用', () => {
+    const violations = cruise(
+      {
+        'src/main.tsx': "import { App } from './App'\n\nexport const root = App\n",
+        'src/App.tsx': 'export const App = () => null\n',
+        'src/components/Unused.tsx': 'export const Unused = () => null\n',
+      },
+      { framework: 'react' },
+    )
+    expect(violations).toEqual([
+      'src/components/Unused.tsx -> src/components/Unused.tsx (no-unused-files)',
+    ])
+  })
+
+  it('没有 main.ts 时不报（如组件库）', () => {
+    const violations = cruise({ 'src/components/Unused.vue': vueComponent('') })
+    expect(violations).toEqual([])
+  })
+})

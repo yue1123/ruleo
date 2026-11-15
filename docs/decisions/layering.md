@@ -1,7 +1,7 @@
 # 应用分层与依赖约束
 
 - 状态：已采纳
-- 日期：2026-11-04
+- 日期：2026-11-04（2026-11-15 修订：规则移到共享包，增加 Vue 分层，类型引用也受约束，见[修订记录](#修订记录)）
 
 ## 背景
 
@@ -9,7 +9,7 @@ AI 写代码很快，但倾向于"哪里方便就从哪里引用"：组件里直
 
 ## 决策
 
-`apps/web/src` 采用传统分层，依赖只能从上往下：
+应用的 `src/` 采用传统分层，依赖只能从上往下。下面是 React（`apps/web`）的分层，Vue 的分层见[修订记录](#修订记录)：
 
 ```
 router → pages → components → hooks → api / stores → types / utils
@@ -26,7 +26,7 @@ router → pages → components → hooks → api / stores → types / utils
 | `types/`      | 领域模型类型                                            |
 | `utils/`      | 纯函数                                                  |
 
-依赖方向由 `apps/web/.dependency-cruiser.cjs` 强制检查（`pnpm depcheck`），同时禁止循环依赖。
+依赖方向由共享包 `@ruleo/depcruise-config` 强制检查（`pnpm depcheck`，工具选型见[依赖检查](./depcheck)），同时禁止循环依赖。
 
 ## 原因
 
@@ -38,4 +38,22 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 跨层的小功能也要拆到多个目录，文件数会多一些。
 - 当某个业务域变得很大时，按技术分层会让相关代码分散，届时可以考虑在层内按业务域分子目录，或评估 feature-based 结构。
-- 测试文件（`*.test.ts(x)`）不参与依赖检查。
+- 测试文件（`*.test.*`、`*.spec.*`、`__tests__/`）不参与依赖检查。
+
+## 修订记录
+
+### 2026-11-15：规则移到共享包，增加 Vue 分层
+
+- 规则从 `apps/web/.dependency-cruiser.cjs` 移到 `packages/depcruise-config`，各项目用 `defineConfig({ framework })` 引用，`apps/web` 用 `framework: 'react'`
+- 新增 Vue 分层（`framework: 'vue'`）：
+
+  ```
+  router → views → components → composables → stores → api → types / utils
+  ```
+
+  - `views/` 和 `pages/` 都算页面层，`composables/` 和 `hooks/` 都算逻辑层：兼容 create-vue 的叫法和从 React 迁过来的习惯
+  - `stores/`（Pinia）可以调用 `api/`，原因见[状态管理](./state)的「Vue 项目」一节
+
+- React 分层的目录另认社区常见的叫法：`services/` 算 api 层，`store/` 算 stores 层，`lib/` 算 utils 层
+
+- **类型引用也受分层约束**：原配置看的是编译后的依赖，`import type` 编译后消失，类型越层查不出来，而本项目约定类型导入一律写 `import type`。现在开启 `tsPreCompilationDeps`。循环依赖仍只看运行时依赖，环上有纯类型引用时不报
