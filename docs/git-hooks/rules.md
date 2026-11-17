@@ -126,7 +126,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 - 有 `turbo.json` 却没装 turbo 时报错（多半是忘了 install）
 - 没有 `typecheck` 脚本的包由 turbo / pnpm 自己跳过
-- 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/tsconfig` 已经开启
+- 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/ts-config` 已经开启
 - 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效
 
 ## commit-msg {#commit-msg}

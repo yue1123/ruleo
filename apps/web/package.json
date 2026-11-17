@@ -20,7 +20,7 @@
   "devDependencies": {
     "@ruleo/depcruise-config": "workspace:*",
     "@ruleo/eslint-config": "workspace:*",
-    "@ruleo/tsconfig": "workspace:*",
+    "@ruleo/ts-config": "workspace:*",
     "@ruleo/vite-config": "workspace:*",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",

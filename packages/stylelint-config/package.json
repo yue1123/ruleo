@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@ruleo/eslint-config": "workspace:*",
-    "@ruleo/tsconfig": "workspace:*",
+    "@ruleo/ts-config": "workspace:*",
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
     "oxlint": "^1.90.0",

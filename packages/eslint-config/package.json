@@ -61,7 +61,7 @@
     }
   },
   "devDependencies": {
-    "@ruleo/tsconfig": "workspace:*",
+    "@ruleo/ts-config": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/picomatch": "^4.0.3",
     "@types/react": "^19.3.0",

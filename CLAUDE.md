@@ -16,7 +16,7 @@
 
 ```
 apps/web/            # 主应用（React + Vite）
-packages/tsconfig/   # 共享 tsconfig（strict + noUncheckedIndexedAccess）
+packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
 packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
@@ -147,6 +147,7 @@ router → pages → components → hooks → api / stores → types / utils
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
+- `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
 - `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照

@@ -1,5 +1,5 @@
 {
-  "extends": "@ruleo/tsconfig/node.json",
+  "extends": "@ruleo/ts-config/node.json",
   "include": [
     ".vitepress/config.ts",
     ".vitepress/loaders/**/*.ts",

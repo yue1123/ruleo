@@ -90,7 +90,7 @@ hook 不应该重新实现一套 lint。分工是：
 
 ### 规则和 lint 配置一样只写一份 {#single-source}
 
-hooks 做成 npm 包，和 `@ruleo/eslint-config`、`@ruleo/tsconfig` 的做法一致：规则只在包里维护一份，各个项目的 `lefthook.yml` 只引用它，再加项目自己特有的配置。规则有改进时，项目升级包版本就能拿到，不用在每个项目里各改一遍。
+hooks 做成 npm 包，和 `@ruleo/eslint-config`、`@ruleo/ts-config` 的做法一致：规则只在包里维护一份，各个项目的 `lefthook.yml` 只引用它，再加项目自己特有的配置。规则有改进时，项目升级包版本就能拿到，不用在每个项目里各改一遍。
 
 ## 技术选型
 

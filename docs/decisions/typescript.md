@@ -1,7 +1,7 @@
 # TypeScript 配置
 
 - 状态：已采纳
-- 日期：2026-11-04（2026-11-08 修订：开启 `incremental`）
+- 日期：2026-11-04（2026-11-08 修订：开启 `incremental`；2026-11-18 修订：包名改为 `@ruleo/ts-config`，新增 Vue 配置）
 
 ## 背景
 
@@ -9,8 +9,11 @@
 
 ## 决策
 
-- 共享配置放在 `packages/tsconfig/`：`base.json`、`node.json`、`react-app.json`、`react-library.json`
-- 开启 `strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax`、`isolatedModules`
+- 共享配置是 `@ruleo/ts-config` 包（`packages/ts-config/`）：`base.json`、`node.json`、`react-app.json`、`react-library.json`、`vue-app.json`、`vue-library.json`
+  - `base.json` 不偏向任何框架，`jsx` 由各框架的配置设置：React 是 `react-jsx`，Vue 是 `preserve` + `jsxImportSource: "vue"`
+  - `*-app.json` 带 `vite/client`、`vitest/globals` 类型，`*-library.json` 只带 `vitest/globals`
+  - Vue 项目的类型检查用 `vue-tsc` 代替 `tsc`，`.vue` 文件不需要写 `declare module` shim
+- 开启 `strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax`、`isolatedModules`、`moduleDetection: "force"`
 - 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`packages/eslint-config/**/*.ts`）
 - 每个包两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型），`tsconfig.node.json` 管配置文件（Node）
 - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行（`erasableSyntaxOnly` + `allowImportingTsExtensions`）；发布到 npm 时用 tsdown 构建，产物通过 `publishConfig.exports` 替换源码入口（2026-11-12 修订）
@@ -19,6 +22,8 @@
 
 ## 原因
 
+- **包名 `@ruleo/ts-config`**：与其他共享包的 `@ruleo/xxx-config` 命名一致。
+- **Vue 配置自己写，不继承 `@vue/tsconfig`**：create-vue 生成的 `tsconfig.app.json` 继承 `@vue/tsconfig/tsconfig.dom.json`，但其中 Vue 必需的只有 `jsx: "preserve"` 和 `jsxImportSource: "vue"`，其余是通用选项，而且多数在 TS 6 里已是默认值（`libReplacement: false`、`esModuleInterop`、`forceConsistentCasingInFileNames`；`noImplicitThis` 包含在 `strict` 里）。继承它会让同一个选项由两份配置共同决定、生效与否取决于 `extends` 的顺序，所以只继承我们自己的 `base.json`，与 React 配置写法对称。从中吸收了 `moduleDetection: "force"`：没有 import / export 的文件也按模块处理，避免 `Cannot redeclare block-scoped variable` 这类跨文件冲突。`target` 保持 `ES2022`，与 `lib` 一致
 - **`noUncheckedIndexedAccess`**：数组下标、Record 取值的结果带上 `undefined`，逼着代码处理"取不到"的情况，这是运行时错误的常见来源。
 - **`verbatimModuleSyntax`**：类型导入必须写 `import type`，编译结果可预测，也和 Node 类型擦除、各类单文件转译器兼容。
 - **浏览器 / Node 分开两个 tsconfig**：`src/` 里误用 `process`、`fs` 等 Node API 会直接报类型错误。
@@ -34,3 +39,4 @@
 - 同一个包里的两个 tsconfig 必须继承不同的共享配置（如 `react-app.json` 与 `node.json`），否则写同一个 tsbuildinfo、互相覆盖；新增共享 tsconfig 时给它一个不重名的 `tsBuildInfoFile`
 - 指向其他目录的 tsconfig（如 `packages/eslint-config/test/fixtures/tsconfig.json`）会在那个目录下生成 `node_modules/.cache/`，同样被 gitignore
 - typescript-eslint 支持 TS 7 后，需要重新评估版本固定。
+- `vue-app.json` 的 `types` 要求项目装了 `vite`、`vitest`；只用 VitePress 的项目（如本仓库的文档站）在 pnpm 下找不到 `vite/client`，要把 `types` 覆盖为 `["vitepress/client"]`。
