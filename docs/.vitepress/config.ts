@@ -1,3 +1,5 @@
+import type { DefaultTheme } from 'vitepress'
+
 import { render } from 'pele'
 import Icons from 'unplugin-icons/vite'
 import { defineConfig } from 'vitepress'
@@ -116,6 +118,211 @@ const FIGURE_STYLE = `
 }
 `
 
+/**
+ * 导航按读者的任务分成四类，具体的包放在各类的侧边栏分组里：
+ * 指南（入门和日常使用）、参考（规则、预设、选项）、设计（原理和架构决策）、贡献（维护者）。
+ * 一页该放哪一类的判断标准见 docs/contributing/docs.md
+ */
+const NAV: DefaultTheme.NavItem[] = [
+  { text: '指南', link: '/guide/', activeMatch: '^/guide/' },
+  {
+    text: '参考',
+    activeMatch: '^/reference/',
+    items: [
+      { text: '总览', link: '/reference/' },
+      {
+        text: '常查',
+        items: [
+          { text: 'Lint 规则', link: '/reference/eslint/rules' },
+          { text: '依赖检查：Vue 预设', link: '/reference/depcheck/vue' },
+          { text: '依赖检查：React 预设', link: '/reference/depcheck/react' },
+          { text: 'conventions() 选项', link: '/reference/vite/conventions' },
+          { text: 'tsconfig 预设', link: '/reference/typescript' },
+          { text: 'Git hooks 规则', link: '/reference/git-hooks/rules' },
+        ],
+      },
+    ],
+  },
+  { text: '设计', link: '/design/', activeMatch: '^/design/' },
+  { text: '贡献', link: '/contributing/', activeMatch: '^/contributing/' },
+  {
+    text: navIcon('simple-icons:npm', 'Packages'),
+    link: '/packages/',
+    activeMatch: '^/packages/',
+  },
+]
+
+// 工具分组按接入顺序排列，所有分组都展开
+const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
+  {
+    text: '开始',
+    items: [
+      { text: '介绍', link: '/guide/' },
+      { text: '快速开始', link: '/guide/getting-started' },
+      { text: '检查在哪里运行', link: '/guide/workflow' },
+      { text: '编辑器设置', link: '/guide/editor' },
+    ],
+  },
+  {
+    text: 'TypeScript 配置',
+    items: [{ text: '接入项目', link: '/guide/typescript' }],
+  },
+  {
+    text: 'ESLint',
+    items: [
+      { text: '概览', link: '/guide/eslint/' },
+      { text: '接入项目', link: '/guide/eslint/setup' },
+      { text: '处理 lint 报错', link: '/guide/eslint/fixing' },
+      { text: '定制规则', link: '/guide/eslint/customize' },
+      { text: '与 oxlint 分工', link: '/guide/eslint/oxlint' },
+      { text: '常见问题', link: '/guide/eslint/faq' },
+    ],
+  },
+  {
+    text: '样式检查',
+    items: [
+      { text: '概览', link: '/guide/stylelint/' },
+      { text: '接入项目', link: '/guide/stylelint/setup' },
+      { text: '处理报错', link: '/guide/stylelint/fixing' },
+      { text: '定制规则', link: '/guide/stylelint/customize' },
+      { text: '常见问题', link: '/guide/stylelint/faq' },
+    ],
+  },
+  {
+    text: '依赖检查',
+    items: [
+      { text: '概览', link: '/guide/depcheck/' },
+      { text: '接入项目', link: '/guide/depcheck/setup' },
+      { text: '处理报错', link: '/guide/depcheck/fixing' },
+      { text: '定制规则', link: '/guide/depcheck/customize' },
+      { text: '常见问题', link: '/guide/depcheck/faq' },
+    ],
+  },
+  {
+    text: '构建配置',
+    items: [
+      { text: '概览', link: '/guide/vite/' },
+      { text: '接入项目', link: '/guide/vite/setup' },
+      { text: '处理报错', link: '/guide/vite/fixing' },
+      { text: '常见问题', link: '/guide/vite/faq' },
+    ],
+  },
+  {
+    text: 'Git hooks',
+    items: [
+      { text: '介绍', link: '/guide/git-hooks/' },
+      { text: '接入项目', link: '/guide/git-hooks/setup' },
+      { text: '日常使用', link: '/guide/git-hooks/daily-use' },
+      { text: '配置与定制', link: '/guide/git-hooks/configuration' },
+      { text: '与 AI agent 协作', link: '/guide/git-hooks/ai-agents' },
+      { text: '常见问题', link: '/guide/git-hooks/faq' },
+    ],
+  },
+  {
+    text: 'Turborepo',
+    items: [{ text: 'turbo-discover', link: '/guide/turbo' }],
+  },
+]
+
+const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
+  { text: '参考', items: [{ text: '总览', link: '/reference/' }] },
+  { text: 'TypeScript', items: [{ text: 'tsconfig 预设', link: '/reference/typescript' }] },
+  {
+    text: 'ESLint',
+    items: [
+      { text: '全部规则', link: '/reference/eslint/rules' },
+      { text: '规则集的构成', link: '/reference/eslint/ruleset' },
+    ],
+  },
+  {
+    text: '样式检查',
+    items: [
+      { text: '规则集的构成', link: '/reference/stylelint/ruleset' },
+      { text: '减弱动态效果', link: '/reference/stylelint/reduced-motion' },
+    ],
+  },
+  {
+    text: '依赖检查',
+    items: [
+      { text: 'Vue 预设', link: '/reference/depcheck/vue' },
+      { text: 'React 预设', link: '/reference/depcheck/react' },
+      { text: '通用规则', link: '/reference/depcheck/common' },
+    ],
+  },
+  {
+    text: '构建配置',
+    items: [
+      { text: 'conventions() 选项', link: '/reference/vite/conventions' },
+      { text: 'testing() 默认值', link: '/reference/vite/testing' },
+    ],
+  },
+  { text: 'Git hooks', items: [{ text: '规则参考', link: '/reference/git-hooks/rules' }] },
+]
+
+const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
+  {
+    text: '设计',
+    items: [
+      { text: '设计总览', link: '/design/' },
+      { text: 'Git hooks 工作原理', link: '/design/git-hooks/how-it-works' },
+      { text: 'Git hooks 设计理念', link: '/design/git-hooks/principles' },
+    ],
+  },
+  { text: '架构决策', items: [{ text: '总览与写法', link: '/design/decisions/' }] },
+  {
+    text: '仓库与工程',
+    items: [
+      { text: 'Monorepo：pnpm + Turborepo', link: '/design/decisions/monorepo' },
+      { text: 'turbo 配置：发现程序', link: '/design/decisions/turbo-discover' },
+      { text: 'TypeScript 配置', link: '/design/decisions/typescript' },
+      { text: 'Vite 共享配置：conventions()', link: '/design/decisions/vite-config' },
+      { text: '文档站：VitePress', link: '/design/decisions/docs-site' },
+      { text: '包列表：构建时从 GitLab 拉取', link: '/design/decisions/packages-page' },
+    ],
+  },
+  {
+    text: '代码检查',
+    items: [
+      { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/design/decisions/lint' },
+      { text: '样式检查：stylelint', link: '/design/decisions/stylelint' },
+      { text: '依赖检查：dependency-cruiser', link: '/design/decisions/depcheck' },
+      { text: 'Git hooks：lefthook', link: '/design/decisions/git-hooks' },
+    ],
+  },
+  {
+    text: '应用架构',
+    items: [
+      { text: '应用分层与依赖约束', link: '/design/decisions/layering' },
+      { text: '状态管理：TanStack Query + zustand', link: '/design/decisions/state' },
+    ],
+  },
+  {
+    text: '提议中',
+    items: [{ text: 'CLI 与 skill', link: '/design/decisions/cli-skills' }],
+  },
+]
+
+const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
+  {
+    text: '贡献',
+    items: [
+      { text: '在仓库里开发', link: '/contributing/' },
+      { text: '新增一个共享包', link: '/contributing/new-package' },
+      { text: '写文档与架构决策', link: '/contributing/docs' },
+    ],
+  },
+  {
+    text: '维护各包',
+    items: [
+      { text: 'ESLint', link: '/contributing/eslint' },
+      { text: '样式检查', link: '/contributing/stylelint' },
+      { text: '依赖检查', link: '/contributing/depcheck' },
+      { text: '构建配置', link: '/contributing/vite' },
+      { text: 'Git hooks', link: '/contributing/git-hooks' },
+    ],
+  },
+]
+
 export default defineConfig({
   lang: 'zh-CN',
   title: 'ruleo',
@@ -163,152 +370,12 @@ export default defineConfig({
     return { title: detail.name, description: detail.description ?? pageData.description }
   },
   themeConfig: {
-    nav: [
-      { text: '首页', link: '/' },
-      { text: 'ESLint', link: '/eslint/' },
-      { text: '样式检查', link: '/stylelint/' },
-      { text: 'Git hooks', link: '/git-hooks/' },
-      { text: '依赖检查', link: '/depcheck/' },
-      { text: '构建配置', link: '/vite/' },
-      { text: '架构决策', link: '/decisions/' },
-      { text: 'Lint 规则', link: '/rules/' },
-      {
-        text: navIcon('simple-icons:npm', 'Packages'),
-        link: '/packages/',
-        activeMatch: '^/packages/',
-      },
-    ],
+    nav: NAV,
     sidebar: {
-      '/eslint/': [
-        { text: '概览', link: '/eslint/' },
-        {
-          text: '使用',
-          items: [
-            { text: '接入项目', link: '/eslint/setup' },
-            { text: '处理 lint 报错', link: '/eslint/fixing' },
-            { text: '定制规则', link: '/eslint/customize' },
-          ],
-        },
-        {
-          text: '规则集',
-          items: [
-            { text: '规则集的构成', link: '/eslint/ruleset' },
-            { text: '全部规则', link: '/rules/' },
-          ],
-        },
-        { text: '与 oxlint 分工', link: '/eslint/oxlint' },
-        { text: '常见问题', link: '/eslint/faq' },
-        { text: '维护本包', link: '/eslint/contributing' },
-      ],
-      '/stylelint/': [
-        { text: '概览', link: '/stylelint/' },
-        {
-          text: '使用',
-          items: [
-            { text: '接入项目', link: '/stylelint/setup' },
-            { text: '处理报错', link: '/stylelint/fixing' },
-            { text: '定制规则', link: '/stylelint/customize' },
-          ],
-        },
-        {
-          text: '规则集',
-          items: [
-            { text: '规则集的构成', link: '/stylelint/ruleset' },
-            { text: '减弱动态效果', link: '/stylelint/reduced-motion' },
-          ],
-        },
-        { text: '常见问题', link: '/stylelint/faq' },
-        { text: '维护本包', link: '/stylelint/contributing' },
-      ],
-      '/git-hooks/': [
-        {
-          text: '入门',
-          items: [
-            { text: '介绍', link: '/git-hooks/' },
-            { text: '快速开始', link: '/git-hooks/getting-started' },
-            { text: '日常使用', link: '/git-hooks/daily-use' },
-          ],
-        },
-        {
-          text: '使用指南',
-          items: [
-            { text: '配置与定制', link: '/git-hooks/configuration' },
-            { text: '与 AI agent 协作', link: '/git-hooks/ai-agents' },
-            { text: '排错与常见问题', link: '/git-hooks/troubleshooting' },
-          ],
-        },
-        {
-          text: '深入理解',
-          items: [
-            { text: '工作原理', link: '/git-hooks/how-it-works' },
-            { text: '设计理念', link: '/git-hooks/design' },
-          ],
-        },
-        {
-          text: '参考',
-          items: [{ text: '规则参考', link: '/git-hooks/rules' }],
-        },
-        {
-          text: '开发',
-          items: [{ text: '编写与测试规则', link: '/git-hooks/contributing' }],
-        },
-      ],
-      '/depcheck/': [
-        { text: '概览', link: '/depcheck/' },
-        {
-          text: '使用',
-          items: [
-            { text: '接入项目', link: '/depcheck/setup' },
-            { text: '处理报错', link: '/depcheck/fixing' },
-            { text: '定制规则', link: '/depcheck/customize' },
-          ],
-        },
-        {
-          text: '规则',
-          items: [
-            { text: 'Vue 预设', link: '/depcheck/vue' },
-            { text: 'React 预设', link: '/depcheck/react' },
-            { text: '通用规则', link: '/depcheck/common' },
-          ],
-        },
-        { text: '常见问题', link: '/depcheck/faq' },
-        { text: '维护本包', link: '/depcheck/contributing' },
-      ],
-      '/vite/': [
-        { text: '概览', link: '/vite/' },
-        {
-          text: '使用',
-          items: [
-            { text: '接入项目', link: '/vite/setup' },
-            { text: '约定详解', link: '/vite/conventions' },
-            { text: '测试配置', link: '/vite/testing' },
-            { text: '处理报错', link: '/vite/fixing' },
-          ],
-        },
-        { text: '常见问题', link: '/vite/faq' },
-        { text: '维护本包', link: '/vite/contributing' },
-      ],
-      '/decisions/': [
-        {
-          text: '架构决策',
-          items: [
-            { text: '总览与写法', link: '/decisions/' },
-            { text: 'Monorepo：pnpm + Turborepo', link: '/decisions/monorepo' },
-            { text: 'turbo 配置：发现程序', link: '/decisions/turbo-discover' },
-            { text: 'CLI 与 skill（提议中）', link: '/decisions/cli-skills' },
-            { text: 'TypeScript 配置', link: '/decisions/typescript' },
-            { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/decisions/lint' },
-            { text: '样式检查：stylelint', link: '/decisions/stylelint' },
-            { text: '应用分层与依赖约束', link: '/decisions/layering' },
-            { text: '依赖检查：dependency-cruiser', link: '/decisions/depcheck' },
-            { text: 'Vite 共享配置：conventions()', link: '/decisions/vite-config' },
-            { text: '状态管理：TanStack Query + zustand', link: '/decisions/state' },
-            { text: '文档站：VitePress', link: '/decisions/docs-site' },
-            { text: 'Git hooks：lefthook', link: '/decisions/git-hooks' },
-            { text: '包列表：构建时从 GitLab 拉取', link: '/decisions/packages-page' },
-          ],
-        },
-      ],
+      '/guide/': GUIDE_SIDEBAR,
+      '/reference/': REFERENCE_SIDEBAR,
+      '/design/': DESIGN_SIDEBAR,
+      '/contributing/': CONTRIBUTING_SIDEBAR,
     },
     search: {
       provider: 'local',

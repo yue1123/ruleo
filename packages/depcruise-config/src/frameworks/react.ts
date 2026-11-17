@@ -6,7 +6,7 @@
  *   router → pages → components → hooks → api / stores → types / utils
  *
  * - 目录别名按社区常见的叫法：`services/` 算 api 层，`store/`（Redux 的叫法）算 stores 层，`lib/`（shadcn/ui 的惯例）算 utils 层
- * - stores 是 zustand，只放客户端 UI 状态，不能调用 api：服务端数据在 hooks 里用 TanStack Query 管理（见 docs/decisions/state.md）
+ * - stores 是 zustand，只放客户端 UI 状态，不能调用 api：服务端数据在 hooks 里用 TanStack Query 管理（见 docs/design/decisions/state.md）
  * - hooks 允许是 .tsx：Context 和 Provider 常和对应的 hook 写在一起（如 hooks/useAuth.tsx）
  */
 

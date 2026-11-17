@@ -2,7 +2,7 @@
 
 共享的 stylelint 配置：官方 recommended 系列（CSS / SCSS / Vue / HTML 类文件）+ 属性顺序 + 减弱动态效果检查。只管正确性和属性顺序，格式交给 Prettier。
 
-本文只是速查。完整的文档在文档站的「样式检查」，源文件在仓库的 [`docs/stylelint/`](../../docs/stylelint/index.md)，本地用 `pnpm docs:dev` 查看。为什么这么选，见 [样式检查决策](../../docs/decisions/stylelint.md)。
+本文只是速查。完整的文档在文档站的「样式检查」，源文件在仓库的 [`docs/guide/stylelint/`](../../docs/guide/stylelint/index.md)，本地用 `pnpm docs:dev` 查看。为什么这么选，见 [样式检查决策](../../docs/design/decisions/stylelint.md)。
 
 ## 使用
 
@@ -72,7 +72,7 @@ export default defineConfig({
 })
 ```
 
-注意和 `@ruleo/eslint-config` 的写法不同：ESLint 的第一个参数只放开关（`tsconfigRootDir`、`react`、`ignores` 等），规则写在后面追加的 config 里；这里规则直接写在唯一的选项对象里，忽略文件的字段叫 `ignoreFiles` 而不是 `ignores`，关闭规则写 `null` 而不是 `'off'`。为什么不对齐，见 [样式检查决策](../../docs/decisions/stylelint.md#为什么-defineconfig-的写法和-eslint-不一样)。
+注意和 `@ruleo/eslint-config` 的写法不同：ESLint 的第一个参数只放开关（`tsconfigRootDir`、`react`、`ignores` 等），规则写在后面追加的 config 里；这里规则直接写在唯一的选项对象里，忽略文件的字段叫 `ignoreFiles` 而不是 `ignores`，关闭规则写 `null` 而不是 `'off'`。为什么不对齐，见 [样式检查决策](../../docs/design/decisions/stylelint.md#为什么-defineconfig-的写法和-eslint-不一样)。
 
 ## 开发
 

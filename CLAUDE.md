@@ -24,7 +24,7 @@ packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 re
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
 packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
-docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
+docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 ```
 
@@ -68,7 +68,7 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 - 改了规则或升级插件后快照变化是预期的：先看 diff 确认变化合理，再 `pnpm --filter @ruleo/eslint-config test -u` 更新
 - 新增文件类型的放宽规则（如新的 glob）时，在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加一个代表文件
 - 新增关键规则时，在 `fixtures/` 里加一个违规样例和 `// expect:` 标记；没有标记的样例文件应当零报错
-- 文档站「Lint 规则」页（`docs/rules/`）的数据在构建时由 `docs/.vitepress/loaders/rules.data.ts` 生成，没有手写的规则列表：
+- 文档站「Lint 规则」页（`docs/reference/eslint/rules.md`）的数据在构建时由 `docs/.vitepress/loaders/rules.data.ts` 生成，没有手写的规则列表：
   - 规则列表由 `test/rule-catalog.ts` 从规则配置计算（与快照共用 `effectiveRulesForFile`）。`rule-catalog.test.ts` 为配置中每个 `files` glob 造样例路径，保证 `REPRESENTATIVE_FILES` 覆盖了每种规则设置；失败时按提示补代表文件
   - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新
   - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
@@ -78,11 +78,11 @@ docs/                # 文档站（VitePress），docs/decisions/ 记录架构�
 
 - 基础规则直接继承官方 `stylelint-config-recommended` / `-scss` / `-vue/scss` / `stylelint-config-html`，按扩展名指定语法（`.css` 标准、`.scss` postcss-scss、`.vue` / HTML 类 postcss-html）；不含格式规则
 - 外部模块统一在 `src/modules.ts` 里从本包位置解析成绝对路径（使用方用 pnpm 时写包名找不到），新增预设或插件时在这里加
-- `defineConfig` 只接受一个选项对象，字段沿用 stylelint 原生的 `rules` / `overrides` / `ignoreFiles` / `extends` / `plugins`：`defineConfig({ ignoreFiles: [...], rules: { 'xxx': null } })`。**与 ESLint 的 `defineConfig(options, ...userConfigs)` 不同是有意的**，不要对齐，原因见 `docs/decisions/stylelint.md`
+- `defineConfig` 只接受一个选项对象，字段沿用 stylelint 原生的 `rules` / `overrides` / `ignoreFiles` / `extends` / `plugins`：`defineConfig({ ignoreFiles: [...], rules: { 'xxx': null } })`。**与 ESLint 的 `defineConfig(options, ...userConfigs)` 不同是有意的**，不要对齐，原因见 `docs/design/decisions/stylelint.md`
 - 自定义规则 `ruleo/media-prefers-reduced-motion` 在 `src/rules/`，默认开启；改行为时先在 `test/media-prefers-reduced-motion.test.ts` 加用例
 - 与旧版共享配置的差异记录在 `src/configs/legacy-differences.ts`（待用户确认，**不要自行改回或删除**），`legacy-differences.test.ts` 保证记录与实际一致；确认后要保留旧行为的写进 `src/configs/project.ts`
 - 测试：`fixtures/` 样例（`expect: 规则名` 标记下一行）、`__snapshots__/rules.*.txt` 规则快照（看过 diff 再 `-u`）、`package.test.ts` 打包后真实安装运行；新增按文件类型区分的设置时在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 加代表文件
-- 文档在文档站的「样式检查」（`docs/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `reduced-motion.md`）
+- 文档在文档站的「样式检查」（指南 `docs/guide/stylelint/`、参考 `docs/reference/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `docs/reference/stylelint/reduced-motion.md`）
 
 ## apps/web 分层规则
 
@@ -116,26 +116,26 @@ router → pages → components → hooks → api / stores → types / utils
 - 每条规则的 `comment` 就是报错，要写明「应该怎么改」
 - `rules` 选项的规则名类型从预设推导（`src/rule-names.ts`）：新规则用 `src/rules/define.ts` 的 `defineRules` 定义，预设写成 `as const satisfies FrameworkPreset`，否则规则名退化成 `string`；改规则时同步更新 `test/rule-names.test.ts` 里独立手写的规则名清单
 - 测试（`test/`）真实运行 depcruise：`layers.test.ts` 的 `EXPECTATIONS` 是**独立手写**的期望依赖表，改分层时两边都要改；新增框架时在这里加一份。新规则至少一个「拦下」和一个「放行」用例，规则里每个例外（`pathNot` 等）都要有用例，去掉例外时测试应当失败
-- 为什么不用 ESLint 规则做分层，见 `docs/decisions/depcheck.md`
-- 文档在文档站的「依赖检查」（`docs/depcheck/`，给人看的：每条规则讲为什么、怎么改，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新 `docs/depcheck/vue.md` 和 `customize.md`
+- 为什么不用 ESLint 规则做分层，见 `docs/design/decisions/depcheck.md`
+- 文档在文档站的「依赖检查」（指南 `docs/guide/depcheck/`、参考 `docs/reference/depcheck/`，给人看的：每条规则讲为什么、怎么改，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新 `docs/reference/depcheck/vue.md`（或 `react.md`、`common.md`）和 `docs/guide/depcheck/customize.md`
 
 ## Vite 共享配置（`packages/vite-config/`）
 
-- 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions(), testing()]`（`testing` 从 `@ruleo/vite-config/vitest` 引入）。为什么见 `docs/decisions/vite-config.md`
+- 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions(), testing()]`（`testing` 从 `@ruleo/vite-config/vitest` 引入）。为什么见 `docs/design/decisions/vite-config.md`
 - **只补缺省值**：`config` 钩子只返回用户没写过的字段（`src/defaults.ts` 的 `missingDefaults`），用户写的原生字段一律生效；`user-wins.test.ts` 守着这一点
-- 开关只来自 `conventions()` 的选项（`false` / `true` / 选项对象），不读环境变量；选项名写错直接报错（`src/options.ts`）。新增选项时同时改 `ENABLED_BY_DEFAULT`、`types.ts` 和 `docs/vite/conventions.md`
+- 开关只来自 `conventions()` 的选项（`false` / `true` / 选项对象），不读环境变量；选项名写错直接报错（`src/options.ts`）。新增选项时同时改 `ENABLED_BY_DEFAULT`、`types.ts` 和 `docs/reference/vite/conventions.md`
 - 第三方插件放 `dependencies`、经 `loadThirdParty` 动态 import，并记录插件名供重复插件检查；不要改写插件自己的 `apply`（如 plugin-legacy 在 dev 时也要定义 `import.meta.env.LEGACY`）；`vite` / `vitest` 是 peer
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - `env` 是本包自己的实现（`src/features/environment.ts`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
 - `src/vitest.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
-- 文档在文档站的「构建配置」（`docs/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `conventions.md`、`testing.md`、`fixing.md`
+- 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/reference/vite/testing.md`、`docs/guide/vite/fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
 
 ## turbo 配置的发现程序（`packages/turbo-config/`）
 
-- `turbo-discover` 按命令判断每个脚本的类别（检查 / 构建 / 常驻 / 有副作用 / 看不出来 / 不归 turbo 管），再和 `turbo run --dry=json` 给出的实际配置对照。**不生成 turbo.json**，只给建议和可复制的改法，原因见 `docs/decisions/turbo-discover.md`
+- `turbo-discover` 按命令判断每个脚本的类别（检查 / 构建 / 常驻 / 有副作用 / 看不出来 / 不归 turbo 管），再和 `turbo run --dry=json` 给出的实际配置对照。**不生成 turbo.json**，只给建议和可复制的改法，原因见 `docs/design/decisions/turbo-discover.md`
 - 数据都从 turbo 拿（`turbo query`、`--dry=json`），不要自己解析 turbo.json
 - 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `packages/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`
 - `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
@@ -158,7 +158,7 @@ router → pages → components → hooks → api / stores → types / utils
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
-- `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
+- `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/design/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
 - `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
@@ -180,7 +180,8 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## 文档
 
-- 做出新的架构选型、或推翻已有选型时，在 `docs/decisions/` 下新增/更新一篇（格式见 `docs/decisions/index.md`），并在 `docs/.vitepress/config.ts` 的 sidebar 中加链接
+- 文档站按读者的任务分四类，不按包平铺：`docs/guide/`（入门和日常操作，每个包一个子目录）、`docs/reference/`（按条目查的规则、预设、选项）、`docs/design/`（原理和架构决策）、`docs/contributing/`（维护者）。一页放哪类、怎么写，见 `docs/contributing/docs.md`；导航和侧边栏在 `docs/.vitepress/config.ts` 的 `NAV` 和 `*_SIDEBAR` 常量
+- 做出新的架构选型、或推翻已有选型时，在 `docs/design/decisions/` 下新增/更新一篇（格式见 `docs/contributing/docs.md`），并在 `docs/.vitepress/config.ts` 的 `DESIGN_SIDEBAR` 中按主题分组加链接
 - 被推翻的决策不删除，状态改为"已废弃"并链接到新决策
 
 ## 提交信息

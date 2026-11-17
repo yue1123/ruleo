@@ -1,0 +1,92 @@
+# 处理报错
+
+## 读懂报错 {#read-output}
+
+违反约定时，`pnpm dev`、`pnpm build` 或 `pnpm test` 会直接失败，报错以 `ConventionsError:` 开头。比如别名在两处都写了，`pnpm build` 的输出是这样的（实际运行得到，省略了调用栈）：
+
+```
+error during build:
+ConventionsError: resolve.alias 中的 @ 与 tsconfig 的 paths["@/*"] 重复：删掉 vite.config.ts 里的这条 alias，路径别名只在 tsconfig 里写
+conventions() 已打开 resolve.tsconfigPaths，Vite 会直接读取 tsconfig 的 paths。
+    at checkAliasConflicts (...)
+```
+
+- **第一行**：哪里不对，冒号后面是怎么改。照着第一行改就能解决
+- **第二行起**（有的报错没有）：补充说明为什么
+- **`at ...`**：调用栈，排查本包自身的问题时才需要看
+
+编辑器的弹窗、CI 的日志摘要往往只显示第一行，所以每条报错的第一行都是一句完整的修改方法。
+
+报错发生在读取配置的阶段：要么在加载 `vite.config.ts` 时（选项写错），要么在配置合并完之后（和约定冲突）。还没开始编译代码，所以不会看到和业务代码有关的错误混在一起。
+
+## 所有报错 {#all}
+
+下面每条都是实际运行得到的第一行。
+
+### 别名重复 {#alias}
+
+```
+ConventionsError: resolve.alias 中的 @ 与 tsconfig 的 paths["@/*"] 重复：删掉 vite.config.ts 里的这条 alias，路径别名只在 tsconfig 里写
+```
+
+`vite.config.ts` 的 `resolve.alias` 和 tsconfig 的 `paths` 写了同一个别名，或者 alias 落在 `paths` 的范围内（如 `@/components` 对 `@/*`）。两处同时存在时，改一处另一处不会跟着变，类型检查和打包可能解析到不同的文件。
+
+**怎么改**：删掉 `vite.config.ts` 里的这条 alias。如果它指向的位置和 `paths` 不一样，先确认哪个是对的，写进 tsconfig 的 `paths`。原因见 [约定详解：paths](/reference/vite/conventions#paths)。
+
+### 插件已由选项提供 {#duplicate-plugin}
+
+```
+ConventionsError: 插件 vite:legacy-config 已由 conventions({ legacy }) 提供：删掉 plugins 里手写的这个插件，选项写到 conventions({ legacy: { ... } })
+```
+
+`conventions({ legacy: true })` 已经加了 plugin-legacy，`plugins` 里又手写了一个 `legacy()`。同一个插件跑两遍，产物会重复生成，甚至互相覆盖。`compression`、`analyze` 同理。
+
+**怎么改**：删掉手写的插件，原来传给它的选项挪到 `conventions()` 里：
+
+```ts
+// 改之前
+plugins: [conventions({ legacy: true }), legacy({ targets: ['chrome >= 64'] })]
+// 改之后
+plugins: [conventions({ legacy: { targets: ['chrome >= 64'] } })]
+```
+
+### `conventions()` 加了两次 {#duplicate-conventions}
+
+```
+ConventionsError: conventions() 被添加了不止一次：plugins 里只保留一个 conventions()
+```
+
+通常是把共用的插件列表抽成了变量，又在 `plugins` 里写了一次。只保留一个。
+
+### 选项写错 {#options}
+
+```
+ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths、env、metadata、legacy、compression、analyze
+```
+
+```
+ConventionsError: conventions({ paths }) 只接受 true / false
+```
+
+选项名拼错，或者给只接受开关的 `paths`、`metadata` 传了对象。这类报错在加载 `vite.config.ts` 时就会出现，输出里会先有一行 `failed to load config from .../vite.config.ts`。选项的写法见 [约定详解](/reference/vite/conventions)。
+
+### 类型文件写不进去 {#environment-dts}
+
+```
+ConventionsError: 无法写入环境变量的类型文件 <项目>/blocked/environment.d.ts：检查路径和权限，或用 conventions({ env: { dts: '...' } }) 换个位置
+Error: EEXIST: file already exists, mkdir '<项目>/blocked'
+```
+
+生成环境变量的类型文件时写入失败，第二行是系统给出的具体原因。上面这个例子里，`dts` 指向的目录 `blocked` 其实是一个已有的文件；其他常见原因是没有写权限。按原因修复，或用 `env.dts` 换个位置。
+
+### 找不到测试的 setup 文件 {#setup-file}
+
+```
+ConventionsError: 找不到测试的 setup 文件 ./src/test-setup.ts：新建这个文件，或在 vite.config.ts 里写 test.setupFiles 指向实际路径（不需要时写 []）
+```
+
+只在跑测试时出现，见 [测试配置](/reference/vite/testing#missing-setup)。
+
+## 不是报错，但结果不对 {#unexpected}
+
+有些情况不会报错，但结果可能和你想的不一样，常见的几种见 [常见问题](./faq)：环境变量的值变成了布尔值、类型文件没更新、`commit` 字段不见了等。

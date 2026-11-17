@@ -1,0 +1,217 @@
+# 约定详解
+
+`conventions()` 有六个选项，前三个默认开启，后三个默认关闭：
+
+| 选项                          | 默认 | 一句话                                                        |
+| ----------------------------- | ---- | ------------------------------------------------------------- |
+| [`paths`](#paths)             | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                         |
+| [`env`](#env)                 | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型              |
+| [`metadata`](#metadata)       | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit |
+| [`legacy`](#legacy)           | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
+| [`compression`](#compression) | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
+| [`analyze`](#analyze)         | 关闭 | 构建时生成产物体积分析报告                                    |
+
+每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`legacy`、`compression`、`analyze` 还可以写对象，同时开启并传入选项：
+
+```ts
+conventions({
+  metadata: false,
+  legacy: { targets: ['chrome >= 64'] },
+  compression: true,
+})
+```
+
+选项名写错、或者给只接受开关的选项传了对象，会直接报错，不会被忽略。
+
+## `paths`：路径别名只写在 tsconfig 里 {#paths}
+
+**为什么**：别名同时写在 tsconfig 的 `paths` 和 `vite.config.ts` 的 `resolve.alias` 里，是两份需要手动同步的配置。改了一处忘了另一处，编辑器、`tsc` 和 Vite 就会把同一个 `@/xxx` 解析到不同的文件：类型检查通过，打包结果却不对，很难发现。
+
+**做了什么**：
+
+1. 打开 Vite 8 原生的 `resolve.tsconfigPaths`，Vite 直接读取 tsconfig 的 `paths`，`vite.config.ts` 里不用再写别名
+2. 检查你写的 `resolve.alias`，和 `paths` 重复的直接报错。tsconfig 通过 `references` 引用的其他 tsconfig（如 create-vue 的 `tsconfig.app.json`）也会读取
+
+下面这些都算重复（tsconfig 里有 `"@/*": ["./src/*"]`）：
+
+```ts
+resolve: {
+  alias: {
+    '@': '/src',                // 覆盖了整个 @/*
+    '@/components': '/src/ui',  // 落在 @/* 的范围内，@/components/Button 两边会解析到不同的地方
+  },
+}
+// 正则写法同理：/^@\//、/^@\/components\//
+```
+
+和 `paths` 无关的别名不受影响，比如 `lodash: 'lodash-es'`。
+
+**怎么改**：别名写进 tsconfig 的 `paths`，删掉 `vite.config.ts` 里的那条。确实要让 Vite 和 TypeScript 解析到不同的地方（极少见）时，写 `paths: false`：不再打开 `tsconfigPaths`，也不再检查，别名完全由你自己配置。
+
+## `env`：带类型的环境变量 {#env}
+
+**为什么**：Vite 里 `import.meta.env` 的值全是字符串。`.env` 里写 `VITE_ENABLE_MOCK=false`，代码里 `if (import.meta.env.VITE_ENABLE_MOCK)` 永远成立；每页条数要 `Number(...)`，JSON 配置要 `JSON.parse(...)`，散落在各处。它们的类型也要在 `ImportMetaEnv` 里手写，和 `.env` 经常对不上。
+
+### 值会被解析
+
+以这两个文件为例：
+
+```sh
+# .env
+# 是否开启接口 mock
+VITE_ENABLE_MOCK=false
+# 列表每页条数
+VITE_PAGE_SIZE=20
+VITE_APP_TITLE=订单后台
+```
+
+```sh
+# .env.production
+# 接口地址和重试次数
+VITE_API={"baseURL":"https://api.example.com","retry":3}
+```
+
+代码里拿到的是解析后的值：
+
+```ts
+console.log(
+  import.meta.env.VITE_ENABLE_MOCK,
+  import.meta.env.VITE_PAGE_SIZE,
+  import.meta.env.VITE_API,
+)
+```
+
+`pnpm build` 后，产物里是这样的（实际运行得到）：
+
+<!-- prettier-ignore -->
+```js
+console.log(false, 20, {
+	"baseURL": "https://api.example.com",
+	"retry": 3
+});
+```
+
+解析规则：
+
+| `.env` 里写                            | 代码里得到                                                    |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `true` / `false`                       | 布尔值                                                        |
+| `20`、`-1`、`0.5`                      | 数字                                                          |
+| `1.10`、`0123`、超出安全整数范围的数字 | **字符串**：转成数字会丢信息（`1.10` 会变成 `1.1`），所以不转 |
+| `{"a":1}`、`[1,2]`（合法 JSON）        | 对象 / 数组                                                   |
+| `{ a: 1 }`（不是合法 JSON）            | 字符串，不会被当作 JS 代码执行                                |
+| 其他                                   | 字符串，和 Vite 默认一样                                      |
+
+dev、build、Vitest 里都是同样的值，`import.meta.env.X` 和整个 `import.meta.env` 对象也一致。
+
+### 类型自动生成
+
+`pnpm dev`、`pnpm build`、`pnpm test` 时，会根据 `.env` 文件生成 `src/environment.d.ts`。上面两个文件生成的是（实际运行得到）：
+
+```ts
+// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新
+
+// prettier-ignore
+interface ImportMetaEnv {
+  /** 接口地址和重试次数 */
+  readonly VITE_API: {
+    readonly baseURL: string
+    readonly retry: number
+  }
+  readonly VITE_APP_TITLE: string
+  /** 是否开启接口 mock */
+  readonly VITE_ENABLE_MOCK: boolean
+  /** 列表每页条数 */
+  readonly VITE_PAGE_SIZE: number
+}
+```
+
+- **变量上方的 `#` 注释**会成为类型的说明，编辑器里悬停能看到
+- **读所有要提交的 `.env` 文件**：`.env`、`.env.development`、`.env.production`、`.env.example` 等，所以 `VITE_API` 虽然只在 production 里有，类型里也有它
+- **不读 `*.local`**：`.env.local` 是个人的本地配置，不提交，它的变量不会进入要提交的类型文件。需要类型时，在 `.env.example` 里写一个示例值
+- **同一个变量在不同文件里类型不同**时生成联合类型，比如 `.env` 里是数字、`.env.staging` 里是字符串，得到 `number | string`
+- 只包含带前缀（默认 `VITE_`，跟随 Vite 的 `envPrefix`）的变量，代码里拿不到的变量不会出现
+- 内容没变时不写文件，不会触发多余的热更新；写入失败（比如没有权限）会直接报错
+
+**这个文件要提交。** 类型检查和 AI agent 都靠它知道项目有哪些环境变量、是什么类型。CI 里 build 时会重新生成，`.env` 没改就和提交的内容一样。文件带 `// prettier-ignore`，不论项目的 Prettier 怎么配置都不会改写它，也能直接通过 lint 和依赖检查。
+
+### 怎么调整
+
+| 想要                     | 写法                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| 类型文件放到别处         | `conventions({ env: { dts: 'types/environment.d.ts' } })`，路径相对项目根目录，要在 tsconfig 的 `include` 里 |
+| 不生成类型文件，只解析值 | `conventions({ env: { dts: false } })`                                                                       |
+| 某个变量用自己的值       | 在 `define` 里写 `'import.meta.env.VITE_X': JSON.stringify(...)`，你写的优先                                 |
+| 完全用 Vite 的默认行为   | `conventions({ env: false })`：值全是字符串，也不生成类型                                                    |
+
+## `metadata`：构建元数据 {#metadata}
+
+**为什么**：排查线上问题时，第一件事是确认「现在跑的是哪个版本、哪次提交」。把这些信息在构建时写进代码，就能在控制台、错误上报、关于页面里直接拿到。
+
+**做了什么**：注入一个全局常量 `__APP_METADATA__`：
+
+| 字段        | 内容                                                                     |
+| ----------- | ------------------------------------------------------------------------ |
+| `version`   | 离项目根目录最近的 `package.json` 里的 `version`                         |
+| `buildTime` | 构建（或启动 dev server）的时间，ISO 8601 格式                           |
+| `commit`    | git commit 的短哈希。不在 git 仓库里构建时（如从压缩包构建）没有这个字段 |
+
+用法：
+
+```ts
+console.info(`version ${__APP_METADATA__.version}`, __APP_METADATA__)
+
+reportError(error, { release: __APP_METADATA__.commit ?? __APP_METADATA__.version })
+```
+
+它是构建时替换的常量，产物里直接是对象字面量，没有运行时开销。类型需要在 tsconfig 的 `types` 里加 `@ruleo/vite-config/client`（见 [接入项目](/guide/vite/setup#types)）。
+
+**要注意**：`buildTime` 每次构建都不一样，引用它的文件的产物 hash 每次都会变，浏览器和 CDN 缓存随之失效。只在入口或少数几个文件里引用它，影响就很小。
+
+**怎么调整**：不需要时写 `metadata: false`；想放自己的内容时，在 `define` 里写 `__APP_METADATA__`，你写的优先（这时类型也要自己声明）。
+
+## `legacy`：兼容旧浏览器 {#legacy}
+
+基于 [@vitejs/plugin-legacy](https://github.com/vitejs/vite/tree/main/packages/plugin-legacy)。构建时额外产出一份旧浏览器能运行的代码和 polyfill，不支持 ES 模块的浏览器会自动加载它。
+
+**默认关闭**：要不要兼容旧浏览器取决于项目的用户，而它会让构建明显变慢、产物变多。确实需要时开启：
+
+```ts
+conventions({ legacy: { targets: ['chrome >= 64', 'safari >= 12'] } })
+```
+
+对象直接传给 plugin-legacy，选项见它的文档。代码里可以用 `import.meta.env.LEGACY` 判断当前是不是旧浏览器版本（dev 时是 `false`）。
+
+开启后不要再在 `plugins` 里手写 `legacy()`，两处都写会报错。
+
+## `compression`：预压缩 {#compression}
+
+基于 [vite-plugin-compression2](https://github.com/nonzzz/vite-plugin-compression)。构建时为产物额外生成 `.gz` 和 `.br` 文件，服务器可以直接返回压缩好的文件，不用每次请求时再压缩。
+
+**默认关闭**：只有服务器配置了读取预压缩文件（如 Nginx 的 `gzip_static`、`brotli_static`）才有用，否则只是多了一堆文件。部署环境支持时开启：
+
+```ts
+conventions({ compression: true })
+// 或传选项，比如只压缩超过 10 KB 的文件
+conventions({ compression: { threshold: 10_240 } })
+```
+
+## `analyze`：产物体积分析 {#analyze}
+
+基于 [rollup-plugin-visualizer](https://github.com/btd/rollup-plugin-visualizer)。构建时生成一个网页，用图形展示每个依赖在产物里占了多少体积。报告默认写到 `node_modules/.cache/analyze/stats.html`，包含 gzip 和 brotli 后的大小，不会自动打开浏览器。
+
+**默认关闭**：只在排查「为什么包这么大」时需要。本包不读环境变量，需要临时开启时在配置里显式写出来：
+
+```ts
+conventions({
+  // ANALYZE=1 pnpm build 时生成报告
+  analyze: process.env.ANALYZE === '1',
+})
+```
+
+```sh
+ANALYZE=1 pnpm build
+open node_modules/.cache/analyze/stats.html
+```
+
+写成对象时和默认值浅合并，比如 `analyze: { template: 'sunburst' }` 只改图表样式，其余默认值保留。

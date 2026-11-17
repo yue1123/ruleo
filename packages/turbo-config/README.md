@@ -1,6 +1,6 @@
 # @ruleo/turbo-config
 
-`turbo-discover`：扫描 Turborepo 仓库里所有包的脚本，按脚本实际做的事告诉你哪些值得放进 turbo、哪些配错了，并给出可以直接复制的改法。为什么这么做见文档站的「架构决策 → turbo 配置」（源文件 [`docs/decisions/turbo-discover.md`](../../docs/decisions/turbo-discover.md)）。
+`turbo-discover`：扫描 Turborepo 仓库里所有包的脚本，按脚本实际做的事告诉你哪些值得放进 turbo、哪些配错了，并给出可以直接复制的改法。为什么这么做见文档站的「架构决策 → turbo 配置」（源文件 [`docs/design/decisions/turbo-discover.md`](../../docs/design/decisions/turbo-discover.md)）。
 
 ## 使用
 

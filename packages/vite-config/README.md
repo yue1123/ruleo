@@ -2,7 +2,7 @@
 
 共享的 Vite 约定，做成两个插件：`conventions()` 把本仓库的约定应用到项目上（路径别名读 tsconfig、环境变量带类型、注入构建元数据，以及按需开启的 legacy / 压缩 / 体积分析），`testing()` 给 Vitest 补上约定的默认值。两个插件都只补缺省值，不覆盖你写的配置；违反约定时直接报错，报错第一行写明怎么改。
 
-本文只是速查。完整的文档在文档站的「构建配置」，源文件在仓库的 [`docs/vite/`](../../docs/vite/index.md)，本地用 `pnpm docs:dev` 查看。
+本文只是速查。完整的文档在文档站的「构建配置」，源文件在仓库的 [`docs/guide/vite/`](../../docs/guide/vite/index.md)，本地用 `pnpm docs:dev` 查看。
 
 ## 使用
 

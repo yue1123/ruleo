@@ -1,0 +1,195 @@
+# 规则参考
+
+每条规则是 `packages/lefthook-config/src/<hook>/` 下的一个文件，文件名同时是 job 名和 tag。关闭某条规则见 [配置与定制](/guide/git-hooks/configuration#disable)。
+
+## 总览
+
+按执行顺序排列：
+
+| 规则                                          | hook       | 做什么                                     | 会改文件 |
+| --------------------------------------------- | ---------- | ------------------------------------------ | -------- |
+| [forbidden-files](#forbidden-files)           | pre-commit | 禁止提交 `.env` 和 `dist/`                 | 否       |
+| [secrets](#secrets)                           | pre-commit | 扫描密钥、令牌                             | 否       |
+| [risky-paths](#risky-paths)                   | pre-commit | 关键配置有改动时，agent 提交需人工确认     | 否       |
+| [lockfile](#lockfile)                         | pre-commit | 改了 `package.json` 时确认 lockfile 已更新 | 否       |
+| [oxlint](#oxlint-eslint)                      | pre-commit | 检查并修复脚本文件                         | 是       |
+| [eslint](#oxlint-eslint)                      | pre-commit | 检查并修复脚本文件                         | 是       |
+| [stylelint](#stylelint)                       | pre-commit | 检查并修复样式文件                         | 是       |
+| [format](#format)                             | pre-commit | Prettier 格式化                            | 是       |
+| [typecheck](#typecheck)                       | pre-commit | 对受影响的包做类型检查                     | 否       |
+| [conventional-commits](#conventional-commits) | commit-msg | 标题符合 Conventional Commits              | 否       |
+| [commit-body](#commit-body)                   | commit-msg | 正文只能是短列表                           | 否       |
+| [commit-no-co-author](#commit-no-co-author)   | commit-msg | 不加署名行                                 | 否       |
+
+## pre-commit
+
+### forbidden-files
+
+禁止提交环境变量文件和构建产物：`.env`、`.env.*`（`.env.example` 除外）、`dist/`。
+
+- 为什么：`.env` 里通常有真实的密钥；构建产物会让 diff 膨胀、制造冲突。两者都应该在 `.gitignore` 里，但 `.gitignore` 漏写、或用 `git add -f` 时就会混进来
+- 被拦下时：`git restore --staged <文件>` 移出暂存区，必要时补充 `.gitignore`
+
+::: details 判定方式与取舍
+怎么判定：完全由 `glob` 决定，能进入这条规则的文件都是违规的。
+
+为什么不写 `**/.env*`：会误伤 `.envrc`（direnv）、`.env-cmdrc` 这类不是环境变量文件的配置。
+:::
+
+### secrets
+
+用 [secretlint](https://github.com/secretlint/secretlint) 扫描暂存文件里的密钥、令牌（AWS、GitHub、私钥等，规则集是 `@secretlint/secretlint-rule-preset-recommend`）。
+
+- 被拦下时：从代码中移除，改为读环境变量。如果密钥已经提交过，就要视为已泄露并更换，从历史里删掉不够
+- 可选，装了才扫描：`secretlint` 和规则集是本包的可选 peer，不会自动安装。需要密钥扫描时在项目根目录安装：`pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend`。没装、项目里也没有它的痕迹时，这条规则会跳过；`package.json` 里声明了却没装时报错
+- 配置：规则集固定是本包的 `src/config/secretlint.json`，不读项目自己的 `.secretlintrc`；项目根目录的 `.secretlintignore` 仍然生效
+
+::: details 为什么用 secretlint 而不是 gitleaks
+secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统二进制，agent 的环境里多半没有。
+:::
+
+### risky-paths
+
+改动了关键配置的提交单独标出来：人提交只提示，agent 提交则阻断，直到人确认。
+
+- 被拦下时：agent 先尝试去掉这些改动；确实需要的，由用户查看后运行 `approve`。完整流程见 [与 AI agent 协作](/guide/git-hooks/ai-agents#risky-paths)
+
+关键配置包括：
+
+- hooks 会执行的每个工具的配置和 ignore 文件：ESLint、oxlint、stylelint、Prettier、secretlint
+- `tsconfig*.json`、`.dependency-cruiser.*`
+- `lefthook*.yml`、`.claude/settings*.json`
+- 测试快照 `__snapshots__/`
+
+往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`；加项目自己的关键路径见 [配置与定制](/guide/git-hooks/configuration#risky-paths-local)。
+
+新增的文件有两类不算关键改动：
+
+- 新的测试快照：新增快照就是新增断言，想让测试放过错误行为，得改已有的快照
+- 新包里的工具配置：`tsconfig*.json`、ESLint、oxlint、stylelint、Prettier 的配置和 `.dependency-cruiser.*`，并且离它最近的 `package.json` 也是这次新增的。新建子包时不用再确认一遍脚手架
+
+其余照旧要确认，新增的也一样：
+
+- ignore 文件、`lefthook*.yml`、`.claude/settings*.json`：新建一个就能跳过检查或改写 hooks
+- 已有的包里新增配置：ESLint、oxlint 都会就近找配置，在子目录放一份就能关掉那块目录的检查
+- 改名、移动已有的配置文件：git 认得出改名，不算新增
+
+### lockfile
+
+改了任何 `package.json` 时，运行 `pnpm install --frozen-lockfile --ignore-scripts`，确认 `pnpm-lock.yaml` 已经同步更新。不修改任何文件。
+
+- 为什么：手改 `package.json` 加依赖、忘了重新 install，是 agent 常见的失误。lockfile 不同步时，别人 install 的结果就和你的不一样
+- 被拦下时：运行 `pnpm install`，然后 `git add pnpm-lock.yaml`
+
+### oxlint / eslint {#oxlint-eslint}
+
+对暂存的 `js` / `jsx` / `mjs` / `cjs` / `ts` / `tsx` / `mts` / `cts` / `vue` 文件运行 `--fix`，修复的结果重新暂存，剩下的问题报错。
+
+- 被拦下时：按报错修改代码，`git add` 后重新提交
+- 两个都装了时都跑，oxlint 在前：oxlint 快，能自动修的先修掉；ESLint 补上 oxlint 不支持的规则（perfectionist 排序、部分 React 规则、`no-restricted-syntax` 等）
+- 太慢时（比如 ESLint 有大量类型感知规则）：用 `exclude_tags: [eslint]` 关掉，交给 CI。`exclude_tags: [lint]` 同时关掉 oxlint、ESLint、stylelint
+
+代码里「压掉检查」的写法（`eslint-disable`、`@ts-ignore`、测试里的 `.only` / `.skip`）也由这两条规则通过 lint 规则检查，hook 里没有单独的规则，原因见 [设计理念](/design/git-hooks/principles#glob-vs-lint)。
+
+::: details ESLint 的运行细节
+避免重复报错：ESLint 应关闭 oxlint 已执行的规则（用 `eslint-plugin-oxlint`；`@ruleo/eslint-config` 已经处理好），否则同一个问题报两次。
+
+配置查找：ESLint 从仓库根目录运行，每个文件使用离它最近的 `eslint.config.*`。需要 ESLint 9+；ESLint 9 在 monorepo 里每个包各有配置时，需要 `--flag v10_config_lookup_from_file`（ESLint 10 默认如此）。不在任何配置范围内的文件会先被过滤掉。
+
+缓存：ESLint 开了缓存（`node_modules/.cache/eslint-lefthook/`）。
+:::
+
+::: details 为什么提交时也跑 ESLint
+实测从仓库根目录对跨 3 个包的 6 个文件运行约 1 秒（oxlint 约 0.14 秒），可以接受。只由 ESLint 执行的规则（如 perfectionist 排序）在提交时就能自动修复，不用等到 CI 才发现。
+:::
+
+### stylelint
+
+对暂存的 `css` / `scss` / `less` / `vue` 文件运行 `stylelint --fix`，修复的结果重新暂存。开了缓存（`node_modules/.cache/stylelint-lefthook/`）。
+
+- 被拦下时：按报错修改样式，`git add` 后重新提交
+- `.vue` 文件需要使用方的 stylelint 配置为它指定 `customSyntax`（如 `postcss-html`；`stylelint-config-recommended-vue` 已包含）。没指定时，规则自动跳过 `.vue`，只检查样式文件：否则 stylelint 会把整个 `.vue` 当 CSS 解析而报一堆语法错误。判断方式是用 `stylelint --print-config` 看第一个 `.vue` 文件解析出的配置；解析配置出错（如 `customSyntax` 指定的模块没装）时照常运行，由 stylelint 报出来
+- 暂存的文件都被 `.stylelintignore` 忽略时不报错
+
+### format
+
+对所有暂存文件运行 `prettier --write`，结果重新暂存。Prettier 不认识的文件类型会跳过。
+
+- 被拦下时：通常是文件有语法错误，Prettier 解析不了
+
+### typecheck
+
+只对暂存改动所在的包、以及依赖这些包的包运行它们的 `typecheck` 脚本。为什么这样设计，见 [工作原理：类型检查只查受影响的包](/design/git-hooks/how-it-works#typecheck)。
+
+- 被拦下时：修类型错误，不要用 `any`、`@ts-ignore` 绕过。报的是「有未暂存的改动」时，按提示 `git add` 或 stash（见 [日常使用](/guide/git-hooks/daily-use#partial)）
+- 太慢时：用 `exclude_tags: [typecheck]` 关掉，交给 CI
+
+按顺序选第一个适用的执行方式：
+
+| 情况                             | 执行                                                        |
+| -------------------------------- | ----------------------------------------------------------- |
+| monorepo，且有 `turbo.json`      | `turbo run typecheck --filter=...{./包目录}`                |
+| pnpm monorepo，没有 `turbo.json` | `pnpm -r --if-present --filter ...{./包目录} run typecheck` |
+| 单包项目                         | `npm run typecheck`                                         |
+| 没有任何包提供 `typecheck` 脚本  | 跳过                                                        |
+
+细节：
+
+- 有 `turbo.json` 却没装 turbo 时报错（多半是忘了 install）
+- 没有 `typecheck` 脚本的包由 turbo / pnpm 自己跳过
+- 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/ts-config` 已经开启
+- 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效
+
+## commit-msg {#commit-msg}
+
+### conventional-commits
+
+提交信息的第一行要符合 [Conventional Commits](https://www.conventionalcommits.org/)：`type(scope)!: 描述`。
+
+可用的 type：`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`。merge、rebase 时不检查。
+
+```
+feat(web): 新增用户列表页        ✓
+fix: 修复分页越界                ✓
+feature: 新增登录页              ✗ type 不在列表里
+新增登录页                       ✗ 没有 type
+```
+
+### commit-body
+
+限制正文的写法：
+
+- 有正文时，标题和正文之间空一行
+- 正文只能是 `- ` 开头的列表
+- 最多 5 条
+
+```
+refactor(lefthook-config): 规则按 hook 分目录
+
+- 规则文件移到 src/pre-commit/、src/commit-msg/
+- 测试检查目录名与 hook 一致
+```
+
+「简单改动只写标题」「每条一句话」「不罗列文件名」需要判断，脚本查不出来，只写在 `fail_text` 里，被拦下时能看到。
+
+::: details 设计取舍
+为什么限制上限而不是要求写正文：实际遇到的问题是 AI 写得太多：改了一点小东西，正文就是一大段背景和动机。简单改动只写一行标题就够了。
+
+为什么不按改动的文件数要求条目数：曾考虑过「改动超过 N 个文件必须逐条说明」，没有采用。文件数说明不了改动需不需要解释（30 个文件的重命名一行就够），agent 还会照着文件清单凑条目，信息量为零。
+
+为什么上限不能配置：上限 5 条写死在脚本里，没有做成可配置：目前只有一个使用方，数值也还没验证过。需要时用 lefthook 的 `templates` 实现（使用方定义值）；`env` 做不到，它只能写在 job 上，使用方覆盖不了。
+:::
+
+### commit-no-co-author
+
+提交信息里不加 `Co-Authored-By` 之类的署名行。AI 工具默认会加。
+
+### 为什么不用 commitlint {#why-not-commitlint}
+
+- 规则只有三条，用 sh 脚本实现零依赖，每次提交不用多启动一个 Node 进程
+- commitlint 的预设自带标题长度、大小写等额外规则，和这里的规则同时维护两套，迟早不一致
+- commitizen 这类交互式工具只对人有用，而大部分提交来自 agent（总是用 `-m`）
+
+## 没有 pre-push {#no-pre-push}
+
+共享配置不挂 pre-push，原因见 [设计理念](/design/git-hooks/principles#incremental)。需要 push 前检查的项目，可以在自己的 `lefthook.yml` 里加 pre-push job。

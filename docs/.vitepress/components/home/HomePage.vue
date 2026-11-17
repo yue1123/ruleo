@@ -6,7 +6,7 @@ import { createStrata } from './scenes/strata'
 
 /** 基建的四个板块，还没有文档的先标「规划中」 */
 const PILLARS = [
-  { name: '共享配置', link: '/eslint/' },
+  { name: '共享配置', link: '/guide/' },
   { name: 'NPM 包' },
   { name: '开发 CLI' },
   { name: 'UI 组件库' },
@@ -26,8 +26,8 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
       <p class="lead">所有前端项目，<br />从这里开始。</p>
       <p class="sub">一套基建标准，统一维护，跨项目复用。</p>
       <div class="actions">
-        <a class="button brand" :href="withBase('/eslint/setup')">开始使用</a>
-        <a class="button alt" :href="withBase('/decisions/')">架构决策</a>
+        <a class="button brand" :href="withBase('/guide/getting-started')">开始使用</a>
+        <a class="button alt" :href="withBase('/design/decisions/')">架构决策</a>
       </div>
     </div>
 
