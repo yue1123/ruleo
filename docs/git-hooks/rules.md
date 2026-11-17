@@ -63,6 +63,17 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`；加项目自己的关键路径见 [配置与定制](./configuration#risky-paths-local)。
 
+新增的文件有两类不算关键改动：
+
+- 新的测试快照：新增快照就是新增断言，想让测试放过错误行为，得改已有的快照
+- 新包里的工具配置：`tsconfig*.json`、ESLint、oxlint、stylelint、Prettier 的配置和 `.dependency-cruiser.*`，并且离它最近的 `package.json` 也是这次新增的。新建子包时不用再确认一遍脚手架
+
+其余照旧要确认，新增的也一样：
+
+- ignore 文件、`lefthook*.yml`、`.claude/settings*.json`：新建一个就能跳过检查或改写 hooks
+- 已有的包里新增配置：ESLint、oxlint 都会就近找配置，在子目录放一份就能关掉那块目录的检查
+- 改名、移动已有的配置文件：git 认得出改名，不算新增
+
 ### lockfile
 
 改了任何 `package.json` 时，运行 `pnpm install --frozen-lockfile --ignore-scripts`，确认 `pnpm-lock.yaml` 已经同步更新。不修改任何文件。

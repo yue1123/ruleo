@@ -5,6 +5,7 @@
 #                                  文件已经被 lefthook 的 glob 筛过，传进来的每个都是关键路径
 #   risky-paths.sh approve         人工确认当前暂存区（agent 不应运行）
 #
+# 新增的文件里有两类不算关键改动（见 is_exempt）：测试快照、新包里的工具配置
 # 行为：人提交时只打印提示、不阻断；agent 提交时阻断（判断方法见 is_agent），
 # 直到人运行 approve。确认绑定暂存区内容的 hash，暂存区再有任何变化就要重新确认；
 # 一次确认对所有调用本脚本的 job 都有效。
@@ -21,6 +22,49 @@ is_agent() {
     0) return 1 ;;
     '') [ -n "${AI_AGENT:-}${CLAUDECODE:-}" ] ;;
     *) return 0 ;;
+  esac
+}
+
+# 文件是这次提交新增的（已有文件改名、移动过来的不算）
+# 不能只对这一个文件 diff：pathspec 不含原路径时 git 认不出改名，会当成新增
+is_added() {
+  # 只算一次；core.quotePath=false：路径含中文时按原样输出，和 lefthook 传进来的文件名一致
+  [ -n "${added_files+set}" ] || added_files=$(git -c core.quotePath=false diff --cached --name-only -M --diff-filter=A)
+  printf '%s\n' "$added_files" | grep -qxF -- "$1"
+}
+
+# 离文件最近的 package.json（以暂存区为准）也是这次新增的，即文件属于一个新包
+in_new_package() {
+  dir=$1
+  while :; do
+    case $dir in
+      */*) dir=${dir%/*} ;;
+      *) dir='' ;;
+    esac
+    manifest=${dir:+${dir}/}package.json
+    if [ -n "$(git --literal-pathspecs ls-files -- "$manifest")" ]; then
+      is_added "$manifest"
+      return
+    fi
+    [ -z "$dir" ] && return 1
+  done
+}
+
+# 不算关键改动的新增文件：
+#   新的测试快照：新增快照就是新增断言，放宽测试要改已有的快照
+#   新包里的工具配置（tsconfig、lint、格式化、依赖检查）：整个包都是新的，是脚手架而不是放宽已有的检查
+# 其余照旧：ignore 文件、lefthook、agent 设置不管是否新增都要确认；
+# 已有的包里新增配置也要确认（子目录的配置会覆盖上层，可以借此关掉那块目录的检查）
+is_exempt() {
+  is_added "$1" || return 1
+  case /$1 in
+    */__snapshots__/*) return 0 ;;
+  esac
+  case ${1##*/} in
+    tsconfig*.json | eslint.config.* | .oxlintrc.json | oxlint.config.* | .stylelintrc* | stylelint.config.* | .prettierrc* | prettier.config.* | .dependency-cruiser.*)
+      in_new_package "$1"
+      ;;
+    *) return 1 ;;
   esac
 }
 
@@ -82,6 +126,10 @@ EOF_PENDING
     echo '已确认以上暂存的改动；暂存区再有变化需要重新确认'
     ;;
   check)
+    for file in "$@"; do
+      shift
+      is_exempt "$file" || set -- "$@" "$file"
+    done
     [ $# -eq 0 ] && exit 0
     if ! is_agent; then
       printf '提示：本次更改了以下关键配置，提交前请确认是有意为之：%s\n' "$(summary "$@")"

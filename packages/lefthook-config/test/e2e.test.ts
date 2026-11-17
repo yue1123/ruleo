@@ -419,6 +419,31 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(result.status, result.output).toBe(0)
   })
 
+  it('agent 新建包：包里新增的 tsconfig、lint 配置和快照放行，ignore 文件仍然拦下', async () => {
+    const repository = await TemporaryRepository.create()
+    const files = [
+      'packages/new/package.json',
+      'packages/new/tsconfig.json',
+      'packages/new/eslint.config.ts',
+      'packages/new/test/__snapshots__/a.test.ts.snap',
+    ]
+    for (const file of files) {
+      await repository.write(file, file.endsWith('.ts') ? 'export default []\n' : '{}\n')
+    }
+    await repository.stage(...files)
+    const passed = await repository.commit('feat: new package', AGENT_ENV)
+    expect(passed.status, passed.output).toBe(0)
+
+    await repository.write('packages/other/package.json', '{}\n')
+    await repository.write('packages/other/.prettierignore', 'dist\n')
+    await repository.stage('packages/other')
+    const blocked = await repository.commit('feat: other package', AGENT_ENV)
+    expect(blocked.status).not.toBe(0)
+    expect(firstLine(blocked)).toBe(
+      '本次更改了以下关键配置，需要人工确认：packages/other/.prettierignore',
+    )
+  })
+
   it('人提交：通过', async () => {
     const repository = await TemporaryRepository.create()
     await repository.write('tsconfig.json', '{}\n')

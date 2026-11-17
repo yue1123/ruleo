@@ -226,6 +226,104 @@ describe('risky-paths', () => {
   })
 })
 
+describe('risky-paths：不算关键改动的新增文件', () => {
+  const OLD_SNAPSHOT = 'packages/old/test/__snapshots__/a.test.ts.snap'
+
+  /** 已有一个包 packages/old（带 tsconfig 和快照）的仓库 */
+  async function workspace(): Promise<TemporaryRepository> {
+    const repository = await TemporaryRepository.create()
+    await repository.write('packages/old/package.json', '{ "name": "old" }\n')
+    await repository.write('packages/old/tsconfig.json', '{}\n')
+    await repository.write(OLD_SNAPSHOT, 'exports[`a`] = `1`\n')
+    await repository.stage('.')
+    await repository.commit('chore: old', NO_HOOKS)
+    return repository
+  }
+
+  /** 新建包 packages/new（暂存它的 package.json） */
+  async function stageNewPackage(repository: TemporaryRepository): Promise<void> {
+    await repository.write('packages/new/package.json', '{ "name": "new" }\n')
+    await repository.stage('packages/new/package.json')
+  }
+
+  /** 暂存这些文件（内容随意）后，agent 运行 check 的退出码 */
+  async function checkAdded(repository: TemporaryRepository, files: string[]): Promise<number> {
+    for (const file of files) await repository.write(file, '{}\n')
+    await repository.stage(...files)
+    return statusOf(repository.script('risky-paths', ['check', ...files], AGENT_ENV))
+  }
+
+  it.each([
+    'packages/new/tsconfig.json',
+    'packages/new/tsconfig.node.json',
+    'packages/new/eslint.config.ts',
+    'packages/new/.oxlintrc.json',
+    'packages/new/.stylelintrc.json',
+    'packages/new/.prettierrc.json',
+    'packages/new/.dependency-cruiser.ts',
+    'packages/new/src/eslint.config.ts',
+  ])('新包里新增的工具配置放行：%s', async (file) => {
+    const repository = await workspace()
+    await stageNewPackage(repository)
+    expect(await checkAdded(repository, [file])).toBe(0)
+  })
+
+  it.each([
+    'packages/new/.prettierignore',
+    'packages/new/.eslintignore',
+    'packages/new/lefthook.yml',
+    'packages/new/.secretlintrc.json',
+  ])('新包里新增的 ignore 文件、hooks 配置仍然拦下：%s', async (file) => {
+    const repository = await workspace()
+    await stageNewPackage(repository)
+    expect(await checkAdded(repository, [file])).toBe(1)
+  })
+
+  it.each(['packages/old/src/eslint.config.ts', 'packages/old/tsconfig.build.json'])(
+    '已有的包里新增配置仍然拦下（子目录的配置会覆盖上层）：%s',
+    async (file) => {
+      const repository = await workspace()
+      expect(await checkAdded(repository, [file])).toBe(1)
+    },
+  )
+
+  it('没有新增 package.json 时，新目录里的配置按离它最近的已有包算，仍然拦下', async () => {
+    const repository = await workspace()
+    expect(await checkAdded(repository, ['packages/new/tsconfig.json'])).toBe(1)
+  })
+
+  it('已有的配置改名、移进新包仍然拦下（不算新增）', async () => {
+    const repository = await workspace()
+    await stageNewPackage(repository)
+    await repository.run('git', ['mv', 'packages/old/tsconfig.json', 'packages/new/tsconfig.json'])
+    expect(
+      await statusOf(
+        repository.script('risky-paths', ['check', 'packages/new/tsconfig.json'], AGENT_ENV),
+      ),
+    ).toBe(1)
+  })
+
+  it('新增的快照放行，改已有的快照仍然拦下', async () => {
+    const repository = await workspace()
+    expect(await checkAdded(repository, ['packages/old/test/__snapshots__/b.test.ts.snap'])).toBe(0)
+    expect(await checkAdded(repository, [OLD_SNAPSHOT])).toBe(1)
+  })
+
+  it('放行的文件不出现在清单里，其余照旧拦下', async () => {
+    const repository = await workspace()
+    await stageNewPackage(repository)
+    const files = ['packages/new/tsconfig.json', 'packages/old/tsconfig.json']
+    for (const file of files) await repository.write(file, '{ "a": 1 }\n')
+    await repository.stage(...files)
+    const result = await repository.script('risky-paths', ['check', ...files], AGENT_ENV)
+    expect(result.status).toBe(1)
+    expect(result.output.split('\n', 1)[0]).toBe(
+      '本次更改了以下关键配置，需要人工确认：packages/old/tsconfig.json',
+    )
+    expect(result.output).not.toContain('packages/new/tsconfig.json')
+  })
+})
+
 describe('工具检测（oxlint / eslint / stylelint / format / secrets / typecheck）', () => {
   it.each([
     { files: {}, packageJson: {}, script: 'oxlint', status: 0, text: '项目未使用 oxlint，跳过' },
