@@ -4,13 +4,17 @@ import type { Component } from 'vue'
 import { withBase } from 'vitepress'
 import IconClock from '~icons/tabler/clock'
 import IconSearch from '~icons/tabler/search'
+import IconSearchOff from '~icons/tabler/search-off'
 import { ref, watch, computed, onMounted } from 'vue'
+import IconPackageOff from '~icons/tabler/package-off'
+import IconPlugX from '~icons/tabler/plug-connected-x'
 import IconSortByName from '~icons/tabler/sort-ascending-letters'
 
 import type { PackagesData, PackageSummary } from './types'
 
 import { formatSize } from './size'
 import LocalDate from './LocalDate.vue'
+import EmptyState from './EmptyState.vue'
 import PackageName from './PackageName.vue'
 import RelativeTime from './RelativeTime.vue'
 import RegistrySetup from './RegistrySetup.vue'
@@ -96,15 +100,26 @@ function clearFilters(): void {
 </script>
 
 <template>
-  <div v-if="data.status === 'unconfigured'" class="notice">
-    <p>还没有配置包数据源，所以这里是空的。</p>
+  <EmptyState
+    v-if="data.status === 'unconfigured'"
+    class="standalone"
+    :icon="IconPlugX"
+    title="还没有配置包数据源"
+  >
     <p>
       在 <code>docs/.env.local</code> 中设置 <code>GITLAB_API_URL</code>、<code
         >GITLAB_PACKAGES_GROUP</code
       >
       和 <code>GITLAB_PACKAGES_TOKEN</code>，然后重新启动文档站。
     </p>
-  </div>
+  </EmptyState>
+
+  <template v-else-if="packages.length === 0">
+    <EmptyState class="standalone" :icon="IconPackageOff" title="还没有发布任何包">
+      <p>包发布到 GitLab 包注册表后，会在文档站下次构建时出现在这里。</p>
+    </EmptyState>
+    <p class="updated">列表更新于 <LocalDate :value="data.generatedAt" />。</p>
+  </template>
 
   <template v-else>
     <div ref="toolbar" class="toolbar">
@@ -182,7 +197,12 @@ function clearFilters(): void {
         </div>
       </li>
     </ul>
-    <p v-else class="empty">没有符合条件的包。</p>
+    <EmptyState v-else :icon="IconSearchOff" title="没有符合条件的包">
+      <p>
+        换个关键词试试，或者
+        <button type="button" class="clear-inline" @click="clearFilters">清除筛选</button>
+      </p>
+    </EmptyState>
 
     <p class="updated">
       列表更新于 <LocalDate :value="data.generatedAt" />，新发布的版本会在文档站下次构建后出现。
@@ -191,13 +211,9 @@ function clearFilters(): void {
 </template>
 
 <style scoped>
-.notice {
-  margin-top: 24px;
-  color: var(--vp-c-text-2);
-}
-
-.notice p {
-  margin: 4px 0;
+/* 没有工具栏时，占位框直接接在页面标题下面 */
+.standalone {
+  margin-top: 48px;
 }
 
 /* 搜索与排序 */
@@ -415,10 +431,9 @@ function clearFilters(): void {
   color: var(--vp-c-danger-1);
 }
 
-.empty {
-  padding: 48px 0;
-  color: var(--vp-c-text-3);
-  text-align: center;
+.clear-inline {
+  color: var(--vp-c-brand-1);
+  font-size: inherit;
 }
 
 .updated {
