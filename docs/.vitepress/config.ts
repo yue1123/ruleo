@@ -294,6 +294,8 @@ export default defineConfig({
           items: [
             { text: '总览与写法', link: '/decisions/' },
             { text: 'Monorepo：pnpm + Turborepo', link: '/decisions/monorepo' },
+            { text: 'turbo 配置：发现程序', link: '/decisions/turbo-discover' },
+            { text: 'CLI 与 skill（提议中）', link: '/decisions/cli-skills' },
             { text: 'TypeScript 配置', link: '/decisions/typescript' },
             { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/decisions/lint' },
             { text: '样式检查：stylelint', link: '/decisions/stylelint' },

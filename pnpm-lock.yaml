@@ -14,6 +14,9 @@ importers:
       '@ruleo/lefthook-config':
         specifier: workspace:*
         version: link:packages/lefthook-config
+      '@ruleo/turbo-config':
+        specifier: workspace:*
+        version: link:packages/turbo-config
       '@secretlint/secretlint-rule-preset-recommend':
         specifier: ^13.1.0
         version: 13.1.0
@@ -404,6 +407,36 @@ importers:
         version: 5.0.5(@types/node@24.19.2)(jsdom@30.1.3)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
   packages/ts-config: {}
+
+  packages/turbo-config:
+    devDependencies:
+      '@ruleo/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@ruleo/ts-config':
+        specifier: workspace:*
+        version: link:../ts-config
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      eslint:
+        specifier: ^10.14.0
+        version: 10.14.0(jiti@2.7.0)
+      oxlint:
+        specifier: ^1.90.0
+        version: 1.90.0
+      tsdown:
+        specifier: ^0.23.7
+        version: 0.23.7(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))
+      turbo:
+        specifier: ^2.11.11
+        version: 2.11.11
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@24.19.2)(jsdom@30.1.3)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
   packages/vite-config:
     dependencies:

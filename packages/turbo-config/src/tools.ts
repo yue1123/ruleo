@@ -1,0 +1,294 @@
+/**
+ * 工具识别表：按命令和参数判断一段命令属于哪一类（类别的含义见 `types.ts` 的 `Category`）。
+ *
+ * 新增工具时在 `TOOLS` 里加一条，并在 `test/tools.test.ts` 里加用例。
+ * 产出目录按工具的默认值推断；工具的配置文件改过产出目录时，以实际为准（报告里会写明是按默认值推断的）。
+ */
+
+import path from 'node:path'
+
+import type { Classification } from './types.ts'
+
+/** 一段命令：工具名（去掉了路径）和它后面的参数 */
+export interface Invocation {
+  args: string[]
+  tool: string
+}
+
+/** tsc / vue-tsc 实际生效的输出设置（由 `tsc --showConfig` 得到） */
+export type TsconfigInspection =
+  { error: string } | { noEmit: true } | { noEmit: false; outputDirectories: string[] }
+
+export interface ToolContext {
+  /** 运行 `<tool> -p <project> --showConfig`，读出是否输出文件、输出到哪里（目录相对包目录） */
+  inspectTsconfig: (tool: string, project: string) => Promise<TsconfigInspection>
+}
+
+export type ToolRule = (
+  invocation: Invocation,
+  context: ToolContext,
+) => Classification | Promise<Classification>
+
+export function result(
+  category: Classification['category'],
+  reason: string,
+  outputs: string[] = [],
+): Classification {
+  return { category, outputs, reasons: [reason] }
+}
+
+/** 是否带了某个参数（`--flag`、`--flag=value` 都算） */
+export function hasFlag({ args }: Invocation, ...flags: string[]): boolean {
+  return args.some((argument) =>
+    flags.some((flag) => argument === flag || argument.startsWith(`${flag}=`)),
+  )
+}
+
+/** 参数的值：`--flag value` 或 `--flag=value` */
+export function flagValue({ args }: Invocation, ...flags: string[]): string | undefined {
+  for (const [index, argument] of args.entries()) {
+    for (const flag of flags) {
+      if (argument === flag) return args[index + 1]
+      if (argument.startsWith(`${flag}=`)) return argument.slice(flag.length + 1)
+    }
+  }
+  return undefined
+}
+
+/** 第 n 个不以 `-` 开头的参数（子命令、目录等） */
+export function positional({ args }: Invocation, index = 0): string | undefined {
+  return args.filter((argument) => !argument.startsWith('-'))[index]
+}
+
+/** 目录 → turbo 的 outputs glob；目录不在包内时返回 undefined */
+export function outputGlob(directory: string): string | undefined {
+  const normalized = path.posix.normalize(directory.replaceAll('\\', '/')).replace(/\/+$/, '')
+  if (normalized === '..' || normalized.startsWith('../') || path.posix.isAbsolute(normalized))
+    return undefined
+  return normalized === '.' ? '**' : `${normalized}/**`
+}
+
+/** 产出到某个目录的构建；目录在包外时 turbo 缓存不了，交给人判断 */
+function buildTo(directory: string, reason: string, extraOutputs: string[] = []): Classification {
+  const glob = outputGlob(directory)
+  if (!glob) return result('unknown', `产出目录 ${directory} 不在包目录内，turbo 缓存不了`)
+  return result('build', `${reason}，产出 ${glob}`, [glob, ...extraOutputs])
+}
+
+const check = (reason = '只做检查，不产出文件'): Classification => result('check', reason)
+const persistent = (reason: string): Classification => result('persistent', `${reason}，会一直运行`)
+const sideEffect = (reason: string): Classification => result('side-effect', reason)
+
+/** `--fix` 一类参数会改源码，否则只是检查 */
+function fixOrCheck(...fixFlags: string[]): ToolRule {
+  return (invocation) =>
+    hasFlag(invocation, ...fixFlags) ? sideEffect('自动修复会改源码') : check()
+}
+
+/** 运行自定义脚本的工具：看不出脚本会做什么 */
+const customScript: ToolRule = ({ tool }) =>
+  result('unknown', `用 ${tool} 运行自定义脚本，看不出它会不会产出文件或修改源码`)
+
+const typescript: ToolRule = async (invocation, context) => {
+  if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
+  if (hasFlag(invocation, '--build', '-b')) {
+    return result('unknown', 'tsc --build 的产出由各个被引用的 tsconfig 决定，看不出来')
+  }
+  if (hasFlag(invocation, '--noEmit')) return check('带了 --noEmit，只做类型检查')
+  const outDirectory = flagValue(invocation, '--outDir')
+  if (outDirectory) return buildTo(outDirectory, '编译')
+  const project = flagValue(invocation, '--project', '-p') ?? 'tsconfig.json'
+  const inspection = await context.inspectTsconfig(invocation.tool, project)
+  if ('error' in inspection)
+    return result('unknown', `读不出 ${project} 的设置：${inspection.error}`)
+  if (inspection.noEmit) return check(`${project} 设置了 noEmit，只做类型检查`)
+  if (inspection.outputDirectories.length === 0) {
+    return result('unknown', `${project} 没有 outDir，编译出的 .js 会写在源码旁边`)
+  }
+  const globs = inspection.outputDirectories.map((directory) => outputGlob(directory))
+  if (globs.includes(undefined))
+    return result('unknown', `${project} 的输出目录不在包目录内，turbo 缓存不了`)
+  return result('build', `按 ${project} 编译，产出 ${globs.join('、')}`, globs as string[])
+}
+
+const vitest: ToolRule = (invocation) => {
+  const command = positional(invocation)
+  const isRunsOnce =
+    command === 'run' || hasFlag(invocation, '--run') || command === 'bench' || command === 'list'
+  if (!isRunsOnce || command === 'watch' || command === 'dev' || hasFlag(invocation, '--watch')) {
+    return persistent('不带 run 时是监听模式')
+  }
+  if (hasFlag(invocation, '--update', '-u')) return sideEffect('-u 会改写快照文件')
+  if (hasFlag(invocation, '--coverage', '--coverage.enabled')) {
+    return buildTo('coverage', '带覆盖率的测试（按 vitest 默认的 coverage 目录推断）')
+  }
+  return check('运行测试')
+}
+
+const jest: ToolRule = (invocation) => {
+  if (hasFlag(invocation, '--watch', '--watchAll')) return persistent('监听模式')
+  if (hasFlag(invocation, '--updateSnapshot', '-u')) return sideEffect('-u 会改写快照文件')
+  if (hasFlag(invocation, '--coverage'))
+    return buildTo('coverage', '带覆盖率的测试（按 jest 默认的 coverage 目录推断）')
+  return check('运行测试')
+}
+
+/** 删除、移动、复制文件 */
+const fileOperation: ToolRule = ({ tool }) => sideEffect(`${tool} 会删除或改动文件`)
+
+export const TOOLS: Record<string, ToolRule> = {
+  // ── 构建 ──
+  vite: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'build') {
+      if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
+      return buildTo(
+        flagValue(invocation, '--outDir') ?? 'dist',
+        '构建（按 vite 默认的 dist 推断，vite.config 改过 build.outDir 时以实际为准）',
+      )
+    }
+    if (command === 'optimize') return sideEffect('预构建依赖，写入 node_modules')
+    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+  },
+  vitepress: (invocation) => {
+    const command = positional(invocation)
+    if (command !== 'build')
+      return persistent(
+        command === 'preview' || command === 'serve' ? '本地预览服务' : '开发服务器',
+      )
+    const root = positional(invocation, 1) ?? '.'
+    const outDirectory =
+      flagValue(invocation, '--outDir') ?? path.posix.join(root, '.vitepress/dist')
+    return buildTo(outDirectory, '构建文档站（按 vitepress 默认的 .vitepress/dist 推断）')
+  },
+  tsdown: (invocation) => {
+    if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
+    return buildTo(
+      flagValue(invocation, '--out-dir', '-d') ?? 'dist',
+      '打包（按 tsdown 默认的 dist 推断，tsdown.config 改过 outDir 时以实际为准）',
+    )
+  },
+  tsup: (invocation) => {
+    if (hasFlag(invocation, '--watch')) return persistent('监听模式')
+    return buildTo(
+      flagValue(invocation, '--out-dir', '-d') ?? 'dist',
+      '打包（按 tsup 默认的 dist 推断）',
+    )
+  },
+  tsc: typescript,
+  'vue-tsc': typescript,
+  webpack: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'serve' || hasFlag(invocation, '--watch', '-w'))
+      return persistent('开发服务器或监听模式')
+    return buildTo(
+      flagValue(invocation, '--output-path', '-o') ?? 'dist',
+      '构建（按 webpack 默认的 dist 推断）',
+    )
+  },
+  rollup: (invocation) => {
+    if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
+    const directory = flagValue(invocation, '--dir', '-d')
+    if (directory) return buildTo(directory, '打包')
+    const file = flagValue(invocation, '--file', '-o')
+    if (file) return buildTo(path.posix.dirname(file), '打包')
+    return result('unknown', 'rollup 的产出写在 rollup.config 里，看不出来')
+  },
+  next: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'build') return buildTo('.next', '构建', ['!.next/cache/**'])
+    if (command === 'lint') return check()
+    return persistent(command === 'start' ? '生产服务' : '开发服务器')
+  },
+  nuxt: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'build' || command === 'generate') return buildTo('.output', '构建')
+    if (command === 'prepare') return sideEffect('生成 .nuxt 下的类型文件')
+    if (command === 'typecheck') return check()
+    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+  },
+  astro: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'build') return buildTo('dist', '构建（按 astro 默认的 dist 推断）')
+    if (command === 'check') return check()
+    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+  },
+  storybook: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'build') {
+      return buildTo(
+        flagValue(invocation, '--output-dir', '-o') ?? 'storybook-static',
+        '构建 Storybook',
+      )
+    }
+    return persistent('Storybook 开发服务器')
+  },
+  'config-inspector': (invocation) => {
+    if (positional(invocation) === 'build') {
+      return buildTo(
+        flagValue(invocation, '--outDir') ?? '.eslint-config-inspector',
+        '生成静态页面',
+      )
+    }
+    return persistent('本地查看服务')
+  },
+
+  // ── 检查 ──
+  eslint: fixOrCheck('--fix'),
+  oxlint: fixOrCheck('--fix', '--fix-suggestions', '--fix-dangerously'),
+  stylelint: fixOrCheck('--fix'),
+  knip: fixOrCheck('--fix'),
+  prettier: (invocation) =>
+    hasFlag(invocation, '--write', '-w') ? sideEffect('--write 会改源码') : check(),
+  depcruise: (invocation) => {
+    const file = flagValue(invocation, '--output-to', '-f')
+    if (file && file !== '-') return result('unknown', `结果写到文件 ${file}`)
+    return check()
+  },
+  vitest,
+  jest,
+  playwright: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'test') return check('运行端到端测试')
+    if (command === 'install') return sideEffect('下载浏览器')
+    return persistent('交互式工具')
+  },
+  'svelte-check': () => check(),
+  publint: () => check(),
+  attw: () => check(),
+  secretlint: () => check(),
+  'size-limit': () => check(),
+  'turbo-discover': () => result('skip', '检查整个仓库的 turbo 配置，不按包缓存'),
+  lefthook: (invocation) => {
+    const command = positional(invocation)
+    if (['dump', 'validate', 'version'].includes(command ?? '')) return check()
+    return sideEffect(
+      command === 'run' ? '运行 Git hooks，可能自动修复并重新暂存文件' : '改动 Git hooks',
+    )
+  },
+
+  // ── 有副作用 ──
+  rimraf: fileOperation,
+  rm: fileOperation,
+  del: fileOperation,
+  'del-cli': fileOperation,
+  cp: fileOperation,
+  mv: fileOperation,
+  mkdir: fileOperation,
+  changeset: () => sideEffect('改动版本号和变更记录'),
+
+  // ── 只打印 ──
+  echo: () => result('skip', '只打印文字'),
+
+  // ── 运行自定义脚本 ──
+  node: customScript,
+  tsx: customScript,
+  'ts-node': customScript,
+  bun: customScript,
+  deno: customScript,
+  bash: customScript,
+  sh: customScript,
+  zsh: customScript,
+  python: customScript,
+  python3: customScript,
+}

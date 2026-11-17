@@ -4,7 +4,8 @@
 
 ## 常用命令（在仓库根目录执行）
 
-- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + test，失败时也会跑完所有任务，只输出错误。
+- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + test + turbo:check，失败时也会跑完所有任务，只输出错误。
+- `pnpm turbo:discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据）
 - `pnpm dev`：启动开发服务器（apps/web，Vite）
 - `pnpm build`：构建所有包
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
@@ -22,6 +23,7 @@ packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 le
 packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
+packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 docs/                # 文档站（VitePress），docs/decisions/ 记录架构选型原因
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 ```
@@ -130,6 +132,15 @@ router → pages → components → hooks → api / stores → types / utils
 - `src/vitest.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
 - 文档在文档站的「构建配置」（`docs/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `conventions.md`、`testing.md`、`fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
+
+## turbo 配置的发现程序（`packages/turbo-config/`）
+
+- `turbo-discover` 按命令判断每个脚本的类别（检查 / 构建 / 常驻 / 有副作用 / 看不出来 / 不归 turbo 管），再和 `turbo run --dry=json` 给出的实际配置对照。**不生成 turbo.json**，只给建议和可复制的改法，原因见 `docs/decisions/turbo-discover.md`
+- 数据都从 turbo 拿（`turbo query`、`--dry=json`），不要自己解析 turbo.json
+- 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `packages/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`
+- `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
+- 新工具在 `src/tools.ts` 的 `TOOLS` 加一条，并在 `test/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc
+- 根目录取「从 cwd 往上最近的、没有 `extends` 的 turbo.json」，不取最外层（worktree 嵌在主仓库里）
 
 ## 代码约定
 

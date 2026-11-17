@@ -1,0 +1,115 @@
+# 检查脚本收进 CLI，用法由 skill 沉淀给 agent
+
+- 状态：提议中
+- 日期：2026-11-18
+
+## 背景
+
+项目里的检查工具越来越多，分散在各个共享包里：`turbo-discover`（`@ruleo/turbo-config`）、依赖检查（`@ruleo/depcruise-config`）、lint、样式检查、Git hooks 的 `approve`。代码主要由 agent 来写，但 agent 不知道这些工具的存在，也不知道什么时候该用哪个：
+
+- 新增一个 package.json 脚本后，没有人提醒它去跑 `turbo-discover`
+- `turbo-discover` 报「需要人判断」的脚本，其实 agent 读一下脚本源码就能判断，但报告是按「人读、人改」设计的
+- 改了 turbo.json 这类关键配置会被 `risky-paths` 拦下，agent 要知道这时该停下来请人确认，而不是想办法绕过去
+
+CLAUDE.md 能写一部分，但它每次对话都整份加载，写太多会挤占上下文；而且它只在本仓库里有，使用模板生成的项目拿不到。
+
+## 决策（提议）
+
+分两步：
+
+1. **检查脚本收进一个 CLI**：各共享包里的检查命令（第一个是 `turbo-discover`）以子命令的形式放进同一个 CLI，命令行本身就是用法的唯一来源：
+   - `--help` 写清每个参数
+   - 有 `--json`，给 agent 读结构化的结果
+   - 报错第一行是一句完整的修改方法（与 `ConventionsError`、lefthook `fail_text` 的约定一致）
+2. **用 skill 沉淀「什么时候用、按什么流程用」**：skill 不重复参数说明，参数以 `--help` 为准，避免 CLI 改了 skill 没跟上。skill 跟着 CLI 的版本发布，由 CLI 提供一个命令把它放进使用方项目的 `.claude/skills/`（Claude Code 不会读 `node_modules` 里的 skill）
+
+### 待定：一个 skill 还是按场景拆
+
+| 做法                           | 好处                               | 问题                                                                         |
+| ------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------- |
+| 一个 skill 覆盖 CLI 的所有命令 | 只维护一份，agent 一次看到全部工具 | 描述太宽，改什么都会触发；命令一多，加载进来的内容很长，大部分和当前任务无关 |
+| 每个场景一个 skill             | 触发准确，只加载当前需要的流程     | skill 数量多，要防止彼此重复或矛盾                                           |
+
+倾向两者结合：**一个总的 skill 只做索引**（「遇到什么情况 → 用哪个命令」的一张表，指向 `--help`），**需要多步判断的流程单独成 skill**。`turbo-discover` 就属于后者，它的流程是：
+
+1. 新增或修改了 package.json 的脚本后，运行 `turbo-discover --json`
+2. 「需要人判断」的脚本：读脚本源码，看它写了哪些文件、写在 `src/` 还是产出目录、有没有调用网络，把判断写进该包 package.json 的 `turboDiscover`
+3. 「建议加入」「配置可疑」的脚本：照报告的改法改 turbo.json；turbo.json 属于 `risky-paths`，改完停下来把清单和理由告诉用户，由用户运行 `approve`
+4. 再运行 `turbo-discover --check`，确认问题都解决了
+
+### 提议：建议和改法用 git diff 格式输出
+
+现在的报告把改法写成「往哪个文件的 `tasks` 里加什么 JSON 片段」，要由人或 agent 自己合并进文件：已有同名任务时要逐个字段改，包级 turbo.json 不存在时还要自己新建并补上 `extends`。提议加一个参数（暂定 `--patch`），把**能确定的改法**直接输出成 git diff 格式的补丁：
+
+- **人**：review 时看到的就是熟悉的 diff，和代码评审一样；确认后用 `git apply` 应用
+- **agent**：不用自己合并 JSON，先 `git apply --check` 确认补丁能干净应用，再 `git apply`；`--check` 失败说明文件在扫描后变过，重新运行一次即可
+- **新建文件**（包级 turbo.json）在 diff 里就是 `new file mode`，不用另外说明「要新建并写 extends」
+
+用之前演示的场景（`build` 缺 outputs、`lint:fix` 开了缓存、`test` 没声明，文档站的 `build` 产出目录不同）为例，补丁是这样的：
+
+```diff
+diff --git a/turbo.json b/turbo.json
+--- a/turbo.json
++++ b/turbo.json
+@@ -2,9 +2,15 @@
+   "$schema": "https://turborepo.dev/schema.json",
+   "tasks": {
+     "build": {
+-      "dependsOn": ["^build"]
++      "dependsOn": ["^build"],
++      "outputs": ["dist/**"]
+     },
+     "lint": {},
+-    "lint:fix": {}
++    "lint:fix": {
++      "cache": false
++    },
++    "test": {
++      "outputs": []
++    }
+   }
+ }
+diff --git a/packages/docs/turbo.json b/packages/docs/turbo.json
+new file mode 100644
+--- /dev/null
++++ b/packages/docs/turbo.json
+@@ -0,0 +1,8 @@
++{
++  "extends": ["//"],
++  "tasks": {
++    "build": {
++      "outputs": [".vitepress/dist/**"]
++    }
++  }
++}
+```
+
+补丁只放**确定的改法**（「建议加入」「配置可疑」）。「需要人判断」的脚本没有确定答案，不进补丁，仍然用文字列出要判断什么；判断写进 package.json 之后再运行一次，它对应的 turbo.json 改法（如果有）才会出现在补丁里。
+
+实现上要注意：
+
+- **只改动需要改的那几行**：不能把整个文件重新序列化一遍，否则缩进、键的顺序、turbo.json 里的注释（它是 JSONC）都会变，diff 里全是无关的改动。要用能保留原格式的 JSONC 编辑库（如 VS Code 用的 `jsonc-parser`），这是本包第一个运行时依赖
+- **diff 由 git 生成**：改动写到临时文件，用 `git diff --no-index` 和原文件比较，路径改写成 `a/`、`b/` 加相对仓库根目录的路径，保证 `git apply` 默认就能应用
+- **补丁是建议，不是自动修改**：`turbo-discover` 自己仍然不写文件。turbo.json 属于 `risky-paths`，agent 应用补丁后照常停下来请人 `approve`
+- **测试**：在临时仓库里生成补丁，用 `git apply --check` 和 `git apply` 真实应用，应用后再运行 `turbo-discover --check` 应当通过；另外覆盖带注释的 turbo.json、已有同名任务、新建包级 turbo.json 三种情况
+
+## 原因
+
+**为什么先收进 CLI 再写 skill**：skill 是说明，CLI 是能力。如果先写 skill，skill 里就得解释每个包的命令装在哪、怎么调用；工具分散时，说明会比工具本身变得更快。先统一入口，skill 只需要讲流程。
+
+**为什么 skill 不重复参数说明**：参数写两份，迟早有一份过时，而 agent 分不清哪份是对的。`--help` 和 CLI 一起测试、一起发布，是可靠的来源。
+
+**为什么不只写在 CLAUDE.md**：CLAUDE.md 每次对话都会整份加载，适合放所有任务都要遵守的约定；只在特定场景才用到的流程放进 skill，用到时才加载。而且 CLAUDE.md 不随包发布，使用方项目拿不到。
+
+## 代价与约束
+
+- 要防止 skill 和 CLI 脱节：加一个测试，检查 skill 里提到的每个子命令和参数在 CLI 里确实存在（做法类似 `@ruleo/depcruise-config` 的 `rule-names.test.ts`）
+- skill 只对支持 skill 的 agent 有效；对其他 agent 起作用的仍然是 lefthook 和 `pnpm verify` 这些硬规则，skill 是补充，不能替代它们
+- 落地前要先定下 CLI 的形态（包名、子命令怎么组织、和 create 模板的关系），这篇在那之后改为「已采纳」并补上具体文件
+
+### 开工前要先做的事
+
+- `turbo-discover` 的人工判断支持写原因（如 `{ "category": "side-effect", "reason": "写入 src/api/generated" }`），agent 写进去的判断，人 review 时能看到理由
+- 修正 `turbo-discover` 输出里的两处措辞，agent 会直接读这些文字：
+  - 有建议时第一行仍然写「没有发现问题」
+  - 命令行写了 `--outDir` 时，依据仍然写「按默认值推断」

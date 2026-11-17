@@ -13,7 +13,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "depcheck": "turbo run depcheck",
-    "verify": "turbo run typecheck lint depcheck test --continue --output-logs=errors-only",
+    "turbo:check": "turbo-discover --check",
+    "turbo:discover": "turbo-discover",
+    "verify": "turbo run typecheck lint depcheck test turbo:check --continue --output-logs=errors-only",
     "format": "prettier --write .",
     "lint:fix": "turbo run lint:fix",
     "lint:inspect": "config-inspector --config apps/web/eslint.config.ts",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@eslint/config-inspector": "^3.5.0",
     "@ruleo/lefthook-config": "workspace:*",
+    "@ruleo/turbo-config": "workspace:*",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "eslint": "^10.14.0",
     "jiti": "^2.7.0",

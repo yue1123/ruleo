@@ -5,6 +5,8 @@
 | 主题                            | 结论                                                                                                                          |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | [Monorepo](./monorepo)          | pnpm workspace + Turborepo                                                                                                    |
+| [CLI 与 skill](./cli-skills)    | （提议中）检查脚本收进一个 CLI，`--help` 是用法的唯一来源；skill 只沉淀何时用、按什么流程用                                   |
+| [turbo 配置](./turbo-discover)  | `turbo-discover` 按脚本实际做的事给建议、检查配错，不生成 turbo.json，规则在 `@ruleo/turbo-config`                             |
 | [TypeScript 配置](./typescript) | 固定 TS `~6.0`，strict + `noUncheckedIndexedAccess`，配置也用 TS，开启 `incremental`；`@ruleo/ts-config` 提供 React / Vue 预设 |
 | [Lint](./lint)                  | 规则在 `@ruleo/eslint-config` 定义，ESLint 为主；oxlint 按手写的配置先跑一批规则                                               |
 | [样式检查](./stylelint)         | stylelint 继承官方 recommended，规则在 `@ruleo/stylelint-config`；与旧版的差异待确认                                           |
@@ -23,7 +25,7 @@
 ```md
 # 标题（写结论，而不是问题）
 
-- 状态：已采纳 / 试验中 / 已废弃（被 xxx 取代）
+- 状态：提议中 / 已采纳 / 试验中 / 已废弃（被 xxx 取代）
 - 日期：YYYY-MM-DD
 
 ## 背景
