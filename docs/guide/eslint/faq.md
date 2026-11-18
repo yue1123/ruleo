@@ -1,4 +1,4 @@
-# 常见问题
+# ESLint 常见问题
 
 和分工有关的行为（oxlint 失败时 ESLint 不运行、React 规则作用到没开 React 的包、多出 `oxc/*` 规则）集中在 [与 oxlint 分工](./oxlint#behaviors)。
 
@@ -26,7 +26,7 @@ ESLint 需要 `jiti` 才能加载 TypeScript 写的配置文件：`pnpm add -D j
 
 ### 在 eslint.config.ts 里改了规则，没生效
 
-先确认这条规则是不是 oxlint 执行的（在 [全部规则](/reference/eslint/rules) 页看执行者）。是的话，要到 `.oxlintrc.json` 里改，见 [调整分工](./oxlint#adjust)。
+先确认这条规则是不是 oxlint 执行的（在 [Lint 规则](/reference/eslint/rules) 页看执行者）。是的话，要到 `.oxlintrc.json` 里改，见 [调整分工](./oxlint#adjust)。
 
 不是的话，用 `pnpm exec eslint --print-config <文件>` 看这个文件上的实际设置：可能被后面的配置覆盖了，或者你写的 `files` 没匹配到这个文件。
 

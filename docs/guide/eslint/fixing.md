@@ -1,4 +1,4 @@
-# 处理 lint 报错
+# 处理 ESLint 报错
 
 接入之后，lint 会在编辑器、`pnpm lint:fix`、`git commit` 和 `pnpm lint` / `pnpm verify` / CI 里运行，前三处会自动修复，最后一处只检查。每个地方具体做什么，见 [检查在哪里运行](../workflow)。
 

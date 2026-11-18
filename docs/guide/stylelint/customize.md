@@ -1,4 +1,4 @@
-# 定制规则
+# 定制 Stylelint 规则
 
 默认规则不改也能用。需要调整时，都写在 `stylelint.config.ts` 的 `defineConfig` 里：
 

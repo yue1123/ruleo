@@ -1,4 +1,4 @@
-# 介绍
+# Git hooks
 
 `@ruleo/lefthook-config` 是一套 Git hooks 配置，基于 [lefthook](https://lefthook.dev)。在你的项目里安装后，`git commit` 时会自动运行一组检查：只看暂存的文件，能自动修复的直接修好，修不了的告诉你下一步该做什么。
 

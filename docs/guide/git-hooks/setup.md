@@ -1,4 +1,4 @@
-# 快速开始
+# 接入 Git hooks
 
 按下面五步接入后，项目里每次 `git commit` 都会自动运行检查。
 
@@ -10,7 +10,7 @@
 pnpm add -D lefthook @ruleo/lefthook-config
 ```
 
-再按项目实际使用的工具安装 `oxlint`、`eslint`、`stylelint`、`prettier`：装了哪个就跑哪个，没装的会跳过。需要密钥扫描时，再装 `secretlint` 和 `@secretlint/secretlint-rule-preset-recommend`（见 [规则参考：secrets](/reference/git-hooks/rules#secrets)）。monorepo 建议再装 `turbo`，类型检查只查受影响的包，还能命中缓存（见 [规则参考：typecheck](/reference/git-hooks/rules#typecheck)）。
+再按项目实际使用的工具安装 `oxlint`、`eslint`、`stylelint`、`prettier`：装了哪个就跑哪个，没装的会跳过。需要密钥扫描时，再装 `secretlint` 和 `@secretlint/secretlint-rule-preset-recommend`（见 [Git hooks 规则：secrets](/reference/git-hooks/rules#secrets)）。monorepo 建议再装 `turbo`，类型检查只查受影响的包，还能命中缓存（见 [Git hooks 规则：typecheck](/reference/git-hooks/rules#typecheck)）。
 
 这些工具都要装在项目根目录，规则直接从根目录的 `node_modules/.bin` 调用它们，不经过 `pnpm exec`。
 

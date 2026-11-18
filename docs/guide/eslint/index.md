@@ -1,4 +1,4 @@
-# 概览
+# ESLint
 
 `@ruleo/eslint-config` 是一套共享的 lint 规则。项目里写一行 `defineConfig(...)`，就能用上 JavaScript、TypeScript、import、排序、测试、React / Vue 等五百多条规则。
 
@@ -28,7 +28,7 @@ oxlint 用 Rust 写成，很快，但不支持全部 ESLint 插件。所以规�
 
 ## 按你要做的事阅读
 
-**在已接入的项目里写代码**：只需要读 [处理 lint 报错](./fixing)。碰到不认识的规则，到 [全部规则](/reference/eslint/rules) 页搜规则名，看它为什么这样要求、正反例是什么。
+**在已接入的项目里写代码**：只需要读 [处理 lint 报错](./fixing)。碰到不认识的规则，到 [Lint 规则](/reference/eslint/rules) 页搜规则名，看它为什么这样要求、正反例是什么。
 
 **把它接入一个项目**：按 [接入项目](./setup) 的五步做完，再按需读 [定制规则](./customize)。想知道规则集里都有什么、为什么比常见的预设严，读 [规则集的构成](/reference/eslint/ruleset)。
 

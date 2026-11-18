@@ -1,4 +1,4 @@
-# 概览
+# Vite
 
 `@ruleo/vite-config` 是一套共享的 Vite 约定，做成两个 Vite 插件：
 

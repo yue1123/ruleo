@@ -36,7 +36,7 @@ agent 被检查拦住时，一种常见的「捷径」是去改检查本身：�
 
 人 review 的时间有限，应该先看这些改动。所以 `risky-paths` 把改动了关键配置的提交单独标出来：人提交只打印提示，agent 提交则阻断，直到人确认。
 
-关键配置的列表见 [规则参考：risky-paths](/reference/git-hooks/rules#risky-paths)。
+关键配置的列表见 [Git hooks 规则：risky-paths](/reference/git-hooks/rules#risky-paths)。
 
 ### 被拦下之后 {#approve}
 

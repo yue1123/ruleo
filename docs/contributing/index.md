@@ -65,7 +65,7 @@ pnpm --filter @ruleo/xxx-config publish
 - **独立手写的期望值**：分层的期望依赖表、规则名清单这类期望值不从源码推导，否则规则写错了测试也发现不了
 - **每个例外都有用例**：新规则至少一个「拦下」和一个「放行」的用例，规则里的每个例外都要有用例覆盖，去掉例外时测试应当失败
 
-各包的测试细节见各自的维护页面：[ESLint](./eslint)、[样式检查](./stylelint)、[依赖检查](./depcheck)、[构建配置](./vite)、[Git hooks](./git-hooks)。
+各包的测试细节见各自的维护页面：[ESLint](./eslint)、[Stylelint](./stylelint)、[依赖检查](./depcheck)、[Vite](./vite)、[Git hooks](./git-hooks)。
 
 ## 接着读 {#next}
 

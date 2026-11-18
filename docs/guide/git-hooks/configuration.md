@@ -16,7 +16,7 @@ commit-msg:
   exclude_tags: [commit-no-co-author]
 ```
 
-规则名（也就是 tag）见 [规则参考](/reference/git-hooks/rules)。另外有一个分组 tag：`lint` 同时对应 `oxlint`、`eslint`、`stylelint`。
+规则名（也就是 tag）见 [Git hooks 规则](/reference/git-hooks/rules)。另外有一个分组 tag：`lint` 同时对应 `oxlint`、`eslint`、`stylelint`。
 
 ::: warning 不要写只有部分字段的同名 job
 例如只写 `name: eslint` 加一个 `skip`，想覆盖共享规则的某个字段。运行时能合并，但过不了 `lefthook validate`。用 hook 级别的选项（`exclude_tags`、`exclude`）代替。

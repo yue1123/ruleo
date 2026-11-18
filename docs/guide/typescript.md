@@ -70,7 +70,7 @@ TypeScript 固定在 `~6.0`：typescript-eslint 还不支持 TS 7，升级后类
 
 写的时候注意：
 
-- **`paths` 写相对路径 `./src/*`，不要写 `baseUrl`**：TS 6 已经废弃 `baseUrl`。路径别名只写在这里，`vite.config.ts` 不要再写一份 `resolve.alias`，见 [构建配置：paths](/reference/vite/conventions#paths)
+- **`paths` 写相对路径 `./src/*`，不要写 `baseUrl`**：TS 6 已经废弃 `baseUrl`。路径别名只写在这里，`vite.config.ts` 不要再写一份 `resolve.alias`，见 [Vite：paths](/reference/vite/conventions#paths)
 - **写 `types` 会整个替换预设里的列表**，不是追加。要加类型时把预设里原有的几项也写上，比如接入 `@ruleo/vite-config` 后：
 
   ```jsonc

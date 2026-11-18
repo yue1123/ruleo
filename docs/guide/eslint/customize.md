@@ -1,4 +1,4 @@
-# 定制规则
+# 定制 ESLint 规则
 
 默认规则不改也能用。需要调整时，都写在包里的 `eslint.config.ts`：
 
@@ -37,7 +37,7 @@ export default defineConfig(
 `rules` 有类型提示：本包带的插件里的规则名能自动补全，选项写错时编辑器和 `tsc` 会直接报错。
 
 ::: warning 先确认这条规则由谁执行
-由 oxlint 执行的规则在这里改**不会生效**，要到 `.oxlintrc.json` 里改，见 [与 oxlint 分工：调整分工](./oxlint#adjust)。在 [全部规则](/reference/eslint/rules) 页可以查到每条规则的执行者。
+由 oxlint 执行的规则在这里改**不会生效**，要到 `.oxlintrc.json` 里改，见 [与 oxlint 分工：调整分工](./oxlint#adjust)。在 [Lint 规则](/reference/eslint/rules) 页可以查到每条规则的执行者。
 :::
 
 ## 只对一部分文件放宽 {#files}

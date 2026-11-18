@@ -1,4 +1,4 @@
-# 概览
+# Stylelint
 
 `@ruleo/stylelint-config` 是一套共享的样式检查规则。项目里写一行 `defineConfig()`，`.css`、`.scss`、`.vue` 的 `<style>` 和 HTML 里的 `<style>` 就都有检查了。
 

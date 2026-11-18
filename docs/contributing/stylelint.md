@@ -1,4 +1,4 @@
-# 维护本包
+# 维护 Stylelint 配置
 
 这篇面向要修改 `@ruleo/stylelint-config` 本身的人。只是在项目里使用的话，不需要读这篇。
 

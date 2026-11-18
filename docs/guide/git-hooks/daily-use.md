@@ -72,7 +72,7 @@ flowchart LR
 | [conventional-commits](/reference/git-hooks/rules#conventional-commits)、[commit-body](/reference/git-hooks/rules#commit-body) 等提交信息规则 | 提交信息格式不符                    | 按提示改提交信息                                       |
 | [risky-paths](/reference/git-hooks/rules#risky-paths)                                                                                         | agent 提交里改了关键配置            | 见 [与 AI agent 协作](./ai-agents#risky-paths)         |
 
-每条规则的完整说明见 [规则参考](/reference/git-hooks/rules)，更多情况见 [排错与常见问题](./faq)。
+每条规则的完整说明见 [Git hooks 规则](/reference/git-hooks/rules)，更多情况见 [排错与常见问题](./faq)。
 
 ### 一次只会看到一类问题
 

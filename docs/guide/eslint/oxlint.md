@@ -51,7 +51,7 @@ ESLint 读的是 oxlint 实际使用的那份配置，所以你在 `.oxlintrc.js
 
 在 `eslint.config.ts` 里改一条由 oxlint 执行的规则**不会生效**：ESLint 最后会把 oxlint 负责的规则统一关掉，oxlint 也不读 ESLint 的配置。这类规则要在仓库根目录的 `.oxlintrc.json` 里改。
 
-怎么知道一条规则是不是 oxlint 执行的：在 [全部规则](/reference/eslint/rules) 页查看执行者，或者看报错是不是出现在 oxlint 的输出里。
+怎么知道一条规则是不是 oxlint 执行的：在 [Lint 规则](/reference/eslint/rules) 页查看执行者，或者看报错是不是出现在 oxlint 的输出里。
 
 `.oxlintrc.json` 里写的规则会覆盖 `extends` 进来的设置：
 

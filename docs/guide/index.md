@@ -10,9 +10,9 @@ ruleo 是一套前端项目的基建标准：类型、lint、样式、依赖方�
 | ------------------------ | -------------------------------------------------------------- | ------------------------------- |
 | `@ruleo/ts-config`        | 共享的 tsconfig：严格模式，按 React / Vue、应用 / 组件库分预设 | [TypeScript 配置](./typescript) |
 | `@ruleo/eslint-config`    | 脚本的 lint 规则，oxlint 先跑一部分、ESLint 跑其余             | [ESLint](./eslint/)             |
-| `@ruleo/stylelint-config` | 样式的正确性、属性顺序、减弱动态效果                           | [样式检查](./stylelint/)        |
+| `@ruleo/stylelint-config` | 样式的正确性、属性顺序、减弱动态效果                           | [Stylelint](./stylelint/)       |
 | `@ruleo/depcruise-config` | 文件之间的引用：分层方向、循环依赖、依赖卫生                   | [依赖检查](./depcheck/)         |
-| `@ruleo/vite-config`      | Vite 约定：路径别名、带类型的环境变量、构建元数据、测试默认值  | [构建配置](./vite/)             |
+| `@ruleo/vite-config`      | Vite 约定：路径别名、带类型的环境变量、构建元数据、测试默认值  | [Vite](./vite/)                 |
 | `@ruleo/lefthook-config`  | Git hooks：提交时检查并修复暂存的文件、检查提交信息            | [Git hooks](./git-hooks/)       |
 | `@ruleo/turbo-config`     | `turbo-discover`：检查 Turborepo 的任务配置，只用于 monorepo   | [turbo-discover](./turbo)       |
 
@@ -22,6 +22,6 @@ ruleo 是一套前端项目的基建标准：类型、lint、样式、依赖方�
 
 **第一次给项目接入**：按 [快速开始](./getting-started) 一次接入全部，或者只看某个包的「接入项目」页。接入后配好 [编辑器](./editor)。
 
-**在已接入的项目里写代码**：碰到报错时，看对应包的「处理报错」页；想查某条规则为什么这样要求，到 [参考](/reference/) 里按规则名找，比如 [全部 Lint 规则](/reference/eslint/rules)。
+**在已接入的项目里写代码**：碰到报错时，看对应包的「处理报错」页；想查某条规则为什么这样要求，到 [参考](/reference/) 里按规则名找，比如 [Lint 规则](/reference/eslint/rules)。
 
 **想知道为什么这样设计，或者要修改这些包**：先读 [设计总览](/design/) 和 [架构决策](/design/decisions/)，再按 [贡献](/contributing/) 里的说明开发。

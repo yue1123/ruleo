@@ -2,7 +2,7 @@
 
 各项检查都能在 VS Code 里实时看到，保存时自动修复。这一页把各个包需要的扩展和设置放在一起，按项目实际接入了哪些包取用。
 
-依赖检查（dependency-cruiser）要读完整个项目才能判断，没有编辑器里的实时提示，见 [依赖检查：处理报错](./depcheck/fixing#where)。
+依赖检查（dependency-cruiser）要读完整个项目才能判断，没有编辑器里的实时提示，见 [处理依赖检查报错](./depcheck/fixing#where)。
 
 ## 扩展 {#extensions}
 
@@ -10,7 +10,7 @@
 | ------------------------------------------------------------------------------------------- | ----------------------- | ----------------------- |
 | [oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode)                   | 显示 oxlint 的问题      | 接入了 ESLint 配置      |
 | [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint)        | 显示 ESLint 的问题      | 接入了 ESLint 配置      |
-| [Stylelint](https://marketplace.visualstudio.com/items?itemName=stylelint.vscode-stylelint) | 显示样式检查的问题      | 接入了样式检查          |
+| [Stylelint](https://marketplace.visualstudio.com/items?itemName=stylelint.vscode-stylelint) | 显示 stylelint 的问题   | 接入了 Stylelint 配置   |
 | [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)      | 保存时格式化            | 项目用 Prettier（推荐） |
 | [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar)             | `.vue` 的类型检查和提示 | Vue 项目                |
 | [Vitest](https://marketplace.visualstudio.com/items?itemName=vitest.explorer)               | 在编辑器里运行测试      | 可选                    |

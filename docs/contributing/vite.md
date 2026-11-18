@@ -1,4 +1,4 @@
-# 维护本包
+# 维护 Vite 配置
 
 本页写给修改 `packages/vite-config` 的人。
 

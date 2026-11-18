@@ -165,57 +165,57 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   },
   {
     text: 'TypeScript 配置',
-    items: [{ text: '接入项目', link: '/guide/typescript' }],
+    items: [{ text: '接入 TypeScript 配置', link: '/guide/typescript' }],
   },
   {
     text: 'ESLint',
     items: [
-      { text: '概览', link: '/guide/eslint/' },
-      { text: '接入项目', link: '/guide/eslint/setup' },
-      { text: '处理 lint 报错', link: '/guide/eslint/fixing' },
-      { text: '定制规则', link: '/guide/eslint/customize' },
+      { text: 'ESLint 概览', link: '/guide/eslint/' },
+      { text: '接入 ESLint', link: '/guide/eslint/setup' },
+      { text: '处理 ESLint 报错', link: '/guide/eslint/fixing' },
+      { text: '定制 ESLint 规则', link: '/guide/eslint/customize' },
       { text: '与 oxlint 分工', link: '/guide/eslint/oxlint' },
-      { text: '常见问题', link: '/guide/eslint/faq' },
+      { text: 'ESLint 常见问题', link: '/guide/eslint/faq' },
     ],
   },
   {
-    text: '样式检查',
+    text: 'Stylelint',
     items: [
-      { text: '概览', link: '/guide/stylelint/' },
-      { text: '接入项目', link: '/guide/stylelint/setup' },
-      { text: '处理报错', link: '/guide/stylelint/fixing' },
-      { text: '定制规则', link: '/guide/stylelint/customize' },
-      { text: '常见问题', link: '/guide/stylelint/faq' },
+      { text: 'Stylelint 概览', link: '/guide/stylelint/' },
+      { text: '接入 Stylelint', link: '/guide/stylelint/setup' },
+      { text: '处理 Stylelint 报错', link: '/guide/stylelint/fixing' },
+      { text: '定制 Stylelint 规则', link: '/guide/stylelint/customize' },
+      { text: 'Stylelint 常见问题', link: '/guide/stylelint/faq' },
     ],
   },
   {
     text: '依赖检查',
     items: [
-      { text: '概览', link: '/guide/depcheck/' },
-      { text: '接入项目', link: '/guide/depcheck/setup' },
-      { text: '处理报错', link: '/guide/depcheck/fixing' },
-      { text: '定制规则', link: '/guide/depcheck/customize' },
-      { text: '常见问题', link: '/guide/depcheck/faq' },
+      { text: '依赖检查概览', link: '/guide/depcheck/' },
+      { text: '接入依赖检查', link: '/guide/depcheck/setup' },
+      { text: '处理依赖检查报错', link: '/guide/depcheck/fixing' },
+      { text: '定制依赖检查规则', link: '/guide/depcheck/customize' },
+      { text: '依赖检查常见问题', link: '/guide/depcheck/faq' },
     ],
   },
   {
-    text: '构建配置',
+    text: 'Vite',
     items: [
-      { text: '概览', link: '/guide/vite/' },
-      { text: '接入项目', link: '/guide/vite/setup' },
-      { text: '处理报错', link: '/guide/vite/fixing' },
-      { text: '常见问题', link: '/guide/vite/faq' },
+      { text: 'Vite 概览', link: '/guide/vite/' },
+      { text: '接入 Vite', link: '/guide/vite/setup' },
+      { text: '处理 Vite 报错', link: '/guide/vite/fixing' },
+      { text: 'Vite 常见问题', link: '/guide/vite/faq' },
     ],
   },
   {
     text: 'Git hooks',
     items: [
-      { text: '介绍', link: '/guide/git-hooks/' },
-      { text: '接入项目', link: '/guide/git-hooks/setup' },
+      { text: 'Git hooks 介绍', link: '/guide/git-hooks/' },
+      { text: '接入 Git hooks', link: '/guide/git-hooks/setup' },
       { text: '日常使用', link: '/guide/git-hooks/daily-use' },
       { text: '配置与定制', link: '/guide/git-hooks/configuration' },
       { text: '与 AI agent 协作', link: '/guide/git-hooks/ai-agents' },
-      { text: '常见问题', link: '/guide/git-hooks/faq' },
+      { text: 'Git hooks 常见问题', link: '/guide/git-hooks/faq' },
     ],
   },
   {
@@ -230,14 +230,14 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   {
     text: 'ESLint',
     items: [
-      { text: '全部规则', link: '/reference/eslint/rules' },
-      { text: '规则集的构成', link: '/reference/eslint/ruleset' },
+      { text: 'Lint 规则', link: '/reference/eslint/rules' },
+      { text: 'ESLint 规则集的构成', link: '/reference/eslint/ruleset' },
     ],
   },
   {
-    text: '样式检查',
+    text: 'Stylelint',
     items: [
-      { text: '规则集的构成', link: '/reference/stylelint/ruleset' },
+      { text: 'Stylelint 规则集的构成', link: '/reference/stylelint/ruleset' },
       { text: '减弱动态效果', link: '/reference/stylelint/reduced-motion' },
     ],
   },
@@ -250,13 +250,13 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: '构建配置',
+    text: 'Vite',
     items: [
       { text: 'conventions() 选项', link: '/reference/vite/conventions' },
       { text: 'testing() 默认值', link: '/reference/vite/testing' },
     ],
   },
-  { text: 'Git hooks', items: [{ text: '规则参考', link: '/reference/git-hooks/rules' }] },
+  { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
 ]
 
 const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
@@ -315,9 +315,9 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
     text: '维护各包',
     items: [
       { text: 'ESLint', link: '/contributing/eslint' },
-      { text: '样式检查', link: '/contributing/stylelint' },
+      { text: 'Stylelint', link: '/contributing/stylelint' },
       { text: '依赖检查', link: '/contributing/depcheck' },
-      { text: '构建配置', link: '/contributing/vite' },
+      { text: 'Vite', link: '/contributing/vite' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
     ],
   },

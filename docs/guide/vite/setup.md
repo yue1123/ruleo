@@ -1,4 +1,4 @@
-# 接入项目
+# 接入 Vite
 
 以一个 Vite 8 + React 的项目为例，Vue 项目把框架插件换成 `@vitejs/plugin-vue` 即可。
 

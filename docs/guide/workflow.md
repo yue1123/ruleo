@@ -24,9 +24,9 @@ flowchart LR
 
 几点说明：
 
-- **依赖检查不在编辑器和提交时运行**：dependency-cruiser 要读完整个项目才能判断，见 [依赖检查：处理报错](./depcheck/fixing#where)
+- **依赖检查不在编辑器和提交时运行**：dependency-cruiser 要读完整个项目才能判断，见 [处理依赖检查报错](./depcheck/fixing#where)
 - **提交时只查增量**：pre-commit 为了几秒内完成，不跑测试、依赖检查和没被这次改动波及的包，原因见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)
-- **构建约定**在 Vite 读取配置时检查（dev、build、跑测试都会读），违反约定直接报错，见 [构建配置：处理报错](./vite/fixing)
+- **构建约定**在 Vite 读取配置时检查（dev、build、跑测试都会读），违反约定直接报错，见 [处理 Vite 报错](./vite/fixing)
 - 编辑器里需要装哪些扩展，见 [编辑器设置](./editor)
 
 ## 会不会改文件 {#fix}
@@ -58,4 +58,4 @@ flowchart LR
 
 单包项目没有 turbo 时，可以用 `pnpm run typecheck && pnpm run lint && pnpm run depcheck && pnpm run test` 代替，但前一项失败后面就不跑了。
 
-各工具的脚本写法见各自的接入页：[ESLint](./eslint/setup#scripts)、[样式检查](./stylelint/setup#scripts)、[依赖检查](./depcheck/setup#scripts)。
+各工具的脚本写法见各自的接入页：[ESLint](./eslint/setup#scripts)、[Stylelint](./stylelint/setup#scripts)、[依赖检查](./depcheck/setup#scripts)。

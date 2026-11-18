@@ -116,9 +116,9 @@ export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true 
 
 :::
 
-`tsconfigRootDir` 是必填的。详见 [ESLint：接入项目](./eslint/setup)。
+`tsconfigRootDir` 是必填的。详见 [接入 ESLint](./eslint/setup)。
 
-## 4. 样式检查 {#stylelint}
+## 4. Stylelint {#stylelint}
 
 `stylelint.config.ts`：
 
@@ -128,7 +128,7 @@ import { defineConfig } from '@ruleo/stylelint-config'
 export default defineConfig()
 ```
 
-不需要框架开关，每类文件按扩展名自动套用对应的规则。详见 [样式检查：接入项目](./stylelint/setup)。
+不需要框架开关，每类文件按扩展名自动套用对应的规则。详见 [接入 Stylelint](./stylelint/setup)。
 
 ## 5. 依赖检查 {#depcheck}
 
@@ -150,9 +150,9 @@ export default defineConfig({ framework: 'react' })
 
 :::
 
-路径别名写在 `tsconfig.json` 以外的文件里时（如 create-vue 的 `tsconfig.app.json`），要加 `tsConfig` 选项。`package.json` 里没有 `"type": "module"` 时会多打一段警告。详见 [依赖检查：接入项目](./depcheck/setup)。
+路径别名写在 `tsconfig.json` 以外的文件里时（如 create-vue 的 `tsconfig.app.json`），要加 `tsConfig` 选项。`package.json` 里没有 `"type": "module"` 时会多打一段警告。详见 [接入依赖检查](./depcheck/setup)。
 
-## 6. 构建配置 {#vite}
+## 6. Vite {#vite}
 
 `vite.config.ts`：
 
@@ -182,7 +182,7 @@ export default defineConfig({
 
 :::
 
-原来手写的 `resolve.alias` **必须删掉**，别名只写在 tsconfig 里。再新建测试的 setup 文件 `src/test-setup.ts`（不需要 setup 时可以是空文件）。详见 [构建配置：接入项目](./vite/setup)。
+原来手写的 `resolve.alias` **必须删掉**，别名只写在 tsconfig 里。再新建测试的 setup 文件 `src/test-setup.ts`（不需要 setup 时可以是空文件）。详见 [接入 Vite](./vite/setup)。
 
 ## 7. Git hooks {#git-hooks}
 
@@ -193,7 +193,7 @@ extends:
   - node_modules/@ruleo/lefthook-config/lefthook.yml
 ```
 
-lefthook 的路径写错时会被静默忽略，第 9 步会确认。详见 [Git hooks：接入项目](./git-hooks/setup)。
+lefthook 的路径写错时会被静默忽略，第 9 步会确认。详见 [接入 Git hooks](./git-hooks/setup)。
 
 ## 8. 添加脚本 {#scripts}
 
@@ -250,10 +250,10 @@ pnpm dev       # 生成 src/environment.d.ts（项目里有带 VITE_ 前缀的�
 pnpm verify
 ```
 
-`pnpm verify` 通过后，再按 [Git hooks：确认生效](./git-hooks/setup#verify) 做一次提交，确认 hooks 在运行。第一次接入的老项目，`pnpm verify` 多半会报出一批问题：能自动修的先跑 `pnpm lint:fix` 和 `pnpm lint:style:fix`；依赖检查一时改不完的，见 [依赖检查：现有代码一时改不完](./depcheck/customize#baseline)。
+`pnpm verify` 通过后，再按 [接入 Git hooks](./git-hooks/setup#verify) 里「确认生效」一节做一次提交，确认 hooks 在运行。第一次接入的老项目，`pnpm verify` 多半会报出一批问题：能自动修的先跑 `pnpm lint:fix` 和 `pnpm lint:style:fix`；依赖检查一时改不完的，见 [定制依赖检查规则](./depcheck/customize#baseline) 里「现有代码一时改不完」一节。
 
 ## 下一步 {#next}
 
 - 配好编辑器，写代码时就能看到问题：[编辑器设置](./editor)
 - 了解每项检查在什么时候运行：[检查在哪里运行](./workflow)
-- 把各包的「处理报错」页发给团队里写代码的人（和 agent）：[ESLint](./eslint/fixing)、[样式检查](./stylelint/fixing)、[依赖检查](./depcheck/fixing)、[构建配置](./vite/fixing)、[Git hooks](./git-hooks/daily-use)
+- 把各包的「处理报错」页发给团队里写代码的人（和 agent）：[ESLint](./eslint/fixing)、[Stylelint](./stylelint/fixing)、[依赖检查](./depcheck/fixing)、[Vite](./vite/fixing)、[Git hooks](./git-hooks/daily-use)

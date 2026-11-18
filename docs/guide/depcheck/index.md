@@ -1,4 +1,4 @@
-# 概览
+# 依赖检查
 
 `@ruleo/depcruise-config` 是一套共享的依赖检查规则，基于 [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)。项目里写一行 `defineConfig(...)`，就能检查代码之间的引用关系是否符合约定：
 

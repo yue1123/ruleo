@@ -20,9 +20,9 @@
 
 | 包        | 规则列表                                                                                             | 怎么组合起来的                             |
 | --------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| ESLint    | [全部规则](./eslint/rules)：每条规则的执行者、级别、选项和正反例，构建时从规则配置生成               | [规则集的构成](./eslint/ruleset)           |
-| 样式检查  | 继承 stylelint 官方 recommended 系列，加上属性顺序和 [减弱动态效果](./stylelint/reduced-motion)      | [规则集的构成](./stylelint/ruleset)        |
+| ESLint    | [Lint 规则](./eslint/rules)：每条规则的执行者、级别、选项和正反例，构建时从规则配置生成              | [规则集的构成](./eslint/ruleset)           |
+| Stylelint | 继承 stylelint 官方 recommended 系列，加上属性顺序和 [减弱动态效果](./stylelint/reduced-motion)      | [规则集的构成](./stylelint/ruleset)        |
 | 依赖检查  | [Vue 预设](./depcheck/vue)、[React 预设](./depcheck/react)，两者共有的 [通用规则](./depcheck/common) | 每个预设页的「分层」一节                   |
-| Git hooks | [规则参考](./git-hooks/rules)：pre-commit 和 commit-msg 的每条规则                                   | [工作原理](/design/git-hooks/how-it-works) |
+| Git hooks | [Git hooks 规则](./git-hooks/rules)：pre-commit 和 commit-msg 的每条规则                             | [工作原理](/design/git-hooks/how-it-works) |
 
-构建配置的报错没有单独的列表，全部报错和改法见 [构建配置：处理报错](/guide/vite/fixing)。
+Vite 的报错没有单独的列表，全部报错和改法见 [处理 Vite 报错](/guide/vite/fixing)。
