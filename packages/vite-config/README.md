@@ -26,13 +26,13 @@ export default defineConfig({
 
 ## 选项
 
-| 选项          | 默认 | 作用                                                                    |
-| ------------- | ---- | ----------------------------------------------------------------------- |
-| `paths`       | 开启 | `resolve.tsconfigPaths`，拦下与 tsconfig `paths` 重复的 `resolve.alias` |
-| `env`         | 开启 | 值解析成布尔值 / 数字 / JSON，生成 `src/environment.d.ts`               |
-| `metadata`    | 开启 | 注入 `__APP_METADATA__`（version、buildTime、commit）                   |
-| `legacy`      | 关闭 | @vitejs/plugin-legacy，只在 build 时生效                                |
-| `compression` | 关闭 | vite-plugin-compression2，只在 build 时生效                             |
-| `analyze`     | 关闭 | rollup-plugin-visualizer，报告在 `node_modules/.cache/analyze/`         |
+| 选项          | 默认 | 作用                                                                                                  |
+| ------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| `paths`       | 开启 | `resolve.tsconfigPaths`，拦下与 tsconfig `paths` 重复的 `resolve.alias`、Vue 项目 include 漏写 `.vue` |
+| `env`         | 开启 | 值解析成布尔值 / 数字 / JSON，生成 `src/environment.d.ts`                                             |
+| `metadata`    | 开启 | 注入 `__APP_METADATA__`（version、buildTime、commit）                                                 |
+| `legacy`      | 关闭 | @vitejs/plugin-legacy，只在 build 时生效                                                              |
+| `compression` | 关闭 | vite-plugin-compression2，只在 build 时生效                                                           |
+| `analyze`     | 关闭 | rollup-plugin-visualizer，报告在 `node_modules/.cache/analyze/`                                       |
 
 `false` 关闭，`true` 用默认值开启，对象传给对应插件（`env` 只有 `dts` 一个选项）。`testing()` 没有选项，改默认值直接写原生的 `test` 字段。

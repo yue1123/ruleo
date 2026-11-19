@@ -1,39 +1,21 @@
 /**
  * 路径别名只在 tsconfig 的 `paths` 里写：打开 Vite 原生的 `resolve.tsconfigPaths`，
  * 再检查 `resolve.alias` 里有没有和 `paths` 重复的别名。两处都写时，改一处另一处不会跟着变，
- * 类型检查和打包就会解析到不同的文件。
+ * 类型检查和打包就会解析到不同的文件。Vue 项目还要检查 include 有没有覆盖 `.vue`（`sfc-include.ts`）。
  */
 
 import type { Alias, Plugin, AliasOptions } from 'vite'
 
-import path from 'node:path'
-import { statSync, existsSync } from 'node:fs'
-import { getTsconfig, parseTsconfig } from 'get-tsconfig'
+import type { ResolveImport } from './sfc-include.ts'
 
 import { ConventionsError } from '../errors.ts'
 import { missingDefaults } from '../defaults.ts'
-
-/** 一个 tsconfig 文件里的 `paths` 键，以及它通过 `references` 引用的项目里的 */
-function collectPathKeys(tsconfigPath: string, seen = new Set<string>()): string[] {
-  if (seen.has(tsconfigPath)) return []
-  seen.add(tsconfigPath)
-  const config = parseTsconfig(tsconfigPath)
-  const keys = Object.keys(config.compilerOptions?.paths ?? {})
-  const references = config.references ?? []
-  for (const reference of references) {
-    let referencePath = path.resolve(path.dirname(tsconfigPath), reference.path)
-    if (existsSync(referencePath) && statSync(referencePath).isDirectory()) {
-      referencePath = path.join(referencePath, 'tsconfig.json')
-    }
-    if (existsSync(referencePath)) keys.push(...collectPathKeys(referencePath, seen))
-  }
-  return keys
-}
+import { checkSfcInclude } from './sfc-include.ts'
+import { tsconfigPathsEntries } from './tsconfig.ts'
 
 /** 根目录的 tsconfig（含 references）里所有的 `paths` 键 */
 function tsconfigPathKeys(root: string): string[] {
-  const found = getTsconfig(root)
-  return found ? [...new Set(collectPathKeys(found.path))] : []
+  return [...new Set(tsconfigPathsEntries(root).map((entry) => entry.key))]
 }
 
 type AliasFind = Alias['find']
@@ -85,6 +67,12 @@ function checkAliasConflicts(root: string, finds: AliasFind[]): void {
 
 export function pathsPlugin(): Plugin {
   let finds: AliasFind[] = []
+  let isEnabled = false
+  let isBuild = false
+  let root = ''
+  let pluginNames: string[] = []
+  const check = (resolve: ResolveImport): Promise<void> =>
+    isEnabled ? checkSfcInclude(root, pluginNames, resolve) : Promise.resolve()
   return {
     name: 'ruleo:paths',
     config(config) {
@@ -92,7 +80,21 @@ export function pathsPlugin(): Plugin {
       return missingDefaults(config, { resolve: { tsconfigPaths: true } })
     },
     configResolved(config) {
-      if (config.resolve.tsconfigPaths) checkAliasConflicts(config.root, finds)
+      isEnabled = config.resolve.tsconfigPaths
+      isBuild = config.command === 'build'
+      root = config.root
+      pluginNames = config.plugins.map((plugin) => plugin.name)
+      if (isEnabled) checkAliasConflicts(config.root, finds)
+    },
+    // 开发服务器和 Vitest 启动时检查（Vitest 不调用 buildStart）
+    async configureServer(server) {
+      const { pluginContainer } = server.environments.client
+      await check((source, importer) => pluginContainer.resolveId(source, importer))
+    },
+    async buildStart() {
+      if (!isBuild) return
+      // eslint-disable-next-line unicorn/no-this-outside-of-class -- 插件钩子只能经 this 拿到解析函数
+      await check((source, importer) => this.resolve(source, importer))
     },
   }
 }

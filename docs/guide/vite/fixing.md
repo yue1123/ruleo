@@ -17,7 +17,7 @@ conventions() 已打开 resolve.tsconfigPaths，Vite 会直接读取 tsconfig �
 
 编辑器的弹窗、CI 的日志摘要往往只显示第一行，所以每条报错的第一行都是一句完整的修改方法。
 
-报错发生在读取配置的阶段：要么在加载 `vite.config.ts` 时（选项写错），要么在配置合并完之后（和约定冲突）。还没开始编译代码，所以不会看到和业务代码有关的错误混在一起。
+报错发生在编译代码之前：要么在加载 `vite.config.ts` 时（选项写错），要么在配置合并完之后（和约定冲突），要么在开发服务器、测试、构建刚启动时（[include 漏了 .vue](#vue-include)），所以不会看到和业务代码有关的错误混在一起。
 
 ## 所有报错 {#all}
 
@@ -32,6 +32,18 @@ ConventionsError: resolve.alias 中的 @ 与 tsconfig 的 paths["@/*"] 重复：
 `vite.config.ts` 的 `resolve.alias` 和 tsconfig 的 `paths` 写了同一个别名，或者 alias 落在 `paths` 的范围内（如 `@/components` 对 `@/*`）。两处同时存在时，改一处另一处不会跟着变，类型检查和打包可能解析到不同的文件。
 
 **怎么改**：删掉 `vite.config.ts` 里的这条 alias。如果它指向的位置和 `paths` 不一样，先确认哪个是对的，写进 tsconfig 的 `paths`。原因见 [约定详解：paths](/reference/vite/conventions#paths)。
+
+### include 漏了 .vue {#vue-include}
+
+```
+ConventionsError: .vue 文件里的路径别名解析不到：在 tsconfig.json 的 include 里加上 "src/**/*.vue"
+```
+
+Vue 项目的 tsconfig 写的是 `"include": ["src"]` 这类不带扩展名的模式，只匹配 TypeScript 文件。Vite 只对 `include` 覆盖到的文件应用 `paths`，`.vue` 里的 `@/` 导入因此解析不到；vue-tsc 不受影响，类型检查照常通过。`paths` 写在 `references` 引用的文件里时，报错里的文件名是那个文件（如 `tsconfig.app.json`）。
+
+`pnpm build` 时这条报错前面还有一行 Rolldown 加的 `Build failed with 1 error:` 和 `[plugin ruleo:paths]`，往下看一行就是它。
+
+**怎么改**：照报错在 `include` 里加上 `.vue` 的模式，如 `"include": ["src", "src/**/*.vue"]`。原因见 [约定详解：Vue 项目的 include](/reference/vite/conventions#vue-include)。
 
 ### 插件已由选项提供 {#duplicate-plugin}
 

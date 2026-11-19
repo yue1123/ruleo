@@ -4,10 +4,9 @@
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
-import { spawnSync } from 'node:child_process'
 
 import { testing } from '../src/vitest.ts'
-import { PKG_ROOT, resolveIn, createProject } from './helpers.ts'
+import { PKG_ROOT, resolveIn, runVitest, createProject } from './helpers.ts'
 
 const VITE_CONFIG = `import { defineConfig } from 'vite'
 import { testing } from '${path.join(PKG_ROOT, 'src/vitest.ts')}'
@@ -20,19 +19,6 @@ const TEST_FILE = `it('jsdom、globals 和 setup 文件都生效', () => {
   expect((globalThis as Record<string, unknown>).SETUP_DONE).toBe(true)
 })
 `
-
-function runVitest(root: string): { status: number | null; output: string } {
-  // 去掉外层 vitest 设置的环境变量，避免子进程以为自己在 worker 里
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')),
-  )
-  const result = spawnSync(path.join(root, 'node_modules/.bin/vitest'), ['run'], {
-    cwd: root,
-    env: environment,
-    encoding: 'utf8',
-  })
-  return { status: result.status, output: `${result.stdout}${result.stderr}` }
-}
 
 describe('testing()', () => {
   it('放行：默认配置下测试通过', () => {

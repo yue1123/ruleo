@@ -31,6 +31,7 @@ conventions({
 
 1. 打开 Vite 8 原生的 `resolve.tsconfigPaths`，Vite 直接读取 tsconfig 的 `paths`，`vite.config.ts` 里不用再写别名
 2. 检查你写的 `resolve.alias`，和 `paths` 重复的直接报错。tsconfig 通过 `references` 引用的其他 tsconfig（如 create-vue 的 `tsconfig.app.json`）也会读取
+3. Vue 项目检查 tsconfig 的 `include` 有没有覆盖 `.vue` 文件，没覆盖就报错（见下文）
 
 下面这些都算重复（tsconfig 里有 `"@/*": ["./src/*"]`）：
 
@@ -45,6 +46,20 @@ resolve: {
 ```
 
 和 `paths` 无关的别名不受影响，比如 `lodash: 'lodash-es'`。
+
+### Vue 项目的 include 要写上 `.vue` {#vue-include}
+
+Vite 只对 tsconfig 的 `include` / `files` 覆盖到的文件应用 `paths`。`"src"`、`"src/**/*"`、不写 `include` 这几种写法都只匹配 `.ts` / `.tsx` 等 TypeScript 文件，**不包括 `.vue`**，只有写明扩展名的模式（`"src/**/*.vue"`）才行：
+
+```json
+{
+  "include": ["src", "src/**/*.vue"]
+}
+```
+
+漏写时 `.vue` 里的 `import { x } from '@/stores/counter'` 在开发、测试、构建时都解析不到，而 vue-tsc 的类型检查照常通过，很难查。所以插件列表里有 `@vitejs/plugin-vue` 时，`pnpm dev`、`pnpm test`、`pnpm build` 启动时会让 Vite 实际解析一次：同一个别名，从 `.ts` 文件能解析、从 `.vue` 文件不能，就报错并给出要加的 `include`（见 [处理报错](/guide/vite/fixing#vue-include)）。
+
+看不出该用哪个别名来试时不检查，比如 `paths` 写在被 `extends` 的文件里、别名指向的目录不存在。
 
 **怎么改**：别名写进 tsconfig 的 `paths`，删掉 `vite.config.ts` 里的那条。确实要让 Vite 和 TypeScript 解析到不同的地方（极少见）时，写 `paths: false`：不再打开 `tsconfigPaths`，也不再检查，别名完全由你自己配置。
 

@@ -9,7 +9,8 @@ import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterAll } from 'vitest'
 import { fileURLToPath } from 'node:url'
-import { build, resolveConfig } from 'vite'
+import { spawnSync } from 'node:child_process'
+import { build, createServer, resolveConfig } from 'vite'
 import { rmSync, mkdirSync, symlinkSync, mkdtempSync, writeFileSync } from 'node:fs'
 
 export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -70,6 +71,12 @@ export async function buildIn(
   await build(inlineConfig(root, plugins, { ...extra, build: { minify: false, ...extra.build } }))
 }
 
+/** 创建开发服务器（会执行 configureServer 钩子）后立即关闭，不监听端口 */
+export async function serveIn(root: string, plugins: PluginOption[]): Promise<void> {
+  const server = await createServer(inlineConfig(root, plugins, { server: { ws: false } }))
+  await server.close()
+}
+
 /** 只保留插件名里不属于 Vite 内置的部分，便于快照 */
 export async function pluginNames(
   root: string,
@@ -82,4 +89,18 @@ export async function pluginNames(
   ])
   const builtIn = new Set(baseline.plugins.map((plugin) => plugin.name))
   return resolved.plugins.map((plugin) => plugin.name).filter((name) => !builtIn.has(name))
+}
+
+/** 在临时项目里真实运行 `vitest run` */
+export function runVitest(root: string): { status: number | null; output: string } {
+  // 去掉外层 vitest 设置的环境变量，避免子进程以为自己在 worker 里
+  const environment = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')),
+  )
+  const result = spawnSync(path.join(root, 'node_modules/.bin/vitest'), ['run'], {
+    cwd: root,
+    env: environment,
+    encoding: 'utf8',
+  })
+  return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
