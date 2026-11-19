@@ -444,6 +444,22 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     )
   })
 
+  it('仓库的第一次提交放行（git init 之后，如 create-ruleo 生成的项目）；之后改 lefthook.yml 仍然拦下', async () => {
+    const repository = await TemporaryRepository.create({ initialCommit: false })
+    await repository.write('.prettierignore', 'dist\n')
+    await repository.write('tsconfig.json', '{}\n')
+    await repository.stage('.')
+    const first = await repository.commit('chore: init', AGENT_ENV)
+    expect(first.status, first.output).toBe(0)
+    expect(await repository.commitCount()).toBe(1)
+
+    await repository.write('lefthook.yml', `${DEFAULT_CONFIG}# 改动\n`)
+    await repository.stage('lefthook.yml')
+    const blocked = await repository.commit('chore: hooks', AGENT_ENV)
+    expect(blocked.status).not.toBe(0)
+    expect(firstLine(blocked)).toBe('本次更改了以下关键配置，需要人工确认：lefthook.yml')
+  })
+
   it('人提交：通过', async () => {
     const repository = await TemporaryRepository.create()
     await repository.write('tsconfig.json', '{}\n')

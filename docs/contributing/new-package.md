@@ -103,7 +103,7 @@ pnpm turbo:discover
 
 ## 6. 提交时的人工确认 {#risky-paths}
 
-新包里的 `tsconfig.json`、`eslint.config.ts` 等工具配置属于关键配置，但 Git hooks 的 `risky-paths` 会放行它们：离它最近的 `package.json` 也是这次新增的（即整个包是新的），就不需要人工确认。新增的测试快照同样放行。已有包里新增或修改这些文件，仍然需要确认。细节见 [架构决策：Git hooks](/design/decisions/git-hooks) 中 2026-11-18 的修订。
+新包里的 `tsconfig.json`、`eslint.config.ts` 等工具配置属于关键配置，但 Git hooks 的 `risky-paths` 会放行它们：离它最近的 `package.json` 也是这次新增的（即整个包是新的），就不需要人工确认。新增的测试快照同样放行。已有包里新增或修改这些文件，仍然需要确认。仓库的第一次提交（还没有任何提交时）整体放行。细节见 [架构决策：Git hooks](/design/decisions/git-hooks) 中 2026-11-18 的修订。
 
 ## 7. README 和文档站 {#docs}
 

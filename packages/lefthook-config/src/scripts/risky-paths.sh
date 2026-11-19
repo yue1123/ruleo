@@ -5,7 +5,8 @@
 #                                  文件已经被 lefthook 的 glob 筛过，传进来的每个都是关键路径
 #   risky-paths.sh approve         人工确认当前暂存区（agent 不应运行）
 #
-# 新增的文件里有两类不算关键改动（见 is_exempt）：测试快照、新包里的工具配置
+# 仓库的第一次提交整体放行（见 is_first_commit）；
+# 之后新增的文件里有两类不算关键改动（见 is_exempt）：测试快照、新包里的工具配置
 # 行为：人提交时只打印提示、不阻断；agent 提交时阻断（判断方法见 is_agent），
 # 直到人运行 approve。确认绑定暂存区内容的 hash，暂存区再有任何变化就要重新确认；
 # 一次确认对所有调用本脚本的 job 都有效。
@@ -25,12 +26,26 @@ is_agent() {
   esac
 }
 
+# 仓库还没有任何提交（git init 后的第一次提交）
+# 不能只看有没有 HEAD：git checkout --orphan 出来的分支也没有 HEAD，暂存区却带着原来的全部文件
+is_first_commit() {
+  [ -z "$(git rev-list -n 1 --all)" ]
+}
+
 # 文件是这次提交新增的（已有文件改名、移动过来的不算）
 # 不能只对这一个文件 diff：pathspec 不含原路径时 git 认不出改名，会当成新增
 is_added() {
-  # 只算一次；core.quotePath=false：路径含中文时按原样输出，和 lefthook 传进来的文件名一致
-  [ -n "${added_files+set}" ] || added_files=$(git -c core.quotePath=false diff --cached --name-only -M --diff-filter=A)
-  printf '%s\n' "$added_files" | grep -qxF -- "$1"
+  if [ -z "${added_files+set}" ]; then
+    # 没有 HEAD（只会是 orphan 分支，首次提交在前面已经整体放行）时 diff 以空树为基准，暂存区的文件全算新增，
+    # 所以一个都不算
+    if git rev-parse -q --verify HEAD >/dev/null; then
+      # 只算一次；core.quotePath=false：路径含中文时按原样输出，和 lefthook 传进来的文件名一致
+      added_files=$(git -c core.quotePath=false diff --cached --name-only -M --diff-filter=A)
+    else
+      added_files=''
+    fi
+  fi
+  [ -n "$added_files" ] && printf '%s\n' "$added_files" | grep -qxF -- "$1"
 }
 
 # 离文件最近的 package.json（以暂存区为准）也是这次新增的，即文件属于一个新包
@@ -126,6 +141,8 @@ EOF_PENDING
     echo '已确认以上暂存的改动；暂存区再有变化需要重新确认'
     ;;
   check)
+    # 首次提交整体放行：没有已有的检查可以放宽，整个仓库都是新的（如脚手架生成的项目），人提交时也不提示
+    is_first_commit && exit 0
     for file in "$@"; do
       shift
       is_exempt "$file" || set -- "$@" "$file"

@@ -1,7 +1,7 @@
 # 标记改动了关键配置的提交：lint / 格式化 / 密钥扫描的配置和 ignore 文件、tsconfig、依赖分层、hooks、agent 设置、测试快照
 # 人提交时只提示；AI agent 提交时阻断，直到人运行 approve（一次确认对所有关键路径 job 都有效）
 # 判定逻辑：src/scripts/risky-paths.sh check（传进去的文件已经被下面的 glob 筛过）
-# 新增的文件里，新的测试快照和新包里的工具配置不算关键改动，由脚本放行（见脚本的 is_exempt）
+# 仓库的第一次提交整体放行（见脚本的 is_first_commit）；新增的文件里，新的测试快照和新包里的工具配置不算关键改动，由脚本放行（见脚本的 is_exempt）
 #
 # 使用方加自己的关键路径：在使用方的 lefthook.yml 里另写一个 job，run 照抄这里（覆盖不了这里的 glob：被 extends 的文件优先级更高）
 # 限制：lefthook 的文件列表不含已删除的文件，删除这些文件检查不出来

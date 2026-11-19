@@ -63,7 +63,9 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`；加项目自己的关键路径见 [配置与定制](/guide/git-hooks/configuration#risky-paths-local)。
 
-新增的文件有两类不算关键改动：
+仓库的第一次提交（`git init` 之后还没有任何提交，如 `create-ruleo` 生成的项目）整体放行，人提交时也不提示：整个仓库都是新的，没有已有的检查可以放宽。只看有没有提交，不看有没有 HEAD：`git checkout --orphan` 出来的分支也没有 HEAD，暂存区却带着原来的全部文件，照旧要确认，而且这时不认任何文件是「新增」的。
+
+之后新增的文件有两类不算关键改动：
 
 - 新的测试快照：新增快照就是新增断言，想让测试放过错误行为，得改已有的快照
 - 新包里的工具配置：`tsconfig*.json`、ESLint、oxlint、stylelint、Prettier 的配置和 `.dependency-cruiser.*`，并且离它最近的 `package.json` 也是这次新增的。新建子包时不用再确认一遍脚手架

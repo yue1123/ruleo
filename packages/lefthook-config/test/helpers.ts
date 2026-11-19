@@ -47,6 +47,8 @@ export interface Result {
 export interface RepositoryOptions {
   /** 根目录 lefthook.yml 的内容，默认引用入口并关闭需要 pnpm install 的 lockfile 规则 */
   config?: string
+  /** 是否把初始文件提交（不走 hooks），默认 true；false 时文件只写入、不暂存，模拟 git init 后还没有任何提交的仓库 */
+  initialCommit?: boolean
   /** 根目录 package.json，默认只有 name */
   packageJson?: Record<string, unknown>
   /** 装了哪些工具，默认全部 */
@@ -273,6 +275,7 @@ export class TemporaryRepository {
     recording.getStore()?.addDir(directory)
     const recorder = activeRecorder()
     const notes = [
+      options.initialCommit === false && '没有初始提交',
       options.tools && `工具：${options.tools.length > 0 ? options.tools.join('、') : '无'}`,
       options.packageJson && `package.json：${JSON.stringify(options.packageJson)}`,
     ].filter(Boolean)
@@ -305,6 +308,7 @@ export class TemporaryRepository {
     await this.linkPackage(options.tools ?? ALL_TOOLS)
 
     await this.mustRun(LEFTHOOK_BIN, ['install'])
+    if (options.initialCommit === false) return
     // 初始提交不走 hooks：lefthook.yml 等文件本身会被 risky-paths 标记
     await this.mustRun('git', ['add', '-A'])
     await this.mustRun('git', ['commit', '-q', '-m', 'chore: init'], NO_HOOKS)

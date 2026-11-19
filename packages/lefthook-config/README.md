@@ -65,7 +65,7 @@ commit-msg:
 
 ## AI agent
 
-agent 的提交改动了关键配置时会被 `risky-paths` 拦下，用户看过暂存的改动后运行：
+agent 的提交改动了关键配置时会被 `risky-paths` 拦下（仓库的第一次提交、新包里新增的工具配置、新增的测试快照除外），用户看过暂存的改动后运行：
 
 ```sh
 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve

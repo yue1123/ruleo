@@ -303,6 +303,18 @@ describe('risky-paths：不算关键改动的新增文件', () => {
     ).toBe(1)
   })
 
+  it('已有提交的仓库里新建 orphan 分支（没有 HEAD，但暂存区带着原来的文件）仍然拦下', async () => {
+    const repository = await workspace()
+    await repository.run('git', ['checkout', '-q', '--orphan', 'orphan'])
+    await repository.write('packages/old/tsconfig.json', '{ "a": 1 }\n')
+    await repository.stage('packages/old/tsconfig.json')
+    expect(
+      await statusOf(
+        repository.script('risky-paths', ['check', 'packages/old/tsconfig.json'], AGENT_ENV),
+      ),
+    ).toBe(1)
+  })
+
   it('新增的快照放行，改已有的快照仍然拦下', async () => {
     const repository = await workspace()
     expect(await checkAdded(repository, ['packages/old/test/__snapshots__/b.test.ts.snap'])).toBe(0)
