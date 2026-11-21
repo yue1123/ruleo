@@ -116,7 +116,7 @@ create-ruleo my-app --template vue-app --source ../fe-templates --ref my-branch
 
 ### 模板里容易踩的坑 {#pitfalls}
 
-- **Vue 模板的 tsconfig 要显式包含 `.vue`。** `"include": ["src"]` 匹配不到 `.vue` 文件，Vite 的 `resolve.tsconfigPaths` 就不会处理 `.vue` 里的导入，`@/` 别名在测试和构建时报错，而类型检查照样通过。要写成 `"include": ["src", "src/**/*.vue"]`
+- **Vue 模板的 tsconfig 要显式包含 `.vue`。** `"include": ["src"]` 匹配不到 `.vue` 文件，Vite 的 `resolve.tsconfigPaths` 就不会处理 `.vue` 里的导入。`@ruleo/vite-config` 会在启动、测试、构建时直接报错，提示加上 `"src/**/*.vue"`，见 [处理 Vite 报错](../vite/fixing#vue-include)
 - **应用内的导入不要带 `.ts` 后缀。** 应用的 tsconfig 没有开 `allowImportingTsExtensions`，写 `@/router/index.ts` 会让类型检查失败，写成 `@/router`
 - **`vitest` 层要求有 `src/test-setup.ts`。** `@ruleo/vite-config` 的 `testing()` 默认加载这个文件，文件不存在时测试直接报错
 - **模板里至少要有一个测试文件。** 没有测试时 `vitest run` 会失败，`pnpm verify` 跟着失败

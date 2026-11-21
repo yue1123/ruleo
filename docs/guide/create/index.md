@@ -192,16 +192,6 @@ afile 已经存在，而且不是目录，换一个目录名。
 
 模板仓库改了清单格式，本机的 CLI 版本太旧。升级 `@ruleo/create` 即可；用 `pnpm create @ruleo` 时，pnpm 每次都会取最新版本。
 
-### 第一次提交被 risky-paths 拦下 {#first-commit}
-
-在刚生成的项目里第一次提交时，Git hooks 的 `risky-paths` 规则会把 `lefthook.yml`、`.prettierignore` 当成「修改关键配置」。这是目前的已知问题，修复后首次提交会直接放行。
-
-在那之前：人提交时只会打印一段提示，不影响提交；让 AI agent 提交时会被拦下，由人运行下面的命令确认后再让它提交，见 [与 AI agent 协作](../git-hooks/ai-agents#risky-paths)。
-
-```sh
-sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve
-```
-
 ## 维护模板 {#maintain}
 
 要新增模板、修改模板里的文件，见 [维护模板仓库](./templates)。
