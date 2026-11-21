@@ -40,9 +40,7 @@ describe('发布产物', () => {
     ) as {
       exports: unknown
     }
-    expect(packageJson.exports).toEqual({
-      '.': { style: './src/index.css', default: './src/index.css' },
-    })
+    expect(packageJson.exports).toEqual({ '.': './src/index.css' })
   })
 
   it('用包名 @import，输出与源码一致', async () => {

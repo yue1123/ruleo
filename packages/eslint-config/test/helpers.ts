@@ -20,6 +20,13 @@ const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
 /** 样例项目的 Tailwind CSS 入口：引入 tailwindcss 和 @ruleo/tailwind-config（热区 hit-*） */
 export const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
 
+/** 打开所有可选的规则集（框架开关、tailwind），各处造完整配置都用它，新增开关只改这里 */
+const ALL_FEATURES = {
+  react: true,
+  vue: true,
+  tailwind: { entryPoint: TAILWIND_ENTRY },
+} as const
+
 export type Tool = 'eslint' | 'oxlint'
 
 /** 字符串排序的比较函数 */
@@ -41,16 +48,17 @@ export const EXPECT_MARKER = /(?:\/\/|<!--)\s*expect:\s*(?<rules>.+?)\s*(?:-->)?
 
 // ---------- 真实运行 ----------
 
-/** @param isOxlintSplit 是否与 oxlint 分工（关闭 oxlint 负责的规则） */
-function createEslint(isOxlintSplit: boolean): ESLint {
+/**
+ * @param isOxlintSplit 是否与 oxlint 分工（关闭 oxlint 负责的规则）
+ * @param cwd ESLint 的运行目录，默认样例目录
+ */
+export function createEslint(isOxlintSplit: boolean, cwd = FIXTURES_DIR): ESLint {
   return new ESLint({
-    cwd: FIXTURES_DIR,
+    cwd,
     overrideConfigFile: true,
     overrideConfig: defineConfig({
       tsconfigRootDir: FIXTURES_DIR,
-      react: true,
-      vue: true,
-      tailwind: { entryPoint: TAILWIND_ENTRY },
+      ...ALL_FEATURES,
       oxlint: isOxlintSplit,
     }),
     ignore: false,
@@ -353,13 +361,7 @@ function expandBraces(glob: string): string[] {
  */
 export function sampleFilesForConfigGlobs(): string[] {
   const globs = new Set<string>()
-  const configs = defineConfig({
-    tsconfigRootDir: PKG_ROOT,
-    react: true,
-    vue: true,
-    tailwind: { entryPoint: TAILWIND_ENTRY },
-    oxlint: false,
-  })
+  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, ...ALL_FEATURES, oxlint: false })
   for (const config of configs) {
     const files = (config.files ?? []).flat()
     for (const glob of files) {
@@ -402,13 +404,7 @@ const RULE_INDEX = buildRuleIndex()
 
 function buildRuleIndex(): Map<string, RuleDefinition> {
   const index = new Map<string, RuleDefinition>(builtinRules)
-  const configs = defineConfig({
-    tsconfigRootDir: PKG_ROOT,
-    react: true,
-    vue: true,
-    tailwind: { entryPoint: TAILWIND_ENTRY },
-    oxlint: false,
-  })
+  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, ...ALL_FEATURES, oxlint: false })
   for (const config of configs) {
     const plugins = Object.entries(config.plugins ?? {})
     for (const [prefix, plugin] of plugins) {

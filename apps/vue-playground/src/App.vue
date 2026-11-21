@@ -19,7 +19,7 @@ const count = ref(0)
           @click="count++"
         />
         <button
-          class="size-1 hit-x-6 hit-y-2 debug-hit size-6 rounded-full bg-green-500"
+          class="hit-x-6 hit-y-2 debug-hit size-6 rounded-full bg-green-500"
           type="button"
           @click="count++"
         />

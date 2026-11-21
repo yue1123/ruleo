@@ -6,12 +6,10 @@
  */
 
 import path from 'node:path'
-import { ESLint } from 'eslint'
 import { existsSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
-import { defineConfig } from '../src/index.ts'
-import { FIXTURES_DIR, TAILWIND_ENTRY } from './helpers.ts'
+import { createEslint, FIXTURES_DIR } from './helpers.ts'
 
 const REPO_ROOT = path.resolve(FIXTURES_DIR, '../../../..')
 
@@ -22,18 +20,9 @@ describe('从找不到 tailwindcss 的目录运行 ESLint', () => {
   })
 
   it('Tailwind 规则照常报错', async () => {
-    const eslint = new ESLint({
-      cwd: REPO_ROOT,
-      overrideConfigFile: true,
-      overrideConfig: defineConfig({
-        tsconfigRootDir: FIXTURES_DIR,
-        react: true,
-        oxlint: false,
-        tailwind: { entryPoint: TAILWIND_ENTRY },
-      }),
-      ignore: false,
-    })
-    const [result] = await eslint.lintFiles([path.join(FIXTURES_DIR, 'tailwind/hit-area.tsx')])
+    const [result] = await createEslint(true, REPO_ROOT).lintFiles([
+      path.join(FIXTURES_DIR, 'tailwind/hit-area.tsx'),
+    ])
     const rules = new Set(result?.messages.map((message) => message.ruleId))
     expect(rules).toContain('better-tailwindcss/no-unknown-classes')
     expect(rules).toContain('better-tailwindcss/no-deprecated-classes')

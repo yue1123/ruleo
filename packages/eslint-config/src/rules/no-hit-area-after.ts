@@ -18,11 +18,6 @@ import { splitVariants, isHitAreaClass } from './class-names.ts'
 /** 带 after 的 variant：`after:`，以及任意 variant 写法 `[&::after]:` */
 const AFTER_VARIANT = /^after$|::?after\b/
 
-/** 热区工具类：`hit-2`、`hit-x-[10px]`、`md:hit-y-1.5`；`debug-hit`、项目自己的 `hit-count` 不是 */
-export function isHitArea(className: string): boolean {
-  return isHitAreaClass(className)
-}
-
 export function hasAfterVariant(className: string): boolean {
   return splitVariants(className)
     .slice(0, -1)
@@ -77,18 +72,15 @@ const CLASS_POSITIONS: Record<string, (node: AnyNode) => unknown[]> = {
  * 收集写在「类名位置」上的字符串节点，也就是会真的成为元素类名的字符串（位置见 CLASS_POSITIONS）。
  * 比较的操作数（`mode === 'after:x'`）、对象的值、变量都不算：它们不是类名
  */
-function collectStringNodes(node: unknown, out: AnyNode[]): AnyNode[] {
-  if (!isNode(node)) return out
+function collectStringNodes(node: unknown): AnyNode[] {
+  if (!isNode(node)) return []
   if (
     (node.type === 'Literal' && typeof node.value === 'string') ||
     node.type === 'TemplateElement'
   ) {
-    out.push(node)
-    return out
+    return [node]
   }
-  const children = CLASS_POSITIONS[node.type]?.(node) ?? []
-  for (const child of children) collectStringNodes(child, out)
-  return out
+  return (CLASS_POSITIONS[node.type]?.(node) ?? []).flatMap((child) => collectStringNodes(child))
 }
 
 /** 源码里的一个类名，以及它在整个文件里的位置（只标记这一个类名，而不是整个属性） */
@@ -98,33 +90,24 @@ interface ClassToken {
   end: number
 }
 
-/** 把字符串节点拆成类名，算出每个类名在源码里的位置 */
+/**
+ * 直接按源码把字符串节点拆成类名，位置由此而来。先去掉定界符：引号（没有引号的 Vue 属性值没有），
+ * 模板字符串片段开头的 ` 或 }、结尾的 ` 或 ${。有转义字符时类名里带着反斜杠，不影响判断
+ */
 function tokensOf(node: AnyNode, text: string): ClassToken[] {
-  const [rangeStart, rangeEnd] = node.range ?? [0, 0]
-  const content =
-    node.type === 'TemplateElement' ? (node.value as { raw: string }).raw : (node.value as string)
-  // 内容通常紧跟在开头的引号（模板字符串是 ` 或 }）后面；没有引号的 Vue 属性值从节点开头算
-  let start = rangeStart + 1
-  if (text.slice(start, start + content.length) !== content)
-    start = text.indexOf(content, rangeStart)
-  // 有转义字符时内容和原文对不上：退回到标记整个字符串，不漏报
-  const isLocated = start !== -1 && start + content.length <= rangeEnd
-  return Array.from(content.matchAll(/\S+/g), (match) => ({
+  let [start, end] = node.range ?? [0, 0]
+  if (node.type === 'TemplateElement') {
+    start += 1
+    end -= text.startsWith('${', end - 2) ? 2 : 1
+  } else if (text[start] === '"' || text[start] === "'") {
+    start += 1
+    end -= 1
+  }
+  return Array.from(text.slice(start, end).matchAll(/\S+/g), (match) => ({
     name: match[0],
-    start: isLocated ? start + match.index : rangeStart,
-    end: isLocated ? start + match.index + match[0].length : rangeEnd,
+    start: start + match.index,
+    end: start + match.index + match[0].length,
   }))
-}
-
-interface Conflict {
-  hit: ClassToken
-  afters: ClassToken[]
-}
-
-function findConflict(tokens: ClassToken[]): Conflict | undefined {
-  const hit = tokens.find((token) => isHitArea(token.name))
-  const afters = tokens.filter((token) => hasAfterVariant(token.name))
-  return hit && afters.length > 0 ? { hit, afters } : undefined
 }
 
 /** vue-eslint-parser 提供的模板遍历入口；不是 .vue 文件时没有 */
@@ -148,7 +131,7 @@ function vueClassStringNodes(attribute: AnyNode): AnyNode[] | undefined {
   if (directiveName !== 'bind' || argument?.type !== 'VIdentifier' || argument.name !== 'class') {
     return undefined
   }
-  return collectStringNodes((attribute.value as AnyNode | null)?.expression, [])
+  return collectStringNodes((attribute.value as AnyNode | null)?.expression)
 }
 
 export const noHitAreaAfter: Rule.RuleModule = {
@@ -166,20 +149,23 @@ export const noHitAreaAfter: Rule.RuleModule = {
   },
   create(context) {
     const { sourceCode } = context
+    // 文件里没有 hit- 就不可能冲突，省掉遍历和拆类名
+    if (!sourceCode.text.includes('hit-')) return {}
 
     /** 一个元素上所有类名字符串节点：有冲突时标记每个 after: 类名 */
     const check = (stringNodes: AnyNode[]): void => {
       const tokens = stringNodes.flatMap((node) => tokensOf(node, sourceCode.text))
-      const conflict = findConflict(tokens)
-      if (!conflict) return
-      for (const after of conflict.afters) {
+      const hit = tokens.find((token) => isHitAreaClass(token.name))
+      if (!hit) return
+      for (const after of tokens) {
+        if (!hasAfterVariant(after.name)) continue
         context.report({
           loc: {
             start: sourceCode.getLocFromIndex(after.start),
             end: sourceCode.getLocFromIndex(after.end),
           },
           messageId: 'conflict',
-          data: { hit: conflict.hit.name, after: after.name },
+          data: { hit: hit.name, after: after.name },
         })
       }
     }
@@ -193,7 +179,7 @@ export const noHitAreaAfter: Rule.RuleModule = {
         ) {
           return
         }
-        check(collectStringNodes(node.value, []))
+        check(collectStringNodes(node.value))
       },
     } as unknown as Rule.RuleListener
 

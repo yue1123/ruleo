@@ -10,7 +10,7 @@
 
 import type { Rule } from 'eslint'
 
-import { utilityOf, isHitAreaClass } from './class-names.ts'
+import { parseHitArea, isHitAreaClass } from './class-names.ts'
 
 /** 数值是不是 spacing 刻度上的值（0.25 的倍数）：这种写法本身没错 */
 function isSpacingValue(value: string): boolean {
@@ -19,20 +19,17 @@ function isSpacingValue(value: string): boolean {
 
 /** 热区类名写错时的报错 */
 export function hitAreaMessage(className: string): string {
-  const utility = utilityOf(className)
   const head = `热区类名 ${className} 无效`
-
-  const axis = /^hit-(?<axis>[a-z]+)-/.exec(utility)?.groups?.axis
+  const { axis, value } = parseHitArea(className) ?? { value: '' }
   if (axis && !['x', 'y'].includes(axis)) {
     return `${head}：方向只有 hit-x-*（左右）、hit-y-*（上下），四周用 hit-*`
   }
 
-  const prefix = /^hit-[xy]\b/.exec(utility)?.[0] ?? 'hit'
-  const value = utility.slice(prefix.length + 1)
   if (isSpacingValue(value)) {
     // 写法没错却生成不出来：多半是 CSS 入口没有引入本包
     return `${head}：Tailwind 生成不出这个类，检查 CSS 入口有没有引入 @ruleo/tailwind-config`
   }
+  const prefix = axis ? `hit-${axis}` : 'hit'
   return `${head}：数值的写法同 padding / margin（p-*、m-*），如 ${prefix}-2、${prefix}-[10px]`
 }
 
@@ -47,15 +44,12 @@ export function withHitAreaMessages(rule: Rule.RuleModule): Rule.RuleModule {
           context.report(descriptor)
           return
         }
-        const {
-          messageId: _messageId,
-          message: _message,
-          ...rest
-        } = descriptor as Rule.ReportDescriptor & {
-          message?: string
-          messageId?: string
-        }
-        context.report({ ...rest, message: hitAreaMessage(className) } as Rule.ReportDescriptor)
+        // 去掉插件的 messageId：ESLint 只在没有 messageId 时才用 message
+        context.report({
+          ...descriptor,
+          messageId: undefined,
+          message: hitAreaMessage(className),
+        } as Rule.ReportDescriptor)
       }
       return rule.create(Object.create(context, { report: { value: report } }) as Rule.RuleContext)
     },

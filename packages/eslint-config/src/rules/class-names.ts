@@ -36,12 +36,29 @@ export function utilityOf(className: string): string {
  */
 const HIT_AREA_BODY = String.raw`hit-(?:[xy](?:-|!?$)|[a-z]-[\d.[(]|[\d.[(])`
 
+const HIT_AREA = new RegExp(`^${HIT_AREA_BODY}`)
+
+/** 热区类名拆成方向和数值：`md:hit-x-2` → `{ axis: 'x', value: '2' }`，`hit-2` → `{ value: '2' }` */
+export interface HitArea {
+  /** 单个字母，写错的也照样返回（`hit-z-2` → `z`）；四周的 `hit-*` 没有 */
+  axis?: string
+  value: string
+}
+
+/** 不是热区类名时返回 undefined；判断和拆解都以 HIT_AREA_BODY 为准 */
+export function parseHitArea(className: string): HitArea | undefined {
+  const utility = utilityOf(className)
+  if (!HIT_AREA.test(utility)) return undefined
+  const { axis, value = '' } = /^hit-(?:(?<axis>[a-z])(?:-|$))?(?<value>.*)$/.exec(utility)!.groups!
+  return axis ? { axis, value } : { value }
+}
+
 export function isHitAreaClass(className: string): boolean {
-  return new RegExp(`^${HIT_AREA_BODY}`).test(utilityOf(className))
+  return parseHitArea(className) !== undefined
 }
 
 /**
  * 给 no-unknown-classes 的 `ignore`：不是热区的类名一律放过（类名可以带 variant 和 `!`）。
- * 和 isHitAreaClass 的判断一致，test/no-hit-area-after.test.ts 守着
+ * 和 isHitAreaClass 的判断一致，test/class-names.test.ts 守着
  */
 export const NOT_HIT_AREA = String.raw`^(?!(?:\S*:)?!?${HIT_AREA_BODY})`

@@ -7,10 +7,7 @@
     "README.md"
   ],
   "exports": {
-    ".": {
-      "style": "./src/index.css",
-      "default": "./src/index.css"
-    }
+    ".": "./src/index.css"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

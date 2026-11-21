@@ -20,7 +20,7 @@
 
 - **命名跟着 Tailwind 原生走**：`hit-x-2` 对应 `px-2`，数值用同一套 spacing 刻度，也支持任意值 `hit-x-[10px]`。agent 看到类名基本能猜出含义，不需要先学一套私有写法
 - **用户写的原生类优先**：工具类需要的前提（如热区要求元素是定位元素）自己补上，但写在 `:where()` 里、优先级为 0，元素上写的原生类总能覆盖它。不要求使用方多写配套的类：漏写不报错，正是 agent 最容易出错的地方
-- **不构建**：`exports` 直接指向 `src/index.css`（`style` 条件，Tailwind 的 `@import` 按它解析）
+- **不构建**：`exports` 直接写成字符串 `"./src/index.css"`，任何解析条件（包括 Tailwind `@import` 用的 `style`）都匹配到它
 - **框架无关**：React 和 Vue 都只是在 `class` 里写类名，不需要分别出预设
 - 给 agent 的用法说明写在 [指南](/guide/tailwind#agents) 里，由使用方复制进项目的 `CLAUDE.md`
 

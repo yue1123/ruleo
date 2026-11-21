@@ -64,9 +64,7 @@ export async function generateRuleTypes(): Promise<string> {
       tsconfigRootDir: fileURLToPath(new URL('..', import.meta.url)),
       react: true,
       vue: true,
-      tailwind: {
-        entryPoint: fileURLToPath(new URL('../test/fixtures/tailwind.css', import.meta.url)),
-      },
+      tailwind: { entryPoint: 'test/fixtures/tailwind.css' },
       oxlint: false,
     }),
   ]
