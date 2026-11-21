@@ -15,12 +15,15 @@ ruleo 是一套前端项目的基建标准：类型、lint、样式、依赖方�
 | `@ruleo/vite-config`      | Vite 约定：路径别名、带类型的环境变量、构建元数据、测试默认值  | [Vite](./vite/)                 |
 | `@ruleo/lefthook-config`  | Git hooks：提交时检查并修复暂存的文件、检查提交信息            | [Git hooks](./git-hooks/)       |
 | `@ruleo/turbo-config`     | `turbo-discover`：检查 Turborepo 的任务配置，只用于 monorepo   | [turbo-discover](./turbo)       |
+| `@ruleo/create`           | `create-ruleo`：从模板仓库创建已接好上面全部规范的新项目        | [创建项目](./create/)           |
 
 各包之间没有强制依赖，可以只接入其中几个。一起用时，它们按 [检查在哪里运行](./workflow) 分工。已发布的版本和 README 见 [Packages](/packages/)。
 
 ## 从哪里开始读 {#where-to-start}
 
-**第一次给项目接入**：按 [快速开始](./getting-started) 一次接入全部，或者只看某个包的「接入项目」页。接入后配好 [编辑器](./editor)。
+**新建项目**：用 [创建项目](./create/) 生成，生成的项目已经接好全部规范。
+
+**第一次给已有项目接入**：按 [快速开始](./getting-started) 一次接入全部，或者只看某个包的「接入项目」页。接入后配好 [编辑器](./editor)。
 
 **在已接入的项目里写代码**：碰到报错时，看对应包的「处理报错」页；想查某条规则为什么这样要求，到 [参考](/reference/) 里按规则名找，比如 [Lint 规则](/reference/eslint/rules)。
 

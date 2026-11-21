@@ -15,6 +15,7 @@
 | `@ruleo/vite-config`      | `plugins: [conventions(选项), testing()]`                                         | [conventions() 选项](./vite/conventions)、[testing() 默认值](./vite/testing)                       |
 | `@ruleo/lefthook-config`  | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                       |
 | `@ruleo/turbo-config`     | 命令行 `turbo-discover`                                                           | [参数](/guide/turbo#options)                                                                       |
+| `@ruleo/create`           | 命令行 `create-ruleo`，模板仓库里的 `templates.json`                               | [create-ruleo](./create)                                                                            |
 
 ## 规则 {#rules}
 

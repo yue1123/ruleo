@@ -139,6 +139,7 @@ const NAV: DefaultTheme.NavItem[] = [
           { text: 'conventions() 选项', link: '/reference/vite/conventions' },
           { text: 'tsconfig 预设', link: '/reference/typescript' },
           { text: 'Git hooks 规则', link: '/reference/git-hooks/rules' },
+          { text: 'create-ruleo 参数', link: '/reference/create' },
         ],
       },
     ],
@@ -161,6 +162,13 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '快速开始', link: '/guide/getting-started' },
       { text: '检查在哪里运行', link: '/guide/workflow' },
       { text: '编辑器设置', link: '/guide/editor' },
+    ],
+  },
+  {
+    text: '创建项目',
+    items: [
+      { text: '创建项目', link: '/guide/create/' },
+      { text: '维护模板仓库', link: '/guide/create/templates' },
     ],
   },
   {
@@ -257,6 +265,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
     ],
   },
   { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
+  { text: '创建项目', items: [{ text: 'create-ruleo', link: '/reference/create' }] },
 ]
 
 const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
@@ -274,6 +283,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Monorepo：pnpm + Turborepo', link: '/design/decisions/monorepo' },
       { text: 'turbo 配置：发现程序', link: '/design/decisions/turbo-discover' },
+      { text: '创建项目：独立模板仓库', link: '/design/decisions/create' },
       { text: 'TypeScript 配置', link: '/design/decisions/typescript' },
       { text: 'Vite 共享配置：conventions()', link: '/design/decisions/vite-config' },
       { text: '文档站：VitePress', link: '/design/decisions/docs-site' },
@@ -319,6 +329,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '依赖检查', link: '/contributing/depcheck' },
       { text: 'Vite', link: '/contributing/vite' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
+      { text: 'create-ruleo', link: '/contributing/create' },
     ],
   },
 ]

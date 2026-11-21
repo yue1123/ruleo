@@ -1,0 +1,95 @@
+# 创建项目：模板放独立仓库，按模板固定质量工具，用层组合
+
+- 状态：试验中
+- 日期：2026-11-20
+
+## 背景
+
+需要一个类似 create-vue 的命令来创建新项目。模板有好几套：Vue 应用、React 应用、工具库、Vue / React 组件库。它们都要沿用本仓库共享包提供的同一套规范（TS、lint、样式检查、依赖检查、Git hooks、测试）。
+
+模板会比 CLI 改得勤快得多：升级某个依赖、调整一个配置文件，都不应该要求 CLI 重新发版。
+
+## 决策
+
+### CLI 和模板分开
+
+- CLI 是本仓库的 `packages/create`（`@ruleo/create`，命令 `create-ruleo`，可以用 `pnpm create @ruleo` 调用），只负责流程：拉取模板仓库 → 选模板 → 按层组合 → 写入目标目录 → `git init`
+- 模板放在一个**独立的 git 仓库**里，CLI 运行时拉取。默认拉 `main`，模板仓库合并后马上生效；`--ref` 可以指定分支、tag 或 commit
+- 模板仓库的地址用 `--source` 指定，可以是 git 地址，也可以是本地目录（调试模板用）。模板仓库现阶段放在 GitHub 私有仓库，以后迁到 GitLab，确定后写进 CLI 的默认值（`src/source.ts` 的 `DEFAULT_SOURCE`）
+
+### 模板仓库的结构
+
+```
+templates.json        清单：schemaVersion + 每个模板的说明和用到的层
+layers/<层>/          几个模板共用的文件，如 base（TS、Prettier、lefthook、.gitignore）、eslint、stylelint
+templates/<模板>/     这个模板独有的文件，最后叠加
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "templates": {
+    "vue-app": {
+      "description": "Vue 应用（Vite + Vue Router + Pinia）",
+      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest"]
+    }
+  }
+}
+```
+
+组合规则（`src/compose.ts`）：
+
+- 按 `layers` 的顺序叠加 `layers/<层>/`，最后叠加 `templates/<模板>/`；模板仓库里其他文件（README、CI 配置）不会进入生成的项目
+- `package.json` 出现在多个层里时**深合并**：对象逐个键合并，数组合并去重；同一个键在两个层里写了不同的值时报错
+- 其他文件出现在多个层里时报错，不互相覆盖
+- 生成后 `package.json` 的 `name` 改成项目名，依赖按字母排序
+
+CLI 读到不认识的 `schemaVersion` 时报错，提示升级 CLI。
+
+### 质量工具按模板固定，不给使用者开关
+
+用哪些工具由模板的 `layers` 决定，创建时不问使用者。不同类型的项目工具确实不同（工具库没有样式，就没有 Stylelint；没有分层，就不用 depcruise 的分层规则），但这些差异由模板决定，不由使用者选择。
+
+将来创建时要问的，只有业务上的选择（路由、状态管理、CSS 方案、组件库要不要文档站等）。第一版只问项目名和模板。
+
+### TS 必选
+
+所有模板都用 TS，不提供 JS 版本。
+
+## 原因
+
+**为什么模板放独立仓库**：模板改得比 CLI 勤快。模板放在 CLI 包里，每次改模板都要发 CLI；放在独立仓库，改完合并就生效。
+
+**为什么用 git 拉取，而不是下载 tarball（giget 等）**：模板仓库是私有的。用 `git clone` 时，开发者已有的 SSH key 或 git 凭据直接生效，GitHub 和自建 GitLab 的写法完全一样，不用为 CLI 另外配置 token。模板仓库很小，`--depth 1` 克隆的速度差别可以忽略。
+
+**为什么质量工具不做成开关**：
+
+- 共享规范的意义在于所有项目都一样。只要能在创建时关掉 ESLint，就会有项目为了「先跑起来」关掉，之后很少有人再补
+- 每个开关都让组合数翻倍，模板仓库的 CI 要覆盖所有组合才能保证不出错
+- 嫌某条规则太严时，正确的做法是用共享包的 `rules` 选项调整这条规则，改动留在项目的配置文件里，review 时看得见；而关掉整个工具不会留下任何记录
+
+**为什么用「层 + 深合并」，而不是「完整模板 + 按清单删除」或 EJS 条件模板**：
+
+- 按清单删除：删掉工具的同时，还要改 scripts、lefthook、`.vscode` 里引用它的地方，每加一个工具都要补删除规则
+- EJS 条件模板：模板文件本身不是合法代码，没法直接 lint 和 typecheck，写错了要生成项目后才发现
+- 层是普通文件，每层只放自己的东西；需要在多个层里各写一部分的只有 `package.json`，所以只给它做合并
+
+**为什么重复文件报错而不是后面的层覆盖前面的**：静默覆盖会把层之间的冲突藏起来，改了一个层却发现某个模板没生效。报错时要么把文件挪到模板自己的目录，要么拆开。
+
+**为什么 TS 必选**：整套配置都以 TS 为前提（`eslint.config.ts`、`vite.config.ts`、typecheck、depcruise 配置都是 TS）。提供 JS 版本相当于每个模板的每个源文件都要维护两份。
+
+## 代价与约束
+
+- 依赖版本写在模板仓库的 `package.json` 里，CLI 不改写。模板仓库要自己保持依赖最新（如 Renovate）
+- 模板是否能用，由模板仓库自己的 CI 保证：用 CLI 生成每个模板，安装依赖后跑一遍检查。本仓库只用测试用的假模板测 CLI 的组合和报错
+- `@ruleo/*` 共享包还没有发布（scope 也是占位的），在那之前生成的项目装不上依赖；本地调试时先在各包里 `pnpm pack`，再用 pnpm 的 `overrides` 把它们指到这些 tarball（`file:`）。不要用 `link:` 指到包目录：依赖会从本仓库的 `node_modules` 解析，和发布后不一样（实测 Stylelint 检查 `.vue` 时会找不到 `postcss-html`）
+- 需要本机有 git
+- `package.json` 以外的 JSON 文件不合并：几个层都需要的配置（如 `.vscode/extensions.json`）要么放在一个层里，要么由各模板自己提供
+
+## 后续
+
+- 模板仓库确定地址后，写进 `DEFAULT_SOURCE`
+- 业务选项（路由、状态管理、CSS 方案）：在 `templates.json` 里为模板声明可选的层，创建时询问
+- 和 [CLI 与 skill](./cli-skills) 里的统一 CLI 是什么关系：`pnpm create` 要求包名以 `create` 结尾，所以先单独成包
+
+用法见 [创建项目](/guide/create/)，模板仓库怎么组织见 [维护模板仓库](/guide/create/templates)。

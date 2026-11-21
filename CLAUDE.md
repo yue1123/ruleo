@@ -24,6 +24,7 @@ packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 re
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
 packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
+packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 ```
@@ -141,6 +142,14 @@ router → pages → components → hooks → api / stores → types / utils
 - `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
 - 新工具在 `src/tools.ts` 的 `TOOLS` 加一条，并在 `test/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc
 - 根目录取「从 cwd 往上最近的、没有 `extends` 的 turbo.json」，不取最外层（worktree 嵌在主仓库里）
+
+## 创建项目（`packages/create/`）
+
+- CLI 只管流程（git 拉取 → 读 `templates.json` → 按层组合 → 写入 → `git init`），模板内容在独立的模板仓库里，不要把模板文件加进本仓库。原因见 `docs/design/decisions/create.md`
+- 质量工具按模板固定，**不要加让使用者关闭 lint / 检查的开关**；将来的创建选项只放业务选择（路由、状态管理、CSS 方案）
+- 组合规则：`package.json` 深合并（同键不同值报错），其他文件重复报错；改规则时先在 `test/compose.test.ts` 加用例
+- 报错用 `CreateError`，第一行是一句完整的修改方法；端到端测试（`test/cli.test.ts`）在临时 git 仓库里真实运行 CLI
+- 模板仓库还没有确定地址，`src/source.ts` 的 `DEFAULT_SOURCE` 为空，运行时要写 `--source`
 
 ## 代码约定
 
