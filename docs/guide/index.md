@@ -11,6 +11,7 @@ ruleo 是一套前端项目的基建标准：类型、lint、样式、依赖方�
 | `@ruleo/ts-config`        | 共享的 tsconfig：严格模式，按 React / Vue、应用 / 组件库分预设 | [TypeScript 配置](./typescript) |
 | `@ruleo/eslint-config`    | 脚本的 lint 规则，oxlint 先跑一部分、ESLint 跑其余             | [ESLint](./eslint/)             |
 | `@ruleo/stylelint-config` | 样式的正确性、属性顺序、减弱动态效果                           | [Stylelint](./stylelint/)       |
+| `@ruleo/tailwind-config`  | Tailwind CSS v4 的项目通用工具类：热区                         | [Tailwind](./tailwind)          |
 | `@ruleo/depcruise-config` | 文件之间的引用：分层方向、循环依赖、依赖卫生                   | [依赖检查](./depcheck/)         |
 | `@ruleo/vite-config`      | Vite 约定：路径别名、带类型的环境变量、构建元数据、测试默认值  | [Vite](./vite/)                 |
 | `@ruleo/lefthook-config`  | Git hooks：提交时检查并修复暂存的文件、检查提交信息            | [Git hooks](./git-hooks/)       |

@@ -1,0 +1,63 @@
+/**
+ * 把 better-tailwindcss/no-unknown-classes 对热区类名（`hit-*`）的报错换成简短的中文提示，指出该怎么写。
+ * 数值写错时不逐条解释规则，直接让人参照 padding / margin：热区的数值写法和 `p-*`、`m-*` 完全相同。
+ *
+ * 类名对不对仍然由 Tailwind 判断（插件按项目的 CSS 入口编译类名），这里只改报错文字，其他类名的报错原样保留。
+ * 插件报错时调用的是传给它的 context.report，带着已经拼好的 message 和 `data.className`
+ * （见插件 lib/utils/rule.js 的 createRule），所以包一层 context、按 `data.className` 认出热区类名。
+ * 插件改了这个格式时热区的报错会退回成原来的英文提示，不会漏报；test/hit-area-message.test.ts 会失败提醒。
+ */
+
+import type { Rule } from 'eslint'
+
+import { utilityOf, isHitAreaClass } from './class-names.ts'
+
+/** 数值是不是 spacing 刻度上的值（0.25 的倍数）：这种写法本身没错 */
+function isSpacingValue(value: string): boolean {
+  return /^\d+(?:\.\d+)?$/.test(value) && Number.isSafeInteger(Number(value) * 4)
+}
+
+/** 热区类名写错时的报错 */
+export function hitAreaMessage(className: string): string {
+  const utility = utilityOf(className)
+  const head = `热区类名 ${className} 无效`
+
+  const axis = /^hit-(?<axis>[a-z]+)-/.exec(utility)?.groups?.axis
+  if (axis && !['x', 'y'].includes(axis)) {
+    return `${head}：方向只有 hit-x-*（左右）、hit-y-*（上下），四周用 hit-*`
+  }
+
+  const prefix = /^hit-[xy]\b/.exec(utility)?.[0] ?? 'hit'
+  const value = utility.slice(prefix.length + 1)
+  if (isSpacingValue(value)) {
+    // 写法没错却生成不出来：多半是 CSS 入口没有引入本包
+    return `${head}：Tailwind 生成不出这个类，检查 CSS 入口有没有引入 @ruleo/tailwind-config`
+  }
+  return `${head}：数值的写法同 padding / margin（p-*、m-*），如 ${prefix}-2、${prefix}-[10px]`
+}
+
+/** 包装 no-unknown-classes：热区类名的报错换成具体提示，其余原样转发 */
+export function withHitAreaMessages(rule: Rule.RuleModule): Rule.RuleModule {
+  return {
+    ...rule,
+    create(context) {
+      const report = (descriptor: Rule.ReportDescriptor): void => {
+        const className = (descriptor.data as { className?: unknown } | undefined)?.className
+        if (typeof className !== 'string' || !isHitAreaClass(className)) {
+          context.report(descriptor)
+          return
+        }
+        const {
+          messageId: _messageId,
+          message: _message,
+          ...rest
+        } = descriptor as Rule.ReportDescriptor & {
+          message?: string
+          messageId?: string
+        }
+        context.report({ ...rest, message: hitAreaMessage(className) } as Rule.ReportDescriptor)
+      }
+      return rule.create(Object.create(context, { report: { value: report } }) as Rule.RuleContext)
+    },
+  }
+}

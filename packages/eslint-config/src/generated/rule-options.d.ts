@@ -1483,6 +1483,26 @@ export interface RuleOptions {
    */
   'arrow-body-style'?: Linter.RuleEntry<ArrowBodyStyle>
   /**
+   * Disallow concatenated classes in Tailwind CSS class strings.
+   * @see https://github.com/schoero/eslint-plugin-better-tailwindcss/blob/main/docs/rules/no-concatenated-classes.md
+   */
+  'better-tailwindcss/no-concatenated-classes'?: Linter.RuleEntry<BetterTailwindcssNoConcatenatedClasses>
+  /**
+   * Disallow classes that produce conflicting styles.
+   * @see https://github.com/schoero/eslint-plugin-better-tailwindcss/blob/main/docs/rules/no-conflicting-classes.md
+   */
+  'better-tailwindcss/no-conflicting-classes'?: Linter.RuleEntry<BetterTailwindcssNoConflictingClasses>
+  /**
+   * Disallow restricted classes.
+   * @see https://github.com/schoero/eslint-plugin-better-tailwindcss/blob/main/docs/rules/no-restricted-classes.md
+   */
+  'better-tailwindcss/no-restricted-classes'?: Linter.RuleEntry<BetterTailwindcssNoRestrictedClasses>
+  /**
+   * Disallow any css classes that are not registered in tailwindcss.
+   * @see https://github.com/schoero/eslint-plugin-better-tailwindcss/blob/main/docs/rules/no-unknown-classes.md
+   */
+  'better-tailwindcss/no-unknown-classes'?: Linter.RuleEntry<BetterTailwindcssNoUnknownClasses>
+  /**
    * Enforce the use of variables within the scope they are defined
    * @see https://eslint.org/docs/latest/rules/block-scoped-var
    */
@@ -3398,6 +3418,10 @@ export interface RuleOptions {
    * @see https://react.dev/reference/eslint-plugin-react-hooks/lints/void-use-memo
    */
   'react-hooks/void-use-memo'?: Linter.RuleEntry<ReactHooksVoidUseMemo>
+  /**
+   * Disallow `after:` classes on elements that use the hit-area utilities (`hit-*`), which occupy `::after`
+   */
+  'ruleo/no-hit-area-after'?: Linter.RuleEntry<[]>
   /**
    * Disallow assignments that can lead to race conditions due to usage of `await` or `yield`
    * @see https://eslint.org/docs/latest/rules/require-atomic-updates
@@ -10771,6 +10795,2594 @@ type ArrowBodyStyle =
       'as-needed',
       {
         requireReturnForObjectLiteral?: boolean
+      },
+    ]
+// ----- better-tailwindcss/no-concatenated-classes -----
+type BetterTailwindcssNoConcatenatedClasses =
+  | []
+  | [
+      {
+        selectors?:
+          | (
+              | {
+                  kind: 'attribute'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+              | (
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                )
+              | (
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+                    }
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+                    }
+                )
+              | {
+                  kind: 'variable'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+            )[]
+          | {
+              extends: (
+                | {
+                    kind: 'attribute'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+                | (
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                  )
+                | (
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+                      }
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+                      }
+                  )
+                | {
+                    kind: 'variable'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+              )[]
+            }
+
+        callees?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        attributes?: (
+          | string
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+        )[]
+
+        variables?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        tags?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        entryPoint?: string
+
+        messageStyle?: 'visual' | 'compact' | 'raw'
+
+        tailwindConfig?: string
+
+        tsconfig?: string
+
+        detectComponentClasses?: boolean
+
+        rootFontSize?: number
+
+        cwd?: string
+      },
+    ]
+// ----- better-tailwindcss/no-conflicting-classes -----
+type BetterTailwindcssNoConflictingClasses =
+  | []
+  | [
+      {
+        selectors?:
+          | (
+              | {
+                  kind: 'attribute'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+              | (
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                )
+              | (
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+                    }
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+                    }
+                )
+              | {
+                  kind: 'variable'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+            )[]
+          | {
+              extends: (
+                | {
+                    kind: 'attribute'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+                | (
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                  )
+                | (
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+                      }
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+                      }
+                  )
+                | {
+                    kind: 'variable'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+              )[]
+            }
+
+        callees?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        attributes?: (
+          | string
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+        )[]
+
+        variables?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        tags?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        entryPoint?: string
+
+        messageStyle?: 'visual' | 'compact' | 'raw'
+
+        tailwindConfig?: string
+
+        tsconfig?: string
+
+        detectComponentClasses?: boolean
+
+        rootFontSize?: number
+
+        cwd?: string
+      },
+    ]
+// ----- better-tailwindcss/no-restricted-classes -----
+type BetterTailwindcssNoRestrictedClasses =
+  | []
+  | [
+      {
+        selectors?:
+          | (
+              | {
+                  kind: 'attribute'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+              | (
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                )
+              | (
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+                    }
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+                    }
+                )
+              | {
+                  kind: 'variable'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+            )[]
+          | {
+              extends: (
+                | {
+                    kind: 'attribute'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+                | (
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                  )
+                | (
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+                      }
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+                      }
+                  )
+                | {
+                    kind: 'variable'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+              )[]
+            }
+
+        callees?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        attributes?: (
+          | string
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+        )[]
+
+        variables?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        tags?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        entryPoint?: string
+
+        messageStyle?: 'visual' | 'compact' | 'raw'
+
+        tailwindConfig?: string
+
+        tsconfig?: string
+
+        detectComponentClasses?: boolean
+
+        rootFontSize?: number
+
+        cwd?: string
+        restrict?: (
+          | {
+              fix?: string
+
+              message?: string
+
+              pattern: string
+            }
+          | string
+        )[]
+      },
+    ]
+// ----- better-tailwindcss/no-unknown-classes -----
+type BetterTailwindcssNoUnknownClasses =
+  | []
+  | [
+      {
+        selectors?:
+          | (
+              | {
+                  kind: 'attribute'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+              | (
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                  | {
+                      callTarget?: 'all' | 'first' | 'last' | number
+
+                      kind: 'callee'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+
+                      targetArgument?: 'all' | 'first' | 'last' | number
+
+                      targetCall?: 'all' | 'first' | 'last' | number
+                    }
+                )
+              | (
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name: string
+
+                      path?: string
+                    }
+                  | {
+                      kind: 'tag'
+
+                      match?: (
+                        | {
+                            type: 'strings'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectKeys'
+                          }
+                        | {
+                            path?: string
+
+                            type: 'objectValues'
+                          }
+                        | {
+                            match: (
+                              | {
+                                  type: 'strings'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectKeys'
+                                }
+                              | {
+                                  path?: string
+
+                                  type: 'objectValues'
+                                }
+                            )[]
+
+                            type: 'anonymousFunctionReturn'
+                          }
+                      )[]
+
+                      name?: string
+
+                      path: string
+                    }
+                )
+              | {
+                  kind: 'variable'
+
+                  match?: (
+                    | {
+                        type: 'strings'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectKeys'
+                      }
+                    | {
+                        path?: string
+
+                        type: 'objectValues'
+                      }
+                    | {
+                        match: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                        )[]
+
+                        type: 'anonymousFunctionReturn'
+                      }
+                  )[]
+
+                  name: string
+                }
+            )[]
+          | {
+              extends: (
+                | {
+                    kind: 'attribute'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+                | (
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                    | {
+                        callTarget?: 'all' | 'first' | 'last' | number
+
+                        kind: 'callee'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+
+                        targetArgument?: 'all' | 'first' | 'last' | number
+
+                        targetCall?: 'all' | 'first' | 'last' | number
+                      }
+                  )
+                | (
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name: string
+
+                        path?: string
+                      }
+                    | {
+                        kind: 'tag'
+
+                        match?: (
+                          | {
+                              type: 'strings'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectKeys'
+                            }
+                          | {
+                              path?: string
+
+                              type: 'objectValues'
+                            }
+                          | {
+                              match: (
+                                | {
+                                    type: 'strings'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectKeys'
+                                  }
+                                | {
+                                    path?: string
+
+                                    type: 'objectValues'
+                                  }
+                              )[]
+
+                              type: 'anonymousFunctionReturn'
+                            }
+                        )[]
+
+                        name?: string
+
+                        path: string
+                      }
+                  )
+                | {
+                    kind: 'variable'
+
+                    match?: (
+                      | {
+                          type: 'strings'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectKeys'
+                        }
+                      | {
+                          path?: string
+
+                          type: 'objectValues'
+                        }
+                      | {
+                          match: (
+                            | {
+                                type: 'strings'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectKeys'
+                              }
+                            | {
+                                path?: string
+
+                                type: 'objectValues'
+                              }
+                          )[]
+
+                          type: 'anonymousFunctionReturn'
+                        }
+                    )[]
+
+                    name: string
+                  }
+              )[]
+            }
+
+        callees?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        attributes?: (
+          | string
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+        )[]
+
+        variables?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        tags?: (
+          | [
+              string,
+              (
+                | {
+                    match: 'strings'
+                  }
+                | {
+                    match: 'objectKeys'
+
+                    pathPattern?: string
+                  }
+                | {
+                    match: 'objectValues'
+
+                    pathPattern?: string
+                  }
+              )[],
+            ]
+          | string
+        )[]
+
+        entryPoint?: string
+
+        messageStyle?: 'visual' | 'compact' | 'raw'
+
+        tailwindConfig?: string
+
+        tsconfig?: string
+
+        detectComponentClasses?: boolean
+
+        rootFontSize?: number
+
+        cwd?: string
+
+        ignore?: string[]
       },
     ]
 // ----- callback-return -----

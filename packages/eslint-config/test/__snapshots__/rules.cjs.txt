@@ -1,9 +1,15 @@
-# example.cjs：oxlint 82 条，ESLint 431 条
+# example.cjs：oxlint 82 条，ESLint 438 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  accessor-pairs  [{"enforceForTSTypes":false,"enforceForClassMembers":true,"getWithoutSet":false,"setWithoutGet":true}]
 eslint  error  antfu/consistent-chaining
 eslint  error  antfu/top-level-function
 eslint  error  array-callback-return  [{"allowImplicit":false,"checkForEach":false,"allowVoid":false}]
+eslint  error  better-tailwindcss/enforce-canonical-classes
+eslint  error  better-tailwindcss/no-concatenated-classes
+eslint  error  better-tailwindcss/no-deprecated-classes
+eslint  error  better-tailwindcss/no-duplicate-classes
+eslint  error  better-tailwindcss/no-unknown-classes  [{"ignore":["^(?!(?:\\S*:)?!?hit-(?:[xy](?:-|!?$)|[a-z]-[\\d.[(]|[\\d.[(]))"]}]
+eslint  error  better-tailwindcss/no-unnecessary-whitespace
 eslint  error  block-scoped-var
 eslint  error  complexity  [{"max":20}]
 oxlint  error  constructor-super
@@ -174,6 +180,7 @@ eslint  error  prefer-spread
 eslint  error  prefer-template
 eslint  error  preserve-caught-error  [{"requireCatchParameter":false,"errorClassNames":[]}]
 eslint  error  radix
+eslint  error  ruleo/no-hit-area-after
 eslint  error  require-await
 oxlint  error  require-yield
 eslint  error  strict  ["never"]

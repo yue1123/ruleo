@@ -1,4 +1,4 @@
-# src/Example.tsx：oxlint 109 条，ESLint 501 条
+# src/Example.tsx：oxlint 109 条，ESLint 508 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  warn   @eslint-react/dom-no-dangerously-set-innerhtml
 eslint  error  @eslint-react/dom-no-dangerously-set-innerhtml-with-children
@@ -88,6 +88,12 @@ eslint  error  accessor-pairs  [{"enforceForTSTypes":false,"enforceForClassMembe
 eslint  error  antfu/consistent-chaining
 eslint  error  antfu/top-level-function
 eslint  error  array-callback-return  [{"allowImplicit":false,"checkForEach":false,"allowVoid":false}]
+eslint  error  better-tailwindcss/enforce-canonical-classes
+eslint  error  better-tailwindcss/no-concatenated-classes
+eslint  error  better-tailwindcss/no-deprecated-classes
+eslint  error  better-tailwindcss/no-duplicate-classes
+eslint  error  better-tailwindcss/no-unknown-classes  [{"ignore":["^(?!(?:\\S*:)?!?hit-(?:[xy](?:-|!?$)|[a-z]-[\\d.[(]|[\\d.[(]))"]}]
+eslint  error  better-tailwindcss/no-unnecessary-whitespace
 eslint  error  block-scoped-var
 eslint  error  complexity  [{"max":20}]
 eslint  error  default-case-last
@@ -269,6 +275,7 @@ oxlint  error  react/no-this-in-sfc
 oxlint  error  react/no-unsafe
 oxlint  error  react/no-will-update-set-state
 oxlint  error  react/void-dom-elements-no-children
+eslint  error  ruleo/no-hit-area-after
 eslint  error  require-await
 oxlint  error  require-yield
 eslint  error  strict  ["never"]

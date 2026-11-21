@@ -48,6 +48,8 @@ React 项目加 `react: true`，Vue 项目加 `vue: true`：
 export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })
 ```
 
+用 Tailwind CSS 的项目再加 `tailwind: { entryPoint: 'src/style.css' }`，检查热区类名写错、Tailwind v3 的旧类名、拼接的类名等，见 [用 ESLint 检查类名](/guide/tailwind#lint)。
+
 `tsconfigRootDir` 是必填的，每个包都传 `import.meta.dirname`。不传时，编辑器同时打开多个包会报解析错误，原因见 [常见问题](./faq#tsconfig-root-dir)。
 
 ESLint 会从这个目录向上找最近的 `.oxlintrc.json`，关掉 oxlint 已经在跑的规则。找不到时直接报错，所以第 2 步不能省。

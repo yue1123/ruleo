@@ -7,5 +7,6 @@ export default defineConfig({
   tsconfigRootDir: fileURLToPath(new URL('..', import.meta.url)),
   react: true,
   vue: true,
+  tailwind: { entryPoint: 'test/fixtures/tailwind.css' },
   oxlint: false,
 })

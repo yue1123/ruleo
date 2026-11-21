@@ -1,0 +1,86 @@
+/*
+ * 热区：扩大元素的可点击范围，不影响布局。
+ *
+ *   hit-x-2   左右各扩 2 个 spacing 单位（与 px-2 同一刻度）
+ *   hit-y-3   上下各扩 3 个单位
+ *   hit-4     四周各扩 4 个单位
+ *   hit-x-[10px]  任意长度
+ *
+ * 原理：在元素的 ::after 上铺一层透明的绝对定位层，向外伸出；点在伪元素上的事件归元素本身。
+ *
+ * 定位：::after 要对齐元素本身，元素必须是定位元素。工具类用 :where(&) 给元素补上 position: relative，
+ * 优先级为 0：元素上的 absolute / fixed / sticky 等类（同在 utilities 层、优先级更高）、
+ * 不在 layer 里的样式（CSS Module、Vue scoped）写的 position 都会覆盖它，元素原本的定位保留。
+ * 例外：写在 @layer components 里的 position 会被它覆盖（layer 顺序比优先级先比较）。
+ *
+ * 用 ::after 而不是 ::before：iconfont 一类图标库普遍占用 ::before。
+ *
+ * 扩展量写在 ::after 自己的变量上（不写在元素上）：自定义属性会继承，
+ * 写在元素上时子元素的热区会带上父元素的扩展量。hit-x-* 和 hit-y-* 各写一个变量，可以组合使用。
+ *
+ * 层级：元素 isolation: isolate 自成层叠上下文，::after 放在 z-index: -1。
+ * 这样热区在元素自己的子元素下面（元素里嵌套的按钮、链接仍能点到），在元素外面的相邻元素上面。
+ * 不这样做时，::after 作为最后一个定位子元素会盖住元素的所有子元素。
+ */
+
+@utility hit-* {
+  isolation: isolate;
+
+  :where(&) {
+    position: relative;
+  }
+
+  &::after {
+    --hit-x: calc(var(--spacing) * --value(number));
+    --hit-x: --value([length]);
+    --hit-y: calc(var(--spacing) * --value(number));
+    --hit-y: --value([length]);
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    content: '';
+  }
+}
+
+@utility hit-x-* {
+  isolation: isolate;
+
+  :where(&) {
+    position: relative;
+  }
+
+  &::after {
+    --hit-x: calc(var(--spacing) * --value(number));
+    --hit-x: --value([length]);
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    content: '';
+  }
+}
+
+@utility hit-y-* {
+  isolation: isolate;
+
+  :where(&) {
+    position: relative;
+  }
+
+  &::after {
+    --hit-y: calc(var(--spacing) * --value(number));
+    --hit-y: --value([length]);
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    content: '';
+  }
+}
+
+/* 调试用：把热区描出来。只在开发时临时加上，确认范围后删掉 */
+@utility debug-hit {
+  &::after {
+    outline: 1px dashed oklch(63% 0.25 27);
+    outline-offset: -1px;
+    background: oklch(63% 0.25 27 / 10%);
+  }
+}

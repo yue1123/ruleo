@@ -1,0 +1,77 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`热区 hit-* > 完整输出 1`] = `
+".hit-4 {
+  isolation: isolate;
+}
+:where(.hit-4) {
+  position: relative;
+}
+.hit-4:after {
+  --hit-x: calc(var(--spacing) * 4);
+  --hit-y: calc(var(--spacing) * 4);
+  z-index: -1;
+  inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  content: "";
+  position: absolute;
+}
+.hit-x-2 {
+  isolation: isolate;
+}
+:where(.hit-x-2) {
+  position: relative;
+}
+.hit-x-2:after {
+  --hit-x: calc(var(--spacing) * 2);
+  z-index: -1;
+  inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  content: "";
+  position: absolute;
+}
+.hit-x-\\[10px\\] {
+  isolation: isolate;
+}
+:where(.hit-x-\\[10px\\]) {
+  position: relative;
+}
+.hit-x-\\[10px\\]:after {
+  --hit-x: 10px;
+  z-index: -1;
+  inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  content: "";
+  position: absolute;
+}
+.hit-y-1\\.5 {
+  isolation: isolate;
+}
+:where(.hit-y-1\\.5) {
+  position: relative;
+}
+.hit-y-1\\.5:after {
+  --hit-y: calc(var(--spacing) * 1.5);
+  z-index: -1;
+  inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  content: "";
+  position: absolute;
+}
+.debug-hit:after {
+  outline-offset: -1px;
+  background: oklch(63% .25 27 / .1);
+  outline: 1px dashed oklch(63% .25 27);
+}
+@media (min-width: 48rem) {
+  .md\\:hit-y-2 {
+    isolation: isolate;
+  }
+  :where(.md\\:hit-y-2) {
+    position: relative;
+  }
+  .md\\:hit-y-2:after {
+    --hit-y: calc(var(--spacing) * 2);
+    z-index: -1;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    content: "";
+    position: absolute;
+  }
+}"
+`;

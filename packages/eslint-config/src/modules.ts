@@ -103,6 +103,12 @@ export { default as pluginUnusedImports } from 'eslint-plugin-unused-imports'
 export { vueTsConfigs, defineConfigWithVueTs } from '@vue/eslint-config-typescript'
 
 /**
+ * Tailwind CSS 类名检查：加载项目的 CSS 入口，用 Tailwind 自己判断类名是否存在
+ * @see https://github.com/schoero/eslint-plugin-better-tailwindcss
+ */
+export { default as pluginBetterTailwindcss } from 'eslint-plugin-better-tailwindcss'
+
+/**
  * ESLint 指令注释的检查（eslint-disable 必须写原因等）
  * @see https://github.com/eslint-community/eslint-plugin-eslint-comments
  */

@@ -11,13 +11,14 @@ import { sorting } from './configs/sorting.ts'
 import { unicorn } from './configs/unicorn.ts'
 import { comments } from './configs/comments.ts'
 import { disables } from './configs/disables.ts'
+import { tailwind } from './frameworks/tailwind.ts'
 import { javascript } from './configs/javascript.ts'
 import { typescript } from './configs/typescript.ts'
 import { pluginVue, pluginOxlint } from './modules.ts'
 import { oxlintDirectives, resolveOxlintConfig } from './oxlint.ts'
 import { GLOB_JS, GLOB_TS, GLOB_JSX, GLOB_TSX, GLOB_VUE, GLOB_IGNORES } from './globs.ts'
 
-export type { Config, Options } from './types.ts'
+export type { Config, Options, TailwindOptions } from './types.ts'
 export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
 
 /**
@@ -34,6 +35,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     tsconfigRootDir,
     react: enableReact = false,
     vue: enableVue = false,
+    tailwind: tailwindOptions,
     oxlint: withOxlint = true,
     ignores = [],
   } = options
@@ -58,6 +60,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ...tests(),
     ...(enableReact ? react() : []),
     ...(enableVue ? vue() : []),
+    ...(tailwindOptions ? tailwind(tailwindOptions, tsconfigRootDir) : []),
     ...project(),
     ...disables(),
     // 排在使用方配置之前：使用方给同类文件设置自己的 processor 时，以使用方的为准

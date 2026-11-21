@@ -13,6 +13,7 @@
 | `@ruleo/stylelint-config` | `defineConfig({ rules, overrides, ignoreFiles, extends, plugins })`，只有一个参数 | [定制规则](/guide/stylelint/customize)，为什么和 ESLint 不同见 [决策](/design/decisions/stylelint) |
 | `@ruleo/depcruise-config` | `defineConfig({ framework, rules, ... })`                                         | [定制规则](/guide/depcheck/customize)                                                              |
 | `@ruleo/vite-config`      | `plugins: [conventions(选项), testing()]`                                         | [conventions() 选项](./vite/conventions)、[testing() 默认值](./vite/testing)                       |
+| `@ruleo/tailwind-config`  | CSS 里 `@import '@ruleo/tailwind-config'`，没有选项                                | [热区](./tailwind/hit-area)                                                                        |
 | `@ruleo/lefthook-config`  | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                       |
 | `@ruleo/turbo-config`     | 命令行 `turbo-discover`                                                           | [参数](/guide/turbo#options)                                                                       |
 | `@ruleo/create`           | 命令行 `create-ruleo`，模板仓库里的 `templates.json`                               | [create-ruleo](./create)                                                                            |

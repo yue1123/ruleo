@@ -149,6 +149,34 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
       '项目统一用 TypeScript，不写 lang 时脚本按 JS 处理，类型检查和 TS 规则都不会生效。',
   },
   {
+    id: 'unknown-classes',
+    title: '热区类名要能被 Tailwind 生成',
+    category: 'Tailwind',
+    description:
+      'Tailwind 对认不出的类名什么都不生成，也不报错，页面上看不出来。按项目的 CSS 入口检查热区类名 `hit-*`，数值写错（`hit-x-1.3` 不是 0.25 的倍数）会报。其他类名不检查，组件自己定义的类名不会误报。',
+  },
+  {
+    id: 'deprecated-classes',
+    title: '不用 Tailwind v3 的旧类名',
+    category: 'Tailwind',
+    description:
+      'AI 的训练数据里大量是 v3 写法。v4 改了名的类（`flex-shrink-0` → `shrink-0`）可以自动修复；删掉的类（`bg-opacity-50`）在 v4 里什么都不生成，要改成新写法（`bg-black/50`）。',
+  },
+  {
+    id: 'canonical-classes',
+    title: '类名用 Tailwind 的规范写法',
+    category: 'Tailwind',
+    description:
+      '同一个效果只留一种写法：能合并的合并（`w-8 h-8` → `size-8`），任意值能对上刻度的用刻度（`p-[0.5rem]` → `p-2`），important 写在末尾。全部可以自动修复。',
+  },
+  {
+    id: 'hit-area-after',
+    title: '热区和 after: 不写在同一个元素上',
+    category: 'Tailwind',
+    description:
+      '热区（`hit-*`）用元素的 `::after` 实现，`after:` 写的也是同一个伪元素，两边互相覆盖，不是热区失效就是 after: 的内容错位。把 after: 的内容放到子元素上。',
+  },
+  {
     id: 'no-focused-tests',
     title: '不残留 .only',
     category: '测试',

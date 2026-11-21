@@ -17,12 +17,14 @@
 
 ```
 apps/web/            # 主应用（React + Vite）
+apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类和 ESLint 的 tailwind 开关，`.claude/launch.json` 里有启动配置
 packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
 packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
+packages/tailwind-config/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
@@ -45,10 +47,12 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
 - vitest 插件没有交给 oxlint：它的 correctness 规则比我们选用的多得多，测试相关规则全部由 ESLint 执行
 - 升级 `oxlint` / `eslint-plugin-oxlint` 可能改变 correctness 包含的规则，两者要一起升级，升级后看规则快照的 diff
 - 每个包的 `lint` = `oxlint`（快，先跑）`&&` `eslint`（跑其余全部规则）
-  - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则变化时缓存会自动失效
+  - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则的配置（开关、级别、选项）变化时缓存会自动失效；**只改了规则的实现**（如 `src/rules/` 里自定义规则的报错文字、判断逻辑）时缓存不会失效，会继续给出旧结果，要删掉各包的 `node_modules/.cache/eslint/` 再跑
   - `lint` 只检查不修改文件，修复用 `lint:fix`（`pnpm verify` 不能改动代码）
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
+- 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例
+- Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查 `hit-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/hit-area-message.ts`），热区类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `hit-area-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名算热区由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `NOT_HIT_AREA` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`
 - 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
   - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
@@ -133,6 +137,13 @@ router → pages → components → hooks → api / stores → types / utils
 - `src/vitest.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
 - 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/reference/vite/testing.md`、`docs/guide/vite/fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
+
+## Tailwind 工具类（`packages/tailwind-config/`）
+
+- 只有 CSS：`src/index.css` 按功能引入 `src/*.css`，用 v4 的 `@utility` 定义；`exports` 直接指向 `src/index.css`，不构建。为什么见 `docs/design/decisions/tailwind-config.md`
+- 命名跟着 Tailwind 原生走（`hit-x-2` 对应 `px-2`，数值用 `--value(number)` 乘 `--spacing`，任意值用 `--value([length])`）；工具类需要的前提自己补上，但写在 `:where(&)` 里、优先级为 0，用户写的原生类总能覆盖（如热区补 `position: relative`），不要求使用方多写配套的类
+- 测试经过 `optimize`（Lightning CSS）再检查，和使用方构建结果一致；每个工具类都要有「不生成任何 CSS」的用例（Tailwind 对认不出的写法静默忽略）。点击、层叠这类行为要在浏览器里实测
+- 改了工具类，同步更新 `docs/reference/tailwind/`、`docs/guide/tailwind.md`（含给 agent 的说明段落）和包里的 README
 
 ## turbo 配置的发现程序（`packages/turbo-config/`）
 

@@ -25,6 +25,8 @@ export interface Options {
   react?: boolean
   /** 启用 Vue 规则 */
   vue?: boolean
+  /** 启用 Tailwind CSS 类名检查：热区类名写错、拼接的类名、重复的类名等（需要项目装了 tailwindcss v4） */
+  tailwind?: TailwindOptions
   /**
    * 与 oxlint 分工：关闭 ESLint 中已由 oxlint 执行的规则（默认 true）。
    * - `true`：从 `tsconfigRootDir` 逐级向上找最近的 .oxlintrc.json（和 oxlint 找配置的方式一致），找不到时报错
@@ -34,4 +36,12 @@ export interface Options {
   oxlint?: boolean | string
   /** 额外忽略的 glob */
   ignores?: string[]
+}
+
+export interface TailwindOptions {
+  /**
+   * 引入 Tailwind 的 CSS 文件（写了 `@import 'tailwindcss'` 的那个），相对 `tsconfigRootDir`，如 `'src/style.css'`。
+   * 热区类名（`hit-*`，来自 `@ruleo/tailwind-config`）对不对，由 Tailwind 按这个文件判断。
+   */
+  entryPoint: string
 }

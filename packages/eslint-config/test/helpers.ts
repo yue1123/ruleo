@@ -17,6 +17,8 @@ export const FIXTURES_DIR = fileURLToPath(new URL('fixtures', import.meta.url))
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
 const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
+/** 样例项目的 Tailwind CSS 入口：引入 tailwindcss 和 @ruleo/tailwind-config（热区 hit-*） */
+export const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
 
 export type Tool = 'eslint' | 'oxlint'
 
@@ -48,6 +50,7 @@ function createEslint(isOxlintSplit: boolean): ESLint {
       tsconfigRootDir: FIXTURES_DIR,
       react: true,
       vue: true,
+      tailwind: { entryPoint: TAILWIND_ENTRY },
       oxlint: isOxlintSplit,
     }),
     ignore: false,
@@ -350,7 +353,13 @@ function expandBraces(glob: string): string[] {
  */
 export function sampleFilesForConfigGlobs(): string[] {
   const globs = new Set<string>()
-  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, react: true, vue: true, oxlint: false })
+  const configs = defineConfig({
+    tsconfigRootDir: PKG_ROOT,
+    react: true,
+    vue: true,
+    tailwind: { entryPoint: TAILWIND_ENTRY },
+    oxlint: false,
+  })
   for (const config of configs) {
     const files = (config.files ?? []).flat()
     for (const glob of files) {
@@ -393,7 +402,13 @@ const RULE_INDEX = buildRuleIndex()
 
 function buildRuleIndex(): Map<string, RuleDefinition> {
   const index = new Map<string, RuleDefinition>(builtinRules)
-  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, react: true, vue: true, oxlint: false })
+  const configs = defineConfig({
+    tsconfigRootDir: PKG_ROOT,
+    react: true,
+    vue: true,
+    tailwind: { entryPoint: TAILWIND_ENTRY },
+    oxlint: false,
+  })
   for (const config of configs) {
     const plugins = Object.entries(config.plugins ?? {})
     for (const [prefix, plugin] of plugins) {

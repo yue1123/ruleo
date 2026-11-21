@@ -46,7 +46,8 @@ packages/eslint-config/
 │   ├── oxlint.ts ## 查找 .oxlintrc.json、规则名换算
 │   ├── types.ts
 │   ├── configs/ ## 通用规则，每组一个文件
-│   ├── frameworks/ ## react.ts、vue.ts，按开关启用
+│   ├── frameworks/ ## react.ts、vue.ts、tailwind.ts，按开关启用
+│   ├── rules/ ## 本包自己写的规则（ruleo/ 前缀），index.ts 注册成插件
 │   └── generated/ ## 脚本生成的规则类型，不要手改
 ├── scripts/
 │   └── typegen.ts ## 生成 src/generated/rule-options.d.ts

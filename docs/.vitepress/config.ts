@@ -197,6 +197,10 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Tailwind',
+    items: [{ text: '接入 Tailwind 工具类', link: '/guide/tailwind' }],
+  },
+  {
     text: '依赖检查',
     items: [
       { text: '依赖检查概览', link: '/guide/depcheck/' },
@@ -249,6 +253,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '减弱动态效果', link: '/reference/stylelint/reduced-motion' },
     ],
   },
+  { text: 'Tailwind', items: [{ text: '热区', link: '/reference/tailwind/hit-area' }] },
   {
     text: '依赖检查',
     items: [
@@ -286,6 +291,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '创建项目：独立模板仓库', link: '/design/decisions/create' },
       { text: 'TypeScript 配置', link: '/design/decisions/typescript' },
       { text: 'Vite 共享配置：conventions()', link: '/design/decisions/vite-config' },
+      { text: 'Tailwind 工具类', link: '/design/decisions/tailwind-config' },
       { text: '文档站：VitePress', link: '/design/decisions/docs-site' },
       { text: '包列表：构建时从 GitLab 拉取', link: '/design/decisions/packages-page' },
     ],
@@ -328,6 +334,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: 'Stylelint', link: '/contributing/stylelint' },
       { text: '依赖检查', link: '/contributing/depcheck' },
       { text: 'Vite', link: '/contributing/vite' },
+      { text: 'Tailwind', link: '/contributing/tailwind' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
       { text: 'create-ruleo', link: '/contributing/create' },
     ],
