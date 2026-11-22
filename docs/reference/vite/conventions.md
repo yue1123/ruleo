@@ -264,11 +264,12 @@ export function Banner() {
 ```
 
 - **当前语言以 `<html lang>` 为准**：切换语言时同步改它（`document.documentElement.lang = locale`），背景图就跟着换。`lang` 写在 `<html>` 上本来也是无障碍和 SEO 的要求
-- **语言的匹配和 `:lang()` 相同**：`<html lang="en-US">` 用 `en` 的图，`zh-TW` 有自己的目录时用它、没有时用 `zh` 的；`i18nImage` 的匹配规则一样，语言不区分大小写
+- **语言的匹配和 `:lang()` 相同**（`i18nImage` 还认 `zh_CN` 这种下划线写法）：`<html lang="en-US">` 用 `en` 的图，`zh-TW` 有自己的目录时用它、没有时用 `zh` 的；`i18nImage` 的匹配规则一样，语言不区分大小写
 - **缺图时回退到默认语言**，并在 dev / build 时打一条警告：`[ruleo:i18n-images] src/assets/i18n/en/ 缺少 badge，这个语言下显示默认语言 zh 的图`。默认语言缺图直接报错（没有可以回退的图）
 - **子目录连进名字**：`zh/home/hero.png` → `bg-i18n-home-hero`、`i18nImage('home-hero', …)`。文件名和子目录名只能用小写字母、数字和 `-`
 - **hash**：生成文件里写的是相对路径，图片经过 Vite 处理，构建后是带 hash 的地址；每种语言的图都会进产物，浏览器只下载当前语言的背景图
 - **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误
+- 语言目录、子目录可以是符号链接（如 monorepo 里共用的图片）
 - 图片目录不存在时什么都不做；目录存在却没写 `defaultLang` 会报错
 - 图片删光后，旧的生成文件还在时会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
 
@@ -287,7 +288,7 @@ export function Banner() {
 conventions({ i18nImages: { defaultLang: 'zh' } })
 ```
 
-选项名写错（如 `defaultLocale`）会报错。不需要时写 `i18nImages: false`。
+选项名写错（如 `defaultLocale`）会报错。生成文件到图片的相对路径里不能有空白、引号、括号、`#`、`?`、`%`、反斜杠（写进 CSS 的 `url()` 和 `import.meta.glob` 不安全），也不能跨盘符（Windows），遇到时报错。不需要时写 `i18nImages: false`。
 
 ## `legacy`：兼容旧浏览器 {#legacy}
 

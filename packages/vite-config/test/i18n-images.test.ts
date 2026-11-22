@@ -8,11 +8,19 @@ import { createServer } from 'vite'
 import { pathToFileURL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { it, expect, describe } from 'vitest'
-import { rmSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  rmSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  symlinkSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 
 import { conventions } from '../src/index.ts'
 import { buildIn, resolveIn, createProject } from './helpers.ts'
-import { collectImages, findCaseCollision } from '../src/features/i18n-images.ts'
+import { relativeUrl, collectImages, findCaseCollision } from '../src/features/i18n-images.ts'
 
 /** 图片内容随便写：Vite 不检查图片格式，内容不同 hash 才不同 */
 const IMAGES = {
@@ -105,6 +113,12 @@ describe('生成', () => {
       expect(i18nImage('banner', 'zh-CN')).toBe('/src/assets/i18n/zh/banner.png')
       expect(i18nImage('banner', 'ja')).toBe('/src/assets/i18n/zh/banner.png')
       expect(i18nImage('home-hero', 'en')).toBe('/src/assets/i18n/zh/home/hero.png')
+      // 下划线写法当成 -
+      expect(i18nImage('banner', 'en_US')).toBe('/src/assets/i18n/en/banner.png')
+      expect(i18nImage('banner', 'zh_TW')).toBe('/src/assets/i18n/zh-TW/banner.png')
+      // 原型链上的名字不算语言，回退到默认语言
+      expect(i18nImage('banner', 'constructor')).toBe('/src/assets/i18n/zh/banner.png')
+      expect(i18nImage('banner', 'toString')).toBe('/src/assets/i18n/zh/banner.png')
     } finally {
       await server.close()
     }
@@ -257,6 +271,24 @@ describe('报错', () => {
       '多语言图片目录 src/assets/i18n 里还没有图片',
     ],
     [
+      'dir 指向一个文件',
+      { 'src/assets/i18n': 'x' },
+      ZH,
+      '多语言图片目录 src/assets/i18n 是一个文件，不是目录',
+    ],
+    [
+      '图片目录的路径里有引号（写进 CSS、TS 不安全）',
+      { "src/it's/zh/a.png": 'x' },
+      { defaultLang: 'zh', dir: "src/it's" },
+      "生成文件到多语言图片的路径 ./it's/zh/a.png 里有空白、引号、括号、#、?、% 或反斜杠",
+    ],
+    [
+      '图片目录的路径里有 #（Vite 会当成 hash）',
+      { 'src/a#b/zh/a.png': 'x' },
+      { defaultLang: 'zh', dir: 'src/a#b' },
+      '生成文件到多语言图片的路径 ./a#b/zh/a.png 里有空白',
+    ],
+    [
       '同名不同格式',
       { 'src/assets/i18n/zh/a.png': 'x', 'src/assets/i18n/zh/a.webp': 'x' },
       ZH,
@@ -265,6 +297,40 @@ describe('报错', () => {
   ])('%s', async (_, files, i18nImages, message) => {
     const root = createProject(files)
     await expect(resolveIn(root, conventions({ i18nImages }))).rejects.toThrow(message)
+  })
+
+  it('relativeUrl：以点开头的目录也补上 ./；Windows 上跨盘符时报错', () => {
+    expect(relativeUrl('/p/src/i18n.css', '/p/src/.assets/zh/a.png')).toBe('./.assets/zh/a.png')
+    expect(relativeUrl('/p/src/styles/i18n.css', '/p/src/assets/zh/a.png')).toBe(
+      '../assets/zh/a.png',
+    )
+    expect(
+      relativeUrl(
+        String.raw`C:\app\src\i18n.css`,
+        String.raw`C:\app\src\assets\zh\a.png`,
+        path.win32,
+      ),
+    ).toBe('./assets/zh/a.png')
+    expect(() =>
+      relativeUrl(String.raw`C:\app\src\i18n.css`, String.raw`D:\shared\zh\a.png`, path.win32),
+    ).toThrow('不在同一个盘上，写不出相对路径')
+  })
+
+  it('符号链接的语言目录和子目录照常扫描，链接指回上层也不会无限递归', async () => {
+    const root = createProject({
+      'src/assets/i18n/zh/banner.png': 'x',
+      'shared/ja/banner.png': 'y',
+      'shared/home/hero.png': 'z',
+      'src/assets/i18n/zh/home/hero.png': 'w',
+    })
+    // 语言目录是链接、语言目录里的子目录是链接、子目录里有指回语言目录的链接
+    symlinkSync(path.join(root, 'shared/ja'), path.join(root, 'src/assets/i18n/ja'), 'dir')
+    symlinkSync(path.join(root, 'shared/home'), path.join(root, 'shared/ja/home'), 'dir')
+    symlinkSync(path.join(root, 'shared/ja'), path.join(root, 'shared/home/loop'), 'dir')
+    await resolveIn(root, conventions({ i18nImages: ZH }))
+    const css = read(root, 'src/i18n-images.css')
+    expect(css).toContain(':root:lang(ja) {')
+    expect(css).toContain('--i18n-home-hero: url(./assets/i18n/ja/home/hero.png);')
   })
 
   it('findCaseCollision：只差大小写的语言目录', () => {

@@ -107,7 +107,7 @@ Error: EEXIST: file already exists, mkdir '<项目>/blocked'
 src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i18n-images.css、src/i18n-images.ts，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 src/assets/i18n/<语言>/
 ```
 
-其他情况：语言目录里一张图片都没有（只有 `.gitkeep`）、两个语言目录只差大小写（`zh-TW` 和 `zh-tw`）、图片直接放在图片目录下（要放进语言目录）、语言目录名不是语言标签（`chinese` → `zh`）、放了不是图片的文件、两张图连接子目录后重名（`home/hero.png` 和 `home-hero.svg`）。约定见 [多语言图片](/reference/vite/conventions#i18n-images)。
+其他情况：`dir` 指向的是文件、生成文件到图片的路径里有空白 / 引号 / 括号 / `#` / `?` / `%`、生成文件和图片不在同一个盘（Windows）、语言目录里一张图片都没有（只有 `.gitkeep`）、两个语言目录只差大小写（`zh-TW` 和 `zh-tw`）、图片直接放在图片目录下（要放进语言目录）、语言目录名不是语言标签（`chinese` → `zh`）、放了不是图片的文件、两张图连接子目录后重名（`home/hero.png` 和 `home-hero.svg`）。约定见 [多语言图片](/reference/vite/conventions#i18n-images)。
 
 ### 找不到测试的 setup 文件 {#setup-file}
 

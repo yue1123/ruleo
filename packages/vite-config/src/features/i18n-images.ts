@@ -18,7 +18,15 @@
 import type { Logger, Plugin } from 'vite'
 
 import path from 'node:path'
-import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  statSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 
 import { ConventionsError } from '../errors.ts'
 
@@ -70,12 +78,18 @@ type LangImages = Map<string, string>
 /** 一个语言目录下的所有图片；名字是去掉扩展名的相对路径，子目录用 `-` 连接（`home/banner.png` → `home-banner`） */
 function scanLang(langDirectory: string, lang: string, relativeDirectory: string): LangImages {
   const images: LangImages = new Map()
+  /** 走过的目录（真实路径）：符号链接指回上层时不会无限递归 */
+  const visited = new Set<string>()
   const walk = (directory: string): void => {
+    const real = realpathSync(directory)
+    if (visited.has(real)) return
+    visited.add(real)
     const entries = readdirSync(directory, { withFileTypes: true })
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
       const file = path.join(directory, entry.name)
-      if (entry.isDirectory()) {
+      // statSync 跟随符号链接：链接到别处的子目录（monorepo 里共用的图片）也当目录扫描
+      if (statSync(file).isDirectory()) {
         walk(file)
         continue
       }
@@ -126,7 +140,7 @@ function scan(directory: string, relativeDirectory: string): Map<string, LangIma
     .filter((entry) => !entry.name.startsWith('.'))
     .toSorted((a, b) => compareStrings(a.name, b.name))
   for (const entry of entries) {
-    if (!entry.isDirectory()) {
+    if (!statSync(path.join(directory, entry.name)).isDirectory()) {
       throw new ConventionsError(
         `图片要放进语言目录里：把 ${relativeDirectory}/${entry.name} 移到 ${relativeDirectory}/<语言>/ 下（如 ${relativeDirectory}/zh/${entry.name}）`,
       )
@@ -171,6 +185,11 @@ export function collectImages(
       )
     }
     return undefined
+  }
+  if (!statSync(directory).isDirectory()) {
+    throw new ConventionsError(
+      `多语言图片目录 ${relativeDirectory} 是一个文件，不是目录：用 conventions({ i18nImages: { dir: '...' } }) 指向放语言目录的那个目录`,
+    )
   }
   const langs = scan(directory, relativeDirectory)
   const langNames: string[] = []
@@ -219,15 +238,35 @@ export function collectImages(
   return { defaultLang, names, langs }
 }
 
-/** 从生成文件所在目录指向图片的相对路径，以 `./` 或 `../` 开头 */
-function relativeUrl(from: string, file: string): string {
-  const relative = toPosix(path.relative(path.dirname(from), file))
-  return relative.startsWith('.') ? relative : `./${relative}`
-}
+/**
+ * 生成文件里写不安全的字符：CSS 的 url() 不加引号时不能有空白、引号、括号、反斜杠，`#`、`?` 会被 Vite 当成 hash 和 query，
+ * `%` 会被当成转义。路径里有这些字符时直接报错，不去转义：转义后的写法还会被使用方的 Prettier 改来改去
+ */
+const UNSAFE_PATH = /[\s"'()\\#?%]/
 
-/** CSS 的 url()：路径里没有空白、引号、括号时不加引号，不受使用方 Prettier 的引号设置影响 */
-function cssUrl(url: string): string {
-  return /[\s"'()\\]/.test(url) ? `url(${JSON.stringify(url)})` : `url(${url})`
+/**
+ * 从生成文件所在目录指向图片的相对路径，以 `./` 或 `../` 开头（`.assets/` 这类以点开头的目录也补上 `./`）。
+ * `platform` 只在测试里换成 `path.win32`，模拟 Windows 跨盘符
+ */
+export function relativeUrl(
+  from: string,
+  file: string,
+  platform: path.PlatformPath = path,
+): string {
+  const relative = platform.relative(platform.dirname(from), file)
+  if (platform.isAbsolute(relative)) {
+    throw new ConventionsError(
+      `生成文件 ${from} 和图片 ${file} 不在同一个盘上，写不出相对路径：把图片目录（dir）和生成文件（css、ts）放在同一个盘的项目里`,
+    )
+  }
+  const posix = relative.split(platform.sep).join('/')
+  const url = posix.startsWith('../') ? posix : `./${posix}`
+  if (UNSAFE_PATH.test(url)) {
+    throw new ConventionsError(
+      `生成文件到多语言图片的路径 ${url} 里有空白、引号、括号、#、?、% 或反斜杠，写进 CSS 和 import.meta.glob 不安全：把图片目录（dir）或生成文件（css、ts）放到路径里没有这些字符的位置`,
+    )
+  }
+  return url
 }
 
 /** 生成文件开头的固定前缀：用来认出「之前生成过、现在图片删光了」的旧文件 */
@@ -243,7 +282,7 @@ export function renderCss(set: I18nImageSet, cssFile: string, relativeDirectory:
   const block = (selector: string, images: LangImages): string => {
     const declarations = set.names
       .filter((name) => images.has(name))
-      .map((name) => `  --i18n-${name}: ${cssUrl(relativeUrl(cssFile, images.get(name)!))};`)
+      .map((name) => `  --i18n-${name}: ${`url(${relativeUrl(cssFile, images.get(name)!)})`};`)
     return `${selector} {\n${declarations.join('\n')}\n}\n`
   }
   const blocks = [block(':root', set.langs.get(set.defaultLang)!)]
@@ -262,11 +301,6 @@ export function renderCss(set: I18nImageSet, cssFile: string, relativeDirectory:
   ].join('\n')
 }
 
-/** import.meta.glob 的路径：相对生成文件，必须以 `./` 或 `../` 开头 */
-function globPath(tsFile: string, file: string): string {
-  return relativeUrl(tsFile, file).replaceAll("'", String.raw`\'`)
-}
-
 export function renderModule(set: I18nImageSet, tsFile: string, relativeDirectory: string): string {
   const files: string[] = []
   for (const images of set.langs.values()) {
@@ -279,7 +313,7 @@ export function renderModule(set: I18nImageSet, tsFile: string, relativeDirector
     const urls = [...set.langs]
       .filter(([, images]) => images.has(name))
       .map(([lang, images]) => {
-        return `    '${lang.toLowerCase()}': URLS['${globPath(tsFile, images.get(name)!)}'],`
+        return `    '${lang.toLowerCase()}': URLS['${relativeUrl(tsFile, images.get(name)!)}'],`
       })
     return `  '${name}': {\n${urls.join('\n')}\n  },`
   })
@@ -289,7 +323,7 @@ export function renderModule(set: I18nImageSet, tsFile: string, relativeDirector
     // 用 glob 而不是 new URL(…, import.meta.url)：后者在 SSR 里得到 file:// 地址；也不用逐个 import，免得受使用方的 import 排序规则影响
     '// prettier-ignore',
     'const URLS: Partial<Record<string, string>> = import.meta.glob([',
-    ...files.map((file) => `  '${globPath(tsFile, file)}',`),
+    ...files.map((file) => `  '${relativeUrl(tsFile, file)}',`),
     "], { eager: true, query: '?url', import: 'default' })",
     '',
     '// prettier-ignore',
@@ -304,7 +338,7 @@ export function renderModule(set: I18nImageSet, tsFile: string, relativeDirector
     '/**',
     ' * 多语言图片在某个语言下的地址，给 `<img src>` 用；背景图不用它，写类名 `bg-i18n-<名字>`。',
     ' * `lang` 传当前语言（如 vue-i18n 的 `locale.value`、i18next 的 `i18n.language`），匹配规则和 CSS 的 `:lang()` 相同：',
-    ` * \`en-US\` 先找 en-us，再找 en，都没有时用默认语言 ${set.defaultLang} 的图。`,
+    ` * \`en-US\` 先找 en-us，再找 en，都没有时用默认语言 ${set.defaultLang} 的图；\`zh_CN\` 这种下划线写法也认。`,
     ' * @param name - 图片名',
     ' * @param lang - 当前语言',
     ' * @returns 图片地址',
@@ -312,9 +346,11 @@ export function renderModule(set: I18nImageSet, tsFile: string, relativeDirector
     '// prettier-ignore',
     'export function i18nImage(name: I18nImageName, lang: string): string {',
     '  const urls = IMAGES[name]',
-    "  const parts = lang.toLowerCase().split('-')",
+    // zh_CN 这种下划线写法（Java、Android、部分 i18n 库的习惯）当成 zh-CN；只认自己的键，不碰原型链上的 constructor 等
+    "  const parts = lang.toLowerCase().replaceAll('_', '-').split('-')",
     '  while (parts.length > 0) {',
-    "    const url = urls[parts.join('-')]",
+    "    const key = parts.join('-')",
+    '    const url = Object.hasOwn(urls, key) ? urls[key] : undefined',
     '    if (url !== undefined) return url',
     '    parts.pop()',
     '  }',

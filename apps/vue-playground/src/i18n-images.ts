@@ -37,7 +37,7 @@ export type I18nImageName = 'badge' | 'banner'
 /**
  * 多语言图片在某个语言下的地址，给 `<img src>` 用；背景图不用它，写类名 `bg-i18n-<名字>`。
  * `lang` 传当前语言（如 vue-i18n 的 `locale.value`、i18next 的 `i18n.language`），匹配规则和 CSS 的 `:lang()` 相同：
- * `en-US` 先找 en-us，再找 en，都没有时用默认语言 zh 的图。
+ * `en-US` 先找 en-us，再找 en，都没有时用默认语言 zh 的图；`zh_CN` 这种下划线写法也认。
  * @param name - 图片名
  * @param lang - 当前语言
  * @returns 图片地址
@@ -45,9 +45,10 @@ export type I18nImageName = 'badge' | 'banner'
 // prettier-ignore
 export function i18nImage(name: I18nImageName, lang: string): string {
   const urls = IMAGES[name]
-  const parts = lang.toLowerCase().split('-')
+  const parts = lang.toLowerCase().replaceAll('_', '-').split('-')
   while (parts.length > 0) {
-    const url = urls[parts.join('-')]
+    const key = parts.join('-')
+    const url = Object.hasOwn(urls, key) ? urls[key] : undefined
     if (url !== undefined) return url
     parts.pop()
   }
