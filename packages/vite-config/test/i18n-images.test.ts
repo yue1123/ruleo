@@ -409,17 +409,9 @@ describe('报错', () => {
       'src/assets/i18n/zh/b.png': 'x',
       'src/assets/i18n/en/a.png': 'x',
     })
-    const warnings: string[] = []
-    const set = collectImages(
-      path.join(root, 'src/assets/i18n'),
-      'src/assets/i18n',
-      'zh',
-      (message) => {
-        warnings.push(message)
-      },
-    )
+    const set = collectImages(path.join(root, 'src/assets/i18n'), 'src/assets/i18n', 'zh')
     expect(set?.names).toEqual(['a', 'b'])
-    expect(warnings).toEqual([
+    expect(set?.warnings).toEqual([
       '[ruleo:i18n-images] src/assets/i18n/en/ 缺少 b，这个语言下显示默认语言 zh 的图',
     ])
   })
@@ -458,7 +450,7 @@ async function startWatching(root: string): Promise<WatchedServer> {
     server: { middlewareMode: true, ws: false },
     plugins: conventions({ i18nImages: ZH }),
   })
-  vi.spyOn(server.ws, 'send').mockImplementation((payload: unknown) => {
+  vi.spyOn(server.environments.client.hot, 'send').mockImplementation((payload: unknown) => {
     const { type, err } = payload as { type: string; err?: { message: string } }
     payloads.push(type)
     if (type === 'error' && err) overlays.push(err.message)

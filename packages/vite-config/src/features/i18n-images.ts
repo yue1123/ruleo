@@ -17,7 +17,7 @@
  */
 
 import type { Dirent } from 'node:fs'
-import type { Logger, Plugin, ViteDevServer } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
 
 import path from 'node:path'
 import { statSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
@@ -51,6 +51,9 @@ export interface I18nImagesOptions {
 
 /** 没写 defaultLang 时的默认语言 */
 const DEFAULT_LANG = 'zh'
+
+/** 没写 dir 时的图片目录 */
+const DEFAULT_DIR = 'src/assets/i18n'
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg']
 
@@ -169,18 +172,19 @@ export interface I18nImageSet {
   names: string[]
   /** 小写的语言 → 语言目录 */
   langs: Map<string, LangDirectory>
+  /** 其他语言缺图的警告，由调用方决定什么时候打印 */
+  warnings: string[]
 }
 
 /**
  * 读取并检查图片目录；目录不存在、或者里面没有一张图片时返回 `undefined`（明确写了 defaultLang 时报错）。
  * `defaultLang` 是使用方写的值，没写时是 `undefined`、按 `zh` 处理：区分开来，没用这个功能的项目才不会报错。
- * 默认语言缺图报错（没有可以回退的图），其他语言缺图通过 `warn` 提示。
+ * 默认语言缺图报错（没有可以回退的图），其他语言缺图记进 `warnings`。
  */
 export function collectImages(
   directory: string,
   relativeDirectory: string,
   defaultLang: string | undefined,
-  warn: (message: string) => void,
 ): I18nImageSet | undefined {
   const stat = statSync(directory, { throwIfNoEntry: false })
   if (stat === undefined) {
@@ -197,10 +201,8 @@ export function collectImages(
     )
   }
   const langs = scan(directory, relativeDirectory)
-  const directories: string[] = []
   const allNames = new Set<string>()
-  for (const { directory: name, images } of langs.values()) {
-    directories.push(name)
+  for (const { images } of langs.values()) {
     for (const image of images.keys()) allNames.add(image)
   }
   // 没有一张图片时不生成：生成出来的类型是空的联合类型，写不出合法的 TS
@@ -217,11 +219,14 @@ export function collectImages(
   if (!langs.has(defaultKey)) {
     const fallback =
       defaultLang === undefined ? `（没写 defaultLang 时默认是 ${DEFAULT_LANG}）` : ''
+    const directories: string[] = []
+    for (const { directory: name } of langs.values()) directories.push(name)
     throw new ConventionsError(
       `默认语言 ${lang} 没有图片目录${fallback}：新建 ${relativeDirectory}/${lang}/，或用 conventions({ i18nImages: { defaultLang: '${directories[0] ?? DEFAULT_LANG}' } }) 改成已有的语言（${directories.join('、')}）`,
     )
   }
   const names = [...allNames].toSorted(compareStrings)
+  const warnings: string[] = []
   for (const [key, { directory: name, images }] of langs) {
     const missing = names.filter((image) => !images.has(image))
     if (missing.length === 0) continue
@@ -230,11 +235,11 @@ export function collectImages(
         `默认语言 ${lang} 缺少多语言图片 ${missing.join('、')}：在 ${relativeDirectory}/${name}/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）`,
       )
     }
-    warn(
+    warnings.push(
       `[ruleo:i18n-images] ${relativeDirectory}/${name}/ 缺少 ${missing.join('、')}，这个语言下显示默认语言 ${lang} 的图`,
     )
   }
-  return { defaultLang: defaultKey, names, langs }
+  return { defaultLang: defaultKey, names, langs, warnings }
 }
 
 /**
@@ -362,61 +367,62 @@ function isGenerated(file: string): boolean {
   return existsSync(file) && readFileSync(file, 'utf8').includes(GENERATED_MARK)
 }
 
-/** 返回写了哪些生成文件（相对项目根目录）；内容都没变时是空数组 */
-function generateI18nImages(
-  root: string,
-  options: I18nImagesOptions,
-  logger: Pick<Logger, 'warn'>,
-): string[] {
+interface GenerateResult {
+  /** 写了哪些生成文件（相对项目根目录）；内容都没变时是空数组 */
+  written: string[]
+  /** 其他语言缺图的警告 */
+  warnings: string[]
+}
+
+function generateI18nImages(root: string, options: I18nImagesOptions): GenerateResult {
   const {
     defaultLang,
-    dir: imageDirectory = 'src/assets/i18n',
+    dir: imageDirectory = DEFAULT_DIR,
     css = 'src/i18n-images.css',
     ts = 'src/i18n-images.ts',
   } = options
   const relativeDirectory = toPosix(path.normalize(imageDirectory)).replace(/\/$/, '')
-  const set = collectImages(
-    path.resolve(root, imageDirectory),
-    relativeDirectory,
-    defaultLang,
-    (message) => {
-      logger.warn(message)
-    },
-  )
+  const set = collectImages(path.resolve(root, imageDirectory), relativeDirectory, defaultLang)
   const cssFile = path.resolve(root, css)
   const tsFile = path.resolve(root, ts)
   if (set === undefined) {
     // 图片删光了但旧的生成文件还在：它们引用着已删除的图片，构建会报一个看不出原因的「找不到文件」
-    const stale: string[] = []
-    if (isGenerated(cssFile)) stale.push(css)
-    if (isGenerated(tsFile)) stale.push(ts)
+    const stale = [
+      [css, cssFile],
+      [ts, tsFile],
+    ]
+      .filter(([, file]) => isGenerated(file!))
+      .map(([name]) => name)
     if (stale.length > 0) {
       throw new ConventionsError(
         `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,
       )
     }
-    return []
+    return { written: [], warnings: [] }
   }
-  const writeFailed = (file: string): string =>
-    `无法写入多语言图片的生成文件 ${file}：检查路径和权限，或用 conventions({ i18nImages: { css: '...', ts: '...' } }) 换个位置`
-  const written: string[] = []
-  if (
-    writeGeneratedFile(
-      cssFile,
-      renderCss(set, cssFile, relativeDirectory),
-      writeFailed(cssFile),
-    ) === 'written'
-  )
-    written.push(css)
-  if (
-    writeGeneratedFile(
-      tsFile,
-      renderModule(set, tsFile, relativeDirectory),
-      writeFailed(tsFile),
-    ) === 'written'
-  )
-    written.push(ts)
-  return written
+  const outputs: [name: string, file: string, content: string][] = [
+    [css, cssFile, renderCss(set, cssFile, relativeDirectory)],
+    [ts, tsFile, renderModule(set, tsFile, relativeDirectory)],
+  ]
+  const written = outputs
+    .filter(
+      ([, file, content]) =>
+        writeGeneratedFile(
+          file,
+          content,
+          `无法写入多语言图片的生成文件 ${file}：检查路径和权限，或用 conventions({ i18nImages: { css: '...', ts: '...' } }) 换个位置`,
+        ) === 'written',
+    )
+    .map(([name]) => name)
+  return { written, warnings: set.warnings }
+}
+
+/** 真实路径（解析符号链接）；路径还不存在时解析最近的已存在的上级目录，再接上剩下的部分 */
+function realpathOf(file: string): string {
+  let existing = file
+  while (!existsSync(existing) && path.dirname(existing) !== existing)
+    existing = path.dirname(existing)
+  return path.join(realpathSync(existing), path.relative(existing, file))
 }
 
 /** 连续的文件事件（一次拖进多张图、移动整个目录）合成一次生成 */
@@ -428,25 +434,20 @@ const WATCH_DELAY = 50
  */
 function watchI18nImages(server: ViteDevServer, options: I18nImagesOptions): void {
   const { root, logger } = server.config
-  const directory = path.resolve(root, options.dir ?? 'src/assets/i18n')
+  const directory = path.resolve(root, options.dir ?? DEFAULT_DIR)
   // 在项目根目录里的目录 Vite 已经在监听，add 只是为了 dir 指到根目录外的情况；目录还不存在时也能等它被创建
   server.watcher.add(directory)
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 上一次生成出错了：浏览器上还显示着错误浮层 */
   let hasFailed = false
+  const { hot } = server.environments.client
   const regenerate = (): void => {
-    timer = undefined
     try {
-      // 缺图的警告只在生成结果变了时打印：改一张图的内容不会重复刷出同样的警告
-      const warnings: string[] = []
-      const written = generateI18nImages(root, options, {
-        warn: (message) => {
-          warnings.push(message)
-        },
-      })
+      const { written, warnings } = generateI18nImages(root, options)
       // 从出错中恢复、生成结果又和出错前一样时不会写文件，也就没有热更新替浏览器关掉浮层：刷新一次页面
-      if (hasFailed && written.length === 0) server.ws.send({ type: 'full-reload' })
+      if (hasFailed && written.length === 0) hot.send({ type: 'full-reload' })
       hasFailed = false
+      // 缺图的警告只在生成结果变了时打印：改一张图的内容不会重复刷出同样的警告
       if (written.length === 0) return
       logger.info(`[ruleo:i18n-images] 图片有增删，已更新 ${written.join('、')}`, {
         timestamp: true,
@@ -456,14 +457,15 @@ function watchI18nImages(server: ViteDevServer, options: I18nImagesOptions): voi
       hasFailed = true
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`[ruleo:i18n-images] ${message}`, { timestamp: true })
-      server.ws.send({
+      hot.send({
         type: 'error',
         err: { message, stack: '', plugin: 'ruleo:i18n-images' },
       })
     }
   }
-  // 监听事件给出的可能是真实路径（macOS 的 /var 实际是 /private/var，项目也可能在符号链接下）：两种写法都认
-  const directories = [directory, path.join(realpathSync(root), path.relative(root, directory))]
+  // 监听事件给出的可能是真实路径（macOS 的 /var 实际是 /private/var，项目或图片目录也可能是符号链接）：两种写法都认。
+  // 事件里的路径不能反过来求真实路径：unlink 时文件已经不在了
+  const directories = [directory, realpathOf(directory)]
   const isInside = (file: string): boolean =>
     directories.some((parent) => {
       const relative = path.relative(parent, file)
@@ -474,9 +476,10 @@ function watchI18nImages(server: ViteDevServer, options: I18nImagesOptions): voi
     clearTimeout(timer)
     timer = setTimeout(regenerate, WATCH_DELAY)
   }
-  // change 也要听：macOS 的文件事件会合并，新建的文件有时报成 change。改图片内容时生成结果不变，不会写文件
-  for (const event of ['add', 'change', 'unlink', 'addDir', 'unlinkDir'] as const)
-    server.watcher.on(event, onChange)
+  // 所有事件都听（change 也是：macOS 的文件事件会合并，新建的文件有时报成 change）；生成结果不变时不会写文件
+  server.watcher.on('all', (_event, file) => {
+    onChange(file)
+  })
   server.httpServer?.once('close', () => {
     clearTimeout(timer)
   })
@@ -503,7 +506,8 @@ export function i18nImagesPlugin(options: I18nImagesOptions): Plugin {
   return {
     name: 'ruleo:i18n-images',
     configResolved(config) {
-      generateI18nImages(config.root, options, config.logger)
+      for (const warning of generateI18nImages(config.root, options).warnings)
+        config.logger.warn(warning)
     },
     configureServer(server) {
       watchI18nImages(server, options)

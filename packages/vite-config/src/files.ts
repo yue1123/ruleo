@@ -20,7 +20,7 @@ export function toPosix(file: string, separator: string = path.sep): string {
 
 /**
  * 写生成的文件：内容没变时不写（不会触发多余的热更新），目录不存在时创建；
- * 写入失败时报错，第一行是 `summary`（写明怎么改），系统错误放在后面。返回是否真的写了
+ * 写入失败时报错，第一行是 `summary`（写明怎么改），系统错误放在后面。返回 `'written'` 或 `'unchanged'`
  */
 export function writeGeneratedFile(
   file: string,
