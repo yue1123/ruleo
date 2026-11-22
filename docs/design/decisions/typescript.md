@@ -36,6 +36,7 @@
 
 - 不能用 `enum`、`namespace`、参数属性（在 eslint-config 包内）。
 - 不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`。
+- **共享预设不预置 `paths`**，`@/*` 由各项目自己写：预置只能写 `${configDir}/src/*`（相对路径会按共享包自己的目录解析），而 dependency-cruiser 读别名用的 `tsconfig-paths`（最新的 4.2.0 发布于 2023 年，早于 TS 5.5）不认 `${configDir}`，depcheck 会把所有 `@/` 引用报成解析不到。上游支持后可以重新评估
 - 同一个包里的两个 tsconfig 必须继承不同的共享配置（如 `react-app.json` 与 `node.json`），否则写同一个 tsbuildinfo、互相覆盖；新增共享 tsconfig 时给它一个不重名的 `tsBuildInfoFile`
 - 指向其他目录的 tsconfig（如 `packages/eslint-config/test/fixtures/tsconfig.json`）会在那个目录下生成 `node_modules/.cache/`，同样被 gitignore
 - typescript-eslint 支持 TS 7 后，需要重新评估版本固定。
