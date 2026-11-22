@@ -1,27 +1,22 @@
 /**
- * 路径别名只在 tsconfig 的 `paths` 里写：打开 Vite 原生的 `resolve.tsconfigPaths`，
- * 再检查 `resolve.alias` 里有没有和 `paths` 重复的别名。两处都写时，改一处另一处不会跟着变，
- * 类型检查和打包就会解析到不同的文件。Vue 项目还要检查 include 有没有覆盖 `.vue`（`sfc-include.ts`）。
+ * 检查 `resolve.alias` 里有没有和 tsconfig `paths` 重复的别名。两处都写时，改一处另一处不会跟着变，
+ * 类型检查和打包就会解析到不同的文件。
  */
 
-import type { Alias, Plugin, AliasOptions } from 'vite'
+import type { Alias, AliasOptions } from 'vite'
 
-import type { ResolveImport } from './sfc-include.ts'
-
-import { ConventionsError } from '../errors.ts'
-import { missingDefaults } from '../defaults.ts'
-import { checkSfcInclude } from './sfc-include.ts'
 import { tsconfigPathsEntries } from './tsconfig.ts'
+import { ConventionsError } from '../../shared/errors.ts'
+
+export type AliasFind = Alias['find']
 
 /** 根目录的 tsconfig（含 references）里所有的 `paths` 键 */
 function tsconfigPathKeys(root: string): string[] {
   return [...new Set(tsconfigPathsEntries(root).map((entry) => entry.key))]
 }
 
-type AliasFind = Alias['find']
-
 /** 用户（和排在前面的插件）写的别名；Vite、Vitest 自己加的别名不在这里 */
-function userAliasFinds(alias: AliasOptions | undefined): AliasFind[] {
+export function userAliasFinds(alias: AliasOptions | undefined): AliasFind[] {
   if (!alias) return []
   return Array.isArray(alias)
     ? (alias as readonly Alias[]).map((entry) => entry.find)
@@ -52,7 +47,7 @@ function isOverlapping(find: AliasFind, key: string): boolean {
   return star !== -1 && keyPrefix !== '' && prefix.startsWith(keyPrefix)
 }
 
-function checkAliasConflicts(root: string, finds: AliasFind[]): void {
+export function checkAliasConflicts(root: string, finds: AliasFind[]): void {
   if (finds.length === 0) return
   const keys = tsconfigPathKeys(root)
   for (const find of finds) {
@@ -62,39 +57,5 @@ function checkAliasConflicts(root: string, finds: AliasFind[]): void {
       `resolve.alias 中的 ${String(find)} 与 tsconfig 的 paths["${key}"] 重复：删掉 vite.config.ts 里的这条 alias，路径别名只在 tsconfig 里写`,
       ['conventions() 已打开 resolve.tsconfigPaths，Vite 会直接读取 tsconfig 的 paths。'],
     )
-  }
-}
-
-export function pathsPlugin(): Plugin {
-  let finds: AliasFind[] = []
-  let isEnabled = false
-  let isBuild = false
-  let root = ''
-  let pluginNames: string[] = []
-  const check = (resolve: ResolveImport): Promise<void> =>
-    isEnabled ? checkSfcInclude(root, pluginNames, resolve) : Promise.resolve()
-  return {
-    name: 'ruleo:paths',
-    config(config) {
-      finds = userAliasFinds(config.resolve?.alias)
-      return missingDefaults(config, { resolve: { tsconfigPaths: true } })
-    },
-    configResolved(config) {
-      isEnabled = config.resolve.tsconfigPaths
-      isBuild = config.command === 'build'
-      root = config.root
-      pluginNames = config.plugins.map((plugin) => plugin.name)
-      if (isEnabled) checkAliasConflicts(config.root, finds)
-    },
-    // 开发服务器和 Vitest 启动时检查（Vitest 不调用 buildStart）
-    async configureServer(server) {
-      const { pluginContainer } = server.environments.client
-      await check((source, importer) => pluginContainer.resolveId(source, importer))
-    },
-    async buildStart() {
-      if (!isBuild) return
-      // eslint-disable-next-line unicorn/no-this-outside-of-class -- 插件钩子只能经 this 拿到解析函数
-      await check((source, importer) => this.resolve(source, importer))
-    },
   }
 }

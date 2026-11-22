@@ -40,6 +40,19 @@ describe('paths', () => {
     ).rejects.toThrow(CONFLICT)
   })
 
+  it('拦下：references 指向目录时，读该目录下的 tsconfig.json', async () => {
+    const root = createProject({
+      'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './app' }] }),
+      'app/tsconfig.json': JSON.stringify({
+        compilerOptions: { paths: { '@/*': ['../src/*'] } },
+        include: ['../src'],
+      }),
+    })
+    await expect(
+      resolveIn(root, conventions(), 'build', { resolve: { alias: { '@': `${root}/src` } } }),
+    ).rejects.toThrow(CONFLICT)
+  })
+
   it('拦下：比 paths 更具体的 alias（字符串）', async () => {
     const root = createProject()
     await expect(

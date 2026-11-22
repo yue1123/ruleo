@@ -7,21 +7,28 @@
 ```
 packages/vite-config/
 ├── src/
-│   ├── index.ts           # conventions()：按选项组合下面的插件
-│   ├── vitest.ts          # testing()：Vitest 默认值，单独的入口
+│   ├── index.ts           # conventions()：按选项决定开哪些插件，把选项传进去
+│   ├── vitest.ts          # testing() 的入口（@ruleo/vite-config/vitest）
 │   ├── options.ts         # 选项校验、每个选项默认开不开
-│   ├── types.ts           # 对外的选项类型
-│   ├── defaults.ts        # missingDefaults：只补用户没写的字段
-│   ├── checks.ts          # 重复插件、重复 conventions() 的检查
-│   ├── errors.ts          # ConventionsError
-│   └── features/
-│       ├── paths.ts       # 别名：打开 tsconfigPaths + 检查重复的 alias
-│       ├── environment.ts # 环境变量：解析值 + 生成类型文件
-│       ├── metadata.ts    # __APP_METADATA__
-│       └── third-party.ts # legacy / compression / analyze 的动态加载
+│   ├── types.ts           # conventions() 的选项类型
+│   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具
+│   └── features/          # 每个插件一个目录，index.ts 是插件本体
+│       ├── paths/         # 别名：打开 tsconfigPaths + 检查重复的 alias + .vue 的 include
+│       ├── environment/   # 环境变量：解析值 + 生成类型文件
+│       ├── metadata/      # __APP_METADATA__
+│       ├── i18n-images/   # 多语言图片：扫描 + 生成 CSS / TS + dev 时监听
+│       ├── third-party/   # legacy / compression / analyze 的动态加载
+│       ├── checks/        # 重复插件、重复 conventions() 的检查
+│       └── testing/       # testing()：Vitest 默认值
 ├── client.d.ts            # __APP_METADATA__ 的类型
 └── test/                  # 在临时项目里真实运行 Vite / Vitest
 ```
+
+每个插件目录的约定：
+
+- `index.ts` 是插件本体，只放生命周期 hooks（`config`、`configResolved`、`configureServer` …），hooks 里调用的逻辑拆到同目录的其他文件，按职责命名（如 `scan.ts`、`render.ts`）
+- 插件自己的东西（子选项类型、默认值、校验）都放在自己目录里，不放进根目录的共用文件；外部只引用插件的 `index.ts`，传参数进去
+- 只有真正跨插件共用的东西才放 `src/shared/`
 
 ## 几条设计约束
 
@@ -36,10 +43,11 @@ packages/vite-config/
 ## 新增一个选项
 
 1. `src/options.ts` 的 `ENABLED_BY_DEFAULT` 加一项（它也是合法选项名的清单）；只接受开关的，加进 `BOOLEAN_ONLY`
-2. `src/types.ts` 的 `ConventionsOptions` 加字段，JSDoc 写清作用和 `@default`
-3. `src/index.ts` 里组合进来。第三方插件放 `dependencies`，经 `loadThirdParty` 动态 import，没开启时不加载
-4. 测试：在 `test/features.test.ts` 加「默认 / 关闭 / 自定义」用例；有检查的，在对应测试里加「拦下」和「放行」用例
-5. 文档：[约定详解](/reference/vite/conventions) 加一节，讲为什么、做了什么、怎么调整；新的报错加到 [处理报错](/guide/vite/fixing)
+2. 新建 `src/features/<插件>/index.ts`；有子选项的，类型和默认值写在这个目录里
+3. `src/types.ts` 的 `ConventionsOptions` 加字段（引用插件导出的子选项类型），JSDoc 写清作用和 `@default`
+4. `src/index.ts` 里组合进来。第三方插件放 `dependencies`，加在 `features/third-party/` 里经 `loadThirdParty` 动态 import，没开启时不加载
+5. 测试：在 `test/features.test.ts` 加「默认 / 关闭 / 自定义」用例；有检查的，在对应测试里加「拦下」和「放行」用例
+6. 文档：[约定详解](/reference/vite/conventions) 加一节，讲为什么、做了什么、怎么调整；新的报错加到 [处理报错](/guide/vite/fixing)
 
 ## 测试
 
@@ -54,7 +62,7 @@ pnpm --filter @ruleo/vite-config test
 
 ## 改环境变量的类型生成
 
-`src/features/environment.ts` 里打印类型的逻辑最容易出问题，因为生成的文件会被提交，要经过使用方的各种检查：
+`src/features/environment/declaration.ts` 里打印类型的逻辑最容易出问题，因为生成的文件会被提交，要经过使用方的各种检查：
 
 - 生成的声明必须能直接通过 lint（比如不能有 `any`）和依赖检查（比如不能有 `/// <reference>`）
 - 声明前有 `// prettier-ignore`，所以不需要模仿 Prettier 的格式，但要保证人读起来清楚
@@ -63,4 +71,4 @@ pnpm --filter @ruleo/vite-config test
 
 ## 一个容易踩的坑
 
-`src/vitest.ts` 必须从 `vitest/config` 引入一个具体的类型（目前是 `ViteUserConfig`）。这个引入的另一个作用是带上 Vitest 对 Vite 配置类型的扩充（`test` 字段）。如果写成 `import type {} from 'vitest/config'`，`lint:fix` 会把它当成空引入删掉，`test` 字段的类型随之消失，而本包自己的类型检查发现不了，只有在使用方的类型检查里才会暴露。
+`src/features/testing/index.ts` 必须从 `vitest/config` 引入一个具体的类型（目前是 `ViteUserConfig`）。这个引入的另一个作用是带上 Vitest 对 Vite 配置类型的扩充（`test` 字段）。如果写成 `import type {} from 'vitest/config'`，`lint:fix` 会把它当成空引入删掉，`test` 字段的类型随之消失，而本包自己的类型检查发现不了，只有在使用方的类型检查里才会暴露。

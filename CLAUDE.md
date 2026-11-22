@@ -127,16 +127,17 @@ router → pages → components → hooks → api / stores → types / utils
 ## Vite 共享配置（`packages/vite-config/`）
 
 - 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions(), testing()]`（`testing` 从 `@ruleo/vite-config/vitest` 引入）。为什么见 `docs/design/decisions/vite-config.md`
-- **只补缺省值**：`config` 钩子只返回用户没写过的字段（`src/defaults.ts` 的 `missingDefaults`），用户写的原生字段一律生效；`user-wins.test.ts` 守着这一点
+- 每个插件一个目录 `src/features/<插件>/`：`index.ts` 是插件本体，只放生命周期 hooks，其余工具函数拆到同目录的文件里；插件自己的内容（子选项类型、默认值、校验）都放在自己目录里，外部只引用 `index.ts` 并传参数。跨插件共用的只有 `src/shared/`（`ConventionsError`、`missingDefaults`、生成文件的工具）；`src/index.ts` 只按选项组合插件
+- **只补缺省值**：`config` 钩子只返回用户没写过的字段（`src/shared/defaults.ts` 的 `missingDefaults`），用户写的原生字段一律生效；`user-wins.test.ts` 守着这一点
 - 开关只来自 `conventions()` 的选项（`false` / `true` / 选项对象），不读环境变量；选项名写错直接报错（`src/options.ts`）。新增选项时同时改 `ENABLED_BY_DEFAULT`、`types.ts` 和 `docs/reference/vite/conventions.md`
 - 第三方插件放 `dependencies`、经 `loadThirdParty` 动态 import，并记录插件名供重复插件检查；不要改写插件自己的 `apply`（如 plugin-legacy 在 dev 时也要定义 `import.meta.env.LEGACY`）；`vite` / `vitest` 是 peer
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
-- 生成文件共用的工具在 `src/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们
-- `env` 是本包自己的实现（`src/features/environment.ts`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查
-- `i18nImages`（`src/features/i18n-images.ts`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
+- 生成文件共用的工具在 `src/shared/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们
+- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查
+- `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
-- `src/vitest.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
+- `testing()` 的实现 `src/features/testing/index.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
 - 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/reference/vite/testing.md`、`docs/guide/vite/fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
 

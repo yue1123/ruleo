@@ -1,20 +1,17 @@
 /**
- * 对外的选项类型。各功能的选项直接沿用对应插件自己的类型，不另起一套。
+ * conventions() 的选项类型。每个功能的子选项类型定义在各自的插件目录里。
  */
 
-import type { Options } from '@vitejs/plugin-legacy'
-import type { compression } from 'vite-plugin-compression2'
-import type { PluginVisualizerOptions } from 'rollup-plugin-visualizer'
-
-import type { I18nImagesOptions } from './features/i18n-images.ts'
-import type { EnvironmentOptions } from './features/environment.ts'
+import type { I18nImagesOptions } from './features/i18n-images/index.ts'
+import type { EnvironmentOptions } from './features/environment/index.ts'
+import type {
+  LegacyOptions,
+  AnalyzeOptions,
+  CompressionOptions,
+} from './features/third-party/index.ts'
 
 /** `false` 关闭，`true` 用默认选项开启，写对象则开启并覆盖默认选项（浅合并） */
 export type Feature<T> = boolean | T
-
-export type CompressionOptions = NonNullable<Parameters<typeof compression>[0]>
-export type AnalyzeOptions = PluginVisualizerOptions
-export type LegacyOptions = Options
 
 export interface ConventionsOptions {
   /**
@@ -64,5 +61,10 @@ export interface ConventionsOptions {
 
 export type ConventionName = keyof ConventionsOptions
 
-export { type I18nImagesOptions } from './features/i18n-images.ts'
-export { type EnvironmentOptions } from './features/environment.ts'
+export type { I18nImagesOptions } from './features/i18n-images/index.ts'
+export type { EnvironmentOptions } from './features/environment/index.ts'
+export type {
+  LegacyOptions,
+  AnalyzeOptions,
+  CompressionOptions,
+} from './features/third-party/index.ts'

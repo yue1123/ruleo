@@ -7,7 +7,7 @@ import { it, expect } from 'vitest'
 import { testing } from '../src/vitest.ts'
 import { conventions } from '../src/index.ts'
 import { resolveIn, createProject } from './helpers.ts'
-import { METADATA_GLOBAL } from '../src/features/metadata.ts'
+import { METADATA_GLOBAL } from '../src/features/metadata/index.ts'
 
 it('用户关掉 resolve.tsconfigPaths 时保持关闭，也不再检查 alias', async () => {
   const config = await resolveIn(createProject(), conventions(), 'build', {

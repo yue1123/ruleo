@@ -1,22 +1,24 @@
 /**
  * conventions()：把本仓库的约定应用到 Vite 项目上。只补缺省值，不覆盖用户写的配置；
  * 违反约定时直接报错，报错第一行写明怎么改。
+ *
+ * 这里只按选项决定开哪些插件、把选项传进去；每个插件的实现都在 `features/<插件>/` 里。
  */
 
 import type { PluginOption } from 'vite'
 
-import type { OwnedPlugins } from './features/third-party.ts'
-import type { AnalyzeOptions, ConventionsOptions } from './types.ts'
+import type { ConventionsOptions } from './types.ts'
+import type { OwnedPlugins } from './features/third-party/index.ts'
 
-import { checksPlugin } from './checks.ts'
-import { pathsPlugin } from './features/paths.ts'
-import { metadataPlugin } from './features/metadata.ts'
-import { loadThirdParty } from './features/third-party.ts'
-import { i18nImagesPlugin } from './features/i18n-images.ts'
-import { environmentPlugin } from './features/environment.ts'
+import { pathsPlugin } from './features/paths/index.ts'
+import { checksPlugin } from './features/checks/index.ts'
+import { metadataPlugin } from './features/metadata/index.ts'
 import { resolveFeature, validateOptions } from './options.ts'
+import { i18nImagesPlugin } from './features/i18n-images/index.ts'
+import { environmentPlugin } from './features/environment/index.ts'
+import { legacyPlugin, analyzePlugin, compressionPlugin } from './features/third-party/index.ts'
 
-export type { AppMetadata } from './features/metadata.ts'
+export type { AppMetadata } from './features/metadata/index.ts'
 export type {
   Feature,
   LegacyOptions,
@@ -27,14 +29,7 @@ export type {
   ConventionsOptions,
   EnvironmentOptions,
 } from './types.ts'
-export { ConventionsError } from './errors.ts'
-
-const ANALYZE_DEFAULTS: AnalyzeOptions = {
-  filename: 'node_modules/.cache/analyze/stats.html',
-  gzipSize: true,
-  brotliSize: true,
-  open: false,
-}
+export { ConventionsError } from './shared/errors.ts'
 
 export function conventions(options: ConventionsOptions = {}): PluginOption[] {
   validateOptions(options)
@@ -50,34 +45,15 @@ export function conventions(options: ConventionsOptions = {}): PluginOption[] {
   const i18nImages = resolveFeature('i18nImages', options.i18nImages)
   if (i18nImages) plugins.push(i18nImagesPlugin(i18nImages))
 
-  // 第三方插件按需动态 import；只在 build 时生效由各插件自己的 apply 决定
+  // 第三方插件按需动态 import，没开启时不加载
   const legacy = resolveFeature('legacy', options.legacy)
-  if (legacy) {
-    plugins.push(
-      loadThirdParty('legacy', owned, async () => {
-        const { default: legacyPlugin } = await import('@vitejs/plugin-legacy')
-        return legacyPlugin(legacy)
-      }),
-    )
-  }
+  if (legacy) plugins.push(legacyPlugin(legacy, owned))
+
   const compression = resolveFeature('compression', options.compression)
-  if (compression) {
-    plugins.push(
-      loadThirdParty('compression', owned, async () => {
-        const { compression: compressionPlugin } = await import('vite-plugin-compression2')
-        return compressionPlugin(compression)
-      }),
-    )
-  }
-  const analyze = resolveFeature('analyze', options.analyze, ANALYZE_DEFAULTS)
-  if (analyze) {
-    plugins.push(
-      loadThirdParty('analyze', owned, async () => {
-        const { visualizer } = await import('rollup-plugin-visualizer')
-        return visualizer(analyze) as PluginOption
-      }),
-    )
-  }
+  if (compression) plugins.push(compressionPlugin(compression, owned))
+
+  const analyze = resolveFeature('analyze', options.analyze)
+  if (analyze) plugins.push(analyzePlugin(analyze, owned))
 
   plugins.push(checksPlugin(owned))
   return plugins

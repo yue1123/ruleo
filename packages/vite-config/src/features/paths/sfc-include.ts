@@ -11,9 +11,9 @@
 import path from 'node:path'
 import { readdirSync } from 'node:fs'
 
-import { toPosix } from '../files.ts'
-import { ConventionsError } from '../errors.ts'
+import { toPosix } from '../../shared/files.ts'
 import { tsconfigPathsEntries } from './tsconfig.ts'
+import { ConventionsError } from '../../shared/errors.ts'
 
 /** 单文件组件插件 → 它处理的扩展名 */
 const SFC_PLUGINS: Record<string, string> = { 'vite:vue': '.vue' }

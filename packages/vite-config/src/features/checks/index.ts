@@ -4,9 +4,9 @@
 
 import type { Plugin } from 'vite'
 
-import type { OwnedPlugins } from './features/third-party.ts'
+import type { OwnedPlugins } from '../third-party/index.ts'
 
-import { ConventionsError } from './errors.ts'
+import { ConventionsError } from '../../shared/errors.ts'
 
 const CHECKS_PLUGIN = 'ruleo:checks'
 

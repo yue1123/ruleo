@@ -1,17 +1,10 @@
 /**
- * 注入全局常量 `__APP_METADATA__`：版本号（离项目根目录最近的 package.json）、构建时间、git commit。
- * 排查线上问题时先确认「现在跑的是哪个版本」。类型在包根目录的 `client.d.ts`。
+ * 读取版本号（离项目根目录最近的 package.json）、构建时间、git commit。
  */
-
-import type { Plugin } from 'vite'
 
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-
-import { projectRoot, missingDefaults } from '../defaults.ts'
-
-export const METADATA_GLOBAL = '__APP_METADATA__'
 
 export interface AppMetadata {
   version: string
@@ -55,23 +48,11 @@ function readCommit(root: string): string | undefined {
   }
 }
 
-function readMetadata(root: string): AppMetadata {
+export function readMetadata(root: string): AppMetadata {
   const commit = readCommit(root)
   return {
     version: readVersion(root),
     buildTime: new Date().toISOString(),
     ...(commit && { commit }),
-  }
-}
-
-export function metadataPlugin(): Plugin {
-  return {
-    name: 'ruleo:metadata',
-    config(config) {
-      // 先看用户有没有写，写了就不必跑 git
-      if (config.define?.[METADATA_GLOBAL] !== undefined) return
-      const metadata = JSON.stringify(readMetadata(projectRoot(config)))
-      return missingDefaults(config, { define: { [METADATA_GLOBAL]: metadata } })
-    },
   }
 }

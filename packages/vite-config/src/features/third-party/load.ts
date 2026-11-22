@@ -5,10 +5,8 @@
 
 import type { Plugin, PluginOption } from 'vite'
 
-import type { ConventionName } from '../types.ts'
-
 /** 插件名 → 提供它的选项 */
-export type OwnedPlugins = Map<string, ConventionName>
+export type OwnedPlugins = Map<string, string>
 
 function flatten(option: PluginOption): Plugin[] {
   if (!option) return []
@@ -18,11 +16,11 @@ function flatten(option: PluginOption): Plugin[] {
 }
 
 export async function loadThirdParty(
-  name: ConventionName,
+  option: string,
   owned: OwnedPlugins,
   create: () => Promise<PluginOption>,
 ): Promise<Plugin[]> {
   const plugins = flatten(await create())
-  for (const plugin of plugins) owned.set(plugin.name, name)
+  for (const plugin of plugins) owned.set(plugin.name, option)
   return plugins
 }

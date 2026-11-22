@@ -24,7 +24,8 @@ import {
 
 import { conventions } from '../src/index.ts'
 import { buildIn, resolveIn, createProject } from './helpers.ts'
-import { relativeUrl, collectImages } from '../src/features/i18n-images.ts'
+import { relativeUrl } from '../src/features/i18n-images/url.ts'
+import { collectImages } from '../src/features/i18n-images/scan.ts'
 
 /** 图片内容随便写：Vite 不检查图片格式，内容不同 hash 才不同 */
 const IMAGES = {

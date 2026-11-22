@@ -53,7 +53,7 @@ export default defineConfig({ plugins: [react(), conventions(), testing()] })
 
 ## 代价与约束
 
-- `env` 一开始用的是 `vite-plugin-env-parse`，审查时换成了本包自己的实现（`src/features/environment.ts`）：它生成的类型文件带 `/// <reference types="vite/client" />` 和 `any`，放进 `src/` 后依赖检查、lint 和 Prettier 都不通过；另外写文件前不建目录、写失败只打印日志，无法用 JSON 解析的值会被当作 JS 表达式求值，`.env.local` 的键也会写进要提交的类型文件，`exclude` 选项永远不生效。生成的声明带 `// prettier-ignore`，不论使用方的 Prettier 怎么配置都不会被改写，所以打印逻辑不用模仿 Prettier 的排版
+- `env` 一开始用的是 `vite-plugin-env-parse`，审查时换成了本包自己的实现（`src/features/environment/`）：它生成的类型文件带 `/// <reference types="vite/client" />` 和 `any`，放进 `src/` 后依赖检查、lint 和 Prettier 都不通过；另外写文件前不建目录、写失败只打印日志，无法用 JSON 解析的值会被当作 JS 表达式求值，`.env.local` 的键也会写进要提交的类型文件，`exclude` 选项永远不生效。生成的声明带 `// prettier-ignore`，不论使用方的 Prettier 怎么配置都不会被改写，所以打印逻辑不用模仿 Prettier 的排版
 - 生成的类型文件默认是 `src/environment.d.ts`：本仓库的 lint（`unicorn/name-replacements`）不允许 `env` 缩写
 - `__APP_METADATA__` 的类型要由使用方在 tsconfig 的 `types` 里加 `@ruleo/vite-config/client`；写在 `src/` 的 `/// <reference>` 会被 depcruise 当成解析不到的依赖
 - 依赖 Vite 8 原生的 `resolve.tsconfigPaths`，`peerDependencies` 要求 `vite ^8`

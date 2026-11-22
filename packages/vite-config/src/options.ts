@@ -4,8 +4,8 @@
 
 import type { Feature, ConventionName, ConventionsOptions } from './types.ts'
 
-import { isPlainObject } from './defaults.ts'
-import { ConventionsError } from './errors.ts'
+import { isPlainObject } from './shared/defaults.ts'
+import { ConventionsError } from './shared/errors.ts'
 
 /** 每个选项的默认开关，也是合法选项名的清单 */
 export const ENABLED_BY_DEFAULT = {
@@ -48,14 +48,13 @@ export function validateOptions(options: unknown): asserts options is Convention
 
 /**
  * 解析一个功能的开关和选项：关闭时返回 `undefined`，
- * 开启时返回默认选项与用户选项的浅合并（用户选项优先）。
+ * 开启时返回用户写的选项（`true` 或没写时是空对象），子选项的默认值由各插件自己补。
  */
 export function resolveFeature<T extends object>(
   name: ConventionName,
   value: Feature<T> | undefined,
-  defaults: Partial<T> = {},
-): Partial<T> | undefined {
+): T | undefined {
   const enabled = value === undefined ? ENABLED_BY_DEFAULT[name] : value !== false
   if (!enabled) return undefined
-  return typeof value === 'object' ? { ...defaults, ...value } : { ...defaults }
+  return typeof value === 'object' ? value : ({} as T)
 }

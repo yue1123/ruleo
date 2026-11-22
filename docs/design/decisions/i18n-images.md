@@ -28,7 +28,7 @@
 
 ## 决策
 
-在 `@ruleo/vite-config` 的 `conventions()` 里加 `i18nImages` 选项（默认开启，没有图片目录时什么都不做），实现在 `packages/vite-config/src/features/i18n-images.ts`：
+在 `@ruleo/vite-config` 的 `conventions()` 里加 `i18nImages` 选项（默认开启，没有图片目录时什么都不做），实现在 `packages/vite-config/src/features/i18n-images/`：
 
 - 图片按语言放目录：`src/assets/i18n/<语言>/<名字>.png`，语言目录名就是 `<html lang>` 的写法（`zh`、`en`、`zh-TW`），子目录用 `-` 连进名字（`home/hero.png` → `home-hero`）
 - dev 启动和 build 时扫描一次，dev 运行中监听图片目录、有增删时重新生成（见[修订](#revision-watch)），生成两个要提交的文件：

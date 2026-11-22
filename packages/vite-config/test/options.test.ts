@@ -4,9 +4,25 @@ import type { AnalyzeOptions } from '../src/index.ts'
 
 import { conventions } from '../src/index.ts'
 import { resolveFeature } from '../src/options.ts'
-import { missingDefaults } from '../src/defaults.ts'
+import { missingDefaults } from '../src/shared/defaults.ts'
 
 describe('选项校验', () => {
+  it.each([
+    // eslint-disable-next-line unicorn/no-null -- 测的就是传 null 的情况
+    ['null', null],
+    ['数组', [{ legacy: true }]],
+    ['字符串', 'legacy'],
+  ])('参数不是对象（%s）时报错', (_label, value) => {
+    // @ts-expect-error 故意传非对象
+    expect(() => conventions(value)).toThrow(
+      'conventions() 的参数必须是对象，例如 conventions({ legacy: true })',
+    )
+  })
+
+  it('不传参数时用默认选项，不报错', () => {
+    expect(() => conventions()).not.toThrow()
+  })
+
   it('选项名写错时报错，并列出可用的选项', () => {
     // @ts-expect-error 故意写错的选项名
     expect(() => conventions({ legcy: true })).toThrow(
@@ -42,21 +58,14 @@ describe('选项校验', () => {
 
 describe('resolveFeature', () => {
   it('没写时按默认开关', () => {
-    expect(resolveFeature('env', undefined, { dts: 'a' })).toEqual({ dts: 'a' })
+    expect(resolveFeature('env', undefined)).toEqual({})
     expect(resolveFeature('legacy', undefined)).toBeUndefined()
   })
 
-  it('false 关闭、true 用默认选项、对象浅合并且用户优先', () => {
-    expect(resolveFeature('env', false, { dts: 'a' })).toBeUndefined()
-    expect(resolveFeature('legacy', true, { modernPolyfills: true })).toEqual({
-      modernPolyfills: true,
-    })
-    expect(
-      resolveFeature<AnalyzeOptions>('analyze', { open: true }, { open: false, gzipSize: true }),
-    ).toEqual({
-      open: true,
-      gzipSize: true,
-    })
+  it('false 关闭、true 开启且不带子选项、对象原样返回', () => {
+    expect(resolveFeature('env', false)).toBeUndefined()
+    expect(resolveFeature('legacy', true)).toEqual({})
+    expect(resolveFeature<AnalyzeOptions>('analyze', { open: true })).toEqual({ open: true })
   })
 })
 

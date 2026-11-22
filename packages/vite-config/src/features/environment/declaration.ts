@@ -1,72 +1,16 @@
 /**
- * 环境变量带类型：值解析成布尔值、数字、JSON，并根据 `.env*` 文件生成 `ImportMetaEnv` 的类型。
- *
- * - 解析后的值通过 `define` 交给 Vite：`import.meta.env.X` 和整个 `import.meta.env`
- *   在 dev / build / Vitest 里都是解析后的值
- * - 类型文件只读要提交的 `.env*`（不读 `*.local`），能直接通过 lint 和依赖检查；
- *   带 `// prettier-ignore`，不论使用方的 Prettier 怎么配置都不会被改写。内容没变时不写文件，写失败直接报错
+ * 根据要提交的 `.env*` 文件（不读 `*.local`）生成 `ImportMetaEnv` 的类型声明。
+ * 生成的声明要能直接通过使用方的 lint 和依赖检查；带 `// prettier-ignore`，不用模仿 Prettier 的排版。
  */
-
-import type { Plugin, UserConfig } from 'vite'
 
 import path from 'node:path'
 import { parseEnv } from 'node:util'
-import { loadEnv, resolveEnvPrefix } from 'vite'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
-import { projectRoot, missingDefaults } from '../defaults.ts'
-import { compareStrings, writeGeneratedFile } from '../files.ts'
+import type { EnvironmentValue } from './parse.ts'
 
-export interface EnvironmentOptions {
-  /**
-   * 生成类型文件的位置（相对项目根目录），`false` 不生成
-   * @default 'src/environment.d.ts'
-   */
-  dts?: false | string
-}
-
-type EnvironmentValue =
-  | EnvironmentValue[]
-  | boolean
-  | number
-  | string
-  | null
-  | {
-      [key: string]: EnvironmentValue
-    }
-
-/**
- * 把环境变量的字符串值解析成对应的类型：
- * `true` / `false` → 布尔值；转回字符串后不变的数字 → 数字（`1.10`、`0123` 保持字符串）；
- * 以 `{` 或 `[` 开头且是合法 JSON → JSON；其余保持字符串。不对值求值。
- */
-function parseValue(raw: string): EnvironmentValue {
-  if (raw === 'true') return true
-  if (raw === 'false') return false
-  const number = Number(raw)
-  if (raw.trim() !== '' && String(number) === raw) return number
-  if (/^\s*[[{]/.test(raw)) {
-    try {
-      return JSON.parse(raw) as EnvironmentValue
-    } catch {
-      return raw
-    }
-  }
-  return raw
-}
-
-/** 解析后不是字符串的值，作为 `define` 的缺省值：字符串 Vite 自己就会替换，用户写了的同名 define 优先 */
-function defineDefaults(config: UserConfig, mode: string): Partial<UserConfig> | undefined {
-  if (config.envDir === false) return undefined
-  const environmentDirectory = path.resolve(projectRoot(config), config.envDir ?? '')
-  const loaded = loadEnv(mode, environmentDirectory, resolveEnvPrefix(config))
-  const define: Record<string, string> = {}
-  for (const [key, raw] of Object.entries(loaded)) {
-    const value = parseValue(raw)
-    if (typeof value !== 'string') define[`import.meta.env.${key}`] = JSON.stringify(value)
-  }
-  return missingDefaults(config, { define })
-}
+import { parseValue } from './parse.ts'
+import { compareStrings } from '../../shared/files.ts'
 
 const IDENTIFIER = /^[A-Z_a-z$][\w$]*$/
 
@@ -120,7 +64,7 @@ interface Variable {
 }
 
 /** envDir 下要提交的 `.env`、`.env.<mode>` 文件（不含 `*.local`） */
-function committedEnvironmentFiles(directory: string): string[] {
+export function committedEnvironmentFiles(directory: string): string[] {
   if (!existsSync(directory)) return []
   return readdirSync(directory)
     .filter((file) => /^\.env(?:\.[\w.-]+)?$/.test(file) && !file.endsWith('.local'))
@@ -129,7 +73,7 @@ function committedEnvironmentFiles(directory: string): string[] {
 }
 
 /** 生成类型文件的内容；没有带前缀的变量时返回 `undefined` */
-function renderDeclaration(files: string[], prefixes: string[]): string | undefined {
+export function renderDeclaration(files: string[], prefixes: string[]): string | undefined {
   const variables: Record<string, Variable> = {}
   for (const file of files) {
     const content = readFileSync(file, 'utf8')
@@ -163,28 +107,4 @@ function renderDeclaration(files: string[], prefixes: string[]): string | undefi
     '}',
     '',
   ].join('\n')
-}
-
-export function environmentPlugin(options: EnvironmentOptions): Plugin {
-  const { dts = 'src/environment.d.ts' } = options
-  return {
-    name: 'ruleo:env',
-    config(config, { mode }) {
-      return defineDefaults(config, mode)
-    },
-    configResolved(config) {
-      if (dts === false || config.envDir === false) return
-      const content = renderDeclaration(
-        committedEnvironmentFiles(config.envDir),
-        resolveEnvPrefix({ envPrefix: config.envPrefix }),
-      )
-      if (content === undefined) return
-      const file = path.resolve(config.root, dts)
-      writeGeneratedFile(
-        file,
-        content,
-        `无法写入环境变量的类型文件 ${file}：检查路径和权限，或用 conventions({ env: { dts: '...' } }) 换个位置`,
-      )
-    },
-  }
 }

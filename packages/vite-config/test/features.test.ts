@@ -40,6 +40,14 @@ describe('metadata', () => {
     await buildIn(path.join(root, 'src'), conventions({ paths: false }))
     expect(readJs(path.join(root, 'src'))).toMatch(/"version":\s*"1\.2\.3"/)
   })
+
+  it('package.json 写坏了或没写 version 时，版本号是 0.0.0', async () => {
+    for (const packageJson of ['{ broken', JSON.stringify({ name: 'app', type: 'module' })]) {
+      const root = createProject({ 'package.json': packageJson })
+      const config = await resolveIn(root, conventions())
+      expect(config.define?.__APP_METADATA__).toMatch(/"version":"0\.0\.0"/)
+    }
+  })
 })
 
 describe('env', () => {
@@ -167,6 +175,13 @@ describe('env', () => {
     await expect(
       resolveIn(root, conventions({ env: { dts: 'blocked/environment.d.ts' } }), 'build'),
     ).rejects.toThrow('无法写入环境变量的类型文件')
+  })
+
+  it('envDir: false 时不读 .env：不补 define，也不生成类型文件', async () => {
+    const root = createProject(environmentFiles)
+    const config = await resolveIn(root, conventions(), 'build', { envDir: false })
+    expect(config.define?.['import.meta.env.VITE_FLAG']).toBeUndefined()
+    expect(existsSync(path.join(root, 'src/environment.d.ts'))).toBe(false)
   })
 
   it('关闭：值保持字符串，不生成类型文件', async () => {
