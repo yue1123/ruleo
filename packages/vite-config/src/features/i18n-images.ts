@@ -27,8 +27,8 @@ import { toPosix, compareStrings, writeGeneratedFile } from '../files.ts'
 
 export interface I18nImagesOptions {
   /**
-   * 默认语言（图片目录下的一个语言目录名，如 `'zh'`）：`:root` 上用它的图，其他语言缺图时也回退到它。
-   * 图片目录存在时必填
+   * 默认语言（图片目录下的一个语言目录名，如 `'en'`）：`:root` 上用它的图，其他语言缺图时也回退到它
+   * @default 'zh'
    */
   defaultLang?: string
   /**
@@ -48,6 +48,9 @@ export interface I18nImagesOptions {
    */
   ts?: string
 }
+
+/** 没写 defaultLang 时的默认语言 */
+const DEFAULT_LANG = 'zh'
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg']
 
@@ -169,7 +172,8 @@ export interface I18nImageSet {
 }
 
 /**
- * 读取并检查图片目录；目录不存在、或者里面没有一张图片时返回 `undefined`（写了 defaultLang 时报错）。
+ * 读取并检查图片目录；目录不存在、或者里面没有一张图片时返回 `undefined`（明确写了 defaultLang 时报错）。
+ * `defaultLang` 是使用方写的值，没写时是 `undefined`、按 `zh` 处理：区分开来，没用这个功能的项目才不会报错。
  * 默认语言缺图报错（没有可以回退的图），其他语言缺图通过 `warn` 提示。
  */
 export function collectImages(
@@ -208,17 +212,13 @@ export function collectImages(
     }
     return undefined
   }
-  const available = directories.join('、')
-  if (defaultLang === undefined) {
-    throw new ConventionsError(
-      `有多语言图片目录 ${relativeDirectory}，要写明默认语言：conventions({ i18nImages: { defaultLang: '${directories[0] ?? 'zh'}' } })`,
-      [`可选的语言：${available}`],
-    )
-  }
-  const defaultKey = defaultLang.toLowerCase()
+  const lang = defaultLang ?? DEFAULT_LANG
+  const defaultKey = lang.toLowerCase()
   if (!langs.has(defaultKey)) {
+    const fallback =
+      defaultLang === undefined ? `（没写 defaultLang 时默认是 ${DEFAULT_LANG}）` : ''
     throw new ConventionsError(
-      `默认语言 ${defaultLang} 没有图片目录：新建 ${relativeDirectory}/${defaultLang}/，或把 defaultLang 改成已有的语言（${available}）`,
+      `默认语言 ${lang} 没有图片目录${fallback}：新建 ${relativeDirectory}/${lang}/，或用 conventions({ i18nImages: { defaultLang: '${directories[0] ?? DEFAULT_LANG}' } }) 改成已有的语言（${directories.join('、')}）`,
     )
   }
   const names = [...allNames].toSorted(compareStrings)
@@ -227,11 +227,11 @@ export function collectImages(
     if (missing.length === 0) continue
     if (key === defaultKey) {
       throw new ConventionsError(
-        `默认语言 ${defaultLang} 缺少多语言图片 ${missing.join('、')}：在 ${relativeDirectory}/${name}/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）`,
+        `默认语言 ${lang} 缺少多语言图片 ${missing.join('、')}：在 ${relativeDirectory}/${name}/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）`,
       )
     }
     warn(
-      `[ruleo:i18n-images] ${relativeDirectory}/${name}/ 缺少 ${missing.join('、')}，这个语言下显示默认语言 ${defaultLang} 的图`,
+      `[ruleo:i18n-images] ${relativeDirectory}/${name}/ 缺少 ${missing.join('、')}，这个语言下显示默认语言 ${lang} 的图`,
     )
   }
   return { defaultLang: defaultKey, names, langs }

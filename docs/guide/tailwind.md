@@ -36,7 +36,7 @@
 每种语言换一张背景图或 `<img>` 时，不要把语言拼进类名或路径：拼接的类名 Tailwind 不生成 CSS。改为按语言放图片，由 `@ruleo/vite-config` 的 `conventions({ i18nImages })` 生成固定的类名：
 
 1. 图片放进 `src/assets/i18n/<语言>/`，语言目录名用 `<html lang>` 的写法：`src/assets/i18n/zh/banner.png`、`src/assets/i18n/en/banner.png`
-2. `vite.config.ts` 里写默认语言：`conventions({ i18nImages: { defaultLang: 'zh' } })`
+2. 默认语言是 `zh`（`:root` 上用它的图，其他语言缺图时回退到它）；主语言不是中文时在 `vite.config.ts` 里改：`conventions({ i18nImages: { defaultLang: 'en' } })`
 3. 运行 `pnpm dev`，生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（都要提交），在 Tailwind 的 CSS 入口里引入前者：
 
    ```css

@@ -38,7 +38,7 @@ export interface ConventionsOptions {
   /**
    * 多语言图片：扫描 `src/assets/i18n/<语言>/` 下的图片，生成 `src/i18n-images.css`
    * （背景图类名 `bg-i18n-<名字>`，按 `<html lang>` 切换）和 `src/i18n-images.ts`（`<img>` 用的 `i18nImage()`），
-   * dev 和 build 时更新。目录不存在时什么都不做；目录存在时必须写 `defaultLang`。
+   * dev 和 build 时更新。目录不存在时什么都不做；默认语言 `defaultLang` 默认是 `zh`。
    * @default true
    */
   i18nImages?: Feature<I18nImagesOptions>

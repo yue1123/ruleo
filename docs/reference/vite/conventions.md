@@ -270,8 +270,8 @@ export function Banner() {
 - **hash**：生成文件里写的是相对路径，图片经过 Vite 处理，构建后是带 hash 的地址；每种语言的图都会进产物，浏览器只下载当前语言的背景图
 - **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误
 - 语言目录、子目录可以是符号链接（如 monorepo 里共用的图片）
-- 图片目录不存在时什么都不做；目录存在却没写 `defaultLang` 会报错
-- 不再使用多语言图片（删掉图片目录和 `defaultLang`）时，旧的生成文件还在会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
+- 图片目录不存在时什么都不做；默认语言没写时是 `zh`，图片目录里没有 `zh/` 时报错，提示新建或改 `defaultLang`
+- 不再使用多语言图片（删掉图片目录；写过 `defaultLang` 的也去掉）时，旧的生成文件还在会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
 
 **两个生成文件都要提交**：lint、类型检查和 agent 都靠它们知道有哪些图。dev 启动和 build 时各生成一次；`pnpm dev` 运行中会监听图片目录，增删图片、改名、增删语言目录后自动重新生成，页面随之热更新。内容没变时不写文件。
 
@@ -281,13 +281,13 @@ dev 运行中出错（如新加的图片名字不合规）不会让 dev 退出�
 
 | 选项          | 默认                    | 作用                                              |
 | ------------- | ----------------------- | ------------------------------------------------- |
-| `defaultLang` | —                       | 默认语言（一个语言目录名），图片目录存在时必填    |
+| `defaultLang` | `'zh'`                  | 默认语言（一个语言目录名）                        |
 | `dir`         | `'src/assets/i18n'`     | 图片目录，相对项目根目录                          |
 | `css`         | `'src/i18n-images.css'` | 生成的 CSS，要在 Tailwind 的 CSS 入口里 `@import` |
 | `ts`          | `'src/i18n-images.ts'`  | 生成的 TS 模块                                    |
 
 ```ts
-conventions({ i18nImages: { defaultLang: 'zh' } })
+conventions({ i18nImages: { defaultLang: 'en' } }) // 主语言是英文的项目
 ```
 
 选项名写错（如 `defaultLocale`）会报错。生成文件到图片的相对路径里不能有空白、引号、括号、`#`、`?`、`%`、反斜杠（写进 CSS 的 `url()` 和 `import.meta.glob` 不安全），也不能跨盘符（Windows），遇到时报错。不需要时写 `i18nImages: false`。

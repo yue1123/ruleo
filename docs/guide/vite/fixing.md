@@ -96,14 +96,14 @@ Error: EEXIST: file already exists, mkdir '<项目>/blocked'
 `conventions({ i18nImages })` 扫描图片目录时，目录、文件名或默认语言不符合约定会报错，第一行写明怎么改，例如：
 
 ```
-有多语言图片目录 src/assets/i18n，要写明默认语言：conventions({ i18nImages: { defaultLang: 'en' } })
+默认语言 zh 没有图片目录（没写 defaultLang 时默认是 zh）：新建 src/assets/i18n/zh/，或用 conventions({ i18nImages: { defaultLang: 'en' } }) 改成已有的语言（en、ja）
 默认语言 zh 缺少多语言图片 banner：在 src/assets/i18n/zh/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）
 多语言图片 src/assets/i18n/zh/Top_Banner.png 要改名：文件名和子目录名只能用小写字母、数字和 -（名字会用作类名 bg-i18n-Top_Banner）
 ```
 
 `pnpm dev` 运行中增删图片出错时，dev 不会退出：同样的报错打印在终端、显示在浏览器的错误浮层上，按提示改好后自动恢复。
 
-不再使用多语言图片、删掉图片目录和 `defaultLang` 后，旧的生成文件还引用着已删除的图片，会报：
+不再使用多语言图片、删掉图片目录（写过 `defaultLang` 的也去掉）后，旧的生成文件还引用着已删除的图片，会报：
 
 ```
 src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i18n-images.css、src/i18n-images.ts，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 src/assets/i18n/<语言>/

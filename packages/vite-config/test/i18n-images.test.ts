@@ -213,6 +213,26 @@ describe('生成', () => {
     expect(existsSync(path.join(root, 'src/i18n-images.ts'))).toBe(false)
   })
 
+  it('没写 defaultLang 时默认语言是 zh', async () => {
+    const root = createProject(IMAGES)
+    await resolveIn(root, conventions())
+    expect(read(root, 'src/i18n-images.css')).toContain(
+      ':root {\n  --i18n-banner: url(./assets/i18n/zh/banner.png);',
+    )
+    expect(read(root, 'src/i18n-images.ts')).toContain("  return urls['zh'] ?? ''")
+  })
+
+  it('defaultLang 改成其他语言', async () => {
+    const root = createProject({
+      'src/assets/i18n/en/banner.png': 'en-banner',
+      'src/assets/i18n/ja/banner.png': 'ja-banner',
+    })
+    await resolveIn(root, conventions({ i18nImages: { defaultLang: 'en' } }))
+    expect(read(root, 'src/i18n-images.css')).toContain(
+      ':root {\n  --i18n-banner: url(./assets/i18n/en/banner.png);',
+    )
+  })
+
   it('关闭：有图片目录也不生成', async () => {
     const root = createProject(IMAGES)
     await resolveIn(root, conventions({ i18nImages: false }))
@@ -223,17 +243,17 @@ describe('生成', () => {
 describe('报错', () => {
   it.each([
     [
-      '有图片目录但没写 defaultLang',
-      IMAGES,
+      '没写 defaultLang、也没有 zh 目录',
+      { 'src/assets/i18n/en/banner.png': 'x', 'src/assets/i18n/ja/banner.png': 'x' },
       true,
-      "有多语言图片目录 src/assets/i18n，要写明默认语言：conventions({ i18nImages: { defaultLang: 'en' } })",
+      "默认语言 zh 没有图片目录（没写 defaultLang 时默认是 zh）：新建 src/assets/i18n/zh/，或用 conventions({ i18nImages: { defaultLang: 'en' } }) 改成已有的语言（en、ja）",
     ],
     ['写了 defaultLang 但目录不存在', {}, ZH, '多语言图片目录 src/assets/i18n 不存在'],
     [
       '默认语言没有目录',
       { 'src/assets/i18n/en/banner.png': 'x' },
       ZH,
-      '默认语言 zh 没有图片目录：新建 src/assets/i18n/zh/，或把 defaultLang 改成已有的语言（en）',
+      "默认语言 zh 没有图片目录：新建 src/assets/i18n/zh/，或用 conventions({ i18nImages: { defaultLang: 'en' } }) 改成已有的语言（en）",
     ],
     [
       '默认语言缺图（没有可以回退的图）',

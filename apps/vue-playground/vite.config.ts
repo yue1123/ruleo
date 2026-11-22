@@ -7,5 +7,5 @@ import tailwindcss from '@tailwindcss/vite'
 import { conventions } from '@ruleo/vite-config'
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), conventions({ i18nImages: { defaultLang: 'zh' } })],
+  plugins: [vue(), tailwindcss(), conventions()],
 })

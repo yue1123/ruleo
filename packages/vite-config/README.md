@@ -36,4 +36,4 @@ export default defineConfig({
 | `compression` | 关闭 | vite-plugin-compression2，只在 build 时生效                                                                        |
 | `analyze`     | 关闭 | rollup-plugin-visualizer，报告在 `node_modules/.cache/analyze/`                                                    |
 
-`false` 关闭，`true` 用默认值开启，对象传给对应插件（`env` 只有 `dts` 一个选项；`i18nImages` 有 `defaultLang`（有图片目录时必填）、`dir`、`css`、`ts`）。`testing()` 没有选项，改默认值直接写原生的 `test` 字段。
+`false` 关闭，`true` 用默认值开启，对象传给对应插件（`env` 只有 `dts` 一个选项；`i18nImages` 有 `defaultLang`（默认 `zh`）、`dir`、`css`、`ts`）。`testing()` 没有选项，改默认值直接写原生的 `test` 字段。
