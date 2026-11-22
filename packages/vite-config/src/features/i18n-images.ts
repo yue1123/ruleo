@@ -10,13 +10,14 @@
  * 为什么生成真实文件而不是虚拟模块：Tailwind 只认 CSS 入口引入的文件，ESLint 的类名检查、tsc 也只读磁盘上的文件；
  * 为什么不能在 CSS 里按语言拼路径：`url()` 里不能用 `var()`，类名也不能拼接。
  *
- * dev 启动和 build 时各生成一次（不监听目录，增删图片后重启 dev）；内容没变时不写文件。
+ * dev 启动和 build 时各生成一次；dev 运行中监听图片目录，增删图片、改名、增删语言目录后重新生成，
+ * 写出的文件由 Vite 照常热更新。内容没变时不写文件。监听中出错不中断 dev：打印出来并显示在浏览器的错误浮层上，改好后自动恢复。
  * 某个语言缺图时回退到默认语言并警告，默认语言缺图直接报错。
  * 图片删光后旧的生成文件还在时报错（它们还引用着已删除的图片），不自动删除：CSS 入口里的 `@import` 要人一起去掉。
  */
 
 import type { Dirent } from 'node:fs'
-import type { Logger, Plugin } from 'vite'
+import type { Logger, Plugin, ViteDevServer } from 'vite'
 
 import path from 'node:path'
 import { statSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
@@ -361,11 +362,12 @@ function isGenerated(file: string): boolean {
   return existsSync(file) && readFileSync(file, 'utf8').includes(GENERATED_MARK)
 }
 
+/** 返回写了哪些生成文件（相对项目根目录）；内容都没变时是空数组 */
 function generateI18nImages(
   root: string,
   options: I18nImagesOptions,
   logger: Pick<Logger, 'warn'>,
-): void {
+): string[] {
   const {
     defaultLang,
     dir: imageDirectory = 'src/assets/i18n',
@@ -393,12 +395,91 @@ function generateI18nImages(
         `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,
       )
     }
-    return
+    return []
   }
   const writeFailed = (file: string): string =>
     `无法写入多语言图片的生成文件 ${file}：检查路径和权限，或用 conventions({ i18nImages: { css: '...', ts: '...' } }) 换个位置`
-  writeGeneratedFile(cssFile, renderCss(set, cssFile, relativeDirectory), writeFailed(cssFile))
-  writeGeneratedFile(tsFile, renderModule(set, tsFile, relativeDirectory), writeFailed(tsFile))
+  const written: string[] = []
+  if (
+    writeGeneratedFile(
+      cssFile,
+      renderCss(set, cssFile, relativeDirectory),
+      writeFailed(cssFile),
+    ) === 'written'
+  )
+    written.push(css)
+  if (
+    writeGeneratedFile(
+      tsFile,
+      renderModule(set, tsFile, relativeDirectory),
+      writeFailed(tsFile),
+    ) === 'written'
+  )
+    written.push(ts)
+  return written
+}
+
+/** 连续的文件事件（一次拖进多张图、移动整个目录）合成一次生成 */
+const WATCH_DELAY = 50
+
+/**
+ * dev 运行中监听图片目录：目录里有改动就重新生成（改图片内容不影响生成结果，不会写文件，图片本身交给 Vite 的热更新）。
+ * 出错时不抛出（会让 dev server 退出），打印并推到浏览器的错误浮层；改好后生成的文件变了由热更新关掉浮层，没变时刷新一次页面
+ */
+function watchI18nImages(server: ViteDevServer, options: I18nImagesOptions): void {
+  const { root, logger } = server.config
+  const directory = path.resolve(root, options.dir ?? 'src/assets/i18n')
+  // 在项目根目录里的目录 Vite 已经在监听，add 只是为了 dir 指到根目录外的情况；目录还不存在时也能等它被创建
+  server.watcher.add(directory)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /** 上一次生成出错了：浏览器上还显示着错误浮层 */
+  let hasFailed = false
+  const regenerate = (): void => {
+    timer = undefined
+    try {
+      // 缺图的警告只在生成结果变了时打印：改一张图的内容不会重复刷出同样的警告
+      const warnings: string[] = []
+      const written = generateI18nImages(root, options, {
+        warn: (message) => {
+          warnings.push(message)
+        },
+      })
+      // 从出错中恢复、生成结果又和出错前一样时不会写文件，也就没有热更新替浏览器关掉浮层：刷新一次页面
+      if (hasFailed && written.length === 0) server.ws.send({ type: 'full-reload' })
+      hasFailed = false
+      if (written.length === 0) return
+      logger.info(`[ruleo:i18n-images] 图片有增删，已更新 ${written.join('、')}`, {
+        timestamp: true,
+      })
+      for (const warning of warnings) logger.warn(warning, { timestamp: true })
+    } catch (error) {
+      hasFailed = true
+      const message = error instanceof Error ? error.message : String(error)
+      logger.error(`[ruleo:i18n-images] ${message}`, { timestamp: true })
+      server.ws.send({
+        type: 'error',
+        err: { message, stack: '', plugin: 'ruleo:i18n-images' },
+      })
+    }
+  }
+  // 监听事件给出的可能是真实路径（macOS 的 /var 实际是 /private/var，项目也可能在符号链接下）：两种写法都认
+  const directories = [directory, path.join(realpathSync(root), path.relative(root, directory))]
+  const isInside = (file: string): boolean =>
+    directories.some((parent) => {
+      const relative = path.relative(parent, file)
+      return !relative.startsWith('..') && !path.isAbsolute(relative)
+    })
+  const onChange = (file: string): void => {
+    if (!isInside(file)) return
+    clearTimeout(timer)
+    timer = setTimeout(regenerate, WATCH_DELAY)
+  }
+  // change 也要听：macOS 的文件事件会合并，新建的文件有时报成 change。改图片内容时生成结果不变，不会写文件
+  for (const event of ['add', 'change', 'unlink', 'addDir', 'unlinkDir'] as const)
+    server.watcher.on(event, onChange)
+  server.httpServer?.once('close', () => {
+    clearTimeout(timer)
+  })
 }
 
 const OPTION_NAMES = ['defaultLang', 'dir', 'css', 'ts']
@@ -423,6 +504,9 @@ export function i18nImagesPlugin(options: I18nImagesOptions): Plugin {
     name: 'ruleo:i18n-images',
     configResolved(config) {
       generateI18nImages(config.root, options, config.logger)
+    },
+    configureServer(server) {
+      watchI18nImages(server, options)
     },
   }
 }

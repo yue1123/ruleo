@@ -20,14 +20,19 @@ export function toPosix(file: string, separator: string = path.sep): string {
 
 /**
  * 写生成的文件：内容没变时不写（不会触发多余的热更新），目录不存在时创建；
- * 写入失败时报错，第一行是 `summary`（写明怎么改），系统错误放在后面
+ * 写入失败时报错，第一行是 `summary`（写明怎么改），系统错误放在后面。返回是否真的写了
  */
-export function writeGeneratedFile(file: string, content: string, summary: string): void {
-  if (existsSync(file) && readFileSync(file, 'utf8') === content) return
+export function writeGeneratedFile(
+  file: string,
+  content: string,
+  summary: string,
+): 'unchanged' | 'written' {
+  if (existsSync(file) && readFileSync(file, 'utf8') === content) return 'unchanged'
   try {
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, content)
   } catch (error) {
     throw new ConventionsError(summary, [String(error)])
   }
+  return 'written'
 }

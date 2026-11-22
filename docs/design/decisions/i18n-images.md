@@ -31,7 +31,7 @@
 在 `@ruleo/vite-config` 的 `conventions()` 里加 `i18nImages` 选项（默认开启，没有图片目录时什么都不做），实现在 `packages/vite-config/src/features/i18n-images.ts`：
 
 - 图片按语言放目录：`src/assets/i18n/<语言>/<名字>.png`，语言目录名就是 `<html lang>` 的写法（`zh`、`en`、`zh-TW`），子目录用 `-` 连进名字（`home/hero.png` → `home-hero`）
-- dev 启动和 build 时扫描一次（不监听目录），生成两个要提交的文件：
+- dev 启动和 build 时扫描一次，dev 运行中监听图片目录、有增删时重新生成（见[修订](#revision-watch)），生成两个要提交的文件：
   - `src/i18n-images.css`：`:root` 上是默认语言的 `--i18n-<名字>: url(相对路径)`，`:root:lang(<语言>) { … }` 覆盖，再给每张图一个 `@utility bg-i18n-<名字>`。项目的 Tailwind 入口 `@import` 它
   - `src/i18n-images.ts`：`i18nImage(名字, 语言)` 给 `<img src>` 用，名字是字面量类型，语言按 `:lang()` 的规则匹配（`en-US` → `en` → 默认语言）
 - 当前语言以 `<html lang>` 为准：背景图靠 CSS 自动切换；`<img>` 由调用方传入 i18n 库当前的语言，所以 React 和 Vue 共用同一个函数，不需要各写一套 hook
@@ -54,7 +54,7 @@ Tailwind 只认 CSS 入口引入的文件，`@ruleo/eslint-config` 的类名检�
 
 ### 为什么扫描目录，而不是手写映射表 {#why-scan}
 
-图片已经按语言放好，目录本身就是映射表。手写一份 CSS 时每加一张图要改两处，agent 容易漏掉，还要另写 lint 规则核对表和目录是否一致。扫描只在 dev 启动和 build 时做，不监听目录：增删图片后重启 dev 即可，避免常驻的文件监听。
+图片已经按语言放好，目录本身就是映射表。手写一份 CSS 时每加一张图要改两处，agent 容易漏掉，还要另写 lint 规则核对表和目录是否一致。扫描在 dev 启动和 build 时做，dev 运行中也会随目录变化重新扫描（最初不监听，见[修订](#revision-watch)）。
 
 ### 生成文件为什么默认放在 `src/` 根目录 {#why-src-root}
 
@@ -75,7 +75,7 @@ Tailwind 只认 CSS 入口引入的文件，`@ruleo/eslint-config` 的类名检�
 - 只认 `<html lang>`：页面局部写的 `lang` 不会切换图片
 - 图片地址在 `:root` 上解析：生成文件里的 `url()` 是相对生成文件的路径，由 Vite 改成带 hash 的绝对地址。生成的 CSS 放在子目录、经 Tailwind 的 `@import` 内联时也会按生成文件的位置改写（有经 `@tailwindcss/vite` 真实构建的测试）；`base: './'` 这类相对 base 没有实测过
 - 每种语言的图都会进构建产物（hash 各自独立），但浏览器只下载当前语言的背景图；`<img>` 的地址表用 `import.meta.glob` 的 `eager` + `?url` 一次取出所有语言的地址，只是字符串，不会下载图片
-- 增删图片后要重启 dev（或运行 build）才会更新生成文件和类型；lint 的报错里写明了这一点
+- 没开 dev 时增删图片，要运行一次 dev 或 build 才会更新生成文件和类型；lint 的报错里写明了这一点
 - 暂不支持 `@2x` / `@3x` 倍图。以后需要时，同名的 `banner@2x.png` 可以合成 `image-set()`，`i18nImage` 另返回 `srcset`
 - `no-unknown-classes` 只检查 `bg-i18n-` 开头的类名；直接写 `bg-(image:--i18n-baner)` 查不到，文档里只推荐 `bg-i18n-*`
 
@@ -88,3 +88,14 @@ Tailwind 只认 CSS 入口引入的文件，`@ruleo/eslint-config` 的类名检�
 - **路径里的特殊字符直接报错，不转义**：空白、引号、括号、`#`、`?`、`%`、反斜杠写进 `url()` 和 `import.meta.glob` 都不安全，转义后的写法又会被使用方的 Prettier 改来改去；Windows 上跨盘符写不出相对路径，也报错
 - **`i18nImage` 认 `zh_CN` 这种下划线写法**，查找只认自己的键（`Object.hasOwn`），`constructor` 之类的名字回退到默认语言
 - **符号链接的目录照常扫描**：用 `statSync` 跟随链接，记录走过的真实路径，链接指回上层也不会无限递归；`dir` 指向文件时报错
+
+## 修订：dev 运行中监听图片目录（2026-11-22） {#revision-watch}
+
+最初只在 dev 启动和 build 时扫描，理由是图片很少变、不想多一个常驻的文件监听。实际用下来，增删图片后要记得重启 dev，否则新图片的类名和 `i18nImage` 的名字都报「不存在」，代价比监听本身大。改为：
+
+- **复用 Vite 的文件监听**（`server.watcher`），不另开监听：项目根目录里的图片目录本来就在 Vite 的监听范围内，`dir` 指到根目录外时用 `watcher.add` 加进去
+- **目录里有任何改动就重新生成**，包括 `change`：macOS 的文件事件会合并，新建的文件有时报成 `change`。改图片内容时生成结果不变，不会写文件
+- **连续的改动合成一次**（50ms），一次拖进多张图只生成一次
+- **出错不中断 dev**：启动时出错照常报错退出；运行中出错打印在终端、推到浏览器的错误浮层上。改好后生成的文件有变化时由热更新关掉浮层；没有变化时（如删掉刚加的、名字不合规的图）不会写文件、也就没有热更新，所以刷新一次页面
+- **缺图的警告只在生成结果变化时打印**：改一张图的内容也会触发重新生成，不重复刷出同样的警告
+- 事件给出的路径可能是真实路径（macOS 的 `/var` 实际是 `/private/var`，项目也可能在符号链接下），判断是否在图片目录里时两种写法都认

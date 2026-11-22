@@ -271,9 +271,11 @@ export function Banner() {
 - **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误
 - 语言目录、子目录可以是符号链接（如 monorepo 里共用的图片）
 - 图片目录不存在时什么都不做；目录存在却没写 `defaultLang` 会报错
-- 图片删光后，旧的生成文件还在时会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
+- 不再使用多语言图片（删掉图片目录和 `defaultLang`）时，旧的生成文件还在会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
 
-**两个生成文件都要提交**：lint、类型检查和 agent 都靠它们知道有哪些图。内容没变时不写文件。增删图片后重启 `pnpm dev` 才会更新。
+**两个生成文件都要提交**：lint、类型检查和 agent 都靠它们知道有哪些图。dev 启动和 build 时各生成一次；`pnpm dev` 运行中会监听图片目录，增删图片、改名、增删语言目录后自动重新生成，页面随之热更新。内容没变时不写文件。
+
+dev 运行中出错（如新加的图片名字不合规）不会让 dev 退出：终端打印报错，浏览器显示错误浮层，改好后自动恢复。
 
 ### 怎么调整 {#i18n-images-options}
 

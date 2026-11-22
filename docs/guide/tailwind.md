@@ -99,7 +99,7 @@ src/CloseButton.tsx
 
 ```
 src/App.vue
-  57:19  error  多语言图片类名 bg-i18n-bagde 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片要重新运行 pnpm dev 或 pnpm build 才会生成  better-tailwindcss/no-unknown-classes
+  57:19  error  多语言图片类名 bg-i18n-bagde 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片在 pnpm dev 运行时自动生成，没开 dev 时运行一次 pnpm dev 或 pnpm build  better-tailwindcss/no-unknown-classes
 ```
 
 v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `enforce-canonical-classes` 各报一次，两边的修复结果相同。能自动修复的问题，`pnpm lint:fix` 或提交时的 Git hooks 会直接改掉。
@@ -128,7 +128,7 @@ agent 写 Tailwind 很熟，但不认识本包新增的类名。把下面这段�
 ## 多语言图片（@ruleo/vite-config 的 i18nImages）
 
 - 每种语言不同的图片放在 `src/assets/i18n/<语言>/<名字>.png`（语言目录名同 `<html lang>`，文件名用小写字母、数字和 -），
-  增删图片后重启 `pnpm dev`，会重新生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（不要手改，要提交）
+  `pnpm dev` 运行时增删图片会自动重新生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（不要手改，要提交）
 - 背景图写 `bg-i18n-<名字>`，不要把语言或路径拼进类名；切换语言时同步改 `<html lang>`
 - `<img>` 写 `:src="i18nImage('<名字>', 当前语言)"`（React 是 `src={i18nImage(...)}`），从 `@/i18n-images` 引入
 - 某个语言缺图时会显示默认语言的图；名字写错时 lint（`bg-i18n-*`）和类型检查（`i18nImage`）会报错

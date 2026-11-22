@@ -2,14 +2,18 @@
  * 多语言图片（conventions({ i18nImages })）：扫描图片目录，生成 CSS 和 TS；目录写错、缺图时报错或警告。
  */
 
+import type { Logger, ViteDevServer } from 'vite'
+
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { createServer } from 'vite'
 import { pathToFileURL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
-import { it, expect, describe } from 'vitest'
+import { createServer, createLogger } from 'vite'
+import { vi, it, expect, describe } from 'vitest'
 import {
   rmSync,
+  mkdirSync,
+  renameSync,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -31,6 +35,9 @@ const IMAGES = {
 }
 
 const ZH = { defaultLang: 'zh' }
+
+const STALE =
+  'src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i18n-images.css、src/i18n-images.ts，并去掉 CSS 入口里对它的 @import'
 
 /** 临时目录所在的文件系统是否区分大小写 */
 function isCaseSensitive(): boolean {
@@ -351,9 +358,6 @@ describe('报错', () => {
     expect(existsSync(path.join(root, 'src/i18n-images.ts'))).toBe(false)
   })
 
-  const STALE =
-    'src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i18n-images.css、src/i18n-images.ts，并去掉 CSS 入口里对它的 @import'
-
   it('图片目录删掉后，旧的生成文件还在时报错（它们还引用着删掉的图片）', async () => {
     const root = createProject({ 'src/assets/i18n/zh/banner.png': 'x' })
     await resolveIn(root, conventions({ i18nImages: ZH }))
@@ -398,5 +402,139 @@ describe('报错', () => {
     expect(warnings).toEqual([
       '[ruleo:i18n-images] src/assets/i18n/en/ 缺少 b，这个语言下显示默认语言 zh 的图',
     ])
+  })
+})
+
+interface WatchedServer {
+  server: ViteDevServer
+  infos: string[]
+  errors: string[]
+  /** 推给浏览器错误浮层的消息 */
+  overlays: string[]
+  /** 推给浏览器的所有消息类型 */
+  payloads: string[]
+}
+
+/** 启动 dev server（不监听端口），等文件监听就绪：就绪前的改动不会触发事件 */
+async function startWatching(root: string): Promise<WatchedServer> {
+  const infos: string[] = []
+  const errors: string[] = []
+  const overlays: string[] = []
+  const payloads: string[] = []
+  const logger: Logger = {
+    ...createLogger('silent'),
+    info: (message) => {
+      infos.push(message)
+    },
+    error: (message) => {
+      errors.push(message)
+    },
+  }
+  const server = await createServer({
+    root,
+    configFile: false,
+    customLogger: logger,
+    appType: 'custom',
+    server: { middlewareMode: true, ws: false },
+    plugins: conventions({ i18nImages: ZH }),
+  })
+  vi.spyOn(server.ws, 'send').mockImplementation((payload: unknown) => {
+    const { type, err } = payload as { type: string; err?: { message: string } }
+    payloads.push(type)
+    if (type === 'error' && err) overlays.push(err.message)
+  })
+  // 就绪事件可能在 createServer 返回前就发出了，chokidar 只在私有字段里记着
+  if (Reflect.get(server.watcher, '_readyEmitted') !== true) {
+    await new Promise<void>((resolve) => {
+      server.watcher.once('ready', resolve)
+    })
+  }
+  return { server, infos, errors, overlays, payloads }
+}
+
+function write(root: string, file: string, content: string): void {
+  mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+  writeFileSync(path.join(root, file), content)
+}
+
+const WAIT = { timeout: 5000, interval: 50 }
+
+describe('dev 运行中监听图片目录', () => {
+  it('新增图片、新增语言目录、删除语言目录后重新生成', async () => {
+    const root = createProject(IMAGES)
+    const { server, infos } = await startWatching(root)
+    try {
+      write(root, 'src/assets/i18n/zh/badge.png', 'zh-badge')
+      await vi.waitFor(() => {
+        expect(read(root, 'src/i18n-images.ts')).toContain(
+          "export type I18nImageName = 'badge' | 'banner' | 'home-hero'",
+        )
+      }, WAIT)
+      expect(read(root, 'src/i18n-images.css')).toContain('@utility bg-i18n-badge {')
+      expect(infos.at(-1)).toContain(
+        '[ruleo:i18n-images] 图片有增删，已更新 src/i18n-images.css、src/i18n-images.ts',
+      )
+
+      write(root, 'src/assets/i18n/ja/banner.png', 'ja-banner')
+      await vi.waitFor(() => {
+        expect(read(root, 'src/i18n-images.css')).toContain(':root:lang(ja) {')
+      }, WAIT)
+
+      rmSync(path.join(root, 'src/assets/i18n/zh-TW'), { recursive: true })
+      await vi.waitFor(() => {
+        expect(read(root, 'src/i18n-images.css')).not.toContain('zh-TW')
+      }, WAIT)
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('出错时不中断 dev：打印并推到浏览器的错误浮层，改好后恢复', async () => {
+    const root = createProject(IMAGES)
+    const { server, errors, overlays, payloads } = await startWatching(root)
+    try {
+      write(root, 'src/assets/i18n/zh/Bad.png', 'x')
+      const message =
+        '多语言图片 src/assets/i18n/zh/Bad.png 要改名：文件名和子目录名只能用小写字母、数字和 -'
+      await vi.waitFor(() => {
+        expect(overlays.at(-1)).toContain(message)
+      }, WAIT)
+      expect(errors.at(-1)).toContain(`[ruleo:i18n-images] ${message}`)
+
+      // 删掉坏文件：生成结果和出错前一样、不写文件，要刷新页面关掉浮层
+      rmSync(path.join(root, 'src/assets/i18n/zh/Bad.png'))
+      await vi.waitFor(() => {
+        expect(payloads.at(-1)).toBe('full-reload')
+      }, WAIT)
+
+      // 再出错一次，改名修好：生成结果变了，写出新的生成文件
+      write(root, 'src/assets/i18n/zh/Bad.png', 'x')
+      await vi.waitFor(() => {
+        expect(payloads.at(-1)).toBe('error')
+      }, WAIT)
+      renameSync(
+        path.join(root, 'src/assets/i18n/zh/Bad.png'),
+        path.join(root, 'src/assets/i18n/zh/good.png'),
+      )
+      await vi.waitFor(() => {
+        expect(read(root, 'src/i18n-images.css')).toContain('@utility bg-i18n-good {')
+      }, WAIT)
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('图片目录删掉时报错，不中断 dev', async () => {
+    const root = createProject(IMAGES)
+    const { server, overlays } = await startWatching(root)
+    try {
+      rmSync(path.join(root, 'src/assets/i18n'), { recursive: true })
+      await vi.waitFor(() => {
+        // 写了 defaultLang：目录不存在就报错（没写时报旧生成文件的提示，见上面「报错」里的用例）
+        expect(overlays.at(-1)).toContain('多语言图片目录 src/assets/i18n 不存在')
+      }, WAIT)
+    } finally {
+      await server.close()
+    }
   })
 })

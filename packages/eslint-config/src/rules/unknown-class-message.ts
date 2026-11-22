@@ -36,7 +36,7 @@ export function hitAreaMessage(className: string): string {
 
 /** 多语言图片类名写错时的报错：多半是名字写错，或者新加了图还没重新生成 */
 export function i18nImageMessage(className: string): string {
-  return `多语言图片类名 ${className} 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片要重新运行 pnpm dev 或 pnpm build 才会生成`
+  return `多语言图片类名 ${className} 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片在 pnpm dev 运行时自动生成，没开 dev 时运行一次 pnpm dev 或 pnpm build`
 }
 
 function messageFor(className: string): string | undefined {
