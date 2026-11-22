@@ -20,7 +20,7 @@ import {
 
 import { conventions } from '../src/index.ts'
 import { buildIn, resolveIn, createProject } from './helpers.ts'
-import { relativeUrl, collectImages, findCaseCollision } from '../src/features/i18n-images.ts'
+import { relativeUrl, collectImages } from '../src/features/i18n-images.ts'
 
 /** 图片内容随便写：Vite 不检查图片格式，内容不同 hash 才不同 */
 const IMAGES = {
@@ -331,11 +331,6 @@ describe('报错', () => {
     const css = read(root, 'src/i18n-images.css')
     expect(css).toContain(':root:lang(ja) {')
     expect(css).toContain('--i18n-home-hero: url(./assets/i18n/ja/home/hero.png);')
-  })
-
-  it('findCaseCollision：只差大小写的语言目录', () => {
-    expect(findCaseCollision(['en', 'zh', 'zh-TW', 'zh-tw'])).toEqual(['zh-TW', 'zh-tw'])
-    expect(findCaseCollision(['en', 'zh', 'zh-TW'])).toBeUndefined()
   })
 
   // macOS、Windows 默认的文件系统不区分大小写，造不出两个目录，只在 Linux（CI）上跑

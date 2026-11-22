@@ -2,13 +2,13 @@
 
 // prettier-ignore
 const URLS: Partial<Record<string, string>> = import.meta.glob([
-  './assets/i18n/en/banner.svg',
   './assets/i18n/fr/badge.svg',
-  './assets/i18n/fr/banner.svg',
   './assets/i18n/ja/badge.svg',
+  './assets/i18n/zh/badge.svg',
+  './assets/i18n/en/banner.svg',
+  './assets/i18n/fr/banner.svg',
   './assets/i18n/ja/banner.svg',
   './assets/i18n/ko/banner.svg',
-  './assets/i18n/zh/badge.svg',
   './assets/i18n/zh/banner.svg',
   './assets/i18n/zh-TW/banner.svg',
 ], { eager: true, query: '?url', import: 'default' })

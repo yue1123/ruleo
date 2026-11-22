@@ -12,10 +12,10 @@ import type { Plugin, UserConfig } from 'vite'
 import path from 'node:path'
 import { parseEnv } from 'node:util'
 import { loadEnv, resolveEnvPrefix } from 'vite'
-import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
-import { ConventionsError } from '../errors.ts'
 import { projectRoot, missingDefaults } from '../defaults.ts'
+import { compareStrings, writeGeneratedFile } from '../files.ts'
 
 export interface EnvironmentOptions {
   /**
@@ -69,12 +69,6 @@ function defineDefaults(config: UserConfig, mode: string): Partial<UserConfig> |
 }
 
 const IDENTIFIER = /^[A-Z_a-z$][\w$]*$/
-
-/** 按码点排序，结果不随系统语言变化 */
-function compareStrings(a: string, b: string): number {
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
 
 function unionOf(types: string[]): string {
   return types
@@ -171,19 +165,6 @@ function renderDeclaration(files: string[], prefixes: string[]): string | undefi
   ].join('\n')
 }
 
-function writeDeclaration(file: string, content: string): void {
-  if (existsSync(file) && readFileSync(file, 'utf8') === content) return
-  try {
-    mkdirSync(path.dirname(file), { recursive: true })
-    writeFileSync(file, content)
-  } catch (error) {
-    throw new ConventionsError(
-      `无法写入环境变量的类型文件 ${file}：检查路径和权限，或用 conventions({ env: { dts: '...' } }) 换个位置`,
-      [String(error)],
-    )
-  }
-}
-
 export function environmentPlugin(options: EnvironmentOptions): Plugin {
   const { dts = 'src/environment.d.ts' } = options
   return {
@@ -197,7 +178,13 @@ export function environmentPlugin(options: EnvironmentOptions): Plugin {
         committedEnvironmentFiles(config.envDir),
         resolveEnvPrefix({ envPrefix: config.envPrefix }),
       )
-      if (content !== undefined) writeDeclaration(path.resolve(config.root, dts), content)
+      if (content === undefined) return
+      const file = path.resolve(config.root, dts)
+      writeGeneratedFile(
+        file,
+        content,
+        `无法写入环境变量的类型文件 ${file}：检查路径和权限，或用 conventions({ env: { dts: '...' } }) 换个位置`,
+      )
     },
   }
 }

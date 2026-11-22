@@ -11,6 +11,7 @@
 import path from 'node:path'
 import { readdirSync } from 'node:fs'
 
+import { toPosix } from '../files.ts'
 import { ConventionsError } from '../errors.ts'
 import { tsconfigPathsEntries } from './tsconfig.ts'
 
@@ -72,9 +73,9 @@ export async function checkSfcInclude(
     return
 
   const tsconfigDirectory = path.dirname(probe.tsconfigPath)
-  const relative = path.relative(tsconfigDirectory, probe.directory).split(path.sep).join('/')
+  const relative = toPosix(path.relative(tsconfigDirectory, probe.directory))
   const pattern = relative === '' ? `**/*${extension}` : `${relative}/**/*${extension}`
-  const tsconfigName = path.relative(root, probe.tsconfigPath).split(path.sep).join('/')
+  const tsconfigName = toPosix(path.relative(root, probe.tsconfigPath))
   throw new ConventionsError(
     `${extension} 文件里的路径别名解析不到：在 ${tsconfigName} 的 include 里加上 "${pattern}"`,
     [
