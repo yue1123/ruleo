@@ -7,7 +7,7 @@
 
 有些项目要支持到 Chrome 69，比如嵌在旧版 WebView 里的页面。
 
-本仓库的 Tailwind 相关工具都基于 Tailwind v4，包括 [`@ruleo/tailwind-config`](./tailwind-config) 的热区和开发中的多语言背景图。Tailwind v4 官方最低支持 Chrome 111 / Safari 16.4 / Firefox 128，它的输出依赖的特性有不少在 Chrome 69 上没有：
+本仓库的 Tailwind 相关工具都基于 Tailwind v4，包括 [`@ruleo/tailwind-config`](./tailwind-config) 的热区，以及 `@ruleo/vite-config` 生成的 [多语言图片](./i18n-images)（`bg-i18n-*`）。Tailwind v4 官方最低支持 Chrome 111 / Safari 16.4 / Firefox 128，它的输出依赖的特性有不少在 Chrome 69 上没有：
 
 | v4 依赖的特性                                            | Chrome 起始版本 | 能否降级                                                              |
 | -------------------------------------------------------- | --------------- | --------------------------------------------------------------------- |
@@ -47,19 +47,19 @@
 兼容档的模板层在 `package.json` 写入 `"browserslist": ["chrome >= 69"]`，以它为唯一来源：
 
 - Lightning CSS、plugin-legacy 本来就读 browserslist
-- 多语言图片的生成插件按它决定输出 `@utility`（现代档），还是普通 CSS 类（兼容档）
+- [多语言图片](./i18n-images) 的生成插件按它决定输出 `@utility`（现代档），还是普通 CSS 类（兼容档）
 - 加一项一致性检查：browserslist 要求的版本低于 Chrome 111，却装了 Tailwind v4 时，直接报错并说明怎么改
 
 不只靠「装了哪些包」来体现档位：一年后没人能从依赖里看出这个项目为什么用 v3。
 
 ### 不复制一套 legacy 工具包，受影响的包用子路径提供兼容输出
 
-| 包                      | 现代档                                      | 兼容档                                                                                                |
-| ----------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@ruleo/tailwind-config` | `@ruleo/tailwind-config`（v4 的 `@utility`） | `@ruleo/tailwind-config/v3`：v3 插件（`matchUtilities`，数值同样取 spacing），不用 `:where()`、`inset` |
-| 多语言图片的生成插件    | 输出 `@utility bg-i18n-*`                   | 输出普通 CSS 类；`:root:lang()` 和 CSS 变量在 Chrome 49 就支持，生成的变量部分不用变                  |
-| `@ruleo/vite-config`     | —                                           | 开启 `legacy`，Chrome 69 加载降级的那份产物                                                           |
-| `@ruleo/eslint-config`   | `tailwind: { entryPoint }`                  | 增加 v3 的写法（better-tailwindcss 支持 v3，传 Tailwind 的配置文件）；热区和 `bg-i18n-*` 的检查照用   |
+| 包                                    | 现代档                                      | 兼容档                                                                                                |
+| ------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `@ruleo/tailwind-config`               | `@ruleo/tailwind-config`（v4 的 `@utility`） | `@ruleo/tailwind-config/v3`：v3 插件（`matchUtilities`，数值同样取 spacing），不用 `:where()`、`inset` |
+| [多语言图片](./i18n-images)的生成插件 | 输出 `@utility bg-i18n-*`                   | 输出普通 CSS 类；`:root:lang()` 和 CSS 变量在 Chrome 49 就支持，生成的变量部分不用变                  |
+| `@ruleo/vite-config`                   | —                                           | 开启 `legacy`，Chrome 69 加载降级的那份产物                                                           |
+| `@ruleo/eslint-config`                 | `tailwind: { entryPoint }`                  | 增加 v3 的写法（better-tailwindcss 支持 v3，传 Tailwind 的配置文件）；热区和 `bg-i18n-*` 的检查照用   |
 
 其他共享包不分档。
 
