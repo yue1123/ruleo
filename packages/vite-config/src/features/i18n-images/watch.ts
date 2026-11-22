@@ -51,14 +51,14 @@ export function createRegenerate(
   let hasFailed = false
   return () => {
     try {
-      const { written, warnings } = generateI18nImages(root, options)
+      const { written, warning } = generateI18nImages(root, options)
       // 从出错中恢复、生成结果又和出错前一样时不会写文件，也就没有热更新替浏览器关掉浮层：刷新一次页面
       if (hasFailed && written.length === 0) hot.send({ type: 'full-reload' })
       hasFailed = false
       // 缺图的警告只在生成结果变了时打印：改一张图的内容不会重复刷出同样的警告
       if (written.length === 0) return
       logger.info(`${LOG_PREFIX} 图片有增删，已更新 ${written.join('、')}`, { timestamp: true })
-      for (const warning of warnings) logger.warn(warning, { timestamp: true })
+      if (warning !== undefined) logger.warn(warning, { timestamp: true })
     } catch (error) {
       hasFailed = true
       const message = error instanceof Error ? error.message : String(error)

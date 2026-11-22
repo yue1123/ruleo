@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { createServer, createLogger } from 'vite'
 import { vi, it, expect, describe } from 'vitest'
+import { stripVTControlCharacters } from 'node:util'
 import {
   rmSync,
   mkdirSync,
@@ -404,16 +405,56 @@ describe('报错', () => {
     )
   })
 
-  it('其他语言缺图时警告，并回退到默认语言', () => {
+  it('其他语言缺图时记下缺的图（路径取默认语言里的），并回退到默认语言', () => {
     const root = createProject({
       'src/assets/i18n/zh/a.png': 'x',
-      'src/assets/i18n/zh/b.png': 'x',
+      'src/assets/i18n/zh/b.svg': 'x',
+      'src/assets/i18n/zh/home/hero.png': 'x',
       'src/assets/i18n/en/a.png': 'x',
+      'src/assets/i18n/ja/a.webp': 'x',
+      'src/assets/i18n/ja/b.png': 'x',
+      'src/assets/i18n/ko/a.png': 'x',
+      'src/assets/i18n/ko/b.svg': 'x',
+      'src/assets/i18n/ko/home/hero.png': 'x',
     })
     const set = collectImages(path.join(root, 'src/assets/i18n'), 'src/assets/i18n', 'zh')
-    expect(set?.names).toEqual(['a', 'b'])
-    expect(set?.warnings).toEqual([
-      '[ruleo:i18n-images] src/assets/i18n/en/ 缺少 b，这个语言下显示默认语言 zh 的图',
+    expect(set?.names).toEqual(['a', 'b', 'home-hero'])
+    expect(set?.missing).toEqual([
+      { files: ['b.svg', 'home/hero.png'], lang: 'en' },
+      { files: ['home/hero.png'], lang: 'ja' },
+    ])
+  })
+
+  it('没有缺图时不警告', () => {
+    const root = createProject({
+      'src/assets/i18n/zh/a.png': 'x',
+      'src/assets/i18n/en/a.webp': 'x',
+    })
+    const set = collectImages(path.join(root, 'src/assets/i18n'), 'src/assets/i18n', 'zh')
+    expect(set?.missing).toEqual([])
+  })
+
+  it('解析配置时把缺图警告打到 Vite 的 logger 上（dev 启动和 build 都走这里）', async () => {
+    const root = createProject({
+      'src/assets/i18n/zh/a.png': 'x',
+      'src/assets/i18n/zh/home/b.png': 'x',
+      'src/assets/i18n/en/a.png': 'x',
+    })
+    const warnings: string[] = []
+    const customLogger: Logger = {
+      ...createLogger('silent'),
+      warn: (message) => {
+        warnings.push(stripVTControlCharacters(message))
+      },
+    }
+    await resolveIn(root, conventions({ i18nImages: ZH }), 'build', { customLogger })
+    expect(warnings).toEqual([
+      [
+        '[ruleo:i18n-images] en 缺 1 张，这些语言下显示默认语言 zh 的图：',
+        'src/assets/i18n',
+        '└─ en',
+        '   └─ home/b.png',
+      ].join('\n'),
     ])
   })
 })

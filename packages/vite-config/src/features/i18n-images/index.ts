@@ -27,8 +27,8 @@ export function i18nImagesPlugin(options: I18nImagesOptions): Plugin {
   return {
     name: 'ruleo:i18n-images',
     configResolved(config) {
-      for (const warning of generateI18nImages(config.root, resolved).warnings)
-        config.logger.warn(warning)
+      const { warning } = generateI18nImages(config.root, resolved)
+      if (warning !== undefined) config.logger.warn(warning)
     },
     configureServer(server) {
       const directory = path.resolve(server.config.root, resolved.dir)

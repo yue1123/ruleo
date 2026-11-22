@@ -265,7 +265,42 @@ export function Banner() {
 
 - **当前语言以 `<html lang>` 为准**：切换语言时同步改它（`document.documentElement.lang = locale`），背景图就跟着换。`lang` 写在 `<html>` 上本来也是无障碍和 SEO 的要求
 - **语言的匹配和 `:lang()` 相同**（`i18nImage` 还认 `zh_CN` 这种下划线写法）：`<html lang="en-US">` 用 `en` 的图，`zh-TW` 有自己的目录时用它、没有时用 `zh` 的；`i18nImage` 的匹配规则一样，语言不区分大小写
-- **缺图时回退到默认语言**，并在 dev / build 时打一条警告：`[ruleo:i18n-images] src/assets/i18n/en/ 缺少 badge，这个语言下显示默认语言 zh 的图`。默认语言缺图直接报错（没有可以回退的图）
+- **缺图时回退到默认语言**，并在 dev / build 时打一条警告：第一行汇总哪个语言缺几张，下面按目录树列出缺的图。路径取默认语言里的那张，补图时照着放（格式可以不同）。同一层目录在前、文件在后，只有一个子目录的目录合并成一行。在终端里连线变暗、语言名加粗、缺的文件名标黄，什么时候有颜色和 Vite 自己的日志一致（同样用 picocolors：认 `NO_COLOR`、`FORCE_COLOR`、`CI`，按 stdout 是不是终端判断）。默认语言缺图直接报错（没有可以回退的图）
+
+  ```
+  [ruleo:i18n-images] en 缺 6 张，ja 缺 1 张，ko 缺 1 张，zh-TW 缺 9 张，这些语言下显示默认语言 zh 的图：
+  src/assets/i18n
+  ├─ en
+  │  ├─ checkout/pay
+  │  │  ├─ fail.svg
+  │  │  └─ success.svg
+  │  ├─ home
+  │  │  ├─ feature-1.svg
+  │  │  └─ feature-2.svg
+  │  ├─ badge.svg
+  │  └─ empty-state.svg
+  │
+  ├─ ja
+  │  └─ checkout/pay/fail.svg
+  │
+  ├─ ko
+  │  └─ badge.svg
+  │
+  └─ zh-TW
+     ├─ checkout
+     │  ├─ pay
+     │  │  ├─ fail.svg
+     │  │  └─ success.svg
+     │  └─ coupon.svg
+     ├─ home
+     │  ├─ feature-1.svg
+     │  ├─ feature-2.svg
+     │  └─ hero.svg
+     ├─ badge.svg
+     ├─ empty-state.svg
+     └─ logo.svg
+  ```
+
 - **子目录连进名字**：`zh/home/hero.png` → `bg-i18n-home-hero`、`i18nImage('home-hero', …)`。文件名和子目录名只能用小写字母、数字和 `-`
 - **hash**：生成文件里写的是相对路径，图片经过 Vite 处理，构建后是带 hash 的地址；每种语言的图都会进产物，浏览器只下载当前语言的背景图
 - **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误

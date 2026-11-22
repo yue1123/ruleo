@@ -4,24 +4,58 @@
 :root {
   --i18n-badge: url(./assets/i18n/zh/badge.svg);
   --i18n-banner: url(./assets/i18n/zh/banner.svg);
+  --i18n-checkout-coupon: url(./assets/i18n/zh/checkout/coupon.svg);
+  --i18n-checkout-pay-fail: url(./assets/i18n/zh/checkout/pay/fail.svg);
+  --i18n-checkout-pay-success: url(./assets/i18n/zh/checkout/pay/success.svg);
+  --i18n-empty-state: url(./assets/i18n/zh/empty-state.svg);
+  --i18n-home-feature-1: url(./assets/i18n/zh/home/feature-1.svg);
+  --i18n-home-feature-2: url(./assets/i18n/zh/home/feature-2.svg);
+  --i18n-home-hero: url(./assets/i18n/zh/home/hero.svg);
+  --i18n-logo: url(./assets/i18n/zh/logo.svg);
 }
 
 :root:lang(en) {
   --i18n-banner: url(./assets/i18n/en/banner.svg);
+  --i18n-checkout-coupon: url(./assets/i18n/en/checkout/coupon.svg);
+  --i18n-home-hero: url(./assets/i18n/en/home/hero.svg);
+  --i18n-logo: url(./assets/i18n/en/logo.svg);
 }
 
 :root:lang(fr) {
   --i18n-badge: url(./assets/i18n/fr/badge.svg);
   --i18n-banner: url(./assets/i18n/fr/banner.svg);
+  --i18n-checkout-coupon: url(./assets/i18n/fr/checkout/coupon.svg);
+  --i18n-checkout-pay-fail: url(./assets/i18n/fr/checkout/pay/fail.svg);
+  --i18n-checkout-pay-success: url(./assets/i18n/fr/checkout/pay/success.svg);
+  --i18n-empty-state: url(./assets/i18n/fr/empty-state.svg);
+  --i18n-home-feature-1: url(./assets/i18n/fr/home/feature-1.svg);
+  --i18n-home-feature-2: url(./assets/i18n/fr/home/feature-2.svg);
+  --i18n-home-hero: url(./assets/i18n/fr/home/hero.svg);
+  --i18n-logo: url(./assets/i18n/fr/logo.svg);
 }
 
 :root:lang(ja) {
   --i18n-badge: url(./assets/i18n/ja/badge.svg);
   --i18n-banner: url(./assets/i18n/ja/banner.svg);
+  --i18n-checkout-coupon: url(./assets/i18n/ja/checkout/coupon.svg);
+  --i18n-checkout-pay-success: url(./assets/i18n/ja/checkout/pay/success.svg);
+  --i18n-empty-state: url(./assets/i18n/ja/empty-state.svg);
+  --i18n-home-feature-1: url(./assets/i18n/ja/home/feature-1.svg);
+  --i18n-home-feature-2: url(./assets/i18n/ja/home/feature-2.svg);
+  --i18n-home-hero: url(./assets/i18n/ja/home/hero.svg);
+  --i18n-logo: url(./assets/i18n/ja/logo.svg);
 }
 
 :root:lang(ko) {
   --i18n-banner: url(./assets/i18n/ko/banner.svg);
+  --i18n-checkout-coupon: url(./assets/i18n/ko/checkout/coupon.svg);
+  --i18n-checkout-pay-fail: url(./assets/i18n/ko/checkout/pay/fail.svg);
+  --i18n-checkout-pay-success: url(./assets/i18n/ko/checkout/pay/success.svg);
+  --i18n-empty-state: url(./assets/i18n/ko/empty-state.svg);
+  --i18n-home-feature-1: url(./assets/i18n/ko/home/feature-1.svg);
+  --i18n-home-feature-2: url(./assets/i18n/ko/home/feature-2.svg);
+  --i18n-home-hero: url(./assets/i18n/ko/home/hero.svg);
+  --i18n-logo: url(./assets/i18n/ko/logo.svg);
 }
 
 :root:lang(zh-TW) {
@@ -34,4 +68,36 @@
 
 @utility bg-i18n-banner {
   background-image: var(--i18n-banner);
+}
+
+@utility bg-i18n-checkout-coupon {
+  background-image: var(--i18n-checkout-coupon);
+}
+
+@utility bg-i18n-checkout-pay-fail {
+  background-image: var(--i18n-checkout-pay-fail);
+}
+
+@utility bg-i18n-checkout-pay-success {
+  background-image: var(--i18n-checkout-pay-success);
+}
+
+@utility bg-i18n-empty-state {
+  background-image: var(--i18n-empty-state);
+}
+
+@utility bg-i18n-home-feature-1 {
+  background-image: var(--i18n-home-feature-1);
+}
+
+@utility bg-i18n-home-feature-2 {
+  background-image: var(--i18n-home-feature-2);
+}
+
+@utility bg-i18n-home-hero {
+  background-image: var(--i18n-home-hero);
+}
+
+@utility bg-i18n-logo {
+  background-image: var(--i18n-logo);
 }

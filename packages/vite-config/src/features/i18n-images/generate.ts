@@ -9,6 +9,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import type { ResolvedI18nImagesOptions } from './options.ts'
 
 import { collectImages } from './scan.ts'
+import { DEFAULT_LANG } from './options.ts'
+import { formatMissingImages } from './warning.ts'
 import { ConventionsError } from '../../shared/errors.ts'
 import { toPosix, writeGeneratedFile } from '../../shared/files.ts'
 import { renderCss, renderModule, GENERATED_MARK } from './render.ts'
@@ -16,8 +18,8 @@ import { renderCss, renderModule, GENERATED_MARK } from './render.ts'
 export interface GenerateResult {
   /** 写了哪些生成文件（相对项目根目录）；内容都没变时是空数组 */
   written: string[]
-  /** 其他语言缺图的警告 */
-  warnings: string[]
+  /** 其他语言缺图的警告（多行的目录树），没有缺图时是 `undefined` */
+  warning: string | undefined
 }
 
 function isGenerated(file: string): boolean {
@@ -46,7 +48,7 @@ export function generateI18nImages(
         `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,
       )
     }
-    return { written: [], warnings: [] }
+    return { warning: undefined, written: [] }
   }
   const outputs: [name: string, file: string, content: string][] = [
     [css, cssFile, renderCss(set, cssFile, relativeDirectory)],
@@ -62,5 +64,8 @@ export function generateI18nImages(
         ) === 'written',
     )
     .map(([name]) => name)
-  return { written, warnings: set.warnings }
+  return {
+    warning: formatMissingImages(set.missing, relativeDirectory, defaultLang ?? DEFAULT_LANG),
+    written,
+  }
 }

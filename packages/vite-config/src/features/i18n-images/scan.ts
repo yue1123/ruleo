@@ -8,6 +8,8 @@ import type { Dirent } from 'node:fs'
 import path from 'node:path'
 import { statSync, readdirSync, realpathSync } from 'node:fs'
 
+import type { MissingImages } from './warning.ts'
+
 import { DEFAULT_LANG } from './options.ts'
 import { ConventionsError } from '../../shared/errors.ts'
 import { toPosix, compareStrings } from '../../shared/files.ts'
@@ -36,8 +38,8 @@ export interface I18nImageSet {
   names: string[]
   /** 小写的语言 → 语言目录 */
   langs: Map<string, LangDirectory>
-  /** 其他语言缺图的警告，由调用方决定什么时候打印 */
-  warnings: string[]
+  /** 其他语言缺的图，由调用方用 `formatMissingImages` 排版、决定什么时候打印 */
+  missing: MissingImages[]
 }
 
 /** 是不是目录；符号链接跟随到目标（monorepo 里链接到别处的共用图片也照常扫描），只有链接才多一次 stat */
@@ -136,7 +138,7 @@ function scan(directory: string, relativeDirectory: string): Map<string, LangDir
 /**
  * 读取并检查图片目录；目录不存在、或者里面没有一张图片时返回 `undefined`（明确写了 defaultLang 时报错）。
  * `defaultLang` 是使用方写的值，没写时是 `undefined`、按 `zh` 处理：区分开来，没用这个功能的项目才不会报错。
- * 默认语言缺图报错（没有可以回退的图），其他语言缺图记进 `warnings`。
+ * 默认语言缺图报错（没有可以回退的图），其他语言缺图记进 `missing`。
  */
 export function collectImages(
   directory: string,
@@ -173,7 +175,8 @@ export function collectImages(
   }
   const lang = defaultLang ?? DEFAULT_LANG
   const defaultKey = lang.toLowerCase()
-  if (!langs.has(defaultKey)) {
+  const defaultImages = langs.get(defaultKey)
+  if (defaultImages === undefined) {
     const fallback =
       defaultLang === undefined ? `（没写 defaultLang 时默认是 ${DEFAULT_LANG}）` : ''
     const directories: string[] = []
@@ -183,18 +186,21 @@ export function collectImages(
     )
   }
   const names = [...allNames].toSorted(compareStrings)
-  const warnings: string[] = []
-  for (const [key, { directory: name, images }] of langs) {
-    const missing = names.filter((image) => !images.has(image))
-    if (missing.length === 0) continue
-    if (key === defaultKey) {
-      throw new ConventionsError(
-        `默认语言 ${lang} 缺少多语言图片 ${missing.join('、')}：在 ${relativeDirectory}/${name}/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）`,
-      )
-    }
-    warnings.push(
-      `[ruleo:i18n-images] ${relativeDirectory}/${name}/ 缺少 ${missing.join('、')}，这个语言下显示默认语言 ${lang} 的图`,
+  const defaultMissing = names.filter((image) => !defaultImages.images.has(image))
+  if (defaultMissing.length > 0) {
+    throw new ConventionsError(
+      `默认语言 ${lang} 缺少多语言图片 ${defaultMissing.join('、')}：在 ${relativeDirectory}/${defaultImages.directory}/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）`,
     )
   }
-  return { defaultLang: defaultKey, names, langs, warnings }
+  // 缺的图按默认语言里的路径列出（`home/hero.png`），对着默认语言的目录就知道该放什么
+  const defaultDirectory = path.join(directory, defaultImages.directory)
+  const missing: MissingImages[] = []
+  for (const [key, { directory: name, images }] of langs) {
+    if (key === defaultKey) continue
+    const files = [...defaultImages.images]
+      .filter(([image]) => !images.has(image))
+      .map(([, file]) => toPosix(path.relative(defaultDirectory, file)))
+    if (files.length > 0) missing.push({ files, lang: name })
+  }
+  return { defaultLang: defaultKey, langs, missing, names }
 }
