@@ -8,6 +8,8 @@
 | ---- | ------------------------------------------ | ------------------------------------ |
 | 热区 | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | [热区](/reference/tailwind/hit-area) |
 
+另外，多语言背景图的 `bg-i18n-*` 由 `@ruleo/vite-config` 按图片目录生成，见下面的 [多语言图片](#i18n-images)。
+
 为什么做成一份 CSS 而不是 JS 插件、为什么这样命名，见 [架构决策：Tailwind 工具类](/design/decisions/tailwind-config)。
 
 ## 接入项目 {#setup}
@@ -28,6 +30,24 @@
    ```
 
 不需要改 Vite 配置。编辑器装了 Tailwind CSS IntelliSense 时，`hit-x-` 等类名会出现在补全里。
+
+## 多语言图片 {#i18n-images}
+
+每种语言换一张背景图或 `<img>` 时，不要把语言拼进类名或路径：拼接的类名 Tailwind 不生成 CSS。改为按语言放图片，由 `@ruleo/vite-config` 的 `conventions({ i18nImages })` 生成固定的类名：
+
+1. 图片放进 `src/assets/i18n/<语言>/`，语言目录名用 `<html lang>` 的写法：`src/assets/i18n/zh/banner.png`、`src/assets/i18n/en/banner.png`
+2. `vite.config.ts` 里写默认语言：`conventions({ i18nImages: { defaultLang: 'zh' } })`
+3. 运行 `pnpm dev`，生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（都要提交），在 Tailwind 的 CSS 入口里引入前者：
+
+   ```css
+   @import 'tailwindcss';
+   @import '@ruleo/tailwind-config';
+   @import './i18n-images.css';
+   ```
+
+4. 背景图写 `bg-i18n-banner`，切换语言时同步改 `<html lang>`；`<img>` 写 `i18nImage('banner', 当前语言)`
+
+某个语言缺图时显示默认语言的图。生成的内容、匹配规则和选项见 [约定详解](/reference/vite/conventions#i18n-images)，为什么这样设计见 [架构决策](/design/decisions/i18n-images)。
 
 ## 用 ESLint 检查类名 {#lint}
 
@@ -58,15 +78,15 @@ src/CloseButton.tsx
   7:56  error  The classes: "w-4, h-4" can be simplified to "size-4"   better-tailwindcss/enforce-canonical-classes
 ```
 
-| 规则                                           | 查什么                                                                                               | 自动修复                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------ |
-| `better-tailwindcss/no-unknown-classes`        | 热区类名 `hit-*` 写错：数值不是 0.25 的倍数（`hit-x-1.3`）、任意值不是长度（`hit-x-[red]`）          | —                        |
-| `better-tailwindcss/no-concatenated-classes`   | 拼接出来的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                                           | —                        |
-| `better-tailwindcss/no-duplicate-classes`      | 重复的类名                                                                                           | 能                       |
-| `better-tailwindcss/no-deprecated-classes`     | Tailwind v3 的旧类名：改了名的（`flex-shrink-0`）、v4 已删除、写了什么都不生成的（`bg-opacity-50`）  | 改名的能，删除的要手动改 |
-| `better-tailwindcss/enforce-canonical-classes` | 统一成 Tailwind 官方的规范写法：`w-4 h-4` → `size-4`、`p-[0.5rem]` → `p-2`、`!flex` → `flex!`        | 能                       |
-| `better-tailwindcss/no-unnecessary-whitespace` | 类名字符串里多余的空格：Prettier 不改字符串内容，合并类名后留下的空格靠它清掉                        | 能                       |
-| `ruleo/no-hit-area-after`                       | 热区和 `after:` 写在同一个元素上，两者抢同一个 `::after`；每个 `after:` 类名各报一次，只标记这个类名 | —                        |
+| 规则                                           | 查什么                                                                                                                           | 自动修复                 |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `better-tailwindcss/no-unknown-classes`        | 热区类名 `hit-*` 写错：数值不是 0.25 的倍数（`hit-x-1.3`）、任意值不是长度（`hit-x-[red]`）；多语言图片 `bg-i18n-*` 的名字不存在 | —                        |
+| `better-tailwindcss/no-concatenated-classes`   | 拼接出来的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                                                                       | —                        |
+| `better-tailwindcss/no-duplicate-classes`      | 重复的类名                                                                                                                       | 能                       |
+| `better-tailwindcss/no-deprecated-classes`     | Tailwind v3 的旧类名：改了名的（`flex-shrink-0`）、v4 已删除、写了什么都不生成的（`bg-opacity-50`）                              | 改名的能，删除的要手动改 |
+| `better-tailwindcss/enforce-canonical-classes` | 统一成 Tailwind 官方的规范写法：`w-4 h-4` → `size-4`、`p-[0.5rem]` → `p-2`、`!flex` → `flex!`                                    | 能                       |
+| `better-tailwindcss/no-unnecessary-whitespace` | 类名字符串里多余的空格：Prettier 不改字符串内容，合并类名后留下的空格靠它清掉                                                    | 能                       |
+| `ruleo/no-hit-area-after`                       | 热区和 `after:` 写在同一个元素上，两者抢同一个 `::after`；每个 `after:` 类名各报一次，只标记这个类名                             | —                        |
 
 热区类名写错时，报错直接说怎么改（插件原本只报 `Unknown class detected`）：
 
@@ -75,9 +95,16 @@ src/CloseButton.tsx
 | `hit-x-1.3`、`hit-y-foo`、`hit-[red]` | 数值的写法同 padding / margin（`p-*`、`m-*`），如 `hit-x-2`、`hit-x-[10px]` |
 | `hit-z-2`                             | 方向只有 `hit-x-*`（左右）、`hit-y-*`（上下），四周用 `hit-*`               |
 
+多语言图片的名字写错或图片还没生成时（`apps/vue-playground` 里实际运行得到）：
+
+```
+src/App.vue
+  57:19  error  多语言图片类名 bg-i18n-bagde 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片要重新运行 pnpm dev 或 pnpm build 才会生成  better-tailwindcss/no-unknown-classes
+```
+
 v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `enforce-canonical-classes` 各报一次，两边的修复结果相同。能自动修复的问题，`pnpm lint:fix` 或提交时的 Git hooks 会直接改掉。
 
-`no-unknown-classes` **只检查热区类名 `hit-*`**，别的类名都不管：普通 Tailwind 类名写错（如 `text-gray-450`）不会报，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类也不会被误报。为什么这样取舍，见 [架构决策](/design/decisions/tailwind-config#revision-lint-narrow)。
+`no-unknown-classes` **只检查本仓库提供的类名：热区 `hit-*` 和多语言图片 `bg-i18n-*`**，别的类名都不管：普通 Tailwind 类名写错（如 `text-gray-450`）不会报，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类也不会被误报。为什么这样取舍，见 [架构决策](/design/decisions/tailwind-config#revision-lint-narrow)。
 
 所有 `hit-*` 都被报成未知时，是 CSS 入口里没有 `@import '@ruleo/tailwind-config'`：ESLint 和构建用的是同一个入口，这时热区在页面上同样不生效。
 
@@ -97,6 +124,14 @@ agent 写 Tailwind 很熟，但不认识本包新增的类名。把下面这段�
 - 类名必须写完整，不要拼接；热区数值写错 Tailwind 不会报错，跑 lint 才能发现
 - 用 Tailwind v4 的写法：`shrink-0` 而不是 `flex-shrink-0`，透明度写 `bg-black/50` 而不是 `bg-opacity-50`，important 写在末尾（`flex!`）
 - 调试时临时加 `debug-hit` 看热区范围，提交前删掉
+
+## 多语言图片（@ruleo/vite-config 的 i18nImages）
+
+- 每种语言不同的图片放在 `src/assets/i18n/<语言>/<名字>.png`（语言目录名同 `<html lang>`，文件名用小写字母、数字和 -），
+  增删图片后重启 `pnpm dev`，会重新生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（不要手改，要提交）
+- 背景图写 `bg-i18n-<名字>`，不要把语言或路径拼进类名；切换语言时同步改 `<html lang>`
+- `<img>` 写 `:src="i18nImage('<名字>', 当前语言)"`（React 是 `src={i18nImage(...)}`），从 `@/i18n-images` 引入
+- 某个语言缺图时会显示默认语言的图；名字写错时 lint（`bg-i18n-*`）和类型检查（`i18nImage`）会报错
 ```
 
 ## 常见问题 {#faq}

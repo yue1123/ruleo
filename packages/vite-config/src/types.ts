@@ -6,6 +6,7 @@ import type { Options } from '@vitejs/plugin-legacy'
 import type { compression } from 'vite-plugin-compression2'
 import type { PluginVisualizerOptions } from 'rollup-plugin-visualizer'
 
+import type { I18nImagesOptions } from './features/i18n-images.ts'
 import type { EnvironmentOptions } from './features/environment.ts'
 
 /** `false` 关闭，`true` 用默认选项开启，写对象则开启并覆盖默认选项（浅合并） */
@@ -35,6 +36,13 @@ export interface ConventionsOptions {
    */
   metadata?: boolean
   /**
+   * 多语言图片：扫描 `src/assets/i18n/<语言>/` 下的图片，生成 `src/i18n-images.css`
+   * （背景图类名 `bg-i18n-<名字>`，按 `<html lang>` 切换）和 `src/i18n-images.ts`（`<img>` 用的 `i18nImage()`），
+   * dev 和 build 时更新。目录不存在时什么都不做；目录存在时必须写 `defaultLang`。
+   * @default true
+   */
+  i18nImages?: Feature<I18nImagesOptions>
+  /**
    * @vitejs/plugin-legacy，只在 build 时生效。是否需要兼容旧浏览器取决于项目，所以默认关闭。
    * @default false
    */
@@ -56,4 +64,5 @@ export interface ConventionsOptions {
 
 export type ConventionName = keyof ConventionsOptions
 
+export { type I18nImagesOptions } from './features/i18n-images.ts'
 export { type EnvironmentOptions } from './features/environment.ts'

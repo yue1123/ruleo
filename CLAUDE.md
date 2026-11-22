@@ -17,7 +17,7 @@
 
 ```
 apps/web/            # 主应用（React + Vite）
-apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类和 ESLint 的 tailwind 开关，`.claude/launch.json` 里有启动配置
+apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），`.claude/launch.json` 里有启动配置
 packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
@@ -52,7 +52,7 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
 - 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例
-- Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查 `hit-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/hit-area-message.ts`），热区类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `hit-area-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名算热区由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `NOT_HIT_AREA` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`
+- Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查本仓库提供的 `hit-*` 和 `bg-i18n-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/unknown-class-message.ts`），热区和多语言图片类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `unknown-class-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名要检查由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `isI18nImageClass` / `NOT_CHECKED` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`（引入了模拟生成结果的 `fixtures/tailwind/i18n-images.css`）
 - 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
   - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
@@ -133,6 +133,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - `env` 是本包自己的实现（`src/features/environment.ts`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查
+- `i18nImages`（`src/features/i18n-images.ts`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。只在 dev 启动和 build 时扫描、不监听目录；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`、相对地址不写 `./`（`unicorn/relative-url-style`），改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
 - `src/vitest.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失
 - 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/reference/vite/testing.md`、`docs/guide/vite/fixing.md`

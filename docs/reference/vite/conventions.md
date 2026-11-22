@@ -1,17 +1,18 @@
 # 约定详解
 
-`conventions()` 有六个选项，前三个默认开启，后三个默认关闭：
+`conventions()` 有七个选项，前四个默认开启，后三个默认关闭：
 
 | 选项                          | 默认 | 一句话                                                        |
 | ----------------------------- | ---- | ------------------------------------------------------------- |
 | [`paths`](#paths)             | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                         |
 | [`env`](#env)                 | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型              |
 | [`metadata`](#metadata)       | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit |
+| [`i18nImages`](#i18n-images)  | 开启 | 按语言目录生成多语言图片的 `bg-i18n-*` 和 `i18nImage()`       |
 | [`legacy`](#legacy)           | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
 | [`compression`](#compression) | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
 | [`analyze`](#analyze)         | 关闭 | 构建时生成产物体积分析报告                                    |
 
-每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`legacy`、`compression`、`analyze` 还可以写对象，同时开启并传入选项：
+每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`i18nImages`、`legacy`、`compression`、`analyze` 还可以写对象，同时开启并传入选项：
 
 ```ts
 conventions({
@@ -184,6 +185,108 @@ reportError(error, { release: __APP_METADATA__.commit ?? __APP_METADATA__.versio
 **要注意**：`buildTime` 每次构建都不一样，引用它的文件的产物 hash 每次都会变，浏览器和 CDN 缓存随之失效。只在入口或少数几个文件里引用它，影响就很小。
 
 **怎么调整**：不需要时写 `metadata: false`；想放自己的内容时，在 `define` 里写 `__APP_METADATA__`，你写的优先（这时类型也要自己声明）。
+
+## `i18nImages`：多语言图片 {#i18n-images}
+
+**为什么**：带文字的横幅、活动图每种语言要换一张。Tailwind 里拼接的类名（`bg-[url(/img/${lang}/x.png)]`）不生成 CSS，`url()` 里也不能写 `var()`，所以「图片名 → 每种语言的文件」必须事先写成 CSS。这个对应关系从图片目录生成，业务代码只写固定的名字。为什么这样设计见 [架构决策](/design/decisions/i18n-images)。
+
+**做了什么**：图片按语言放目录，语言目录名用 `<html lang>` 的写法：
+
+```
+src/assets/i18n/
+├── zh/
+│   ├── banner.svg
+│   └── badge.svg      # en 没有这张，英文页面显示中文的
+└── en/
+    └── banner.svg
+```
+
+`pnpm dev`、`pnpm build` 启动时扫描一次，生成两个文件（下面是 `apps/vue-playground` 实际生成的）。`src/i18n-images.css`：
+
+```css
+/* 由 @ruleo/vite-config 根据 src/assets/i18n 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新 */
+/* 背景图写 bg-i18n-<名字>，按 <html lang> 切换；某个语言没有的图显示默认语言 zh 的 */
+
+:root {
+  --i18n-badge: url(./assets/i18n/zh/badge.svg);
+  --i18n-banner: url(./assets/i18n/zh/banner.svg);
+}
+
+:root:lang(en) {
+  --i18n-banner: url(./assets/i18n/en/banner.svg);
+}
+
+@utility bg-i18n-badge {
+  background-image: var(--i18n-badge);
+}
+
+@utility bg-i18n-banner {
+  background-image: var(--i18n-banner);
+}
+```
+
+`src/i18n-images.ts` 导出 `i18nImage(名字, 语言)` 和名字的类型 `I18nImageName`（这里是 `'badge' | 'banner'`）。
+
+用法（React 和 Vue 一样，只是写在 `className` 还是 `class`）：
+
+```css
+/* src/style.css：Tailwind 的 CSS 入口 */
+@import 'tailwindcss';
+@import './i18n-images.css';
+```
+
+```vue
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+import { i18nImage } from '@/i18n-images'
+
+const { locale } = useI18n()
+</script>
+
+<template>
+  <!-- 背景图：按 <html lang> 自动切换 -->
+  <div class="bg-i18n-banner h-20 bg-contain bg-no-repeat" />
+  <!-- <img>：传入当前语言 -->
+  <img alt="" :src="i18nImage('banner', locale)" />
+</template>
+```
+
+```tsx
+import { useTranslation } from 'react-i18next'
+
+import { i18nImage } from '@/i18n-images'
+
+export function Banner() {
+  const { i18n } = useTranslation()
+  return <img alt="" src={i18nImage('banner', i18n.language)} />
+}
+```
+
+- **当前语言以 `<html lang>` 为准**：切换语言时同步改它（`document.documentElement.lang = locale`），背景图就跟着换。`lang` 写在 `<html>` 上本来也是无障碍和 SEO 的要求
+- **语言的匹配和 `:lang()` 相同**：`<html lang="en-US">` 用 `en` 的图，`zh-TW` 有自己的目录时用它、没有时用 `zh` 的；`i18nImage` 的匹配规则一样，语言不区分大小写
+- **缺图时回退到默认语言**，并在 dev / build 时打一条警告：`[ruleo:i18n-images] src/assets/i18n/en/ 缺少 badge，这个语言下显示默认语言 zh 的图`。默认语言缺图直接报错（没有可以回退的图）
+- **子目录连进名字**：`zh/home/hero.png` → `bg-i18n-home-hero`、`i18nImage('home-hero', …)`。文件名和子目录名只能用小写字母、数字和 `-`
+- **hash**：生成文件里写的是相对路径，图片经过 Vite 处理，构建后是带 hash 的地址；每种语言的图都会进产物，浏览器只下载当前语言的背景图
+- **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误
+- 图片目录不存在时什么都不做；目录存在却没写 `defaultLang` 会报错
+
+**两个生成文件都要提交**：lint、类型检查和 agent 都靠它们知道有哪些图。内容没变时不写文件。增删图片后重启 `pnpm dev` 才会更新。
+
+### 怎么调整 {#i18n-images-options}
+
+| 选项          | 默认                    | 作用                                              |
+| ------------- | ----------------------- | ------------------------------------------------- |
+| `defaultLang` | —                       | 默认语言（一个语言目录名），图片目录存在时必填    |
+| `dir`         | `'src/assets/i18n'`     | 图片目录，相对项目根目录                          |
+| `css`         | `'src/i18n-images.css'` | 生成的 CSS，要在 Tailwind 的 CSS 入口里 `@import` |
+| `ts`          | `'src/i18n-images.ts'`  | 生成的 TS 模块                                    |
+
+```ts
+conventions({ i18nImages: { defaultLang: 'zh' } })
+```
+
+选项名写错（如 `defaultLocale`）会报错。不需要时写 `i18nImages: false`。
 
 ## `legacy`：兼容旧浏览器 {#legacy}
 

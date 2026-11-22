@@ -1,2 +1,4 @@
 @import 'tailwindcss';
 @import '@ruleo/tailwind-config';
+/* 多语言图片：由 @ruleo/vite-config 根据 src/assets/i18n/ 生成，提供 bg-i18n-<名字> */
+@import './i18n-images.css';

@@ -1,5 +1,5 @@
 /**
- * Tailwind 类名的拆解，自定义规则共用：`md:hover:hit-x-2!` → variant `md`、`hover`，工具类 `hit-x-2`。
+ * Tailwind 类名的拆解和分类，自定义规则和 no-unknown-classes 共用：`md:hover:hit-x-2!` → variant `md`、`hover`，工具类 `hit-x-2`。
  */
 
 /** 按顶层的 `:` 切开 variant 和工具类，方括号里的 `:`（如 `[&:hover]`、`content-['a:b']`）不算 */
@@ -58,7 +58,22 @@ export function isHitAreaClass(className: string): boolean {
 }
 
 /**
- * 给 no-unknown-classes 的 `ignore`：不是热区的类名一律放过（类名可以带 variant 和 `!`）。
- * 和 isHitAreaClass 的判断一致，test/class-names.test.ts 守着
+ * 多语言图片的背景图工具类（@ruleo/vite-config 的 i18nImages 按图片目录生成）：`bg-i18n-banner`。
+ * 以 `bg-i18n-` 开头的都算，名字写错的也算，交给 Tailwind 判断有没有这张图
  */
-export const NOT_HIT_AREA = String.raw`^(?!(?:\S*:)?!?${HIT_AREA_BODY})`
+const I18N_IMAGE_BODY = 'bg-i18n-'
+
+export function isI18nImageClass(className: string): boolean {
+  return utilityOf(className).startsWith(I18N_IMAGE_BODY)
+}
+
+/** no-unknown-classes 检查的类名：热区和多语言图片，Tailwind 认不出时报错 */
+export function isCheckedClass(className: string): boolean {
+  return isHitAreaClass(className) || isI18nImageClass(className)
+}
+
+/**
+ * 给 no-unknown-classes 的 `ignore`：不检查的类名一律放过（类名可以带 variant 和 `!`）。
+ * 和 isCheckedClass 的判断一致，test/class-names.test.ts 守着
+ */
+export const NOT_CHECKED = String.raw`^(?!(?:\S*:)?!?(?:${HIT_AREA_BODY}|${I18N_IMAGE_BODY}))`

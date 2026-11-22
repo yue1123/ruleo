@@ -1,14 +1,14 @@
 /**
- * 热区类名写错时的报错（src/rules/hit-area-message.ts）。
+ * 热区、多语言图片类名写错时的报错（src/rules/unknown-class-message.ts）。
  *
  * 第二组真实运行 ESLint：包装依赖插件报错时带的 `data.className`，插件升级改了格式时，
- * 热区的报错会退回成英文的 "Unknown class detected"，这里会失败。
+ * 报错会退回成英文的 "Unknown class detected"，这里会失败。
  */
 
 import { it, expect, describe } from 'vitest'
 
 import { runEslint } from './helpers.ts'
-import { hitAreaMessage } from '../src/rules/hit-area-message.ts'
+import { hitAreaMessage, i18nImageMessage } from '../src/rules/unknown-class-message.ts'
 
 const VALUE_HINT = '数值的写法同 padding / margin（p-*、m-*）'
 
@@ -36,5 +36,13 @@ describe('真实运行：热区类名的报错换成了中文提示', () => {
     const unknown = diagnostics.filter((d) => d.rule === 'better-tailwindcss/no-unknown-classes')
     expect(unknown.length).toBeGreaterThan(0)
     for (const diagnostic of unknown) expect(diagnostic.message).toMatch(/^热区类名 \S+ 无效：/)
+  })
+})
+
+describe('真实运行：多语言图片类名的报错换成了中文提示', () => {
+  it('tailwind/i18n-image.tsx', async () => {
+    const diagnostics = await runEslint('tailwind/i18n-image.tsx')
+    const unknown = diagnostics.filter((d) => d.rule === 'better-tailwindcss/no-unknown-classes')
+    expect(unknown.map((d) => d.message)).toEqual([i18nImageMessage('bg-i18n-baner')])
   })
 })

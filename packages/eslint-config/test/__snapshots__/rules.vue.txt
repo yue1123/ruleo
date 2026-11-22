@@ -35,7 +35,7 @@ eslint  error  better-tailwindcss/enforce-canonical-classes
 eslint  error  better-tailwindcss/no-concatenated-classes
 eslint  error  better-tailwindcss/no-deprecated-classes
 eslint  error  better-tailwindcss/no-duplicate-classes
-eslint  error  better-tailwindcss/no-unknown-classes  [{"ignore":["^(?!(?:\\S*:)?!?hit-(?:[xy](?:-|!?$)|[a-z]-[\\d.[(]|[\\d.[(]))"]}]
+eslint  error  better-tailwindcss/no-unknown-classes  [{"ignore":["^(?!(?:\\S*:)?!?(?:hit-(?:[xy](?:-|!?$)|[a-z]-[\\d.[(]|[\\d.[(])|bg-i18n-))"]}]
 eslint  error  better-tailwindcss/no-unnecessary-whitespace
 eslint  error  block-scoped-var
 eslint  error  complexity  [{"max":20}]

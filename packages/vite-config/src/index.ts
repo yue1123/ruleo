@@ -12,6 +12,7 @@ import { checksPlugin } from './checks.ts'
 import { pathsPlugin } from './features/paths.ts'
 import { metadataPlugin } from './features/metadata.ts'
 import { loadThirdParty } from './features/third-party.ts'
+import { i18nImagesPlugin } from './features/i18n-images.ts'
 import { environmentPlugin } from './features/environment.ts'
 import { resolveFeature, validateOptions } from './options.ts'
 
@@ -21,6 +22,7 @@ export type {
   LegacyOptions,
   AnalyzeOptions,
   ConventionName,
+  I18nImagesOptions,
   CompressionOptions,
   ConventionsOptions,
   EnvironmentOptions,
@@ -44,6 +46,9 @@ export function conventions(options: ConventionsOptions = {}): PluginOption[] {
 
   const environment = resolveFeature('env', options.env)
   if (environment) plugins.push(environmentPlugin(environment))
+
+  const i18nImages = resolveFeature('i18nImages', options.i18nImages)
+  if (i18nImages) plugins.push(i18nImagesPlugin(i18nImages))
 
   // 第三方插件按需动态 import；只在 build 时生效由各插件自己的 apply 决定
   const legacy = resolveFeature('legacy', options.legacy)

@@ -1,7 +1,7 @@
 # Tailwind 工具类：一份 CSS，用 v4 的 `@utility` 定义
 
 - 状态：试验中
-- 日期：2026-11-20（2026-11-21 修订：热区自己补上 `relative`，见 [修订](#revision-relative)；2026-11-22 修订：用 ESLint 检查类名，见 [修订](#revision-lint)，同日收窄为只查 `hit-*`，见 [修订](#revision-lint-narrow)，并加了 v3 旧类名和规范写法的检查，见 [修订](#revision-lint-more)）
+- 日期：2026-11-20（2026-11-21 修订：热区自己补上 `relative`，见 [修订](#revision-relative)；2026-11-22 修订：用 ESLint 检查类名，见 [修订](#revision-lint)，同日收窄为只查 `hit-*`，见 [修订](#revision-lint-narrow)，并加了 v3 旧类名和规范写法的检查，见 [修订](#revision-lint-more)；同日检查范围加上多语言图片 `bg-i18n-*`，见 [修订](#revision-lint-i18n)）
 
 ## 背景
 
@@ -96,4 +96,8 @@ Tailwind 的工具类和构建工具无关，用 PostCSS 或 Tailwind CLI 的项
 
 插件对写错的类名只报 `Unknown class detected: hit-x-1.3`。`@ruleo/eslint-config` 给 `no-unknown-classes` 包了一层：报出的类名是 `hit-*` 时，换成简短的中文提示：数值写错时直接说「写法同 padding / margin（`p-*`、`m-*`）」，方向写错时列出 `hit-x-*` / `hit-y-*` / `hit-*`。热区的数值写法和 `p-*` 完全相同，agent 和人都熟悉 padding 的写法，一句话就够了，不逐条解释 0.25 倍数、方括号长度这些规则。类名对不对仍然由 Tailwind 判断，只改报错文字。
 
-这依赖插件报错时带的 `data.className`（插件内部的格式）。插件改了格式时热区的报错会退回成英文提示，不会漏报；`test/hit-area-message.test.ts` 真实运行 ESLint 检查报错文字，升级插件后会失败提醒。
+这依赖插件报错时带的 `data.className`（插件内部的格式）。插件改了格式时热区的报错会退回成英文提示，不会漏报；`test/unknown-class-message.test.ts` 真实运行 ESLint 检查报错文字，升级插件后会失败提醒。
+
+## 修订：`no-unknown-classes` 加上 `bg-i18n-*`（2026-11-22） {#revision-lint-i18n}
+
+`@ruleo/vite-config` 新增了 [多语言图片](./i18n-images)，按图片目录生成 `bg-i18n-<名字>`。名字写错时 Tailwind 同样什么都不生成，所以 `ignore` 正则改为放过「既不是 `hit-*`、也不是 `bg-i18n-` 开头」的类名（`src/rules/class-names.ts` 的 `NOT_CHECKED`），报错同样换成中文提示（包装从 `hit-area-message.ts` 改名为 `unknown-class-message.ts`）。思路不变：只查本仓库自己提供的类名，判断依据仍然是 Tailwind。

@@ -4,7 +4,13 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { NOT_HIT_AREA, parseHitArea, isHitAreaClass } from '../src/rules/class-names.ts'
+import {
+  NOT_CHECKED,
+  parseHitArea,
+  isCheckedClass,
+  isHitAreaClass,
+  isI18nImageClass,
+} from '../src/rules/class-names.ts'
 
 describe('isHitAreaClass：是不是热区工具类', () => {
   it.each([
@@ -49,8 +55,22 @@ describe('parseHitArea：拆出方向和数值', () => {
   })
 })
 
-describe('no-unknown-classes 的 ignore 正则和 isHitAreaClass 判断一致', () => {
-  const ignore = new RegExp(NOT_HIT_AREA)
+describe('isI18nImageClass：是不是多语言图片类名', () => {
+  it.each([
+    ['bg-i18n-banner', true],
+    ['md:bg-i18n-home-banner', true],
+    ['bg-i18n-banner!', true],
+    ['bg-i18n-', true],
+    ['bg-i18n', false],
+    ['bg-red-500', false],
+    ['x-bg-i18n-banner', false],
+  ])('%s → %s', (className, expected) => {
+    expect(isI18nImageClass(className)).toBe(expected)
+  })
+})
+
+describe('no-unknown-classes 的 ignore 正则和 isCheckedClass 判断一致', () => {
+  const ignore = new RegExp(NOT_CHECKED)
   it.each([
     'hit-2',
     'hit-x-1.3',
@@ -67,7 +87,12 @@ describe('no-unknown-classes 的 ignore 正则和 isHitAreaClass 判断一致', 
     'hit-xs',
     'debug-hit',
     'flex',
+    'bg-i18n-banner',
+    'hover:bg-i18n-baner',
+    '!bg-i18n-banner',
+    'bg-i18n',
+    'bg-red-500',
   ])('%s', (className) => {
-    expect(ignore.test(className)).toBe(!isHitAreaClass(className))
+    expect(ignore.test(className)).toBe(!isCheckedClass(className))
   })
 })

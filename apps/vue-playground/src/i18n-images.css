@@ -1,0 +1,37 @@
+/* 由 @ruleo/vite-config 根据 src/assets/i18n 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新 */
+/* 背景图写 bg-i18n-<名字>，按 <html lang> 切换；某个语言没有的图显示默认语言 zh 的 */
+
+:root {
+  --i18n-badge: url(./assets/i18n/zh/badge.svg);
+  --i18n-banner: url(./assets/i18n/zh/banner.svg);
+}
+
+:root:lang(en) {
+  --i18n-banner: url(./assets/i18n/en/banner.svg);
+}
+
+:root:lang(fr) {
+  --i18n-badge: url(./assets/i18n/fr/badge.svg);
+  --i18n-banner: url(./assets/i18n/fr/banner.svg);
+}
+
+:root:lang(ja) {
+  --i18n-badge: url(./assets/i18n/ja/badge.svg);
+  --i18n-banner: url(./assets/i18n/ja/banner.svg);
+}
+
+:root:lang(ko) {
+  --i18n-banner: url(./assets/i18n/ko/banner.svg);
+}
+
+:root:lang(zh-TW) {
+  --i18n-banner: url(./assets/i18n/zh-TW/banner.svg);
+}
+
+@utility bg-i18n-badge {
+  background-image: var(--i18n-badge);
+}
+
+@utility bg-i18n-banner {
+  background-image: var(--i18n-banner);
+}

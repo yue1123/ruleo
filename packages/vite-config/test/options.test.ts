@@ -10,7 +10,7 @@ describe('选项校验', () => {
   it('选项名写错时报错，并列出可用的选项', () => {
     // @ts-expect-error 故意写错的选项名
     expect(() => conventions({ legcy: true })).toThrow(
-      'conventions() 没有选项 "legcy"：可用的选项是 paths、env、metadata、legacy、compression、analyze',
+      'conventions() 没有选项 "legcy"：可用的选项是 paths、env、metadata、i18nImages、legacy、compression、analyze',
     )
   })
 

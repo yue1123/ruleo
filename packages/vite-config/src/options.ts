@@ -12,6 +12,7 @@ export const ENABLED_BY_DEFAULT = {
   paths: true,
   env: true,
   metadata: true,
+  i18nImages: true,
   legacy: false,
   compression: false,
   analyze: false,

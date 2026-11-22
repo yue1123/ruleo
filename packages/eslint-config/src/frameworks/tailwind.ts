@@ -4,23 +4,24 @@ import { existsSync } from 'node:fs'
 import type { Config, TailwindOptions } from '../types.ts'
 
 import { pluginCustomRules } from '../rules/index.ts'
-import { NOT_HIT_AREA } from '../rules/class-names.ts'
+import { NOT_CHECKED } from '../rules/class-names.ts'
 import { pluginBetterTailwindcss } from '../modules.ts'
-import { withHitAreaMessages } from '../rules/hit-area-message.ts'
+import { withClassMessages } from '../rules/unknown-class-message.ts'
 import { GLOB_JS, GLOB_TS, GLOB_DTS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../globs.ts'
 
 /**
- * no-unknown-classes 只检查热区类名（`hit-*`，判断见 rules/class-names.ts），其余类名一律放过。
+ * no-unknown-classes 只检查本仓库提供的类名：热区（`hit-*`）和多语言图片（`bg-i18n-*`，由 @ruleo/vite-config 生成），
+ * 判断见 rules/class-names.ts，其余类名一律放过。
  *
  * 检查所有类名时，Vue 组件 `<style>` 里自己定义的类、React 引入的普通 CSS 里的类都会被误报：
  * 插件只认 CSS 入口里的类（上游 issue #273，作者倾向于不支持）。要支持就得自己解析 `<style>`（含 SCSS 嵌套），
- * 复杂度和收益不成比例，所以只保留最初的需求：热区的数值写错。
+ * 复杂度和收益不成比例，所以只查自己提供的类名：热区的数值写错、多语言图片的名字写错。
  */
 
 /**
  * Tailwind CSS 类名检查（排序、换行等格式规则不开，格式交给 Prettier）：
- * - better-tailwindcss 加载项目的 CSS 入口，用 Tailwind 自己判断：热区类名写错（`hit-x-1.3`，报错换成了具体的中文提示，
- *   见 rules/hit-area-message.ts）、
+ * - better-tailwindcss 加载项目的 CSS 入口，用 Tailwind 自己判断：热区、多语言图片类名写错（`hit-x-1.3`、`bg-i18n-baner`，报错换成了具体的中文提示，
+ *   见 rules/unknown-class-message.ts）、
  *   拼接出来的类名（Tailwind 扫描不到）、重复的类名
  * - v3 的旧类名（`flex-shrink-0`、已删除的 `bg-opacity-50`）：AI 的训练数据里大量是 v3 写法，删除的类在 v4 静默失效
  * - 统一成 Tailwind 官方的规范写法（`w-4 h-4` → `size-4`、`!flex` → `flex!`），全部可自动修复：
@@ -36,7 +37,7 @@ const pluginTailwind = {
   ...pluginBetterTailwindcss,
   rules: {
     ...pluginBetterTailwindcss.rules,
-    'no-unknown-classes': withHitAreaMessages(pluginBetterTailwindcss.rules['no-unknown-classes']),
+    'no-unknown-classes': withClassMessages(pluginBetterTailwindcss.rules['no-unknown-classes']),
   },
 }
 
@@ -63,7 +64,7 @@ export function tailwind(options: TailwindOptions, tsconfigRootDir: string): Con
         },
       },
       rules: {
-        'better-tailwindcss/no-unknown-classes': ['error', { ignore: [NOT_HIT_AREA] }],
+        'better-tailwindcss/no-unknown-classes': ['error', { ignore: [NOT_CHECKED] }],
         'better-tailwindcss/no-concatenated-classes': 'error',
         'better-tailwindcss/no-duplicate-classes': 'error',
         'better-tailwindcss/no-deprecated-classes': 'error',

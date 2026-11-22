@@ -11,7 +11,7 @@ import { resolveIn, pluginNames, createProject } from './helpers.ts'
 const CASES = {
   默认: {},
   全部开启: { legacy: true, compression: true, analyze: true },
-  全部关闭: { paths: false, env: false, metadata: false },
+  全部关闭: { paths: false, env: false, metadata: false, i18nImages: false },
 } as const
 
 describe.each(Object.entries(CASES))('%s', (_, options) => {

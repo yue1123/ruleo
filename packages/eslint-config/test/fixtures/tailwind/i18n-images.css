@@ -1,0 +1,9 @@
+/* 样例：@ruleo/vite-config 的 i18nImages 生成的多语言图片 CSS（只保留类名检查需要的部分） */
+
+:root {
+  --i18n-banner: url(data:,);
+}
+
+@utility bg-i18n-banner {
+  background-image: var(--i18n-banner);
+}

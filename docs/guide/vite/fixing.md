@@ -91,6 +91,18 @@ Error: EEXIST: file already exists, mkdir '<项目>/blocked'
 
 生成环境变量的类型文件时写入失败，第二行是系统给出的具体原因。上面这个例子里，`dts` 指向的目录 `blocked` 其实是一个已有的文件；其他常见原因是没有写权限。按原因修复，或用 `env.dts` 换个位置。
 
+### 多语言图片目录写错 {#i18n-images}
+
+`conventions({ i18nImages })` 扫描图片目录时，目录、文件名或默认语言不符合约定会报错，第一行写明怎么改，例如：
+
+```
+有多语言图片目录 src/assets/i18n，要写明默认语言：conventions({ i18nImages: { defaultLang: 'en' } })
+默认语言 zh 缺少多语言图片 banner：在 src/assets/i18n/zh/ 下补上（其他语言缺图时会回退到默认语言，默认语言不能缺）
+多语言图片 src/assets/i18n/zh/Top_Banner.png 要改名：文件名和子目录名只能用小写字母、数字和 -（名字会用作类名 bg-i18n-Top_Banner）
+```
+
+其他情况：图片直接放在图片目录下（要放进语言目录）、语言目录名不是语言标签（`chinese` → `zh`）、放了不是图片的文件、两张图连接子目录后重名（`home/hero.png` 和 `home-hero.svg`）。约定见 [多语言图片](/reference/vite/conventions#i18n-images)。
+
 ### 找不到测试的 setup 文件 {#setup-file}
 
 ```

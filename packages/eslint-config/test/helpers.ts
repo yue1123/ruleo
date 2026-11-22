@@ -17,7 +17,7 @@ export const FIXTURES_DIR = fileURLToPath(new URL('fixtures', import.meta.url))
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
 const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
-/** 样例项目的 Tailwind CSS 入口：引入 tailwindcss 和 @ruleo/tailwind-config（热区 hit-*） */
+/** 样例项目的 Tailwind CSS 入口：引入 tailwindcss、@ruleo/tailwind-config（热区 hit-*）和多语言图片的生成样例（bg-i18n-banner） */
 export const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
 
 /** 打开所有可选的规则集（框架开关、tailwind），各处造完整配置都用它，新增开关只改这里 */

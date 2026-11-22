@@ -1,16 +1,17 @@
 /**
- * 把 better-tailwindcss/no-unknown-classes 对热区类名（`hit-*`）的报错换成简短的中文提示，指出该怎么写。
+ * 把 better-tailwindcss/no-unknown-classes 对热区类名（`hit-*`）和多语言图片类名（`bg-i18n-*`）的报错
+ * 换成简短的中文提示，指出该怎么写。
  * 数值写错时不逐条解释规则，直接让人参照 padding / margin：热区的数值写法和 `p-*`、`m-*` 完全相同。
  *
  * 类名对不对仍然由 Tailwind 判断（插件按项目的 CSS 入口编译类名），这里只改报错文字，其他类名的报错原样保留。
  * 插件报错时调用的是传给它的 context.report，带着已经拼好的 message 和 `data.className`
  * （见插件 lib/utils/rule.js 的 createRule），所以包一层 context、按 `data.className` 认出热区类名。
- * 插件改了这个格式时热区的报错会退回成原来的英文提示，不会漏报；test/hit-area-message.test.ts 会失败提醒。
+ * 插件改了这个格式时报错会退回成原来的英文提示，不会漏报；test/unknown-class-message.test.ts 会失败提醒。
  */
 
 import type { Rule } from 'eslint'
 
-import { parseHitArea, isHitAreaClass } from './class-names.ts'
+import { parseHitArea, isHitAreaClass, isI18nImageClass } from './class-names.ts'
 
 /** 数值是不是 spacing 刻度上的值（0.25 的倍数）：这种写法本身没错 */
 function isSpacingValue(value: string): boolean {
@@ -33,14 +34,26 @@ export function hitAreaMessage(className: string): string {
   return `${head}：数值的写法同 padding / margin（p-*、m-*），如 ${prefix}-2、${prefix}-[10px]`
 }
 
-/** 包装 no-unknown-classes：热区类名的报错换成具体提示，其余原样转发 */
-export function withHitAreaMessages(rule: Rule.RuleModule): Rule.RuleModule {
+/** 多语言图片类名写错时的报错：多半是名字写错，或者新加了图还没重新生成 */
+export function i18nImageMessage(className: string): string {
+  return `多语言图片类名 ${className} 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片要重新运行 pnpm dev 或 pnpm build 才会生成`
+}
+
+function messageFor(className: string): string | undefined {
+  if (isHitAreaClass(className)) return hitAreaMessage(className)
+  if (isI18nImageClass(className)) return i18nImageMessage(className)
+  return undefined
+}
+
+/** 包装 no-unknown-classes：热区和多语言图片类名的报错换成具体提示，其余原样转发 */
+export function withClassMessages(rule: Rule.RuleModule): Rule.RuleModule {
   return {
     ...rule,
     create(context) {
       const report = (descriptor: Rule.ReportDescriptor): void => {
         const className = (descriptor.data as { className?: unknown } | undefined)?.className
-        if (typeof className !== 'string' || !isHitAreaClass(className)) {
+        const message = typeof className === 'string' ? messageFor(className) : undefined
+        if (message === undefined) {
           context.report(descriptor)
           return
         }
@@ -48,7 +61,7 @@ export function withHitAreaMessages(rule: Rule.RuleModule): Rule.RuleModule {
         context.report({
           ...descriptor,
           messageId: undefined,
-          message: hitAreaMessage(className),
+          message,
         } as Rule.ReportDescriptor)
       }
       return rule.create(Object.create(context, { report: { value: report } }) as Rule.RuleContext)
