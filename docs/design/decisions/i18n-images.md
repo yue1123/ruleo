@@ -68,13 +68,20 @@ Tailwind 只认 CSS 入口引入的文件，`@ruleo/eslint-config` 的类名检�
 
 ### 为什么放在 `@ruleo/vite-config` {#why-vite-config}
 
-生成依赖构建工具：要在 dev / build 时运行，url 交给 Vite 加 hash，`new URL(…, import.meta.url)` 也是 Vite 处理的写法。`@ruleo/tailwind-config` 保持纯 CSS、不构建（见 [Tailwind 工具类](./tailwind-config#why-separate)）。生成的 CSS 用的是 Tailwind 的 `@utility`，所以这个功能只适合 Tailwind v4 项目；不用 Tailwind 的项目不建图片目录就不受影响。
+生成依赖构建工具：要在 dev / build 时运行，url 交给 Vite 加 hash，`<img>` 的地址用 Vite 的 `import.meta.glob(…, { query: '?url' })` 取。`@ruleo/tailwind-config` 保持纯 CSS、不构建（见 [Tailwind 工具类](./tailwind-config#why-separate)）。生成的 CSS 用的是 Tailwind 的 `@utility`，所以这个功能只适合 Tailwind v4 项目；不用 Tailwind 的项目不建图片目录就不受影响。
 
 ## 代价与约束
 
 - 只认 `<html lang>`：页面局部写的 `lang` 不会切换图片
-- 图片地址在 `:root` 上解析：生成文件里的 `url()` 是相对生成文件的路径，由 Vite 改成带 hash 的绝对地址；`base: './'` 这类相对 base 没有实测过
-- 每种语言的图都会进构建产物（hash 各自独立），但浏览器只下载当前语言的背景图；`<img>` 的地址表在模块加载时就全部算出来，只是字符串，不会下载图片
+- 图片地址在 `:root` 上解析：生成文件里的 `url()` 是相对生成文件的路径，由 Vite 改成带 hash 的绝对地址。生成的 CSS 放在子目录、经 Tailwind 的 `@import` 内联时也会按生成文件的位置改写（有经 `@tailwindcss/vite` 真实构建的测试）；`base: './'` 这类相对 base 没有实测过
+- 每种语言的图都会进构建产物（hash 各自独立），但浏览器只下载当前语言的背景图；`<img>` 的地址表用 `import.meta.glob` 的 `eager` + `?url` 一次取出所有语言的地址，只是字符串，不会下载图片
 - 增删图片后要重启 dev（或运行 build）才会更新生成文件和类型；lint 的报错里写明了这一点
 - 暂不支持 `@2x` / `@3x` 倍图。以后需要时，同名的 `banner@2x.png` 可以合成 `image-set()`，`i18nImage` 另返回 `srcset`
 - `no-unknown-classes` 只检查 `bg-i18n-` 开头的类名；直接写 `bg-(image:--i18n-baner)` 查不到，文档里只推荐 `bg-i18n-*`
+
+## 修订：代码审查后的修正（2026-11-22） {#revision-review}
+
+- **`<img>` 的地址改用 `import.meta.glob`**：最初写的是 `new URL(相对路径, import.meta.url).href`，Vite 只在客户端构建里改写它，SSR 里得到的是 `file://` 地址。改成一条 `import.meta.glob([…], { eager: true, query: '?url', import: 'default' })`：dev、build、SSR、Vitest 里都是能放进 `src` 的地址。没有逐个 `import`，免得生成的文件受使用方 import 排序规则的影响
+- **没有一张图片时不生成**：只有空的语言目录时，生成的 `I18nImageName` 是空的联合类型，写不出合法的 TS；改为不生成（写了 `defaultLang` 时报错）
+- **图片删光后旧的生成文件还在时报错**：旧文件还引用着已删除的图片，构建会报一个看不出原因的「找不到文件」。不自动删除，因为 CSS 入口里的 `@import` 要人一起去掉
+- **语言目录只差大小写时报错**：大小写敏感的文件系统上 `zh-TW` 和 `zh-tw` 可以同时存在，生成的 TS 会有重复的键

@@ -572,6 +572,9 @@ importers:
       '@ruleo/ts-config':
         specifier: workspace:*
         version: link:../ts-config
+      '@tailwindcss/vite':
+        specifier: ^4.3.5
+        version: 4.3.5(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -584,6 +587,9 @@ importers:
       oxlint:
         specifier: ^1.90.0
         version: 1.90.0
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
       tsdown:
         specifier: ^0.23.7
         version: 0.23.7(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))

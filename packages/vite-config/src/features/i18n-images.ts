@@ -4,13 +4,15 @@
  * - CSS（默认 `src/i18n-images.css`）：每张图一个变量 `--i18n-<名字>`，`:root` 上是默认语言的图，
  *   `:root:lang(<语言>)` 覆盖成该语言的图；再给每张图一个固定的工具类 `bg-i18n-<名字>`。
  *   切换语言只改 `<html lang>`，浏览器只下载当前语言的图
- * - TS（默认 `src/i18n-images.ts`）：`i18nImage(名字, 语言)` 返回 `<img src>` 用的地址，名字有字面量类型
+ * - TS（默认 `src/i18n-images.ts`）：`i18nImage(名字, 语言)` 返回 `<img src>` 用的地址，名字有字面量类型。
+ *   地址用 `import.meta.glob(…, { query: '?url' })` 取：dev、build、SSR、Vitest 里都是可以直接放进 `src` 的地址
  *
  * 为什么生成真实文件而不是虚拟模块：Tailwind 只认 CSS 入口引入的文件，ESLint 的类名检查、tsc 也只读磁盘上的文件；
  * 为什么不能在 CSS 里按语言拼路径：`url()` 里不能用 `var()`，类名也不能拼接。
  *
  * dev 启动和 build 时各生成一次（不监听目录，增删图片后重启 dev）；内容没变时不写文件。
  * 某个语言缺图时回退到默认语言并警告，默认语言缺图直接报错。
+ * 图片删光后旧的生成文件还在时报错（它们还引用着已删除的图片），不自动删除：CSS 入口里的 `@import` 要人一起去掉。
  */
 
 import type { Logger, Plugin } from 'vite'
@@ -103,6 +105,20 @@ function scanLang(langDirectory: string, lang: string, relativeDirectory: string
   return images
 }
 
+/**
+ * 只差大小写的两个语言目录（`zh-TW` 和 `zh-tw`）：`:lang()` 和 `i18nImage` 都不区分大小写，它们是同一个语言。
+ * 大小写敏感的文件系统（Linux CI）上才会同时存在
+ */
+export function findCaseCollision(langs: Iterable<string>): [string, string] | undefined {
+  const seen = new Map<string, string>()
+  for (const lang of langs) {
+    const same = seen.get(lang.toLowerCase())
+    if (same !== undefined) return [same, lang]
+    seen.set(lang.toLowerCase(), lang)
+  }
+  return undefined
+}
+
 /** 语言 → 图片；语言目录按码点排序（`zh` 在 `zh-TW` 前面，更具体的语言排在后面、覆盖前面的） */
 function scan(directory: string, relativeDirectory: string): Map<string, LangImages> {
   const langs = new Map<string, LangImages>()
@@ -122,6 +138,12 @@ function scan(directory: string, relativeDirectory: string): Map<string, LangIma
     }
     langs.set(entry.name, scanLang(path.join(directory, entry.name), entry.name, relativeDirectory))
   }
+  const collision = findCaseCollision(langs.keys())
+  if (collision) {
+    throw new ConventionsError(
+      `语言目录 ${relativeDirectory}/${collision[0]} 和 ${relativeDirectory}/${collision[1]} 只差大小写，是同一个语言：合并成一个目录`,
+    )
+  }
   return langs
 }
 
@@ -133,7 +155,7 @@ export interface I18nImageSet {
 }
 
 /**
- * 读取并检查图片目录；目录不存在时返回 `undefined`。
+ * 读取并检查图片目录；目录不存在、或者里面没有一张图片时返回 `undefined`（写了 defaultLang 时报错）。
  * 默认语言缺图报错（没有可以回退的图），其他语言缺图通过 `warn` 提示。
  */
 export function collectImages(
@@ -151,12 +173,20 @@ export function collectImages(
     return undefined
   }
   const langs = scan(directory, relativeDirectory)
-  if (langs.size === 0) return undefined
   const langNames: string[] = []
   const allNames = new Set<string>()
   for (const [lang, images] of langs) {
     langNames.push(lang)
     for (const name of images.keys()) allNames.add(name)
+  }
+  // 没有一张图片时不生成：生成出来的类型是空的联合类型，写不出合法的 TS
+  if (allNames.size === 0) {
+    if (defaultLang !== undefined) {
+      throw new ConventionsError(
+        `多语言图片目录 ${relativeDirectory} 里还没有图片：按 ${relativeDirectory}/<语言>/<名字>.png 放图片，或者去掉 conventions({ i18nImages }) 的选项`,
+      )
+    }
+    return undefined
   }
   const available = langNames.join('、')
   if (defaultLang === undefined) {
@@ -200,9 +230,12 @@ function cssUrl(url: string): string {
   return /[\s"'()\\]/.test(url) ? `url(${JSON.stringify(url)})` : `url(${url})`
 }
 
+/** 生成文件开头的固定前缀：用来认出「之前生成过、现在图片删光了」的旧文件 */
+const GENERATED_MARK = '由 @ruleo/vite-config 根据 '
+
 function header(relativeDirectory: string, comment: (line: string) => string): string {
   return comment(
-    `由 @ruleo/vite-config 根据 ${relativeDirectory} 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新`,
+    `${GENERATED_MARK}${relativeDirectory} 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新`,
   )
 }
 
@@ -229,20 +262,35 @@ export function renderCss(set: I18nImageSet, cssFile: string, relativeDirectory:
   ].join('\n')
 }
 
+/** import.meta.glob 的路径：相对生成文件，必须以 `./` 或 `../` 开头 */
+function globPath(tsFile: string, file: string): string {
+  return relativeUrl(tsFile, file).replaceAll("'", String.raw`\'`)
+}
+
 export function renderModule(set: I18nImageSet, tsFile: string, relativeDirectory: string): string {
+  const files: string[] = []
+  for (const images of set.langs.values()) {
+    for (const name of set.names) {
+      const file = images.get(name)
+      if (file !== undefined) files.push(file)
+    }
+  }
   const entries = set.names.map((name) => {
     const urls = [...set.langs]
       .filter(([, images]) => images.has(name))
       .map(([lang, images]) => {
-        // new URL() 里的相对地址不写 ./（unicorn/relative-url-style），Vite 照样按当前模块解析
-        const relative = relativeUrl(tsFile, images.get(name)!).replace(/^\.\//, '')
-        const url = JSON.stringify(relative).replaceAll('"', "'")
-        return `    '${lang.toLowerCase()}': new URL(${url}, import.meta.url).href,`
+        return `    '${lang.toLowerCase()}': URLS['${globPath(tsFile, images.get(name)!)}'],`
       })
     return `  '${name}': {\n${urls.join('\n')}\n  },`
   })
   return [
     header(relativeDirectory, (line) => `// ${line}`),
+    '',
+    // 用 glob 而不是 new URL(…, import.meta.url)：后者在 SSR 里得到 file:// 地址；也不用逐个 import，免得受使用方的 import 排序规则影响
+    '// prettier-ignore',
+    'const URLS: Partial<Record<string, string>> = import.meta.glob([',
+    ...files.map((file) => `  '${globPath(tsFile, file)}',`),
+    "], { eager: true, query: '?url', import: 'default' })",
     '',
     '// prettier-ignore',
     'const IMAGES: Record<I18nImageName, Partial<Record<string, string>>> = {',
@@ -289,6 +337,10 @@ function writeGenerated(file: string, content: string): void {
   }
 }
 
+function isGenerated(file: string): boolean {
+  return existsSync(file) && readFileSync(file, 'utf8').includes(GENERATED_MARK)
+}
+
 export function generateI18nImages(
   root: string,
   options: I18nImagesOptions,
@@ -309,9 +361,18 @@ export function generateI18nImages(
       logger.warn(message)
     },
   )
-  if (set === undefined) return
   const cssFile = path.resolve(root, css)
   const tsFile = path.resolve(root, ts)
+  if (set === undefined) {
+    // 图片删光了但旧的生成文件还在：它们引用着已删除的图片，构建会报一个看不出原因的「找不到文件」
+    const stale = [css, ts].filter((file) => isGenerated(path.resolve(root, file)))
+    if (stale.length > 0) {
+      throw new ConventionsError(
+        `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,
+      )
+    }
+    return
+  }
   writeGenerated(cssFile, renderCss(set, cssFile, relativeDirectory))
   writeGenerated(tsFile, renderModule(set, tsFile, relativeDirectory))
 }

@@ -225,7 +225,7 @@ src/assets/i18n/
 }
 ```
 
-`src/i18n-images.ts` 导出 `i18nImage(名字, 语言)` 和名字的类型 `I18nImageName`（这里是 `'badge' | 'banner'`）。
+`src/i18n-images.ts` 导出 `i18nImage(名字, 语言)` 和名字的类型 `I18nImageName`（这里是 `'badge' | 'banner'`）。地址用 Vite 的 `import.meta.glob(…, { query: '?url' })` 取，dev、build、SSR、Vitest 里都能直接放进 `src`。
 
 用法（React 和 Vue 一样，只是写在 `className` 还是 `class`）：
 
@@ -270,6 +270,7 @@ export function Banner() {
 - **hash**：生成文件里写的是相对路径，图片经过 Vite 处理，构建后是带 hash 的地址；每种语言的图都会进产物，浏览器只下载当前语言的背景图
 - **写错会报错**：`bg-i18n-baner` 由 ESLint 报出（项目开了 `@ruleo/eslint-config` 的 `tailwind`，见 [Tailwind 指南](/guide/tailwind#i18n-images)），`i18nImage('baner', …)` 是类型错误
 - 图片目录不存在时什么都不做；目录存在却没写 `defaultLang` 会报错
+- 图片删光后，旧的生成文件还在时会报错，提示删掉它们和 CSS 入口里的 `@import`（不自动删，`@import` 要一起去掉）
 
 **两个生成文件都要提交**：lint、类型检查和 agent 都靠它们知道有哪些图。内容没变时不写文件。增删图片后重启 `pnpm dev` 才会更新。
 

@@ -3,12 +3,16 @@
  */
 
 import path from 'node:path'
+import { tmpdir } from 'node:os'
+import { createServer } from 'vite'
+import { pathToFileURL } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import { it, expect, describe } from 'vitest'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { rmSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { conventions } from '../src/index.ts'
-import { collectImages } from '../src/features/i18n-images.ts'
 import { buildIn, resolveIn, createProject } from './helpers.ts'
+import { collectImages, findCaseCollision } from '../src/features/i18n-images.ts'
 
 /** 图片内容随便写：Vite 不检查图片格式，内容不同 hash 才不同 */
 const IMAGES = {
@@ -19,6 +23,17 @@ const IMAGES = {
 }
 
 const ZH = { defaultLang: 'zh' }
+
+/** 临时目录所在的文件系统是否区分大小写 */
+function isCaseSensitive(): boolean {
+  const directory = mkdtempSync(path.join(tmpdir(), 'case-'))
+  try {
+    writeFileSync(path.join(directory, 'a'), '')
+    return !existsSync(path.join(directory, 'A'))
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
 
 function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8')
@@ -64,33 +79,47 @@ describe('生成', () => {
     await resolveIn(root, conventions({ i18nImages: ZH }))
     const module = read(root, 'src/i18n-images.ts')
     expect(module).toContain("export type I18nImageName = 'banner' | 'home-hero'")
-    expect(module).toContain(
-      "    'zh-tw': new URL('assets/i18n/zh-TW/banner.png', import.meta.url).href,",
-    )
+    expect(module).toContain("    'zh-tw': URLS['./assets/i18n/zh-TW/banner.png'],")
+    expect(module).toContain("], { eager: true, query: '?url', import: 'default' })")
     expect(module).toContain("  return urls['zh'] ?? ''")
   })
 
-  it('i18nImage 按 :lang() 的规则匹配：先完整的语言，再逐级去掉后缀，最后回退到默认语言', async () => {
+  it('i18nImage 按 :lang() 的规则匹配：先完整的语言，再逐级去掉后缀，最后回退到默认语言（在 SSR 里运行）', async () => {
     const root = createProject(IMAGES)
-    await resolveIn(root, conventions({ i18nImages: ZH }))
-    // 生成的模块是浏览器代码：去掉类型、把 new URL(…).href 换成相对路径后直接执行
-    const source = read(root, 'src/i18n-images.ts')
-      .replaceAll(/new URL\(('[^']+'), import\.meta\.url\)\.href/g, '$1')
-      .replace(': Record<I18nImageName, Partial<Record<string, string>>>', '')
-      .replace(/^export type .*$/m, '')
-      .replace('name: I18nImageName, lang: string): string', 'name, lang)')
-      .replace('export function', 'function')
-    // eslint-disable-next-line no-new-func -- 执行的是本测试刚生成的代码，验证生成的查找逻辑本身
-    const i18nImage = new Function(`${source}\nreturn i18nImage`)() as (
-      name: string,
-      lang: string,
-    ) => string
-    expect(i18nImage('banner', 'en-US')).toBe('assets/i18n/en/banner.png')
-    expect(i18nImage('banner', 'zh-TW')).toBe('assets/i18n/zh-TW/banner.png')
-    expect(i18nImage('banner', 'zh-tw')).toBe('assets/i18n/zh-TW/banner.png')
-    expect(i18nImage('banner', 'zh-CN')).toBe('assets/i18n/zh/banner.png')
-    expect(i18nImage('banner', 'ja')).toBe('assets/i18n/zh/banner.png')
-    expect(i18nImage('home-hero', 'en')).toBe('assets/i18n/zh/home/hero.png')
+    // SSR 加载生成的模块：new URL(…, import.meta.url) 在这里会得到 file:// 地址，glob 的 ?url 得到可以放进 src 的地址
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      appType: 'custom',
+      server: { middlewareMode: true, ws: false },
+      plugins: conventions({ i18nImages: ZH }),
+    })
+    try {
+      const { i18nImage } = (await server.ssrLoadModule('/src/i18n-images.ts')) as {
+        i18nImage: (name: string, lang: string) => string
+      }
+      expect(i18nImage('banner', 'en-US')).toBe('/src/assets/i18n/en/banner.png')
+      expect(i18nImage('banner', 'zh-TW')).toBe('/src/assets/i18n/zh-TW/banner.png')
+      expect(i18nImage('banner', 'zh-tw')).toBe('/src/assets/i18n/zh-TW/banner.png')
+      expect(i18nImage('banner', 'zh-CN')).toBe('/src/assets/i18n/zh/banner.png')
+      expect(i18nImage('banner', 'ja')).toBe('/src/assets/i18n/zh/banner.png')
+      expect(i18nImage('home-hero', 'en')).toBe('/src/assets/i18n/zh/home/hero.png')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('SSR 构建：i18nImage 返回带 hash 的地址，不是 file://', async () => {
+    const root = createProject(IMAGES)
+    await buildIn(root, conventions({ i18nImages: ZH }), {
+      build: { ssr: 'src/i18n-images.ts', outDir: 'dist-ssr', assetsInlineLimit: 0 },
+    })
+    const { i18nImage } = (await import(
+      pathToFileURL(path.join(root, 'dist-ssr/i18n-images.js')).href
+    )) as { i18nImage: (name: string, lang: string) => string }
+    expect(i18nImage('banner', 'en')).toMatch(/^\/assets\/banner-[\w-]+\.png$/)
+    expect(i18nImage('banner', 'en')).not.toBe(i18nImage('banner', 'zh'))
   })
 
   it('构建：CSS 和 JS 里的图片都换成带 hash 的产物，每种语言一份', async () => {
@@ -131,9 +160,29 @@ describe('生成', () => {
     expect(read(root, 'src/styles/i18n.css')).toContain(
       '--i18n-logo: url(../../images/zh/logo.svg);',
     )
-    expect(read(root, 'src/i18n/images.ts')).toContain(
-      "new URL('../../images/zh/logo.svg', import.meta.url)",
+    expect(read(root, 'src/i18n/images.ts')).toContain("  '../../images/zh/logo.svg',")
+  })
+
+  it('经 Tailwind 构建：CSS 放在子目录、由入口 @import 时，url() 按生成文件的位置改成带 hash 的地址', async () => {
+    const root = createProject({
+      ...IMAGES,
+      'src/style.css': "@import 'tailwindcss';\n@import './styles/i18n-images.css';\n",
+      'src/main.ts': "import './style.css'\n\ndocument.body.className = 'bg-i18n-banner'\n",
+    })
+    await buildIn(
+      root,
+      [tailwindcss(), conventions({ i18nImages: { ...ZH, css: 'src/styles/i18n-images.css' } })],
+      { build: { assetsInlineLimit: 0 } },
     )
+    const assets = readdirSync(path.join(root, 'dist/assets'))
+    const css = assets
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => read(root, `dist/assets/${file}`))
+      .join('\n')
+    const banners = css.match(/--i18n-banner: ?url\("?\/assets\/banner-[\w-]+\.png"?\)/g)
+    // zh（:root）、en、zh-TW 三份，都改写成了产物地址
+    expect(banners).toHaveLength(3)
+    expect(css).toMatch(/\.bg-i18n-banner ?\{\s*background-image: ?var\(--i18n-banner\)/)
   })
 
   it('图片目录不存在、也没写 defaultLang 时什么都不做（默认开启不影响没有多语言图片的项目）', async () => {
@@ -202,6 +251,12 @@ describe('报错', () => {
       '多语言图片重名，删掉或改名其中一张',
     ],
     [
+      '写了 defaultLang，但语言目录里没有一张图片（只有隐藏文件）',
+      { 'src/assets/i18n/zh/.gitkeep': '' },
+      ZH,
+      '多语言图片目录 src/assets/i18n 里还没有图片',
+    ],
+    [
       '同名不同格式',
       { 'src/assets/i18n/zh/a.png': 'x', 'src/assets/i18n/zh/a.webp': 'x' },
       ZH,
@@ -210,6 +265,46 @@ describe('报错', () => {
   ])('%s', async (_, files, i18nImages, message) => {
     const root = createProject(files)
     await expect(resolveIn(root, conventions({ i18nImages }))).rejects.toThrow(message)
+  })
+
+  it('findCaseCollision：只差大小写的语言目录', () => {
+    expect(findCaseCollision(['en', 'zh', 'zh-TW', 'zh-tw'])).toEqual(['zh-TW', 'zh-tw'])
+    expect(findCaseCollision(['en', 'zh', 'zh-TW'])).toBeUndefined()
+  })
+
+  // macOS、Windows 默认的文件系统不区分大小写，造不出两个目录，只在 Linux（CI）上跑
+  it.runIf(isCaseSensitive())('语言目录只差大小写时报错', async () => {
+    const root = createProject({
+      'src/assets/i18n/zh/a.png': 'x',
+      'src/assets/i18n/zh-TW/a.png': 'x',
+      'src/assets/i18n/zh-tw/a.png': 'y',
+    })
+    await expect(resolveIn(root, conventions({ i18nImages: ZH }))).rejects.toThrow(
+      '语言目录 src/assets/i18n/zh-TW 和 src/assets/i18n/zh-tw 只差大小写，是同一个语言：合并成一个目录',
+    )
+  })
+
+  it('没写 defaultLang、语言目录里没有图片时什么都不做，不生成空的类型', async () => {
+    const root = createProject({ 'src/assets/i18n/zh/.gitkeep': '' })
+    await resolveIn(root, conventions())
+    expect(existsSync(path.join(root, 'src/i18n-images.ts'))).toBe(false)
+  })
+
+  const STALE =
+    'src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i18n-images.css、src/i18n-images.ts，并去掉 CSS 入口里对它的 @import'
+
+  it('图片目录删掉后，旧的生成文件还在时报错（它们还引用着删掉的图片）', async () => {
+    const root = createProject({ 'src/assets/i18n/zh/banner.png': 'x' })
+    await resolveIn(root, conventions({ i18nImages: ZH }))
+    rmSync(path.join(root, 'src/assets/i18n'), { recursive: true })
+    await expect(resolveIn(root, conventions())).rejects.toThrow(STALE)
+  })
+
+  it('图片删光、只剩空的语言目录时，旧的生成文件还在也报错', async () => {
+    const root = createProject({ 'src/assets/i18n/zh/banner.png': 'x' })
+    await resolveIn(root, conventions({ i18nImages: ZH }))
+    rmSync(path.join(root, 'src/assets/i18n/zh/banner.png'))
+    await expect(resolveIn(root, conventions())).rejects.toThrow(STALE)
   })
 
   it('子选项名写错、值不是字符串时报错', () => {

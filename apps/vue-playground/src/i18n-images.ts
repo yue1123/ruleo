@@ -1,19 +1,32 @@
 // 由 @ruleo/vite-config 根据 src/assets/i18n 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新
 
 // prettier-ignore
+const URLS: Partial<Record<string, string>> = import.meta.glob([
+  './assets/i18n/en/banner.svg',
+  './assets/i18n/fr/badge.svg',
+  './assets/i18n/fr/banner.svg',
+  './assets/i18n/ja/badge.svg',
+  './assets/i18n/ja/banner.svg',
+  './assets/i18n/ko/banner.svg',
+  './assets/i18n/zh/badge.svg',
+  './assets/i18n/zh/banner.svg',
+  './assets/i18n/zh-TW/banner.svg',
+], { eager: true, query: '?url', import: 'default' })
+
+// prettier-ignore
 const IMAGES: Record<I18nImageName, Partial<Record<string, string>>> = {
   'badge': {
-    'fr': new URL('assets/i18n/fr/badge.svg', import.meta.url).href,
-    'ja': new URL('assets/i18n/ja/badge.svg', import.meta.url).href,
-    'zh': new URL('assets/i18n/zh/badge.svg', import.meta.url).href,
+    'fr': URLS['./assets/i18n/fr/badge.svg'],
+    'ja': URLS['./assets/i18n/ja/badge.svg'],
+    'zh': URLS['./assets/i18n/zh/badge.svg'],
   },
   'banner': {
-    'en': new URL('assets/i18n/en/banner.svg', import.meta.url).href,
-    'fr': new URL('assets/i18n/fr/banner.svg', import.meta.url).href,
-    'ja': new URL('assets/i18n/ja/banner.svg', import.meta.url).href,
-    'ko': new URL('assets/i18n/ko/banner.svg', import.meta.url).href,
-    'zh': new URL('assets/i18n/zh/banner.svg', import.meta.url).href,
-    'zh-tw': new URL('assets/i18n/zh-TW/banner.svg', import.meta.url).href,
+    'en': URLS['./assets/i18n/en/banner.svg'],
+    'fr': URLS['./assets/i18n/fr/banner.svg'],
+    'ja': URLS['./assets/i18n/ja/banner.svg'],
+    'ko': URLS['./assets/i18n/ko/banner.svg'],
+    'zh': URLS['./assets/i18n/zh/banner.svg'],
+    'zh-tw': URLS['./assets/i18n/zh-TW/banner.svg'],
   },
 }
 
