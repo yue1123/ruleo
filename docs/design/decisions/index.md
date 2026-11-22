@@ -15,6 +15,7 @@
 | [依赖检查](./depcheck)               | 用 dependency-cruiser 而不是 ESLint 规则，规则在 `@ruleo/depcruise-config`                                                                  |
 | [Vite 共享配置](./vite-config)       | 做成插件 `conventions()` / `testing()`，只补缺省值、违反约定直接报错，规则在 `@ruleo/vite-config`                                           |
 | [Tailwind 工具类](./tailwind-config) | （试验中）一份 CSS，用 v4 的 `@utility` 定义，命名跟着 Tailwind 原生走；前提由工具类用 `:where()` 自己补上，规则在 `@ruleo/tailwind-config` |
+| [浏览器兼容](./browser-tiers)        | （提议中）创建项目时选现代档（Tailwind v4）或兼容档（Chrome 69+，Tailwind v3），目标浏览器写进 browserslist，两档写法相同                  |
 | [状态管理](./state)                  | 服务端数据用 TanStack Query，客户端 UI 状态用 zustand                                                                                      |
 | [文档站](./docs-site)                | VitePress                                                                                                                                  |
 | [包列表](./packages-page)            | 构建时从 GitLab 拉取，描述和 README 读自 tarball，浏览器不请求 GitLab                                                                      |

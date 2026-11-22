@@ -314,7 +314,10 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
   },
   {
     text: '提议中',
-    items: [{ text: 'CLI 与 skill', link: '/design/decisions/cli-skills' }],
+    items: [
+      { text: 'CLI 与 skill', link: '/design/decisions/cli-skills' },
+      { text: '浏览器兼容：现代档和兼容档', link: '/design/decisions/browser-tiers' },
+    ],
   },
 ]
 
