@@ -1,63 +1,42 @@
 # 与 oxlint 分工
 
-lint 由 oxlint 和 ESLint 两个工具完成。这篇讲它们怎么分工、怎么调整分工，以及分工带来的几处需要知道的行为。
+`pnpm lint` 由 oxlint 和 ESLint 接力完成，同一条规则只由其中一个执行。平时不用关心这个分工。想调整的规则由 oxlint 执行，或者好奇两个工具的关系时，再读这一页。
 
-## 为什么用两个工具 {#why}
-
-|        | 优点                 | 缺点                                                                    |
-| ------ | -------------------- | ----------------------------------------------------------------------- |
-| ESLint | 插件全，规则写法灵活 | 慢                                                                      |
-| oxlint | Rust 写成，很快      | 不支持一部分插件（perfectionist 排序、`@eslint-react`、Vue 模板规则等） |
-
-只用一个都不理想，所以两个都用，但地位不同：
-
-- **ESLint 配置是唯一的规则来源**：级别、选项、按文件类型的放宽都只写在 ESLint 配置里
-- **oxlint 只负责提速**：它先跑一批最常见的规则，几乎不花时间就给出第一批反馈
-- **每条规则只由一个工具执行**：同一条规则两个工具都跑，既浪费时间又会把同一个问题报两次
-
-这样改一条规则只需要改一处，不用想着两个工具怎么对齐。曾经用脚本把 ESLint 配置生成为 oxlint 配置、让 oxlint 承担尽可能多的规则，后来放弃了，过程见 [架构决策：Lint](/design/decisions/lint#修订记录)。
+ESLint 插件全但慢，oxlint 快但不支持一部分插件（perfectionist 排序、`@eslint-react`、Vue 模板规则等）。所以规则以 ESLint 的配置为准，oxlint 只先跑最常见的一批。
 
 ## 怎么分的 {#how}
 
-### oxlint 跑哪些规则
-
-本包带了一份手写的 oxlint 配置（`oxlintrc.json`），使用方的 `.oxlintrc.json` 通过 `extends` 引用它。它只做一件事：开启 oxlint 各插件中 `correctness` 分类的规则。这一类是「几乎可以肯定写错了」的代码，比如自己赋值给自己、`if` 和 `else if` 写了相同的条件。
-
-其中少数规则在 ESLint 配置里的级别、选项和 oxlint 默认的不一样，或者 ESLint 配置对某类文件关掉了它。这些在 oxlint 配置里设为 `"off"`，交给 ESLint 按自己的设置执行。
-
-### ESLint 怎么知道哪些规则该关
-
 ```mermaid
 flowchart LR
-  dir[tsconfigRootDir] -->|逐级向上找| rc[最近的 .oxlintrc.json<br/>含 extends 进来的规则]
-  rc -->|eslint-plugin-oxlint 读取| off[在 ESLint 里<br/>关掉同名规则]
+  rc[.oxlintrc.json<br/>规则来自 extends 的那份配置] --> ox[oxlint<br/>执行这些规则]
+  rc -->|ESLint 启动时读取| es[ESLint<br/>关掉这些规则，执行其余的]
+  class rc ghHit
 ```
 
-ESLint 读的是 oxlint 实际使用的那份配置，所以你在 `.oxlintrc.json` 里增删规则，ESLint 会跟着变，不需要两边同步。
+分工由 `.oxlintrc.json` 一个文件决定。oxlint 执行它开启的规则；ESLint 启动时读同一个文件，把这些规则关掉，只执行其余的。你在 `.oxlintrc.json` 里增删规则，ESLint 会跟着变，不用两边同步。
 
-两个工具的规则名有几处不同（oxlint 的 `typescript/xxx` 在 ESLint 里叫 `@typescript-eslint/xxx`，`react/rules-of-hooks` 叫 `react-hooks/rules-of-hooks`），关规则时会换算成 ESLint 的名字。
+`extends` 的那份配置在共享包里。它开启 oxlint 的 `correctness` 一类规则，也就是「几乎可以肯定写错了」的代码，比如自己赋值给自己、`if` 和 `else if` 写了相同的条件。另外单独加了两条：`unicorn/prefer-ternary` 和 `@typescript-eslint/consistent-type-imports`。
 
-### 各自跑多少条
+| 文件   | oxlint 执行 | ESLint 执行 |
+| ------ | ----------- | ----------- |
+| `.ts`  | 80 条       | 441 条      |
+| `.tsx` | 109 条      | 501 条      |
+| `.vue` | 110 条      | 549 条      |
 
-| 文件   | oxlint | ESLint |
-| ------ | ------ | ------ |
-| `.ts`  | 80     | 441    |
-| `.tsx` | 109    | 501    |
-| `.vue` | 110    | 549    |
+按 `react`、`vue` 都开启、不开 `tailwind` 统计。
 
-（开启 React、Vue 时。）oxlint 跑的条数不多，但都是最常见的错误。代价是大仓库里 ESLint 仍然是 lint 的主要耗时。
+::: info 为什么不让 oxlint 多跑一些
+给 oxlint 的这份配置是手写的，只声明「开启 correctness 一类」。oxlint 跑得少一些，换来的是调规则基本只改 `eslint.config.ts` 一处，不用操心两个工具怎么对齐。Vue 官方的 create-vue 模板也是这个做法。详见 [架构决策：Lint](/design/decisions/lint)。
+:::
 
 ## 调整分工 {#adjust}
 
-在 `eslint.config.ts` 里改一条由 oxlint 执行的规则**不会生效**：ESLint 最后会把 oxlint 负责的规则统一关掉，oxlint 也不读 ESLint 的配置。这类规则要在仓库根目录的 `.oxlintrc.json` 里改。
-
-怎么知道一条规则是不是 oxlint 执行的：在 [Lint 规则](/reference/eslint/rules) 页查看执行者，或者看报错是不是出现在 oxlint 的输出里。
-
-`.oxlintrc.json` 里写的规则会覆盖 `extends` 进来的设置：
+在 `eslint.config.ts` 里改一条由 oxlint 执行的规则**不会生效**：ESLint 最后会把 oxlint 负责的规则统一关掉。这类规则在 `.oxlintrc.json` 里改，加一项 `rules`：
 
 ```json
 {
   "extends": ["./node_modules/@ruleo/eslint-config/oxlintrc.json"],
+  // env、ignorePatterns 保持不变
   "rules": {
     // 让 oxlint 多跑一条规则：ESLint 自动关掉它
     "eqeqeq": "error",
@@ -67,72 +46,64 @@ ESLint 读的是 oxlint 实际使用的那份配置，所以你在 `.oxlintrc.js
 }
 ```
 
-- **让 oxlint 多跑一些规则**：觉得 ESLint 慢时可以这样做。规则的选项要写成和 ESLint 配置一样，否则实际执行的是 oxlint 这边的选项
-- **交还给 ESLint**：想用 `eslint.config.ts` 里的选项、或 oxlint 的实现有误报时，在这里设为 `"off"`
+- **让 oxlint 多跑一些规则**：lint 的时间主要花在 ESLint 上，觉得慢时可以这样做。规则的选项要写成和 ESLint 配置一样，否则实际执行的是 oxlint 这边的选项
+- **交还给 ESLint**：想用 `eslint.config.ts` 里的选项，或 oxlint 的实现有误报时，设为 `"off"`。typescript、react、vue 的规则例外：设为 `"off"` 后两个工具都不再执行，见下面的折叠块
 
-在 `overrides` 里调整时注意两点：
+一条规则由谁执行，查法见 [定制 ESLint 规则](./customize#who)。
 
+::: details typescript、react、vue 的规则设为 off 时不一样
+共享包是按文件类型在 `overrides` 里开启这三个插件的规则的。把其中一条设为 `"off"` 时：
+
+- ESLint 不会接手，两个工具都不再执行这条规则
+- react、vue 的规则，以及 `@typescript-eslint/consistent-type-imports`，写在顶层的 `rules` 里不起作用，要写进 `overrides` 并带上 `plugins`。其余 typescript 的规则写在顶层也能关掉
 - `files` 只能用花括号写法（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会静默忽略
-- 关掉 typescript-eslint、react-hooks 的规则时要用 ESLint 一侧的名字（`@typescript-eslint/xxx`、`react-hooks/xxx`），否则 ESLint 不会接手这条规则
-
-### oxlint 配置不叫 .oxlintrc.json 时
-
-ESLint 默认从 `tsconfigRootDir` 逐级向上找最近的 `.oxlintrc.json`，和 oxlint 自己找配置的方式一样。配置文件叫别的名字时，用 `oxlint` 选项指定路径（相对 `tsconfigRootDir`）：
-
-```ts
-defineConfig({ tsconfigRootDir: import.meta.dirname, oxlint: '../../config/oxlint.json' })
-```
-
-### 不使用 oxlint {#without-oxlint}
-
-```ts
-defineConfig({ tsconfigRootDir: import.meta.dirname, oxlint: false })
-```
-
-所有规则都由 ESLint 执行，也不需要 `.oxlintrc.json`。同时把 `lint` 脚本里的 `oxlint ... &&` 去掉。
-
-## 分工带来的几处行为 {#behaviors}
-
-### oxlint 报错时 ESLint 不运行
-
-`lint` 脚本是 `oxlint && eslint`，oxlint 一失败就停下，修完再跑可能又冒出 ESLint 的问题。读报错的方法见 [处理 lint 报错](./fixing#read-output)。
-
-### 压掉 oxlint 规则的注释 {#directives}
-
-oxlint 认 `eslint-disable` 注释，所以压掉 oxlint 执行的规则也写 `eslint-disable`。麻烦在 ESLint 一侧：这条规则在 ESLint 里是关掉的，ESLint 看不到它的报错，会把注释当成没用上，报 `Unused eslint-disable directive`。
-
-本包的处理是：ESLint 输出结果前，去掉这类「未使用」报错中点名 oxlint 规则的部分。是不是 oxlint 规则按文件判断，和 ESLint 关掉规则用的是同一份 oxlint 配置。
-
-| 注释压掉的规则    | 注释用上了 | 注释没用上（过期了）        |
-| ----------------- | ---------- | --------------------------- |
-| ESLint 执行的规则 | 不报       | 报错，`lint:fix` 能自动删掉 |
-| oxlint 执行的规则 | 不报       | **不报**                    |
-
-没用上的 oxlint 规则注释没人报，是因为 oxlint 自己的检查（`--report-unused-disable-directives`）帮不上忙：oxlint 不知道 ESLint 的报错，会反过来把压掉 ESLint 规则的注释全报成没用上。
-
-一条注释同时点名两类规则、又都没用上时，只报 ESLint 规则那部分，也不提供自动修复，免得把 oxlint 规则一起删掉。
-
-### oxlint 的配置是整个仓库共用的
-
-oxlint 只读仓库根目录的一份配置，不认识各个包的 `react` / `vue` 开关。所以在 monorepo 里，oxlint 的 React 规则作用于所有 `.tsx`，Vue 规则作用于所有 `.vue`，不管这个包有没有开启。
-
-不想让它检查某个目录时，在 `.oxlintrc.json` 的 `overrides` 里对这些文件关掉：
 
 ```json
 {
+  // extends、env、ignorePatterns 保持不变
   "overrides": [
-    {
-      "files": ["packages/legacy/**/*.tsx"],
-      "rules": { "react-hooks/rules-of-hooks": "off" }
-    }
+    { "files": ["src/**/*.tsx"], "plugins": ["react"], "rules": { "react/jsx-key": "off" } }
   ]
 }
 ```
 
-### oxlint 会带来 ESLint 配置里没有的规则
+:::
 
-`correctness` 分类会带进一些 ESLint 配置里没有的规则，比如 `oxc/*`。它们一般是有用的；有误报时在 `.oxlintrc.json` 里设为 `"off"`。
+### 不使用 oxlint {#without-oxlint}
 
-### 两边的忽略列表要分别写
+```ts
+defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true, oxlint: false })
+```
 
-oxlint 用 `.oxlintrc.json` 的 `ignorePatterns`，ESLint 用 `defineConfig` 的 `ignores` 选项。只写了一边时，另一个工具仍然会检查这些文件。
+所有规则都由 ESLint 执行，也不需要 `.oxlintrc.json`。另外还有两处要改：
+
+- `lint`、`lint:fix` 脚本里 `&&` 前面的 oxlint 命令去掉
+- 用了 Git hooks 的项目，在 `lefthook.yml` 的 `pre-commit` 下加 `exclude_tags: [oxlint]`，否则提交时仍然会跑 oxlint。写法见 [关闭规则](/guide/git-hooks/configuration#disable)
+
+::: details oxlint 的配置文件不叫 .oxlintrc.json
+`oxlint` 选项写它的路径（相对 `tsconfigRootDir`），如 `oxlint: '../../config/oxlint.json'`。不写时，ESLint 从 `tsconfigRootDir` 逐级向上找最近的 `.oxlintrc.json`，和 oxlint 自己找配置的方式一样。
+:::
+
+## 分工带来的几处行为 {#behaviors}
+
+| 行为                                                                                                             | 怎么办                                                                |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 关掉 oxlint 规则的注释，过期了不会报                                                                             | 改代码时顺手删掉，见 [下文](#directives)                              |
+| oxlint 不读 `eslint.config.ts`，不知道你开没开 `react` / `vue`。Vue 项目里只要有 `.tsx`，它的 React 规则就会检查 | 有误报时在 `.oxlintrc.json` 的 `overrides` 里关掉，写法见上面的折叠块 |
+| oxlint 会多出几条 ESLint 配置里没有的规则，如 `oxc/*`                                                            | 一般是有用的；有误报时在 `.oxlintrc.json` 的 `rules` 里设为 `"off"`   |
+| 忽略列表是分开的：oxlint 用 `.oxlintrc.json` 的 `ignorePatterns`，ESLint 用 `defineConfig` 的 `ignores`          | 两边各写一次。只写一边时，另一个工具仍然会检查这些文件                |
+
+### 关掉 oxlint 规则的注释 {#directives}
+
+关掉 oxlint 执行的规则，也写 `eslint-disable`（写法见 [处理 ESLint 报错](./fixing#disable)）。和 ESLint 执行的规则只有一处不同：
+
+| 注释关掉的规则    | 注释用上了 | 注释没用上（过期了）        |
+| ----------------- | ---------- | --------------------------- |
+| ESLint 执行的规则 | 不报       | 报错，`lint:fix` 能自动删掉 |
+| oxlint 执行的规则 | 不报       | **不报**                    |
+
+::: details 为什么过期了不报
+这条规则在 ESLint 里是关掉的，ESLint 看不到它的报错，会把注释当成没用上而报错。所以共享包在 ESLint 输出结果前，去掉了这类报错里点名 oxlint 规则的部分。oxlint 自己的检查（`--report-unused-disable-directives`）帮不上忙：它不知道 ESLint 的报错，会反过来把关掉 ESLint 规则的注释全报成没用上。
+
+一条注释同时点名两类规则、又都没用上时，只报 ESLint 规则那部分，也不提供自动修复，免得把 oxlint 规则一起删掉。
+:::

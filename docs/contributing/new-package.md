@@ -109,10 +109,11 @@ pnpm turbo:discover
 
 - **README.md** 写成速查：开头一句话说明是什么，写明「本文只是速查」并指向文档站；然后是安装、最小配置、选项表
 - **文档站** 按 [写文档与架构决策](./docs#where) 的分类放：
-  - 指南 `docs/guide/<包>/`：概览、接入项目、处理报错、定制、常见问题，按需取舍
+  - 指南 `docs/guide/<包>/`：概览（先展示生成的项目里那份配置）、处理报错、定制、常见问题、接入，按需取舍，写法见 [指南怎么写](./docs#guide-style)
   - 参考 `docs/reference/<包>/`：规则、预设、选项
   - 贡献 `docs/contributing/<包>.md`：维护本包
-- 在 `docs/.vitepress/config.ts` 的侧边栏里加上这些页面；在 [指南：介绍](/guide/) 的包一览表里加一行
+- 在 `docs/.vitepress/config.ts` 的侧边栏里加上这些页面：概览和日常使用的页面放进「工具」，接入页放进「进阶 → 接入已有项目」
+- 模板带上了这个包的话，在 [简介](/guide/#thin-config) 的薄配置表里加一行，并在 [认识生成的项目](/guide/project#configs) 里展示它的配置文件
 - **架构决策**：为什么要有这个包、为什么这样设计，写一篇 `docs/design/decisions/xxx.md`，写法见 [写一篇架构决策](./docs#decisions)
 
 ## 8. 收尾 {#finish}

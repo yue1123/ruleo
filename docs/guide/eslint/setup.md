@@ -1,8 +1,8 @@
 # 接入 ESLint
 
-按下面五步接入。文档按 pnpm 项目编写，没有适配其他包管理器。
+新建项目不用照这页做：用 `create-ruleo` 创建的项目已经配好了，见 [快速开始](../getting-started)。这一页给已有项目用，一次接入全部工具见 [接入已有项目](../existing-project)。
 
-monorepo 和单包项目的区别只有一处：`.oxlintrc.json` 放在**仓库根目录**，`eslint.config.ts` 和 lint 脚本放在**每个包**里。单包项目两者都在根目录。
+下面五步都在项目根目录操作。monorepo 里只有位置不同：`.oxlintrc.json` 放仓库根目录，`eslint.config.ts` 和 lint 脚本放每个包里。
 
 ## 1. 安装依赖 {#install}
 
@@ -10,53 +10,52 @@ monorepo 和单包项目的区别只有一处：`.oxlintrc.json` 放在**仓库�
 pnpm add -D eslint oxlint jiti @ruleo/eslint-config
 ```
 
+各个插件（typescript-eslint、unicorn、perfectionist……）是 `@ruleo/eslint-config` 自己的依赖，不用另外装。
+
+::: details 这几个包各自的作用，monorepo 里装在哪
+
 - `eslint`（10 及以上）是必需的 peer 依赖
-- `oxlint` 是可选的 peer 依赖，不装就全部由 ESLint 执行，见 [与 oxlint 分工：不使用 oxlint](./oxlint#without-oxlint)
+- `oxlint` 是可选的 peer 依赖，不装就全部由 ESLint 执行，见 [不使用 oxlint](./oxlint#without-oxlint)
 - `jiti` 让 ESLint 能加载 TypeScript 写的 `eslint.config.ts`；配置文件写成 `eslint.config.mjs` 时不需要
+- monorepo 里 oxlint 装在仓库根目录即可，ESLint 装在每个要 lint 的包里
 
-各个插件（typescript-eslint、unicorn、perfectionist……）是本包的 `dependencies`，不用自己装。
-
-monorepo 里 oxlint 装在仓库根目录即可，ESLint 装在每个要 lint 的包里。
+:::
 
 ## 2. 创建 oxlint 配置 {#oxlint}
 
-在**仓库根目录**新建 `.oxlintrc.json`：
+新建 `.oxlintrc.json`：
 
 ```json
 {
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // 规则来自 @ruleo/eslint-config；这里只写规则以外的设置（oxlint 的 extends 不继承 env 和 ignorePatterns）
   "extends": ["./node_modules/@ruleo/eslint-config/oxlintrc.json"],
-  "env": { "builtin": true, "es2026": true, "browser": true },
+  "env": {
+    "builtin": true,
+    "es2026": true,
+    "browser": true
+  },
   "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]
 }
 ```
 
-规则都在 `extends` 引用的文件里，这里只写 `env` 和 `ignorePatterns`：oxlint 的 `extends` 不继承这两项，要自己写。
-
 ## 3. 创建 ESLint 配置 {#eslint}
 
-在要 lint 的包里新建 `eslint.config.ts`：
+新建 `eslint.config.ts`。React 项目把 `vue: true` 换成 `react: true`：
 
 ```ts
 import { defineConfig } from '@ruleo/eslint-config'
 
-export default defineConfig({ tsconfigRootDir: import.meta.dirname })
+export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
 ```
 
-React 项目加 `react: true`，Vue 项目加 `vue: true`：
-
-```ts
-export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })
-```
-
-用 Tailwind CSS 的项目再加 `tailwind: { entryPoint: 'src/style.css' }`，检查热区类名写错、Tailwind v3 的旧类名、拼接的类名等，见 [用 ESLint 检查类名](/guide/tailwind#lint)。
-
-`tsconfigRootDir` 是必填的，每个包都传 `import.meta.dirname`。不传时，编辑器同时打开多个包会报解析错误，原因见 [常见问题](./faq#tsconfig-root-dir)。
-
-ESLint 会从这个目录向上找最近的 `.oxlintrc.json`，关掉 oxlint 已经在跑的规则。找不到时直接报错，所以第 2 步不能省。
+- `tsconfigRootDir` 必填，固定写 `import.meta.dirname`。不传时编辑器会报解析错误，见 [ESLint 常见问题](./faq#tsconfig-root-dir)
+- ESLint 从这个目录向上找最近的 `.oxlintrc.json`，关掉 oxlint 已经在执行的规则。找不到时直接报错，所以第 2 步不能省
+- 用 Tailwind CSS 的项目再加一项 `tailwind`，见 [用 ESLint 检查类名](/guide/tailwind#lint)。全部选项见 [定制 ESLint 规则](./customize#options)
 
 ## 4. 添加 lint 脚本 {#scripts}
 
-在同一个包的 `package.json` 里：
+在 `package.json` 里：
 
 ```json
 {
@@ -67,15 +66,15 @@ ESLint 会从这个目录向上找最近的 `.oxlintrc.json`，关掉 oxlint 已
 }
 ```
 
+`lint` 只检查、不改文件，放进 `pnpm verify` 和 CI；`lint:fix` 用来自动修复。
+
+::: details 这两条脚本为什么这样写
+
 - oxlint 在前：它快，常见错误先报出来
-- `--deny-warnings` / `--max-warnings 0`：warning 也算失败。warning 多是能自动修复的问题，跑一次 `lint:fix` 就没了，不应该留在代码里
-- `--cache-strategy content`：按文件内容判断缓存是否有效。切分支、`git checkout` 会改动文件时间，按时间判断会让缓存白白失效
+- `--deny-warnings` / `--max-warnings 0`：warning 也算失败。warning 多是能自动修复的问题，不应该留在代码里
+- `--cache-strategy content`：按文件内容判断缓存是否有效。切分支会改动文件时间，按时间判断会让缓存白白失效
 
-`lint` 只检查、不改文件，适合放进 CI 和 `pnpm verify`；`lint:fix` 用来自动修复。
-
-### 编辑器 {#editor}
-
-VS Code 装 oxc 和 ESLint 两个扩展，打开保存时修复。扩展清单和 `.vscode/settings.json` 的写法见 [编辑器设置](../editor)。
+:::
 
 ## 5. 确认生效 {#verify}
 
@@ -89,30 +88,33 @@ export default function demo(value: number) {
 }
 ```
 
-分别运行两个工具：
+分别运行 `pnpm exec oxlint src/demo.ts` 和 `pnpm exec eslint src/demo.ts`，两个工具报的应该是不同的问题：
 
-```sh
-pnpm exec oxlint src/demo.ts
-pnpm exec eslint src/demo.ts
+::: code-group
+
+```txt [oxlint]
+  × eslint(no-self-assign): this expression is assigned to itself
+   ╭─[src/demo.ts:3:7]
+ 2 │   let x = value
+ 3 │   x = x
+   ·       ─
+ 4 │   return x == 1
+   ╰────
+  help: Remove the self-assignment or assign to a different variable.
 ```
 
-两个工具报的应该是不同的问题。oxlint：
-
-```
-src/demo.ts:3:7: error eslint(no-self-assign): this expression is assigned to itself
-```
-
-ESLint：
-
-```
+```txt [ESLint]
+<项目>/src/demo.ts
   1:1   error  使用命名导出，不要用 export default（命名导出让搜索和重命名更可靠）  no-restricted-syntax
-  4:12  error  Expected '===' and instead saw '=='                                eqeqeq
+  4:12  error  Expected '===' and instead saw '=='        eqeqeq
 ```
+
+:::
 
 ESLint 的结果里没有 `no-self-assign`，说明分工生效了：这条规则由 oxlint 执行，ESLint 里已经关掉。确认完删掉这个文件。
 
-## 下一步
+## 下一步 {#next}
 
-- 把 [处理 lint 报错](./fixing) 发给团队里写代码的人（和 agent）：它讲的是接入之后每天会遇到什么
-- 想调整规则：[定制规则](./customize)
-- 搭配 Git hooks 在提交时自动检查和修复：[Git hooks 快速开始](/guide/git-hooks/setup)
+- 编辑器里实时看到问题、保存时修复：[编辑器设置](../editor)
+- 提交时自动检查和修复：[接入 Git hooks](/guide/git-hooks/setup)
+- 报错怎么读、怎么改：[处理 ESLint 报错](./fixing)

@@ -18,18 +18,18 @@ flowchart LR
 
 ## 每类文件用什么 {#file-types}
 
-| 文件                                            | 解析                                  | 预设                                    |
-| ----------------------------------------------- | ------------------------------------- | --------------------------------------- |
-| `.css`                                          | 标准 CSS                              | `stylelint-config-recommended`          |
-| `.scss`                                         | postcss-scss                          | `stylelint-config-recommended-scss`     |
-| `.vue`                                          | postcss-html 提取 `<style>`，按 SCSS  | `stylelint-config-recommended-vue/scss` |
-| `.html`、`.astro`、`.svelte`、`.php`、`.xml` 等 | postcss-html 提取 `<style>`，标准 CSS | `stylelint-config-recommended`          |
+| 文件                                            | 解析                                        | 预设                                    |
+| ----------------------------------------------- | ------------------------------------------- | --------------------------------------- |
+| `.css`                                          | 标准 CSS                                    | `stylelint-config-recommended`          |
+| `.scss`                                         | postcss-scss                                | `stylelint-config-recommended-scss`     |
+| `.vue`                                          | postcss-html 提取 `<style>`，按 `lang` 解析 | `stylelint-config-recommended-vue/scss` |
+| `.html`、`.astro`、`.svelte`、`.php`、`.xml` 等 | postcss-html 提取 `<style>`，标准 CSS       | `stylelint-config-recommended`          |
 
 几点说明：
 
-- **`.css` 不按 SCSS 解析**：在 `.css` 里写 `$变量`、`@mixin`、`//` 注释会报错。反过来，`.css` 里写错的 `@` 规则、非法的媒体查询都能查出来
-- **`.vue` 按 SCSS 处理**：`<style>` 和 `<style lang="scss">` 都能检查，Vue 的 `:deep()`、`:global()`、`:slotted()`、`v-bind()` 已放行。`<style lang="less">` 不检查，见 [常见问题](/guide/stylelint/faq#less)
-- **SCSS 关掉了几条核心规则**：`at-rule-no-unknown`、`function-no-unknown` 等换成了 `scss/` 版本；`no-descending-specificity`、`no-duplicate-selectors` 关掉了，嵌套写法下 stylelint 对它们的判断不准，误报多
+- **`.css` 不按 SCSS 解析**：在 `.css` 里写 `@mixin`、`//` 注释会报错（`$变量` 只有写在 `calc()` 里才报）。反过来，`.css` 里写错的 `@` 规则、非法的媒体查询都能查出来
+- **`.vue` 用 SCSS 那套规则**：`<style>` 和 `<style lang="scss">` 都能检查，没写 `lang` 的按标准 CSS 解析（`//` 注释会报错）。Vue 的 `:deep()`、`:global()`、`:slotted()`、`v-bind()` 已放行。`<style lang="less">` 不检查，见 [常见问题](/guide/stylelint/faq#less)
+- **SCSS 关掉了几条核心规则**：`at-rule-no-unknown`、`comment-no-empty` 换成了 `scss/` 版本；`declaration-property-value-no-unknown` 关掉了，拼错的属性值和函数名查不出来；`no-descending-specificity`、`no-duplicate-selectors` 也关掉了，嵌套写法下 stylelint 对它们的判断不准，误报多
 
 每类文件实际生效的完整规则列表，在本包的规则快照里：`packages/stylelint-config/test/__snapshots__/rules.<类型>.txt`。也可以对具体文件运行 `pnpm exec stylelint --print-config <文件>` 查看。
 

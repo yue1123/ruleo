@@ -28,6 +28,9 @@ export default defineConfig({
 直接写原生的 `test` 字段，写了的字段以你的为准，没写的仍用默认值：
 
 ```ts
+/// <reference types="vitest/config" />
+// …import 不变
+
 export default defineConfig({
   plugins: [react(), conventions(), testing()],
   test: {
@@ -36,6 +39,8 @@ export default defineConfig({
   },
 })
 ```
+
+第一行是 Vitest 要求的，没有它 TypeScript 不认识 `test` 字段，见 [Vite 常见问题](/guide/vite/faq#test-type)。
 
 常见的几种：
 
@@ -57,6 +62,6 @@ export default defineConfig({
 ConventionsError: 找不到测试的 setup 文件 ./src/test-setup.ts：新建这个文件，或在 vite.config.ts 里写 test.setupFiles 指向实际路径（不需要时写 []）
 ```
 
-按提示新建 `src/test-setup.ts`（空文件也行），或者写 `test: { setupFiles: [] }`。
+按提示新建 `src/test-setup.ts`，或者写 `test: { setupFiles: [] }`。不要留一个空文件，空文件过不了 lint。
 
 这个检查只在 Vitest 里进行。`pnpm dev`、`pnpm build` 不检查，用 `vite build --mode test` 构建测试环境时也不会报这个错。

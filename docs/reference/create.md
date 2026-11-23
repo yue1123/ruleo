@@ -1,6 +1,6 @@
 # create-ruleo
 
-`@ruleo/create` 提供的命令。怎么用、生成的项目里有什么，见 [创建项目](/guide/create/)；模板仓库怎么组织，见 [维护模板仓库](/guide/create/templates)。
+`@ruleo/create` 提供的命令。怎么用见 [快速开始](/guide/getting-started) 和 [创建项目](/guide/create/)，生成的项目里有什么见 [认识生成的项目](/guide/project)；模板仓库怎么组织，见 [维护模板仓库](/guide/create/templates)。
 
 ## 命令行 {#cli}
 
@@ -15,7 +15,7 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 | `目录`           | 项目目录，目录名写进 `package.json` 的 `name`。必须不存在或为空 | 终端里询问；非交互环境必填       |
 | `-t, --template` | 模板名，取模板仓库 `templates.json` 里的键                      | 终端里列出供选择；非交互环境必填 |
 | `--source`       | 模板仓库：git 地址，或本地目录                                  | 暂无，必填                       |
-| `--ref`          | 分支、tag 或 commit                                             | `main`                           |
+| `--ref`          | 分支、tag 或 commit（完整的 40 位 SHA）                         | `main`                           |
 | `-h, --help`     | 显示帮助                                                        | —                                |
 
 `--help` 的输出：
@@ -40,7 +40,7 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 | git 地址   | 拉取这个 ref            | 拉取 `main`                    |
 | 本地目录   | 按 git 提交拉取这个 ref | 直接读工作区，包括未提交的改动 |
 
-拉取用的是 `git init` + `git fetch --depth 1 <地址> <ref>`，而不是 `git clone --branch`，所以 ref 可以是 commit。拉到的文件放在系统临时目录里，生成完就删除。
+拉取用的是 `git init` + `git fetch --depth 1 <地址> <ref>`，而不是 `git clone --branch`，所以 ref 可以是 commit，但要写完整的 SHA。拉到的文件放在系统临时目录里，生成完就删除。
 
 ### 退出码 {#exit-codes}
 
@@ -79,7 +79,7 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 
 ## 报错 {#errors}
 
-所有报错的第一行都是一句完整的说明，写明怎么改。
+CLI 自己的报错，第一行都是一句完整的说明，写明怎么改。选项写错时（不认识的选项、`--ref` 后面没有值）打印的是 Node 的英文报错，不在下表里。
 
 | 报错（开头）                                  | 原因和改法                                                     |
 | --------------------------------------------- | -------------------------------------------------------------- |

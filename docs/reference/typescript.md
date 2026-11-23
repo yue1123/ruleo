@@ -1,6 +1,6 @@
 # tsconfig 预设
 
-`@ruleo/ts-config` 的 6 个预设。所有预设都继承 `base.json`，只在 `jsx`、`types`、`lib` 等少数选项上不同。怎么选、怎么写项目里的 tsconfig，见 [接入 TypeScript 配置](/guide/typescript)。
+`@ruleo/ts-config` 的 6 个预设。所有预设都继承 `base.json`，只在 `jsx`、`types`、`lib` 等少数选项上不同。怎么选、怎么写项目里的 tsconfig，见 [TypeScript 配置](/guide/typescript)。
 
 | 预设                 | 继承        | `jsx`                               | `types`                         | `tsBuildInfoFile`           |
 | -------------------- | ----------- | ----------------------------------- | ------------------------------- | --------------------------- |
@@ -78,6 +78,7 @@
 }
 ```
 
+- `types` 是 `node`：项目要装 `@types/node`，没装时报 `TS2688: Cannot find type definition file for 'node'`
 - `lib` 没有 `DOM`：Node 上的代码用不到浏览器 API
 - `erasableSyntaxOnly` + `allowImportingTsExtensions`：配合 Node 原生的类型擦除直接运行 `.ts`，所以不能用 `enum`、`namespace`、参数属性，相对导入可以带 `.ts` 后缀
 - `tsBuildInfoFile` 用不同的文件名：同一个包的 `tsconfig.json` 和 `tsconfig.node.json` 不会互相覆盖

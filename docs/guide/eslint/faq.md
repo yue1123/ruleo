@@ -1,39 +1,41 @@
 # ESLint 常见问题
 
-和分工有关的行为（oxlint 失败时 ESLint 不运行、React 规则作用到没开 React 的包、多出 `oxc/*` 规则）集中在 [与 oxlint 分工](./oxlint#behaviors)。
+按症状查。报错怎么读、怎么改，见 [处理 ESLint 报错](./fixing)。
 
-## 接入时报错 {#setup}
+## 在 eslint.config.ts 里改了规则，没生效 {#not-applied}
 
-### 报「从 xxx 向上没有找到 .oxlintrc.json」
+- 规则由 oxlint 执行（[怎么看](./customize#who)）：要到 `.oxlintrc.json` 里改，见 [与 oxlint 分工](./oxlint#adjust)
+- 规则由 ESLint 执行：用 `pnpm exec eslint --print-config <文件>` 看实际的设置，可能被后面的配置覆盖了，或者 `files` 没匹配到这个文件
 
-ESLint 要读 oxlint 的配置，才知道哪些规则该关。在仓库根目录创建 `.oxlintrc.json`（见 [接入项目](./setup#oxlint)）；不用 oxlint 的话传 `oxlint: false`。
+## `.vue` 文件报语法错误或 Parsing error {#vue-parsing-error}
 
-### 编辑器报 `No tsconfigRootDir was set` {#tsconfig-root-dir}
+`<script>` 用了类型语法却没写 `lang="ts"`，加上就好了。两个工具报的不一样：
 
-完整的报错是 `No tsconfigRootDir was set, and multiple candidate TSConfigRootDirs are present`。原因是某个包的 `eslint.config.ts` 没传 `tsconfigRootDir`。
+- `pnpm lint`、提交时：oxlint 报没有规则名的语法错误，如 `Expected a semicolon or an implicit semicolon after a statement, but found none`
+- 编辑器、单独运行 `eslint`：ESLint 报 `Parsing error`，如 `Parsing error: Unexpected token :`
 
-编辑器的 ESLint 扩展在同一个进程里加载多个包的配置，typescript-eslint 推断出多个候选目录，不知道用哪个。命令行每个包单独一个进程，所以复现不了。这也是 `tsconfigRootDir` 设为必填的原因：每个包都传 `import.meta.dirname`。
+## 编辑器报 `No tsconfigRootDir was set` {#tsconfig-root-dir}
 
-### 加载 `eslint.config.ts` 失败
+某个包的 `eslint.config.ts` 没传 `tsconfigRootDir: import.meta.dirname`，补上就好。这个错只在编辑器里出现，命令行里复现不了。
 
-ESLint 需要 `jiti` 才能加载 TypeScript 写的配置文件：`pnpm add -D jiti`。或者把配置文件改成 `eslint.config.mjs`。
+::: details 为什么只在编辑器里出现
+完整的报错是 `No tsconfigRootDir was set, and multiple candidate TSConfigRootDirs are present`。编辑器的 ESLint 扩展在同一个进程里加载多个包的配置，typescript-eslint 推断出多个候选目录，不知道用哪个；命令行每个包单独一个进程。这也是 `tsconfigRootDir` 设为必填的原因。
+:::
 
-### `.vue` 文件整个报解析错误
+## 报「向上没有找到 .oxlintrc.json」 {#no-oxlintrc}
 
-多半是 `<script>` 没写 `lang="ts"`，见 [规则集的构成：Vue 文件](/reference/eslint/ruleset#vue)。
+ESLint 靠这个文件知道哪些规则已经由 oxlint 执行。在项目根目录创建它，内容见 [接入 ESLint](./setup#oxlint)；不用 oxlint 的话见 [不使用 oxlint](./oxlint#without-oxlint)。
 
-## 规则不按预期工作 {#rules}
+## 报 `The 'jiti' library is required` {#jiti}
 
-### 在 eslint.config.ts 里改了规则，没生效
+ESLint 靠 `jiti` 加载 `eslint.config.ts`：`pnpm add -D jiti`。或者把配置文件改成 `eslint.config.mjs`。
 
-先确认这条规则是不是 oxlint 执行的（在 [Lint 规则](/reference/eslint/rules) 页看执行者）。是的话，要到 `.oxlintrc.json` 里改，见 [调整分工](./oxlint#adjust)。
+## 还有几种情况 {#more}
 
-不是的话，用 `pnpm exec eslint --print-config <文件>` 看这个文件上的实际设置：可能被后面的配置覆盖了，或者你写的 `files` 没匹配到这个文件。
-
-### 压掉一条规则后，注释过期了却没有报错
-
-压掉的是 oxlint 执行的规则时，过期的注释不会报出来，原因见 [压掉 oxlint 规则的注释](./oxlint#directives)。
-
-## 编辑器里看到的和命令行不一样 {#editor}
-
-按 [编辑器设置：编辑器里看到的和命令行不一样](../editor#mismatch) 排查。
+| 症状                                  | 看哪里                                        |
+| ------------------------------------- | --------------------------------------------- |
+| 关掉规则的注释过期了，却没有报错      | [关掉 oxlint 规则的注释](./oxlint#directives) |
+| Vue 项目里的 `.tsx` 被 React 规则检查 | [分工带来的几处行为](./oxlint#behaviors)      |
+| 多出 `oxc/*` 这类没见过的规则         | [分工带来的几处行为](./oxlint#behaviors)      |
+| 修完一批报错，重新跑又冒出一批        | [读懂报错](./fixing#read-output)              |
+| 编辑器里看到的和命令行不一样          | [编辑器设置](../editor#mismatch)              |

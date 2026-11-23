@@ -60,7 +60,7 @@
 
 - **不要把元素设为 `static`**（包括 `md:static` 这类带 variant 的写法）：元素不再是定位元素，`::after` 会对齐到最近的定位祖先，没有时对齐整个页面，把整页的点击都吞掉
 - 写在 `@layer components` 里的 `position` 会被热区补上的 `relative` 覆盖：layer 的先后比优先级先比较。需要时把那条样式移出 layer，或在元素上写定位类
-- 同一个元素上不要再用 `after:` 写别的内容，会和热区抢同一个伪元素；开了 [ESLint 检查](/guide/tailwind#lint) 时由 `ruleo/no-hit-area-after` 报错，把 after: 的内容放到子元素上
+- 同一个元素上不要再用 `after:` 写别的内容，会和热区抢同一个伪元素；开了 [ESLint 检查](/guide/tailwind#lint) 时由 `ruleo/no-hit-area-after` 报错。把 `after:` 的样式移到内层或外层的元素上，或者改用 `before:`
 - 元素变成独立的层叠上下文，里面子元素的 `z-index` 不会越过元素，见 [常见问题](/guide/tailwind#stacking)
 - 祖先有 `overflow: hidden` 时，超出部分被裁掉
 - 热区伸进后面的定位兄弟元素时，被兄弟元素盖住

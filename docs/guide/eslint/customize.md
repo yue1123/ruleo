@@ -1,30 +1,12 @@
 # 定制 ESLint 规则
 
-默认规则不改也能用。需要调整时，都写在包里的 `eslint.config.ts`：
-
-```ts
-defineConfig(选项, ...你自己的配置)
-```
-
-第一个参数是选项，后面的参数是普通的 ESLint flat config。你的配置排在本包的规则之后，所以能覆盖它们（叠加顺序见 [规则集的构成](/reference/eslint/ruleset#compose)）。
-
-| 选项              | 默认值 | 说明                                                                      |
-| ----------------- | ------ | ------------------------------------------------------------------------- |
-| `tsconfigRootDir` | 必填   | 传 `import.meta.dirname`                                                  |
-| `react`           | false  | 对 `.jsx` / `.tsx` 开启 React 规则                                        |
-| `vue`             | false  | 对 `.vue` 开启 Vue 规则                                                   |
-| `ignores`         | `[]`   | ESLint 额外忽略的 glob。`node_modules`、`dist`、`coverage` 等已经默认忽略 |
-| `oxlint`          | true   | 和 oxlint 怎么分工，见 [与 oxlint 分工](./oxlint#adjust)                  |
-
-下面按常见的需求列出写法。
-
-## 改一条规则的级别或选项 {#rules}
+规则都改在项目的 `eslint.config.ts` 里。`defineConfig` 的第一个参数是选项，后面追加普通的 ESLint 配置：
 
 ```ts
 import { defineConfig } from '@ruleo/eslint-config'
 
 export default defineConfig(
-  { tsconfigRootDir: import.meta.dirname, react: true },
+  { tsconfigRootDir: import.meta.dirname, vue: true },
   {
     rules: {
       'no-console': 'off',
@@ -34,15 +16,30 @@ export default defineConfig(
 )
 ```
 
-`rules` 有类型提示：本包带的插件里的规则名能自动补全，选项写错时编辑器和 `tsc` 会直接报错。
+`rules` 有类型提示：规则名能自动补全，选项写错时编辑器和 `pnpm typecheck` 会报错。改规则的原则见 [调整规则](../customize#principles)。
 
-::: warning 先确认这条规则由谁执行
-由 oxlint 执行的规则在这里改**不会生效**，要到 `.oxlintrc.json` 里改，见 [与 oxlint 分工：调整分工](./oxlint#adjust)。在 [Lint 规则](/reference/eslint/rules) 页可以查到每条规则的执行者。
+## 先确认规则由谁执行 {#who}
+
+::: warning 由 oxlint 执行的规则，在 eslint.config.ts 里改不会生效
+这类规则要到 `.oxlintrc.json` 里改，见 [与 oxlint 分工](./oxlint#adjust)。
 :::
 
-## 只对一部分文件放宽 {#files}
+规则名带括号的报错（如 `eslint(no-self-assign)`）来自 oxlint。也可以到 [Lint 规则](/reference/eslint/rules) 页搜规则名，上面写着由谁执行。
 
-加上 `files`：
+## 选项 {#options}
+
+| 选项              | 默认值  | 说明                                                   |
+| ----------------- | ------- | ------------------------------------------------------ |
+| `tsconfigRootDir` | 必填    | 固定写 `import.meta.dirname`                           |
+| `vue`             | `false` | 对 `.vue` 开启 Vue 规则                                |
+| `react`           | `false` | 对 `.jsx` / `.tsx` 开启 React 规则                     |
+| `tailwind`        | 不开启  | 传 `{ entryPoint }` 开启 [类名检查](../tailwind#lint)  |
+| `ignores`         | `[]`    | 额外忽略的 glob，见 [忽略一些文件](#ignores)           |
+| `oxlint`          | `true`  | 传 `false` 时 [不使用 oxlint](./oxlint#without-oxlint) |
+
+## 只对一部分文件调整 {#files}
+
+在追加的配置里加上 `files`：
 
 ```ts
 {
@@ -51,38 +48,52 @@ export default defineConfig(
 }
 ```
 
-本包已经按文件类型放宽了一些规则（比如配置文件允许 `export default`，测试允许更深的回调嵌套），先看看 [按文件类型调整](/reference/eslint/ruleset#file-types) 里是不是已经有了。
+共享包已经按文件类型放宽了一些规则，比如配置文件允许 `export default`。动手前先看 [按文件类型调整](/reference/eslint/ruleset#file-types)。
+
+::: details 改 vitest 的规则时报 could not find plugin "vitest"
+`vitest/*` 的规则只对测试文件注册（开了 `react: true` 的项目里，`react-hooks/*`、`@eslint-react/*` 同理，只对 `.jsx` / `.tsx` 注册）。改它们的级别或选项时不带 `files`，ESLint 会直接报错：
+
+```
+A configuration object specifies rule "vitest/no-disabled-tests", but could not find plugin "vitest".
+```
+
+带上 `files: ['**/*.test.ts']` 就可以了。只是关掉（`'off'`）不受影响。
+:::
+
+::: details 加别的插件
+和普通的 ESLint 配置一样，在追加的配置里注册插件、写规则。共享包没带的插件，规则没有类型提示，但照常能写。
+
+```ts
+{
+  plugins: { regexp: pluginRegexp }, // import pluginRegexp from 'eslint-plugin-regexp'
+  rules: { 'regexp/no-unused-capturing-group': 'error' },
+}
+```
+
+:::
 
 ## 忽略一些文件 {#ignores}
 
-```ts
-defineConfig({ tsconfigRootDir: import.meta.dirname, ignores: ['src/generated/**'] })
-```
-
-这只对 ESLint 生效。oxlint 也要忽略的话，在 `.oxlintrc.json` 的 `ignorePatterns` 里再写一遍。
-
-## 加别的插件 {#plugins}
-
-和普通的 flat config 一样，在后面的参数里注册插件、写规则：
+在选项里加一项 `ignores`：
 
 ```ts
-import pluginRegexp from 'eslint-plugin-regexp'
-
-export default defineConfig(
-  { tsconfigRootDir: import.meta.dirname },
-  {
-    plugins: { regexp: pluginRegexp },
-    rules: { 'regexp/no-unused-capturing-group': 'error' },
-  },
-)
+defineConfig({
+  tsconfigRootDir: import.meta.dirname,
+  vue: true,
+  ignores: ['src/generated/**'],
+})
 ```
 
-本包没带的插件，规则没有类型提示，但照常能写。
+`node_modules`、`dist`、`coverage` 等已经默认忽略。`ignores` 只对 ESLint 生效，oxlint 也要忽略的话，在 `.oxlintrc.json` 的 `ignorePatterns` 里再写一遍。
 
 ## 确认改动生效 {#check}
 
 ```sh
-pnpm exec eslint --print-config src/某个文件.ts
+pnpm exec eslint --print-config src/main.ts   # 输出这个文件生效的完整 ESLint 配置（JSON）
 ```
 
-看这个文件上的规则是不是你想要的设置。oxlint 执行的规则在这里显示为 `off`，是正常的。
+读法见 [查一条规则在某个文件上的设置](./fixing#inspect)。
+
+::: tip AI agent 改这两份配置要人确认
+agent 的提交改了 `eslint.config.*` 或 `.oxlintrc.json` 时，Git hooks 会拦下来，见 [与 AI agent 协作](/guide/git-hooks/ai-agents#risky-paths)。
+:::

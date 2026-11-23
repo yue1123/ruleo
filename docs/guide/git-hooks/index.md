@@ -1,45 +1,76 @@
 # Git hooks
 
-`@ruleo/lefthook-config` 是一套 Git hooks 配置，基于 [lefthook](https://lefthook.dev)。在你的项目里安装后，`git commit` 时会自动运行一组检查：只看暂存的文件，能自动修复的直接修好，修不了的告诉你下一步该做什么。
+`@ruleo/lefthook-config` 管提交这一关：每次 `git commit` 时检查暂存的文件和提交信息，能自动修的直接修好，修不了的告诉你下一步做什么。12 条规则都在包里，项目里只有三行配置。
 
-## 它解决什么问题
+## 项目里的配置 {#config}
 
-项目里通常已经有一条完整的检查命令（比如 `pnpm verify`：typecheck + lint + test），但它有两个问题：
+::: code-group
 
-1. 要靠人记得跑。提交前忘了跑，问题就进了提交历史。
-2. 太慢，不适合每次提交都跑。它检查整个项目，每次 `git commit` 都等一遍不现实。
+```yaml [lefthook.yml]
+# 通用规则来自 @ruleo/lefthook-config，这里只放本项目特有的配置
+extends:
+  - node_modules/@ruleo/lefthook-config/lefthook.yml
+```
 
-另外，越来越多的提交来自 AI agent。CLAUDE.md 之类文件里写的「改完必须跑 xxx」「改了依赖要更新 lockfile」，agent 多数时候会遵守，但不能保证。hooks 把这些约定写成检查，每次提交都会执行。
-
-::: tip 有了 agent 的规则和 skill，为什么还要 hooks
-CLAUDE.md、skill 和指令是写给模型读的，遵不遵守要看上下文和模型本身，换个会话就可能被跳过。它们告诉 agent 怎么做，hooks 则用脚本检查做的结果：
-
-- 同样的改动每次都得到同样的结果，过没过看退出码
-- 人和 agent 写的代码过同一套检查，没通过就提交不了，问题不会带到远端
+```json [package.json（节选）]
+{
+  "scripts": {
+    "prepare": "lefthook install"
+  }
+}
+```
 
 :::
 
-## 本地只查增量，完整检查交给 CI {#incremental}
+`create-ruleo` 生成的项目已经带上这两处。已有的项目见 [接入 Git hooks](./setup)。
 
-代码推送到远端后就进入了团队共享的历史：别人会基于它开发，CI 和 review 要为它花时间，出了问题回滚也麻烦得多。所以最常见的问题在提交时就拦下：
+- `extends`：引用包里的全部规则。项目自己的调整写在它下面，见 [配置与定制](./configuration)
+- `prepare`：每次 `pnpm install` 之后把 hooks 装进 `.git/hooks`。这时 pnpm 会提示 `Ignored build scripts`，不要照提示运行 `pnpm approve-builds`，见 [常见问题](./faq#typecheck-skipped)
 
-- pre-commit 检查并修复暂存的文件，类型检查只查受影响的包
-- commit-msg 检查提交信息
+::: info 为什么用 lefthook
+[lefthook](https://lefthook.dev) 一个工具就做了 husky 加 lint-staged 的事，配置还能 `extends`，所以规则可以放在包里，项目只留一行引用。详见 [架构决策：Git hooks](/design/decisions/git-hooks)。
+:::
 
-本地 hooks 只看这次提交的增量，几秒内完成。完整的检查（全量 typecheck、lint、test）不在本地 hooks 里跑，交给远端的 CI 流水线。
+## 提交时检查什么 {#what}
+
+按下面的顺序执行，有一条失败就停下：
+
+| 检查什么       | 具体是                                                      |
+| -------------- | ----------------------------------------------------------- |
+| 不该提交的文件 | `.env` 和 `dist/`；密钥扫描 [默认没有开](./faq#secrets)     |
+| 关键配置       | [AI agent](./ai-agents) 改了 lint 配置、tsconfig 时等人确认 |
+| lockfile       | 改了 `package.json` 时，确认 `pnpm-lock.yaml` 也更新了      |
+| lint 和格式    | oxlint、ESLint、Stylelint、Prettier，能修的自动修好         |
+| 类型           | 类型检查，查整个项目                                        |
+| 提交信息       | 标题写成 `type: 描述`，正文只能是短列表                     |
+
+lint 和格式化修好的内容直接进入这次提交，其余检查不改文件。12 条规则各自的细节见 [Git hooks 规则](/reference/git-hooks/rules)。
+
+## 它怎么运行 {#incremental}
 
 ```mermaid
 flowchart LR
-  commit([git commit]) --> hooks[本地 hooks<br/>pre-commit、commit-msg<br/>只查这次提交的增量] --> push([git push]) --> ci[远端 CI<br/>完整检查]
+  commit([git commit]) --> hooks[本地 hooks<br/>只查这次提交的增量<br/>几秒] --> push([git push<br/>不检查]) --> ci[CI<br/>pnpm verify，完整检查]
   class hooks ghHit
 ```
 
-## 特性
+- lint 和格式化只看这次暂存的文件，所以很快。全部通过时不输出任何内容
+- 测试和依赖检查不在提交时跑，`git push` 也不触发检查。完整的检查靠 `pnpm verify` 和 CI，见 [日常开发流程](../workflow#matrix)
 
-- 只检查这次提交的增量，所以提交很快
-- oxlint、ESLint、stylelint、Prettier 自动修复，结果自动加回暂存区
-- 每条规则失败时都写明下一步执行什么，人和 agent 读到的是同一份说明
-- agent 改动 lint 配置、tsconfig、测试快照等关键配置时，要人确认后才能提交
-- 装了哪个工具就跑哪个，不需要的规则按 tag 关掉
-- 在 `lefthook.yml` 里写一行 `extends` 就用上全部规则，升级包即可拿到规则的更新
-- 每条规则都有端到端测试，在临时仓库里执行真实的 `git commit`
+## 日常使用 {#daily}
+
+不用学新命令，照常提交：
+
+```sh
+git add -A
+git commit -m 'feat: 新增用户列表页'
+pnpm exec lefthook dump   # 想确认规则都在时，看合并后的完整配置
+```
+
+被拦下时，输出的最后一行是规则名和下一步做什么，照它说的做，见 [日常使用](./daily-use)。
+
+## 下一步 {#next}
+
+- 提交被拦下了：[日常使用](./daily-use)
+- 想关掉一条规则、加自己的规则：[配置与定制](./configuration)
+- 项目里有 AI agent 在写代码：[与 AI agent 协作](./ai-agents)

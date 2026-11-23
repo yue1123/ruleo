@@ -1,91 +1,99 @@
 # Git hooks 常见问题
 
-提交被拦下、想知道怎么读输出和处理，先看 [日常使用：被拦下之后](./daily-use#blocked)。
+提交被拦下、想知道输出怎么读，先看 [日常使用：被拦下之后](./daily-use#blocked)。
 
 ## 安装与生效 {#install}
 
-### 提交时什么都没输出，hooks 生效了吗？
+### 提交时什么都没输出，hooks 生效了吗？ {#no-output}
 
-全部通过时 hooks 本来就不输出。确认是否装上：
-
-```sh
-ls .git/hooks/pre-commit                 # 存在说明已安装
-pnpm exec lefthook dump                  # 查看合并后的配置
-```
-
-没有装上的话，检查根 `package.json` 里有没有 `"prepare": "lefthook install"`（见 [快速开始](./setup#auto-install)），然后重新 `pnpm install`，或直接运行 `pnpm exec lefthook install`。
-
-### `pnpm install` 报 `not a git repository`
-
-`prepare` 里的 `lefthook install` 在 git 仓库之外会失败，常见于 Docker 构建。这类环境用 `pnpm install --ignore-scripts`。
-
-### 提示「项目未使用 xxx，跳过」或「未安装 xxx」
-
-- 「未使用，跳过」：项目没装这个工具，也没有使用它的迹象，属于正常情况。只在 [完整输出](./configuration#output) 里看得到
-- 「未安装 xxx，但根目录 package.json 中声明了它」：依赖没装，运行 `pnpm install`
-
-## 提交被拦下 {#commit}
-
-### typecheck 报「要检查的包里有未暂存的改动或未跟踪的文件」
-
-把这些文件一起 `git add`，或者先 stash 起来。具体命令见 [日常使用：只提交一部分改动](./daily-use#partial)，原因见 [工作原理](/design/git-hooks/how-it-works#unstaged)。
-
-### 只修了一个 lint 错误，又冒出类型错误
-
-pre-commit 按顺序执行，前面失败后面就不跑，所以一次只看到一类问题。为什么不能并行，见 [工作原理](/design/git-hooks/how-it-works#order)。
-
-### 我认为规则不合理，可以跳过吗？
-
-不要跳过。规则不合理时去改规则，或在项目里关掉它，见 [日常使用：被拦下之后](./daily-use#blocked)。
-
-## AI agent 相关 {#agent}
-
-### 在 Claude Code 里用 `!` 亲自提交，被 risky-paths 拦下
-
-环境变量继承自 Claude Code，被当成了 agent。加上 `LEFTHOOK_AGENT=0`：
+全部通过时本来就不输出。确认有没有装上：
 
 ```sh
-! LEFTHOOK_AGENT=0 git commit -m '...'
+ls .git/hooks/pre-commit   # 存在说明已安装
 ```
 
-识别 agent 的方式见 [与 AI agent 协作](./ai-agents#detect)。
+没有这个文件时，运行 `pnpm install` 或 `pnpm exec lefthook install`。想看每条规则是执行了还是被跳过了，见 [查看完整输出](./configuration#output)。
 
-### approve 之后还是被拦下
+::: details `pnpm install` 报 `not a git repository`
+`prepare` 里的 `lefthook install` 在 git 仓库之外会失败（中文环境下报的是「不是 git 仓库」），常见于 Docker 构建时没有复制 `.git` 目录。这类环境用 `pnpm install --ignore-scripts`。
+:::
 
-确认绑定的是暂存区内容的 hash。确认之后暂存区有任何变化（包括 agent 又改了一行）都会失效，看过新的改动后重新 `approve`。详见 [与 AI agent 协作](./ai-agents#risky-paths)。
+### 输出里多了几行不认识的内容 {#extra-output}
 
-## 配置不生效 {#config}
+都是 lefthook 自己的输出，不影响提交：
 
-### 改了 `lefthook.yml` 没生效
+- `│  > git show --no-patch --format="%P"` 开头的三行：仓库里还没有任何提交时才有，见 [快速开始](../getting-started#commit)
+- `sync hooks: ✔️(pre-commit, commit-msg)`：改了 `lefthook.yml` 之后的第一次提交会多这一行
 
-- `extends` 的路径相对于**仓库根目录**，写错时被静默忽略。用 `pnpm exec lefthook dump` 看合并结果
-- 在使用方覆盖不了共享入口的 `output` 和共享规则的 `glob`：被 extends 的文件优先级更高。见 [配置与定制](./configuration)
+### 密钥扫描怎么打开 {#secrets}
 
-### `lefthook validate` 报错，但运行正常
+生成的项目没有装 secretlint，`secrets` 这条规则会跳过，而且不提示。需要时装上它，不用改配置，下次提交就开始扫描：
 
-多半是写了只有部分字段的同名 job 来覆盖共享规则。改用 hook 级别的 `exclude_tags` / `exclude`。
+```sh
+pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend
+```
+
+::: details 提示「项目未使用 xxx，跳过」或「未安装 xxx」
+
+- 「项目未使用 xxx，跳过」：项目没装这个工具，属于正常情况。只在 [完整输出](./configuration#output) 里看得到
+- 「未安装 xxx，但根目录 package.json 中声明了它」：依赖没装，运行 `pnpm install`。这种情况会报错而不是跳过：悄悄跳过等于所有检查都没跑
+
+:::
+
+## 检查没有按预期运行 {#not-running}
+
+### 提交 `.env` 被 `forbidden-files` 拦下 {#env}
+
+`.env`、`.env.*`（`.env.example` 除外）里常有真实的密钥，所以不让提交。确认文件里只有可以公开的变量后（密钥放 `.env.local`，它已经在 `.gitignore` 里），在 `lefthook.yml` 里排除它：
+
+```yaml
+pre-commit:
+  exclude:
+    - '**/.env'
+    - '**/.env.production'
+```
+
+排除之后所有规则都不再看这些文件，包括密钥扫描。
+
+### 提交里有类型错误，却通过了 {#typecheck-skipped}
+
+看项目根目录有没有 `pnpm-workspace.yaml`。单包项目里有这个文件时，hooks 把项目当成 monorepo，找不到子包就跳过类型检查，而且不提示。完整输出里是这一句：
+
+```
+暂存文件都不属于任何子包，跳过
+```
+
+这个文件常常是 `pnpm approve-builds` 生成的：`pnpm install` 结尾提示 `Ignored build scripts: core-js, lefthook.` 并建议运行它，不要照做。已经生成了的，把里面的设置挪到 `package.json` 的 `pnpm` 字段，再删掉这个文件。
+
+### 改了 `lefthook.yml` 没生效 {#config}
+
+- `extends` 的路径相对于仓库根目录，写错时被静默忽略。用 `pnpm exec lefthook dump` 看合并结果
+- `output` 和共享规则的 `glob` 在项目里改不了，见 [查看完整输出](./configuration#output)、[加项目自己的关键路径](./configuration#risky-paths-local)
+
+### `lefthook validate` 报错，但运行正常 {#validate}
+
+多半是写了只有部分字段的同名规则来覆盖共享规则，比如只写 `name: eslint` 加一个 `skip`。改用 `exclude_tags` 或 `exclude`，见 [关闭规则](./configuration#disable)。
+
+## AI agent {#agent}
+
+### 在 Claude Code 里用 `!` 亲自提交，被 `risky-paths` 拦下 {#bang}
+
+你被当成了 agent。加上 `LEFTHOOK_AGENT=0`，见 [怎么知道提交者是 agent](./ai-agents#detect)。
+
+### `approve` 之后还是被拦下 {#approve-again}
+
+确认之后暂存区又变了。看过新的改动后重新 `approve`，见 [被拦下之后](./ai-agents#approve)。
 
 ## 已知的局限 {#limits}
 
-速度与流程：
-
-- `piped: true` 一次只报一类问题
-- 改动 TS 文件的提交会多花几秒做类型检查；太慢时用 `exclude_tags: [typecheck]` 关掉，交给 CI
-- 只提交一部分改动时，如果其余改动落在要检查的包里，typecheck 会要求先 stash 它们
-
-查不出来的情况：
-
-- 测试、depcheck、没被改动波及的包不在 hooks 里检查，要靠 CI 的完整检查
-- 没装 secretlint 时不做密钥扫描，也不会提示
-- `risky-paths` 查不出删除关键配置文件：lefthook 的文件列表里没有被删除的文件
-- `risky-paths` 放行新包里新增的工具配置：新建一个包、在里面写宽松的配置，不需要确认
-- `risky-paths` 放行仓库的第一次提交：`git init` 后第一次提交里的宽松配置不需要确认
-- 删除测试文件没有检查：lint 看不到被删的文件
-- 需要判断的要求（简单改动只写标题、每条一句话）hook 查不出来，只能写在 `fail_text` 里提醒
-- hooks 可以被 `--no-verify` 跳过，不是对抗性的安全边界
-
-写死的和未验证的：
-
-- `commit-body` 的上限（5 条）写死在脚本里，不能配置
-- 自动识别 agent 只在 Claude Code 上验证过
+- 改了 `ts`、`vue`、`json` 文件的提交会多花几秒做类型检查。太慢时用 `exclude_tags: [typecheck]` 关掉，交给 CI
+- hooks 可以被 `--no-verify` 跳过，不是安全边界
+- `commit-body` 的上限（5 条）不能配置
 - 只在 macOS 上测试过，Windows 未实测
+
+::: details `risky-paths` 和识别 agent 的局限
+
+- `risky-paths` 查不出删除关键配置文件、删除测试文件；新包里的配置和仓库的第一次提交不用确认，里面写了宽松的配置也不会拦
+- 自动识别 agent 只在 Claude Code 上验证过
+
+:::

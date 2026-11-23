@@ -1,10 +1,12 @@
 # 配置与定制
 
-默认配置不改也能用。需要调整时，都在使用方自己的 `lefthook.yml` 里、`extends` 那一行的下面写。
+默认配置不改也能用。需要调整时，都写在项目的 `lefthook.yml` 里、`extends` 那一行的下面。
+
+AI agent 改这个文件时要人确认，见 [与 AI agent 协作](./ai-agents#risky-paths)。
 
 ## 关闭规则 {#disable}
 
-每条规则都带一个与文件同名的 tag，按 hook 用 `exclude_tags` 关闭：
+规则名就是 tag，按 hook 用 `exclude_tags` 关闭：
 
 ```yaml
 extends:
@@ -16,15 +18,11 @@ commit-msg:
   exclude_tags: [commit-no-co-author]
 ```
 
-规则名（也就是 tag）见 [Git hooks 规则](/reference/git-hooks/rules)。另外有一个分组 tag：`lint` 同时对应 `oxlint`、`eslint`、`stylelint`。
+规则名见 [Git hooks 规则](/reference/git-hooks/rules)。另有一个分组的 tag：`lint` 同时关掉 `oxlint`、`eslint`、`stylelint`。
 
-::: warning 不要写只有部分字段的同名 job
-例如只写 `name: eslint` 加一个 `skip`，想覆盖共享规则的某个字段。运行时能合并，但过不了 `lefthook validate`。用 hook 级别的选项（`exclude_tags`、`exclude`）代替。
-:::
+不要写一条同名规则去覆盖共享规则的某个字段，见 [Git hooks 常见问题](./faq#validate)。
 
 ## 排除文件 {#exclude}
-
-用 hook 级别的 `exclude`，对该 hook 的所有规则生效（`typecheck` 除外，它自己从 git 取文件）：
 
 ```yaml
 pre-commit:
@@ -33,24 +31,22 @@ pre-commit:
     - '**/__fixtures__/**'
 ```
 
-glob 按 `doublestar` 语义解释，与 `.gitignore` 一致：`**/x` 也匹配根目录的 `x`，`*` 不跨目录。这是入口里的全局设置，使用方写的 glob 也按这个语义。
+- glob 的写法和 `.gitignore` 一致：`**/x` 也匹配根目录的 `x`，`*` 不跨目录
+- 类型检查不看这份排除：只要这次提交里还有没被排除的文件，`typecheck` 照常查整个项目（monorepo 里是受影响的包），被排除的文件里有类型错误照样会报
+- 只暂存了被排除的文件时，提交时的检查全部不运行
 
-::: tip
-不要在同一个 job 里同时写 `x` 和 `**/x`：同一个文件会在文件列表里出现两次。
-:::
-
-::: details 为什么不用 lefthook 默认的匹配器
-它的语义正好相反，`**/x` 匹配不到根目录的 `x`，`*` 会跨目录，每个模式都得写成 `{x,**/x}`。
+::: details 压缩产物不用排除
+`jquery.min.js` 这类直接提交的压缩产物，lint 和格式化会自动跳过。条件是文件名里有单独的一段 `min` 或 `prod`（`admin.js`、`product.js` 不算），并且内容里有超过 500 个字符的行（手写的 `webpack.prod.js` 照常检查）。其他命名方式（如 `foo-min.js`）用上面的 `exclude` 补充。
 :::
 
 ## 加项目自己的规则 {#custom-rules}
 
-直接在使用方的 `jobs` 里写。合并后它们排在共享规则之前执行：
+写在 `jobs` 里。它们排在共享规则之前执行：
 
 ```yaml
 pre-commit:
   jobs:
-    # 改了 OpenAPI 定义却忘了重新生成接口类型
+    # 改了 OpenAPI 定义却忘了重新生成接口类型（gen:api 是项目自己的脚本）
     - name: api-types-in-sync
       glob:
         - 'openapi.yaml'
@@ -59,55 +55,50 @@ pre-commit:
       fail_text: '接口类型与 openapi.yaml 不一致，已用 pnpm gen:api 重新生成：检查 diff 后 git add src/api/generated'
 ```
 
-写规则时记得加 `fail_text`，写下一步执行什么，不要复述问题。
+`fail_text` 写下一步做什么，不要复述问题：被拦下的人和 agent 看到的就是这一句。
+
+## 改完配置后确认 {#check}
+
+```sh
+pnpm exec lefthook dump
+```
+
+它打印合并后的完整配置。`extends` 的路径写错时 lefthook 不报错，规则只是静默不生效，所以每次改完都看一眼。
+
+## 查看完整输出 {#output}
+
+默认只输出失败的规则。想确认某条规则是执行了还是被跳过了，设置环境变量：
+
+```sh
+LEFTHOOK_OUTPUT=meta,summary,success,failure,execution_out git commit
+```
+
+输出里会列出每条执行过的规则和它的耗时，以及「项目未使用 secretlint，跳过」这类说明。没有列出来的规则，是这次暂存的文件里没有它要看的。
+
+想每次都看到，写进个人的 `lefthook-local.yml`（加进 `.gitignore`，不要提交）：
+
+```yaml
+output: [meta, summary, success, failure, execution_out]
+```
+
+写在项目的 `lefthook.yml` 里不生效：被 `extends` 的文件优先级更高。
 
 ## 加项目自己的关键路径 {#risky-paths-local}
 
-`risky-paths` 规则在 agent 改动关键配置时要求人工确认（见 [与 AI agent 协作](./ai-agents#risky-paths)）。想让更多路径也走这个流程时，共享规则的 `glob` 覆盖不了（被 extends 的文件优先级更高），所以另写一个 job，`run` 照抄共享规则：
+少数项目才需要。`risky-paths` 在 agent 改动关键配置时要人确认，见 [与 AI agent 协作](./ai-agents#risky-paths)。想让更多路径也走这个流程，另写一条规则，`run` 照抄共享规则：
 
 ```yaml
 pre-commit:
   jobs:
     - name: risky-paths-local
       glob:
-        # 改了 CI 流水线、数据库迁移也需要人看一眼
+        # 改了 CI 流水线、数据库迁移也要人看一眼
         - '.github/workflows/**'
         - 'migrations/**'
       run: sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh check {staged_files}
-      fail_text: '本次更改了关键配置（清单见上方），需要人工确认：…（参考 src/pre-commit/risky-paths.yml）'
+      fail_text: '本次更改了关键配置（清单见上方），需要人工确认：停下来把清单和每处的理由告诉用户，由用户运行 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve 后再重新提交。不要自己运行 approve'
 ```
 
-- 使用方的 job 排在共享规则之前，满足「人工确认要在 lint、format 之前」的要求
-- 一次 `approve` 对共享规则和这个 job 都有效
-
-## 查看完整输出 {#output}
-
-入口设置了 `output: [failure]`：全部通过时不输出，失败时只输出失败的规则。想看通过的规则输出了什么（比如「项目未使用 stylelint，跳过」），设置环境变量：
-
-```sh
-LEFTHOOK_OUTPUT=meta,summary,success,failure,execution_out git commit
-```
-
-或者写在个人的 `lefthook-local.yml`（不提交）里。在使用方的 `lefthook.yml` 里覆盖不了：被 extends 的文件优先级更高。
-
-## 压缩产物 {#minified}
-
-`oxlint`、`eslint`、`stylelint`、`format` 自动跳过直接提交的压缩产物（如 `jquery.min.js`、`vue.runtime.esm-browser.prod.js`），不需要配置。它们不是手写的代码，lint 只会报一堆错，格式化会把它们展开。两个条件都满足才算：
-
-- 文件名里有单独的一段 `min` 或 `prod`（按点分隔：`admin.js`、`product.js` 不算）
-- 内容确实压缩过：有超过 500 个字符的行（所以 `webpack.prod.js` 这类手写的配置文件照常检查）
-
-`secrets` 仍然扫描它们。其他命名方式（如 `foo-min.js`）用 hook 级别的 `exclude` 补充。
-
-## 改完配置后确认 {#check}
-
-两个容易踩的地方：
-
-- `extends` 中的路径相对于仓库根目录，不是相对于当前文件；写错时 lefthook 会静默忽略
-- 工具都要装在仓库根目录：脚本从根目录的 `node_modules/.bin` 调用，不经过 `pnpm exec`
-
-每次改完用下面的命令确认合并结果：
-
-```sh
-pnpm exec lefthook dump
-```
+- 共享规则自己的 `glob` 在项目里改不了，所以要另写一条
+- 一次 `approve` 对共享规则和这条规则都有效
+- 两条规则都命中时，先拦下的是这一条，`approve` 开头单独列出的只有它命中的文件，其余的在下面的全部改动里

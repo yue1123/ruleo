@@ -153,86 +153,98 @@ const NAV: DefaultTheme.NavItem[] = [
   },
 ]
 
-// 工具分组按接入顺序排列，所有分组都展开
+/**
+ * 指南按「从入门到深入」分四层，读者从上往下读：
+ * 开始（是什么、创建项目）→ 基础（生成的项目里有什么、每天怎么用）→ 工具（每个工具的细节）→ 进阶（已有项目、monorepo、模板）。
+ * 工具分组默认折叠，分组标题链接到这个工具的概览页；子页在侧边栏里用短名字，
+ * 页脚的「上一篇 / 下一篇」脱离了分组，用 docFooterText 带上工具名
+ */
+function toolGroup(
+  tool: string,
+  base: string,
+  pages: { text: string; link: string; footer: string }[],
+): DefaultTheme.SidebarItem {
+  return {
+    text: tool,
+    link: `${base}/`,
+    collapsed: true,
+    items: pages.map((page) => ({
+      text: page.text,
+      link: `${base}/${page.link}`,
+      docFooterText: page.footer,
+    })),
+  }
+}
+
 const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   {
     text: '开始',
     items: [
-      { text: '介绍', link: '/guide/' },
+      { text: '简介', link: '/guide/' },
       { text: '快速开始', link: '/guide/getting-started' },
-      { text: '检查在哪里运行', link: '/guide/workflow' },
+    ],
+  },
+  {
+    text: '基础',
+    items: [
+      { text: '认识生成的项目', link: '/guide/project' },
+      { text: '日常开发流程', link: '/guide/workflow' },
+      { text: '调整规则', link: '/guide/customize' },
       { text: '编辑器设置', link: '/guide/editor' },
     ],
   },
   {
-    text: '创建项目',
+    text: '工具',
     items: [
-      { text: '创建项目', link: '/guide/create/' },
+      { text: 'TypeScript', link: '/guide/typescript' },
+      toolGroup('ESLint', '/guide/eslint', [
+        { text: '处理报错', link: 'fixing', footer: '处理 ESLint 报错' },
+        { text: '定制规则', link: 'customize', footer: '定制 ESLint 规则' },
+        { text: '与 oxlint 分工', link: 'oxlint', footer: '与 oxlint 分工' },
+        { text: '常见问题', link: 'faq', footer: 'ESLint 常见问题' },
+      ]),
+      toolGroup('Stylelint', '/guide/stylelint', [
+        { text: '处理报错', link: 'fixing', footer: '处理 Stylelint 报错' },
+        { text: '定制规则', link: 'customize', footer: '定制 Stylelint 规则' },
+        { text: '常见问题', link: 'faq', footer: 'Stylelint 常见问题' },
+      ]),
+      toolGroup('依赖检查', '/guide/depcheck', [
+        { text: '处理报错', link: 'fixing', footer: '处理依赖检查报错' },
+        { text: '定制规则', link: 'customize', footer: '定制依赖检查规则' },
+        { text: '常见问题', link: 'faq', footer: '依赖检查常见问题' },
+      ]),
+      toolGroup('Vite', '/guide/vite', [
+        { text: '处理报错', link: 'fixing', footer: '处理 Vite 报错' },
+        { text: '常见问题', link: 'faq', footer: 'Vite 常见问题' },
+      ]),
+      toolGroup('Git hooks', '/guide/git-hooks', [
+        { text: '日常使用', link: 'daily-use', footer: 'Git hooks：日常使用' },
+        { text: '配置与定制', link: 'configuration', footer: 'Git hooks：配置与定制' },
+        { text: '与 AI agent 协作', link: 'ai-agents', footer: '与 AI agent 协作' },
+        { text: '常见问题', link: 'faq', footer: 'Git hooks 常见问题' },
+      ]),
+      { text: 'Tailwind 工具类', link: '/guide/tailwind' },
+    ],
+  },
+  {
+    text: '进阶',
+    items: [
+      { text: '创建项目的更多用法', link: '/guide/create/' },
+      {
+        text: '接入已有项目',
+        link: '/guide/existing-project',
+        collapsed: true,
+        items: [
+          { text: 'ESLint', link: '/guide/eslint/setup', docFooterText: '接入 ESLint' },
+          { text: 'Stylelint', link: '/guide/stylelint/setup', docFooterText: '接入 Stylelint' },
+          { text: '依赖检查', link: '/guide/depcheck/setup', docFooterText: '接入依赖检查' },
+          { text: 'Vite', link: '/guide/vite/setup', docFooterText: '接入 Vite' },
+          { text: 'Git hooks', link: '/guide/git-hooks/setup', docFooterText: '接入 Git hooks' },
+        ],
+      },
+      { text: 'Monorepo：turbo-discover', link: '/guide/turbo' },
       { text: '维护模板仓库', link: '/guide/create/templates' },
     ],
-  },
-  {
-    text: 'TypeScript 配置',
-    items: [{ text: '接入 TypeScript 配置', link: '/guide/typescript' }],
-  },
-  {
-    text: 'ESLint',
-    items: [
-      { text: 'ESLint 概览', link: '/guide/eslint/' },
-      { text: '接入 ESLint', link: '/guide/eslint/setup' },
-      { text: '处理 ESLint 报错', link: '/guide/eslint/fixing' },
-      { text: '定制 ESLint 规则', link: '/guide/eslint/customize' },
-      { text: '与 oxlint 分工', link: '/guide/eslint/oxlint' },
-      { text: 'ESLint 常见问题', link: '/guide/eslint/faq' },
-    ],
-  },
-  {
-    text: 'Stylelint',
-    items: [
-      { text: 'Stylelint 概览', link: '/guide/stylelint/' },
-      { text: '接入 Stylelint', link: '/guide/stylelint/setup' },
-      { text: '处理 Stylelint 报错', link: '/guide/stylelint/fixing' },
-      { text: '定制 Stylelint 规则', link: '/guide/stylelint/customize' },
-      { text: 'Stylelint 常见问题', link: '/guide/stylelint/faq' },
-    ],
-  },
-  {
-    text: 'Tailwind',
-    items: [{ text: '接入 Tailwind 工具类', link: '/guide/tailwind' }],
-  },
-  {
-    text: '依赖检查',
-    items: [
-      { text: '依赖检查概览', link: '/guide/depcheck/' },
-      { text: '接入依赖检查', link: '/guide/depcheck/setup' },
-      { text: '处理依赖检查报错', link: '/guide/depcheck/fixing' },
-      { text: '定制依赖检查规则', link: '/guide/depcheck/customize' },
-      { text: '依赖检查常见问题', link: '/guide/depcheck/faq' },
-    ],
-  },
-  {
-    text: 'Vite',
-    items: [
-      { text: 'Vite 概览', link: '/guide/vite/' },
-      { text: '接入 Vite', link: '/guide/vite/setup' },
-      { text: '处理 Vite 报错', link: '/guide/vite/fixing' },
-      { text: 'Vite 常见问题', link: '/guide/vite/faq' },
-    ],
-  },
-  {
-    text: 'Git hooks',
-    items: [
-      { text: 'Git hooks 介绍', link: '/guide/git-hooks/' },
-      { text: '接入 Git hooks', link: '/guide/git-hooks/setup' },
-      { text: '日常使用', link: '/guide/git-hooks/daily-use' },
-      { text: '配置与定制', link: '/guide/git-hooks/configuration' },
-      { text: '与 AI agent 协作', link: '/guide/git-hooks/ai-agents' },
-      { text: 'Git hooks 常见问题', link: '/guide/git-hooks/faq' },
-    ],
-  },
-  {
-    text: 'Turborepo',
-    items: [{ text: 'turbo-discover', link: '/guide/turbo' }],
   },
 ]
 

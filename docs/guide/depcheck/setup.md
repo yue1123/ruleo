@@ -1,8 +1,6 @@
 # 接入依赖检查
 
-按下面四步接入。文档按 pnpm 项目编写，没有适配其他包管理器。
-
-monorepo 里每个应用单独接入：配置文件和脚本都放在**应用自己的目录**里，而不是仓库根目录。
+新建项目不用照这页做：用 [`create-ruleo` 创建](../getting-started) 的项目已经配好了。这一页给已有的项目用，一次接入全部工具见 [接入已有项目](../existing-project)。
 
 ## 1. 安装依赖 {#install}
 
@@ -10,36 +8,35 @@ monorepo 里每个应用单独接入：配置文件和脚本都放在**应用自
 pnpm add -D dependency-cruiser @ruleo/depcruise-config
 ```
 
-- `dependency-cruiser` 是 peer 依赖，要求 Node `^22 || ^24 || >=26`，支持的 TypeScript 版本是 `<7`
-- Vue 项目还需要 dependency-cruiser 能找到 `@vue/compiler-sfc` 才能读懂 `.vue` 文件。装了 `vue` 就会带上它，一般不用额外处理，第 4 步会确认这一点
+- `dependency-cruiser` 是执行检查的工具，规则在 `@ruleo/depcruise-config` 里
+- Node 要用 22（≥ 22.18）、24 或 26 以上：配置文件用 TypeScript 写，由 Node 直接加载；dependency-cruiser 不支持 23、25
 
 ## 2. 创建配置文件 {#config}
 
-在应用的根目录（和 `package.json` 同一层）新建 `.dependency-cruiser.ts`：
+在项目根目录（和 `package.json` 同一层）新建 `.dependency-cruiser.ts`：
 
 ```ts
 import { defineConfig } from '@ruleo/depcruise-config'
 
-export default defineConfig({ framework: 'vue' })
+export default defineConfig({ framework: 'vue' }) // React 项目写 'react'
 ```
 
-React 项目写 `framework: 'react'`。下文的例子以 Vue 为主，React 项目把 `.vue` 换成 `.tsx`、`main.ts` 换成 `main.tsx` 即可。
-
-有两处要按项目的实际情况确认。
-
-**路径别名写在哪个 tsconfig 里。** 规则要通过 tsconfig 的 `paths` 才能把 `@/components/...` 解析成真实文件。默认读 `tsconfig.json`；用 create-vue 生成的项目，别名写在 `tsconfig.app.json` 里，要改成：
+路径别名要写在 `tsconfig.json` 的 `paths` 里，依赖检查靠它把 `@/components/...` 解析成真实文件。用 create-vue 生成的项目，别名写在 `tsconfig.app.json` 里，要指定它：
 
 ```ts
 export default defineConfig({ framework: 'vue', tsConfig: 'tsconfig.app.json' })
 ```
 
-**package.json 里有没有 `"type": "module"`。** 配置文件是 TypeScript 写的，由 Node 直接加载（需要 Node ≥ 22.18）。没写 `"type": "module"` 时也能运行，但每次都会多打一段 `MODULE_TYPELESS_PACKAGE_JSON` 警告。create-vue 生成的项目默认已经写了；不方便改 package.json 的话，把配置文件改名为 `.dependency-cruiser.mts`。
+源码不在 `src/` 下时用 `sourceDirectory` 指定，见 [全部选项](./customize#options)。
 
-源码不在 `src/` 下时，用 `sourceDirectory` 指定，其他选项见 [定制规则](./customize)。
+::: details 加载配置文件时的警告和报错
+
+- **每次运行都多打一段 `MODULE_TYPELESS_PACKAGE_JSON` 警告**：检查结果不受影响。原因是 `package.json` 里没有 `"type": "module"`。加上它，或者把配置文件改名为 `.dependency-cruiser.mts`，脚本里的文件名跟着改
+- **加载配置文件失败**：Node 低于 22.18 时不能直接加载 TypeScript 写的配置。升级 Node，或者把配置文件写成 `.dependency-cruiser.mjs`，内容不变，脚本里的文件名跟着改
+
+:::
 
 ## 3. 添加脚本 {#scripts}
-
-在同一个 `package.json` 里：
 
 ```json
 {
@@ -50,9 +47,13 @@ export default defineConfig({ framework: 'vue', tsConfig: 'tsconfig.app.json' })
 ```
 
 - `src` 是要检查的目录，和配置里的 `sourceDirectory` 保持一致
-- `--output-type err-long` 会在每条报错下面带上「应该怎么改」的说明。只想看一行一条的简短列表时，用 `err`
+- `--output-type err-long` 会在每条报错下面带上应该怎么改。换成 `err` 就是一行一条的简短列表
+- 把 `pnpm depcheck` 加进 `verify` 脚本和 CI：依赖检查不在编辑器里、也不在提交时运行，见 [接入已有项目](../existing-project#scripts)
 
-在用 Turborepo 的 monorepo 里，把 `depcheck` 加进任务，就能在根目录一次检查所有应用：
+::: details monorepo 里怎么放
+配置文件和脚本放在每个应用自己的目录里，不放仓库根目录。
+
+用 Turborepo 时，把 `depcheck` 加进任务，就能在根目录一次检查所有应用：
 
 ```json
 // turbo.json
@@ -63,25 +64,27 @@ export default defineConfig({ framework: 'vue', tsConfig: 'tsconfig.app.json' })
 }
 ```
 
-升级 `@ruleo/depcruise-config` 会改变 lockfile，Turborepo 会把外部依赖的版本算进缓存，规则变了缓存自然失效，不用额外配置。（本仓库内部通过 workspace 链接引用这个包，版本号不变，所以根目录的 `turbo.json` 另外把它的 `src/` 加进了 `inputs`。）
+不用为缓存额外配置：升级 `@ruleo/depcruise-config` 会改变 lockfile，turbo 的缓存跟着失效。
+:::
 
 ## 4. 确认生效 {#verify}
 
-先确认 dependency-cruiser 能读懂 `.vue` 文件：
+Vue 项目先确认 dependency-cruiser 能读懂 `.vue` 文件：
 
 ```sh
 pnpm exec depcruise --info
 ```
 
-输出里 `@vue/compiler-sfc` 那一行要是 ✔：
+输出里 `@vue/compiler-sfc` 那一行开头要是 ✔：
 
 ```
-    ✔ @vue/compiler-sfc      >=3.0.0 <4.0.0      @vue/compiler-sfc@3.5.44
+    x vue-template-compiler  >=2.0.0 <3.0.0                 @vue/compiler-sfc@3.5.46
+    ✔ @vue/compiler-sfc      >=3.0.0 <4.0.0                 @vue/compiler-sfc@3.5.46
 ```
 
-如果这一行开头是 `x`，`.vue` 文件里的引用会被**悄悄漏掉**，不会有任何报错，见 [常见问题](./faq#vue-not-checked)。
+上面一行是 Vue 2 的编译器，显示 `x` 是正常的。`@vue/compiler-sfc` 这一行如果是 `x`，`.vue` 文件里的引用会被**悄悄漏掉**，不会有任何报错，见 [依赖检查常见问题](./faq#vue-not-checked)。
 
-再故意写一处违规，看看能不能被拦下。新建 `src/components/Demo.vue`，在组件里直接调用 api：
+再故意写一处违规，看能不能拦下。新建 `src/components/Demo.vue`（React 项目是 `Demo.tsx`），在组件里直接调用 api：
 
 ```vue
 <script setup lang="ts">
@@ -89,27 +92,28 @@ import { fetchUser } from '@/api/user'
 
 const user = await fetchUser()
 </script>
+
+<template>
+  <p>{{ user }}</p>
+</template>
 ```
 
-运行 `pnpm depcheck`，应该看到：
+项目里还没有 `src/api/user.ts` 的话，随便建一个导出 `fetchUser` 的文件。运行 `pnpm depcheck`，输出里应该有这一条：
 
 ```
   error components-not-to-api: src/components/Demo.vue → src/api/user.ts
     components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
     @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
-
-
-x 1 dependency violations (1 errors, 0 warnings). 12 modules, 12 dependencies cruised.
 ```
 
-最后一行的模块数随项目不同。项目里如果还没有 `src/api/user.ts`，随便建一个导出 `fetchUser` 的文件即可。确认完删掉这些临时文件。
+这些临时文件还没被任何地方用到，所以多半还会有几条 `no-unused-files` 警告。确认完把它们删掉。
 
 ::: tip 老项目第一次接入
-已有的代码第一次跑，可能会报出很多问题。不用一次改完：先把现有的问题记成「已知违规」，之后只拦新增的，见 [定制规则：现有代码一时改不完](./customize#baseline)。
+已有的代码第一次跑，可能会报出很多问题。不用一次改完：先把现有的问题记成已知违规，之后只拦新增的，见 [现有代码一时改不完](./customize#baseline)。
 :::
 
-## 下一步
+## 下一步 {#next}
 
-- 把 [处理报错](./fixing) 发给团队里写代码的人（和 agent）：它讲的是接入之后每天会遇到什么
-- 想知道每条规则为什么这样要求：[Vue 预设](/reference/depcheck/vue)、[React 预设](/reference/depcheck/react)、[通用规则](/reference/depcheck/common)
-- 想调整规则：[定制规则](./customize)
+- 日常会遇到的报错怎么改：[处理依赖检查报错](./fixing)
+- 想调整规则：[定制依赖检查规则](./customize)
+- 每条规则为什么这样要求：[Vue 预设](/reference/depcheck/vue)、[React 预设](/reference/depcheck/react)

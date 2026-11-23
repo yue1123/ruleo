@@ -1,92 +1,211 @@
-# turbo-discover
+# Monorepo：turbo-discover
 
-`@ruleo/turbo-config` 提供命令 `turbo-discover`：扫描 Turborepo 仓库里所有包的脚本，按脚本实际做的事判断哪些值得放进 turbo、哪些配错了，并给出可以直接复制的改法。
+项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`@ruleo/turbo-config` 提供命令 `turbo-discover`，检查手写的对不对，并给出可以直接复制的改法。
 
-它**不生成 turbo.json**，只给建议，turbo.json 仍然由人改。原因见 [架构决策：turbo 配置](/design/decisions/turbo-discover)。
+::: tip 单包项目用不到这一页
+`create-ruleo` 生成的是单包项目，没有 turbo，`pnpm verify` 是一串 `&&`（见 [日常开发流程](./workflow#after-change)）。仓库里有了多个包、用上 Turborepo 之后再读。
+:::
 
-只对 monorepo 有用，单包项目不需要。
+## 配置文件放哪里 {#layout}
 
-## 什么时候跑 {#when}
+从单包变成 monorepo，每份薄配置的内容不变，位置分成两处：全仓库共用的留在根目录，其余的每个包各写一份。
 
-**新增或改了 package.json 里的脚本之后**跑一次：
+```mermaid
+---
+config:
+  treeView:
+    showIcons: true
+    defaultIconPack: tabler
+    extensionIcons:
+      .ts: file-type-ts
+      .json: json
+      .yml: file-settings
+      .yaml: file-settings
+---
+treeView-beta
+my-repo/
+├── apps/
+│   └── web/ ## 每个应用
+│       ├── tsconfig.json
+│       ├── tsconfig.node.json
+│       ├── eslint.config.ts
+│       ├── stylelint.config.ts ## 有样式文件的包才要
+│       ├── .dependency-cruiser.ts ## 只有应用要
+│       ├── vite.config.ts ## 只有应用要
+│       └── package.json ## typecheck、lint、lint:style、depcheck 脚本
+├── packages/
+│   └── utils/ ## 每个库
+│       ├── tsconfig.json
+│       ├── tsconfig.node.json
+│       ├── eslint.config.ts
+│       └── package.json ## typecheck、lint 脚本
+├── .oxlintrc.json ## 全仓库一份
+├── lefthook.yml
+├── .prettierrc ## 另有 .prettierignore
+├── .vscode/
+├── .gitignore
+├── pnpm-workspace.yaml
+├── turbo.json ## 某个包和它不一样时，包里才另写一份
+└── package.json ## prepare、format、verify 脚本
+```
+
+每份配置怎么写，见 [接入已有项目](./existing-project)。另外有四处容易漏：
+
+- **各包的脚本名保持一致**：turbo 按脚本名找任务，某个包没有 `typecheck`、`lint`、`test` 脚本时直接跳过，不报错
+- **根目录也要装 eslint、stylelint 和 `@ruleo/eslint-config`**（`pnpm add -Dw`）：Git hooks 只从根目录的 `node_modules/.bin` 找工具；根目录的 `.oxlintrc.json` 引用的是根目录 `node_modules` 里的 `@ruleo/eslint-config`，没装时 oxlint 报找不到配置文件
+- **忽略 `.turbo`**：`.gitignore`、`.prettierignore` 里加 `.turbo`，`.oxlintrc.json` 的 `ignorePatterns` 里加 `**/.turbo`
+- **编辑器**：`.vscode/settings.json` 里加 `eslint.workingDirectories`，见 [编辑器设置](./editor#settings)
+
+## turbo.json 写错了不会报错 {#why}
+
+下面这份手写的 `turbo.json`，`build` 漏了 `outputs`：
+
+```json{3}
+{
+  "tasks": {
+    "build": { "dependsOn": ["^build"] },
+    "dev": { "cache": false, "persistent": true },
+    "lint": {}
+  }
+}
+```
+
+第一次 `turbo run build` 一切正常。之后在没有 `dist/` 的地方再跑（刚 clone 的仓库、共用缓存的 CI），命中缓存，任务被跳过，`dist/` 也不会从缓存里取回来。全程没有报错。
+
+同样不报错的还有两种：自动修复、部署这类任务开着缓存，命中后被整个跳过；dev server 没写 `persistent: true`。
+
+`turbo-discover` 按命令判断每个脚本做什么，再和 `turbo.json` 对照：
+
+```mermaid
+flowchart LR
+  s["各包的脚本<br/>vite build、eslint .、node gen.ts"] --> c["按命令判断<br/>每个脚本做什么"]
+  c --> t["和 turbo.json 里<br/>生效的配置对照"]
+  t --> bad["配置可疑<br/>写进去了，但配错"]
+  t --> add["建议加入<br/>值得缓存，但没写"]
+  c --> ask["需要人判断<br/>看不出它做什么"]
+  class bad ghBad
+```
+
+::: info 为什么只给建议，不直接生成 turbo.json
+要生成，就得规定脚本怎么命名（比如 `check:*` 才缓存），约束太强；生成的文件还会和你手改的内容冲突。所以它只读不写，`turbo.json` 始终由你来改。详见 [架构决策：turbo 配置](/design/decisions/turbo-discover)。
+:::
+
+## 接入 {#setup}
+
+装在仓库根目录，需要 `turbo` ≥ 2.11：
+
+```sh
+pnpm add -Dw @ruleo/turbo-config
+```
+
+在根目录的 `package.json` 里加两个脚本，并把 `turbo:check` 加进 `verify` 的任务列表：
+
+```json
+{
+  "scripts": {
+    "turbo:discover": "turbo-discover",
+    "turbo:check": "turbo-discover --check",
+    "verify": "turbo run typecheck lint lint:style depcheck test turbo:check --continue --output-logs=errors-only"
+  }
+}
+```
+
+- `turbo:check` 是根目录自己的脚本，要在 `turbo.json` 的 `tasks` 里加一行 `"//#turbo:check": { "cache": false }`，`turbo run` 才找得到它
+- `verify` 里的其他任务写各包实际有的脚本名，每个都要在 `turbo.json` 里声明
+
+::: details 一份能直接用的 turbo.json
+
+```json
+{
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "dev": { "cache": false, "persistent": true },
+    "typecheck": { "outputs": [] },
+    "lint": { "outputs": [] },
+    "lint:style": { "outputs": [] },
+    "depcheck": { "outputs": [] },
+    "test": { "outputs": [] },
+    "//#turbo:check": { "cache": false }
+  }
+}
+```
+
+对应 `create-ruleo` 生成的项目里的脚本。之后新增脚本，跑 `pnpm turbo:discover` 看要不要加。
+
+:::
+
+## 跑一次，读报告 {#results}
+
+**新增或改了 `package.json` 里的脚本之后**跑一次：
 
 ```sh
 pnpm turbo:discover
 ```
 
-turbo 只缓存写进 turbo.json 的任务，新加的检查或构建脚本不写进去就不会被缓存；写进去了但 `cache`、`outputs`、`persistent` 配错，缓存会给出错误的结果。没问题时输出是这样的：
+对 [前面](#why) 那份漏了 `outputs` 的 `turbo.json`，报告是这样的（仓库里只有 `apps/web` 一个包；根目录也算一个包，一共 6 个脚本）：
 
 ```
-扫描了 10 个包的 65 个脚本，turbo 配置没有发现问题。
+turbo 配置里有 1 个脚本的配置和它实际做的事对不上，按下面「配置可疑」的改法修改。
 
-其余 65 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。
+配置可疑：已经在 turbo 里声明，但配置和脚本实际做的事对不上（1）
+  web#build  构建（产出文件）
+    问题：会产出 dist/**，但 outputs 里没有：命中缓存时这些文件不会恢复
+    依据：`vite build`：构建（按 vite 默认的 dist 推断，vite.config 改过 build.outDir 时以实际为准），产出 dist/**
+
+  改法：
+    turbo.json 的 tasks 里加上（已有同名任务时改这几个字段）：
+      {
+        "build": {
+          "outputs": [
+            "dist/**"
+          ]
+        }
+      }
+      注意：build 如果写在包自己的 turbo.json 里，改那里
+
+其余 5 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。
 ```
 
-## 接入项目 {#setup}
+报告最多有三节，每节都带改法：
 
-1. 装在仓库根目录，需要 `turbo` ≥ 2.11：
+| 结论       | 意思                                                      | 要做什么                                |
+| ---------- | --------------------------------------------------------- | --------------------------------------- |
+| 配置可疑   | 写进了 `turbo.json`，但缓存、outputs 或 persistent 配错了 | 照改法改 `turbo.json`                   |
+| 建议加入   | 检查或构建类的脚本，值得缓存但还没写进去                  | 照改法加进 `turbo.json`                 |
+| 需要人判断 | 自定义脚本（`node xxx.ts`）、不认识的工具，看不出该怎么配 | 在 `package.json` 里[写下判断](#manual) |
 
-   ```sh
-   pnpm add -Dw @ruleo/turbo-config
-   ```
+- 只有「配置可疑」会让 `--check` 失败。另外两类的脚本没进 turbo，只是少了缓存，不会给出错误的结果
+- 第一行只说有没有「配置可疑」。写着「没有发现问题」时，下面仍可能有另外两节
 
-2. 在根目录 `package.json` 加脚本：
+照报告里的改法改完，再跑一次：
 
-   ```json
-   {
-     "scripts": {
-       "turbo:discover": "turbo-discover",
-       "turbo:check": "turbo-discover --check"
-     }
-   }
-   ```
+```
+扫描了 2 个包的 6 个脚本，turbo 配置没有发现问题。
 
-3. 接进 `pnpm verify`（可选）：在根目录 `turbo.json` 加一个不缓存的根任务，再把 `turbo:check` 加进 verify 的任务列表：
+其余 6 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。
+```
 
-   ```json
-   {
-     "tasks": {
-       "//#turbo:check": { "cache": false }
-     }
-   }
-   ```
+::: details 还没有 turbo.json，想从零写起
+先写一个空的 `"tasks": {}` 再跑：检查和构建类的脚本该怎么配都在「建议加入」里。`dev` 这类常驻任务和根目录的 `turbo:check` 不会列出来，照 [接入](#setup) 里那份加。任务的先后顺序（`dependsOn`）它不管。
+:::
 
-   ```json
-   {
-     "scripts": {
-       "verify": "turbo run typecheck lint depcheck test turbo:check --continue --output-logs=errors-only"
-     }
-   }
-   ```
-
-   `--check` 只在「配置可疑」时失败，见下文。
-
-## 报告里的三类结论 {#results}
-
-| 结论       | 意思                                                      | `--check` 失败 |
-| ---------- | --------------------------------------------------------- | -------------- |
-| 配置可疑   | 写进了 turbo.json，但缓存、outputs 或 persistent 配错了   | 是             |
-| 建议加入   | 检查或构建类的脚本，值得缓存但还没写进 turbo.json         | 否             |
-| 需要人判断 | 自定义脚本（`node xxx.ts`）、不认识的工具，看不出该怎么配 | 否             |
-
-「建议加入」不算失败：脚本不进 turbo 只是少了缓存，不会出错。
-
-同名脚本在不同包里性质不同时（turbo 的任务配置按名字对所有包生效），报告会建议根目录 turbo.json 写多数包需要的配置，其余包在自己的 turbo.json 里用 `extends: ["//"]` 覆盖。
-
-改 turbo.json 会被 Git hooks 的 `risky-paths` 拦下，agent 提交时要人确认，见 [与 AI agent 协作](/guide/git-hooks/ai-agents#risky-paths)。
+::: details 报告里的改法是「新建 apps/docs/turbo.json」
+turbo 的任务配置按名字对所有包生效，某个包和别的包不一样时（比如文档站的产物在 `.vitepress/dist`），要在这个包里另放一份。内容照抄报告里的即可。
+:::
 
 ## 参数 {#options}
 
-| 参数        | 作用                                        |
-| ----------- | ------------------------------------------- |
-| （无）      | 输出报告                                    |
-| `--check`   | 有「配置可疑」时以 1 退出（配置写错时以 2） |
-| `--json`    | 输出 JSON                                   |
-| `--verbose` | 列出每个脚本的类别和判断依据                |
+| 参数        | 作用                                                 |
+| ----------- | ---------------------------------------------------- |
+| `--check`   | 有「配置可疑」时以 1 退出，给 `pnpm verify` 和 CI 用 |
+| `--json`    | 输出 JSON                                            |
+| `--verbose` | 列出每个脚本的类别和判断依据                         |
+
+命令本身跑不起来时以 2 退出，并说明原因：没找到 `turbo.json`、没装 turbo、参数或 `turboDiscover` 字段写错。
 
 ## 写下人工判断 {#manual}
 
-看不出来的脚本，判断后写进**它所在包**的 `package.json`，之后就不会再出现在「需要人判断」里：
+「需要人判断」的脚本，判断后写进**它所在包**的 `package.json`，之后就不会再问：
 
 ```json
 {
@@ -100,10 +219,8 @@ turbo 只缓存写进 turbo.json 的任务，新加的检查或构建脚本不�
 }
 ```
 
-- `scripts` 按脚本名写
-- `tools` 按工具名写，这个工具出现在哪个脚本里都按它判断；写在根目录的 `package.json` 时作用于所有包
-
-可选值：
+- `scripts` 按脚本名写，只管本包
+- `tools` 按工具名写，这个工具出现在哪个脚本里都按它判断；写在根目录的 `package.json` 时对所有包生效
 
 | 值                                          | 意思                         |
 | ------------------------------------------- | ---------------------------- |
@@ -113,11 +230,19 @@ turbo 只缓存写进 turbo.json 的任务，新加的检查或构建脚本不�
 | `"side-effect"`                             | 改源码或有其他副作用，不缓存 |
 | `"ignore"`                                  | 不归 turbo 管                |
 
-判断写在 package.json 而不是 turbo.json，是因为 turbo.json 的 schema 不允许多余的字段；放在脚本旁边，改脚本的人也能看到。
+### 判断不准的情况 {#limits}
 
-## 判断不准的情况 {#limits}
+常见的构建、检查工具它都认识（vite、tsc、vue-tsc、tsdown、eslint、oxlint、stylelint、prettier、vitest、depcruise 等）。报告和脚本实际做的事对不上时，用上面的写法告诉它。
 
-- 产出目录按工具的默认值推断（vite 的 `dist`、vitepress 的 `.vitepress/dist`），在 `vite.config` 或 `tsdown.config` 里改过输出目录时会推断错，报告的依据里会写明「按默认值推断」。命令行写了 `--outDir` 时以命令行为准
-- shell 写法只认常见的：命令替换、子 shell 直接归为「需要人判断」
+::: details 判断不准的三种情况：改过输出目录、先清理再构建、少见的 shell 写法
 
-认识哪些工具见 `packages/turbo-config/src/tools.ts` 的 `TOOLS`；新增工具的做法见 [维护各包](/contributing/)。
+- **改过输出目录**：产出目录按工具的默认值推断（vite 的 `dist`、vitepress 的 `.vitepress/dist`），在 `vite.config`、`tsdown.config` 里改过就会推断错。命令行写了 `--outDir` 时以命令行为准
+- **先清理再构建**：`rimraf dist && vite build` 会被当成有副作用，`build` 开着缓存就报「配置可疑」。在这个包的 `turboDiscover.scripts` 里写 `"build": { "category": "build", "outputs": ["dist/**"] }`
+- **少见的 shell 写法**：命令替换、子 shell 直接归为「需要人判断」
+
+:::
+
+## 下一步 {#next}
+
+- 每项检查在什么时候运行、报错了怎么办：[日常开发流程](./workflow)
+- 想让 agent 改 `turbo.json` 时也要人确认：照 [加项目自己的关键路径](./git-hooks/configuration#risky-paths-local) 加一条 `**/turbo.json`，默认的关键路径里没有它

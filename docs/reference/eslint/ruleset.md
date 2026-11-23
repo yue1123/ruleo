@@ -46,11 +46,11 @@
 | --------------------------------------------------- | --------------------------------------------------- |
 | `any`                                               | 报错（typescript-eslint strict 默认如此，本包保留） |
 | `eslint-disable`、`@ts-ignore`                      | 必须点名规则并写原因                                |
-| `oxlint-disable`                                    | 不允许，统一写 `eslint-disable`，才查得到原因       |
+| `oxlint-disable`                                    | 不允许，会报错。统一写 `eslint-disable`             |
 | `@ts-nocheck`、测试里的 `.skip`、覆盖率 ignore 注释 | 不允许                                              |
 | 测试里残留的 `.only`                                | 不允许：它让其他测试被静默跳过，CI 却显示通过       |
 
-遇到确实需要压掉的情况怎么写，见 [处理 lint 报错](/guide/eslint/fixing#disable)。
+遇到确实需要压掉的情况怎么写，见 [处理 ESLint 报错](/guide/eslint/fixing#disable)。
 
 ## 不包含什么 {#excluded}
 
@@ -85,21 +85,21 @@ flowchart TB
 
 同一套规则作用于不同类型的文件时，有些地方要放宽或补充：
 
-| 文件                                                                                                         | 和普通 `.ts` 文件的区别                                                    |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `.js`                                                                                                        | 没有 TypeScript 规则                                                       |
-| `.vue`                                                                                                       | 命名规范（`naming-convention`）不检查；允许 `export default`               |
-| `.jsx` / `.tsx`                                                                                              | `react: true` 时开启 React 规则                                            |
-| 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                                                   | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
-| `.d.ts`                                                                                                      | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
-| 运行在 Node 上的文件：`*.config.*`、`scripts/`、`.cjs`、VitePress 的配置、数据加载器和动态路由的 `*.paths.*` | 有 Node 全局变量；允许 `export default`（工具的配置文件需要默认导出）      |
-| `scripts/`                                                                                                   | 允许 `console`                                                             |
-| `.cjs`                                                                                                       | 允许 `require`                                                             |
+| 文件                                                                                                                                  | 和普通 `.ts` 文件的区别                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `.js`                                                                                                                                 | 没有 TypeScript 规则                                                       |
+| `.vue`                                                                                                                                | 命名规范（`naming-convention`）不检查；允许 `export default`               |
+| `.jsx` / `.tsx`                                                                                                                       | `react: true` 时开启 React 规则                                            |
+| 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                                                                            | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
+| `.d.ts`                                                                                                                               | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
+| 运行在 Node 上的文件：`*.config.*`、`.dependency-cruiser.*`、`scripts/`、`.cjs`、VitePress 的配置、数据加载器和动态路由的 `*.paths.*` | 有 Node 全局变量；允许 `export default`（工具的配置文件需要默认导出）      |
+| `scripts/`                                                                                                                            | 允许 `console`                                                             |
+| `.cjs`                                                                                                                                | 允许 `require`                                                             |
 
 ## Vue 文件 {#vue}
 
 `.vue` 文件由 Vue 官方的 `@vue/eslint-config-typescript` 解析（create-vue 模板也用它），`<script>` 部分交给 TypeScript 解析器。所以：
 
-- `<script>` 必须写 `lang="ts"`（`vue/block-lang` 检查）
+- `<script>` 必须写 `lang="ts"` 或 `lang="tsx"`；`<style>` 的 `lang` 只能是 `scss` 或 `css`，不写也可以（`vue/block-lang` 检查）
 - 必须用 `<script setup>` 或 Composition API（`vue/component-api-style` 检查）
 - `<template>` 里的规则只能由 ESLint 执行，oxlint 只检查 `<script>` 部分

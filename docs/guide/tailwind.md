@@ -1,118 +1,213 @@
-# 接入 Tailwind 工具类
+# Tailwind 工具类
 
-`@ruleo/tailwind-config` 是一份给 Tailwind CSS v4 用的 CSS，补上项目里反复要写、手写又容易出错的几个工具类。React 和 Vue 项目用法相同：工具类写在 `className` / `class` 里，与框架无关。
+用 Tailwind CSS v4 的项目可以加上两种现成的类名：扩大小按钮点击范围的热区 `hit-*`，按语言自动换图的 `bg-i18n-*`。
 
-目前提供：
+`create-ruleo` 生成的项目里没有带 Tailwind，要用先 [接入](#setup)。React 和 Vue 项目用法相同。
 
-| 功能 | 类名                                       | 参考                                 |
-| ---- | ------------------------------------------ | ------------------------------------ |
-| 热区 | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | [热区](/reference/tailwind/hit-area) |
+## 它提供什么 {#what}
 
-另外，多语言背景图的 `bg-i18n-*` 由 `@ruleo/vite-config` 按图片目录生成，见下面的 [多语言图片](#i18n-images)。
+| 功能       | 写法                                       | 来自                                     |
+| ---------- | ------------------------------------------ | ---------------------------------------- |
+| 热区       | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | `@ruleo/tailwind-config`                  |
+| 多语言图片 | `bg-i18n-<名字>`、`i18nImage()`            | `@ruleo/vite-config` 的 `conventions()`   |
+| 类名检查   | 上面两种类名写错时报错                     | `@ruleo/eslint-config` 的 `tailwind` 选项 |
 
-为什么做成一份 CSS 而不是 JS 插件、为什么这样命名，见 [架构决策：Tailwind 工具类](/design/decisions/tailwind-config)。
+### 热区 {#hit-area}
 
-## 接入项目 {#setup}
+图标按钮看起来很小，但手指要点得到。加上热区，可点击的范围向外扩一圈，布局不变：
 
-前提：项目已经按 Tailwind 官方文档接好了 v4（Vite 项目用 `@tailwindcss/vite`）。
+```html
+<button class="hit-x-3 hit-y-2" type="button" aria-label="关闭">
+  <CloseIcon class="size-4" />
+</button>
+```
 
-1. 安装：
+<figure class="gh-fig">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 48px;padding:32px 16px;border:1px solid var(--vp-c-border);border-radius:8px;background:var(--vp-c-bg-soft)">
+<div style="position:relative;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:2px solid var(--vp-c-text-1);border-radius:6px;background:var(--vp-c-bg);font-size:14px;line-height:1">✕<span style="position:absolute;inset:-18px -26px;border:1px dashed var(--vp-c-danger-1);background:var(--vp-c-danger-soft)"></span></div>
+<div style="font-size:13px;line-height:1.8;color:var(--vp-c-text-2)">实线：按钮看起来的大小<br>虚线：点得到的范围<br><code>hit-x-3</code> 左右各多 12px，<code>hit-y-2</code> 上下各多 8px</div>
+</div>
+<figcaption>示意图，放大了两倍</figcaption>
+</figure>
 
-   ```sh
-   pnpm add -D @ruleo/tailwind-config
-   ```
+- `hit-x-*` 管左右，`hit-y-*` 管上下，`hit-*` 管四周
+- 数值和 `px-*` 是同一套刻度，任意长度写在方括号里：`hit-x-[10px]`
+- 调试时临时加 `debug-hit`，页面上会画出这圈虚线
 
-2. 在引入 Tailwind 的 CSS 文件里（通常是 `src/style.css` 或 `src/index.css`），紧跟着 `@import "tailwindcss"` 引入本包：
+全部类名、生成的 CSS 和限制见 [热区](/reference/tailwind/hit-area)。
 
-   ```css
-   @import 'tailwindcss';
-   @import '@ruleo/tailwind-config';
-   ```
+## 接入 {#setup}
 
-不需要改 Vite 配置。编辑器装了 Tailwind CSS IntelliSense 时，`hit-x-` 等类名会出现在补全里。
+安装 Tailwind、它的 Vite 插件和本包：
+
+```sh
+pnpm add -D tailwindcss @tailwindcss/vite @ruleo/tailwind-config
+```
+
+在 `vite.config.ts` 里加上 Tailwind 的插件：
+
+```ts
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置
+
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite' // [!code ++]
+
+import { conventions } from '@ruleo/vite-config'
+import { testing } from '@ruleo/vite-config/vitest'
+
+export default defineConfig({
+  plugins: [vue(), tailwindcss(), conventions(), testing()], // [!code highlight]
+})
+```
+
+新建 `src/style.css`。写了 `@import 'tailwindcss'` 的这个文件，下文叫「CSS 入口」：
+
+```css
+@import 'tailwindcss';
+@import '@ruleo/tailwind-config';
+```
+
+在 `src/main.ts` 的第一行引入它：
+
+```ts
+import './style.css'
+```
+
+类名写错的检查要另外开启，见 [用 ESLint 检查类名](#lint)。编辑器装了 Tailwind CSS IntelliSense 扩展时，`hit-x-` 等类名会出现在补全里。
+
+::: details 项目已经接好 Tailwind v4（4.3 及以上）
+只装 `@ruleo/tailwind-config`，再在 CSS 入口里加一行 `@import '@ruleo/tailwind-config';`，不用改 Vite 配置。
+:::
+
+::: details 为什么是一份 CSS，不是 JS 插件
+Tailwind v4 本来就用 CSS 来配置，JS 插件是兼容 v3 的写法。用 CSS 写的工具类，生成的样式和源码几乎一一对应，出了问题打开源码就能看懂。详见 [架构决策](/design/decisions/tailwind-config#why-not-plugin)。
+:::
 
 ## 多语言图片 {#i18n-images}
 
-每种语言换一张背景图或 `<img>` 时，不要把语言拼进类名或路径：拼接的类名 Tailwind 不生成 CSS。改为按语言放图片，由 `@ruleo/vite-config` 的 `conventions({ i18nImages })` 生成固定的类名：
+带文字的横幅、活动图，每种语言要换一张。把语言拼进类名或路径的写法 Tailwind 扫描不到，改由 `conventions()` 按图片目录生成固定的类名。这个功能默认开启，`vite.config.ts` 不用改。
 
-1. 图片放进 `src/assets/i18n/<语言>/`，语言目录名用 `<html lang>` 的写法：`src/assets/i18n/zh/banner.png`、`src/assets/i18n/en/banner.png`
-2. 默认语言是 `zh`（`:root` 上用它的图，其他语言缺图时回退到它）；主语言不是中文时在 `vite.config.ts` 里改：`conventions({ i18nImages: { defaultLang: 'en' } })`
-3. 运行 `pnpm dev`，生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（都要提交），在 Tailwind 的 CSS 入口里引入前者：
+图片放进 `src/assets/i18n/<语言>/`，语言目录名用 `<html lang>` 的写法：
 
-   ```css
-   @import 'tailwindcss';
-   @import '@ruleo/tailwind-config';
-   @import './i18n-images.css';
-   ```
+```
+src/assets/i18n/
+├── zh/
+│   ├── banner.svg
+│   └── badge.svg      # en 没有这张，英文页面显示中文的
+└── en/
+    └── banner.svg
+```
 
-4. 背景图写 `bg-i18n-banner`，切换语言时同步改 `<html lang>`；`<img>` 写 `i18nImage('banner', 当前语言)`
+运行 `pnpm dev` 或 `pnpm build`，生成 `src/i18n-images.css` 和 `src/i18n-images.ts`（都要提交，不要手改）。在 CSS 入口里引入前者：
 
-某个语言缺图时显示默认语言的图。生成的内容、匹配规则和选项见 [约定详解](/reference/vite/conventions#i18n-images)，为什么这样设计见 [架构决策](/design/decisions/i18n-images)。
+```css
+@import 'tailwindcss';
+@import '@ruleo/tailwind-config';
+@import './i18n-images.css';
+```
+
+背景图写类名，`<img>` 用从 `@/i18n-images` 引入的 `i18nImage()`：
+
+```html
+<!-- 背景图：按 <html lang> 自动切换 -->
+<div class="bg-i18n-banner h-20 bg-contain bg-no-repeat" />
+<!-- <img>：传入当前语言，如 vue-i18n 的 locale -->
+<img alt="" :src="i18nImage('banner', locale)" />
+```
+
+- **切换语言时同步改 `<html lang>`**（把 `document.documentElement.lang` 设成当前语言），背景图靠它切换
+- **某个语言缺图时显示默认语言的图**。默认语言是 `zh`，不是中文的项目写 `conventions({ i18nImages: { defaultLang: 'en' } })`
+
+::: warning 还要改 Stylelint 配置
+生成的 `i18n-images.css` 里有 Tailwind 的 `@utility`，`pnpm lint:style` 会报 `Unknown at-rule "@utility"`。照 [Stylelint 常见问题](./stylelint/faq#tailwind) 放行。
+:::
+
+::: details 只用背景图时，`pnpm depcheck` 警告 `src/i18n-images.ts` 没用到
+
+没有任何地方引用 `i18nImage()` 时，依赖检查会有一条 `no-unused-files` 警告。这个文件不要删，在 `.dependency-cruiser.ts` 里排除它：
+
+```ts
+export default defineConfig({
+  framework: 'vue',
+  rules: { 'no-unused-files': { exclude: { to: [String.raw`^src/i18n-images\.ts$`] } } }, // [!code ++]
+})
+```
+
+:::
+
+React 的写法和全部选项见 [conventions() 选项](/reference/vite/conventions#i18n-images)，目录或文件名写错时的报错见 [处理 Vite 报错](./vite/fixing#i18n-images)，设计理由见 [架构决策](/design/decisions/i18n-images)。
 
 ## 用 ESLint 检查类名 {#lint}
 
-热区类名写错（如 `hit-x-1.3`）时 Tailwind 什么都不生成，也不报错。项目用 `@ruleo/eslint-config` 时，在 `eslint.config.ts` 里加上 `tailwind`，告诉它引入 Tailwind 的 CSS 文件在哪：
+Tailwind 对写错的类名什么都不生成，也不报错。在 `eslint.config.ts` 里加上 `tailwind`，由 ESLint 报出来：
 
 ```ts
 import { defineConfig } from '@ruleo/eslint-config'
 
 export default defineConfig({
   tsconfigRootDir: import.meta.dirname,
-  react: true,
-  tailwind: { entryPoint: 'src/style.css' },
+  vue: true,
+  tailwind: { entryPoint: 'src/style.css' }, // [!code ++]
 })
 ```
 
-ESLint 会加载这个 CSS 文件，用 Tailwind 自己判断类名。React 的 `className`、Vue 模板的 `class` / `:class`、`clsx()` / `cn()` 的参数都会检查：
+`entryPoint` 写 CSS 入口的路径。检查用的插件 `@ruleo/eslint-config` 自带，不用另装。
 
-```
-src/CloseButton.tsx
-  4:26  error  热区类名 hit-x-1.3 无效：数值的写法同 padding / margin（p-*、m-*），如 hit-x-2、hit-x-[10px]   better-tailwindcss/no-unknown-classes
-  5:32  error  同一个元素上不能同时写热区 hit-2 和 after:absolute：热区占用了 ::after。把 after: 的样式移到内层或外层的元素上，或者改用 before:   ruleo/no-hit-area-after
-  5:47  error  同一个元素上不能同时写热区 hit-2 和 after:bg-red-500：热区占用了 ::after。把 after: 的样式移到内层或外层的元素上，或者改用 before:   ruleo/no-hit-area-after
-  6:27  error  Concatenated classes may be purged by Tailwind CSS. Avoid dynamic class construction   better-tailwindcss/no-concatenated-classes
-  7:24  error  Deprecated class detected. Replace "flex-shrink-0" with "shrink-0"   better-tailwindcss/no-deprecated-classes
-  7:24  error  The class: "flex-shrink-0" can be simplified to "shrink-0"   better-tailwindcss/enforce-canonical-classes
-  7:38  error  Class "bg-opacity-50" is deprecated. Check the tailwindcss documentation for more information: https://tailwindcss.com/docs/upgrade-guide#removed-deprecated-utilities  better-tailwindcss/no-deprecated-classes
-  7:52  error  The classes: "w-4, h-4" can be simplified to "size-4"   better-tailwindcss/enforce-canonical-classes
-  7:56  error  The classes: "w-4, h-4" can be simplified to "size-4"   better-tailwindcss/enforce-canonical-classes
+Vue 模板的 `class` 和 `:class`、React 的 `className`、`clsx()` 和 `cn()` 的参数都会检查。比如这个组件：
+
+```vue
+<template>
+  <button class="hit-x-1.3" type="button">关闭</button>
+  <button class="hit-2 after:absolute" type="button">关闭</button>
+  <div class="bg-i18n-baner bg-opacity-50 h-20" />
+</template>
 ```
 
-| 规则                                           | 查什么                                                                                                                           | 自动修复                 |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `better-tailwindcss/no-unknown-classes`        | 热区类名 `hit-*` 写错：数值不是 0.25 的倍数（`hit-x-1.3`）、任意值不是长度（`hit-x-[red]`）；多语言图片 `bg-i18n-*` 的名字不存在 | —                        |
-| `better-tailwindcss/no-concatenated-classes`   | 拼接出来的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                                                                       | —                        |
-| `better-tailwindcss/no-duplicate-classes`      | 重复的类名                                                                                                                       | 能                       |
-| `better-tailwindcss/no-deprecated-classes`     | Tailwind v3 的旧类名：改了名的（`flex-shrink-0`）、v4 已删除、写了什么都不生成的（`bg-opacity-50`）                              | 改名的能，删除的要手动改 |
-| `better-tailwindcss/enforce-canonical-classes` | 统一成 Tailwind 官方的规范写法：`w-4 h-4` → `size-4`、`p-[0.5rem]` → `p-2`、`!flex` → `flex!`                                    | 能                       |
-| `better-tailwindcss/no-unnecessary-whitespace` | 类名字符串里多余的空格：Prettier 不改字符串内容，合并类名后留下的空格靠它清掉                                                    | 能                       |
-| `ruleo/no-hit-area-after`                       | 热区和 `after:` 写在同一个元素上，两者抢同一个 `::after`；每个 `after:` 类名各报一次，只标记这个类名                             | —                        |
-
-热区类名写错时，报错直接说怎么改（插件原本只报 `Unknown class detected`）：
-
-| 写法                                  | 报错里的提示                                                                |
-| ------------------------------------- | --------------------------------------------------------------------------- |
-| `hit-x-1.3`、`hit-y-foo`、`hit-[red]` | 数值的写法同 padding / margin（`p-*`、`m-*`），如 `hit-x-2`、`hit-x-[10px]` |
-| `hit-z-2`                             | 方向只有 `hit-x-*`（左右）、`hit-y-*`（上下），四周用 `hit-*`               |
-
-多语言图片的名字写错或图片还没生成时（`apps/vue-playground` 里实际运行得到）：
+`pnpm lint` 报出四处：
 
 ```
-src/App.vue
-  57:19  error  多语言图片类名 bg-i18n-bagde 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片在 pnpm dev 运行时自动生成，没开 dev 时运行一次 pnpm dev 或 pnpm build  better-tailwindcss/no-unknown-classes
+src/components/CloseButton.vue
+  2:18  error  热区类名 hit-x-1.3 无效：数值的写法同 padding / margin（p-*、m-*），如 hit-x-2、hit-x-[10px]  better-tailwindcss/no-unknown-classes
+  3:24  error  同一个元素上不能同时写热区 hit-2 和 after:absolute：热区占用了 ::after。把 after: 的样式移到内层或外层的元素上，或者改用 before:  ruleo/no-hit-area-after
+  4:15  error  多语言图片类名 bg-i18n-baner 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片在 pnpm dev 运行时自动生成，没开 dev 时运行一次 pnpm dev 或 pnpm build  better-tailwindcss/no-unknown-classes
+  4:29  error  Class "bg-opacity-50" is deprecated. Check the tailwindcss documentation for more information: https://tailwindcss.com/docs/upgrade-guide#removed-deprecated-utilities  better-tailwindcss/no-deprecated-classes
 ```
 
-v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `enforce-canonical-classes` 各报一次，两边的修复结果相同。能自动修复的问题，`pnpm lint:fix` 或提交时的 Git hooks 会直接改掉。
+### 检查哪些 {#lint-rules}
 
-`no-unknown-classes` **只检查本仓库提供的类名：热区 `hit-*` 和多语言图片 `bg-i18n-*`**，别的类名都不管：普通 Tailwind 类名写错（如 `text-gray-450`）不会报，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类也不会被误报。为什么这样取舍，见 [架构决策](/design/decisions/tailwind-config#revision-lint-narrow)。
+| 规则                                           | 查什么                                                                | 自动修复 |
+| ---------------------------------------------- | --------------------------------------------------------------------- | -------- |
+| `better-tailwindcss/no-unknown-classes`        | `hit-*` 写错，`bg-i18n-*` 的名字不存在                                | —        |
+| `ruleo/no-hit-area-after`                       | 热区和 `after:` 写在同一个元素上                                      | —        |
+| `better-tailwindcss/no-concatenated-classes`   | 拼接的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                | —        |
+| `better-tailwindcss/no-deprecated-classes`     | v3 的旧类名：改了名的（`flex-shrink-0`）、已删除的（`bg-opacity-50`） | 改名的能 |
+| `better-tailwindcss/enforce-canonical-classes` | 统一成规范写法：`w-4 h-4` → `size-4`、`!flex` → `flex!`               | 能       |
+| `better-tailwindcss/no-duplicate-classes`      | 重复的类名                                                            | 能       |
+| `better-tailwindcss/no-unnecessary-whitespace` | 类名字符串里多余的空格                                                | 能       |
 
-所有 `hit-*` 都被报成未知时，是 CSS 入口里没有 `@import '@ruleo/tailwind-config'`：ESLint 和构建用的是同一个入口，这时热区在页面上同样不生效。
+检查是静态的：从变量、props 传进来的类名查不到。
 
-检查是静态的，只看写死在代码里的类名字符串：从变量、props 传进来的类名查不到。对 lint 耗时的影响：实测 1000 个组件文件（共 4 万个 `className`，每个 5～8 个类名），不开这些规则约 1 秒，全部开启约 36～43 秒，其中 `enforce-canonical-classes` 一条约占 26 秒（每个文件约 25 毫秒）。日常开发影响不大：ESLint 缓存会跳过没改动的文件，提交时的 Git hooks 只检查暂存的文件，编辑器一次只检查一个文件；没有缓存的完整检查（如 CI、第一次运行）要付出全部耗时。
+::: info 为什么写错的类名只查 `hit-*` 和 `bg-i18n-*`
+全部类名都查的话，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类都会被报成未知。只查这两种的代价是普通 Tailwind 类名写错（如 `text-gray-450`）不会报。详见 [架构决策](/design/decisions/tailwind-config#revision-lint-narrow)。
+:::
+
+::: details 没写错的热区类名（如 `hit-x-3`）也报错
+提示「Tailwind 生成不出这个类，检查 CSS 入口有没有引入 @ruleo/tailwind-config」时，是 CSS 入口里漏了 `@import '@ruleo/tailwind-config'`。这时热区在页面上同样不生效：ESLint 和构建用的是同一个 CSS 入口。
+:::
+
+::: details 重复的报错和 lint 耗时
+
+v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `enforce-canonical-classes` 各报一次，两边的修复结果相同。
+
+这些规则会让没有缓存的完整 lint（如 CI、第一次运行）变慢：实测 1000 个组件文件，不开约 1 秒，全部开启约 36～43 秒。日常开发影响不大：ESLint 缓存会跳过没改动的文件，提交时的 Git hooks 只检查暂存的文件，编辑器一次只检查一个文件。数据和取舍见 [架构决策](/design/decisions/tailwind-config#revision-lint-more)。
+
+:::
 
 ## 告诉 agent 怎么用 {#agents}
 
-agent 写 Tailwind 很熟，但不认识本包新增的类名。把下面这段放进项目的 `CLAUDE.md`（或 `AGENTS.md`），agent 就知道什么时候用、有什么限制：
+agent 不认识这些新增的类名。把下面这段放进项目的 `CLAUDE.md` 或 `AGENTS.md`（生成的项目里没有这个文件，自己新建）：
 
 ```md
 ## Tailwind 工具类（@ruleo/tailwind-config）
@@ -136,29 +231,31 @@ agent 写 Tailwind 很熟，但不认识本包新增的类名。把下面这段�
 
 ## 常见问题 {#faq}
 
-### 加了 `hit-x-*`，热区跑到别处去了，或者整页都点不动 {#not-positioned}
+::: details 加了热区，热区跑到别处去了，或者整页都点不动
+元素上写了 `static`（或 `md:static` 这类带 variant 的写法）。热区是元素的 `::after`，元素不是定位元素时，它对齐到最近的定位祖先，没有时对齐整个页面。去掉 `static` 即可，临时加 `debug-hit` 能看到热区画在了哪里。
+:::
 
-元素上写了 `static`（或 `md:static` 这类带 variant 的写法）。热区是一个 `position: absolute` 的 `::after`，元素不是定位元素时，它对齐到最近的定位祖先，没有时对齐整个页面。去掉 `static` 即可。
+::: details 写了类名但没有任何效果
+Tailwind 对认不出的写法什么都不生成，也不报错。开了 [ESLint 检查](#lint) 时这些写法会直接报错，没开时对照下面几条：
 
-临时加 `debug-hit` 能直接看到热区画在了哪里。
-
-### 加了 `hit-x-*`，元素自己的位置变了 {#layer-components}
-
-元素的 `position` 写在 `@layer components` 里。热区补上的 `relative` 在 utilities 层，layer 的先后比优先级先比较，所以它盖过了 components 层的定位。把那条样式移出 layer，或者在元素上直接写 `absolute` 等定位类。
-
-### 热区只有一部分能点 {#clipped}
-
-- 祖先元素有 `overflow: hidden`（或 `auto` / `scroll`），超出它的部分被裁掉了
-- 热区伸进了一个**后面的、定位的**兄弟元素里：定位元素按文档顺序叠放，后面的盖住前面的。两个热区挨得太近时，减小扩展量
-
-### 写了类名但没有任何效果 {#no-output}
-
-Tailwind 对认不出的写法什么都不生成，也不报错。开了 [ESLint 检查](#lint) 时，下面这些热区写法都会直接报错；没开时逐条检查：
-
-- spacing 刻度要是 0.25 的倍数：`hit-x-1.5` 可以，`hit-x-1.3` 不生成
+- 数值要是 0.25 的倍数：`hit-x-1.5` 可以，`hit-x-1.3` 不生成
 - 任意值要是长度：`hit-x-[10px]` 可以，`hit-x-[red]` 不生成
-- 类名不能拼接：`` `hit-x-${size}` `` 不会被 Tailwind 扫描到，要写出完整的类名
+- 类名要写完整，拼接的类名（`` `hit-x-${size}` ``）扫描不到
+- CSS 入口里要有 `@import '@ruleo/tailwind-config'`
+
+:::
+
+::: details 热区只有一部分能点
+
+- 祖先元素有 `overflow: hidden`（或 `auto`、`scroll`），超出它的部分被裁掉了
+- 热区伸进了一个后面的、定位的兄弟元素里：定位元素按文档顺序叠放，后面的盖住前面的。两个热区挨得太近时，减小扩展量
+
+:::
+
+::: details 加了热区，元素自己的位置变了
+元素的 `position` 写在 `@layer components` 里，被热区补上的 `relative` 盖过了：layer 的先后比优先级先比较。把那条样式移出 layer，或者在元素上直接写 `absolute` 等定位类。
+:::
 
 ### 元素里的下拉框、提示框层级不对了 {#stacking}
 
-用了热区的元素会变成独立的层叠上下文（`isolation: isolate`），里面子元素的 `z-index` 只在元素内部比较，不会越过元素和外面的元素比较。热区本来适合图标、小按钮这类没有弹出内容的元素；需要弹层时，把弹层渲染到元素外面（如 portal / `Teleport`），或者把热区加在里面更小的那个可点元素上。
+用了热区的元素会变成独立的层叠上下文，里面子元素的 `z-index` 只在元素内部比较。热区适合图标、小按钮这类没有弹出内容的元素。需要弹层时，把弹层渲染到元素外面（如 portal、`Teleport`），或者把热区加在里面更小的那个可点元素上。

@@ -1,61 +1,171 @@
-# 检查在哪里运行
+# 日常开发流程
 
-接入之后，同一套规则会在四个地方运行：写代码时、提交时、手动跑完整检查时、合并前的 CI。越靠前越快、范围越小，越靠后越完整。各工具的「处理报错」页只讲自己那部分，这一页把它们放在一起。
+同一套规则在四个地方运行：写代码时、提交时、手动跑完整检查时、合并前的 CI。越靠前越快、范围越小，越靠后越完整。
 
 ```mermaid
 flowchart LR
-  editor([编辑器<br/>写代码时]) --> commit([git commit<br/>只查这次的增量]) --> verify([pnpm verify<br/>整个项目]) --> ci([CI<br/>合并前的完整检查])
-  class commit ghHit
+  editor([编辑器<br/>当前文件，实时]) --> commit([git commit<br/>暂存的文件，几秒]) --> verify([pnpm verify<br/>整个项目]) --> ci([CI<br/>合并前的完整检查])
 ```
+
+## 走一遍 {#example}
+
+下面在 [快速开始](./getting-started) 生成的项目里实际走一遍。
+
+### 能自动修的，提交时修好 {#auto-fix}
+
+新建 `src/utils/format.ts`，故意留一个没用到的 import，字符串用加号拼接：
+
+```ts
+import { ref } from 'vue'
+
+export function formatPrice(value: number): string {
+  return '¥' + value.toFixed(2)
+}
+```
+
+```sh
+git add -A
+git commit -m 'feat: 新增价格格式化'
+```
+
+提交成功，hooks 没有输出任何内容。提交进去的文件已经修好了：
+
+```ts
+export function formatPrice(value: number): string {
+  return `¥${value.toFixed(2)}`
+}
+```
+
+在编辑器里保存文件时，也会做同样的修复。
+
+### 修不了的，提交时拦下 {#blocked}
+
+再建一个 `src/utils/money.ts`，参数写成 `any`：
+
+```ts
+export function toCents(amount: any): number {
+  return Math.round(amount * 100)
+}
+```
+
+这次提交被拦下：
+
+```
+ESLint 检查未通过（能自动修复的已修复），剩下的问题：
+
+<项目>/src/utils/money.ts
+  1:33  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 1 problem (1 error, 0 warnings)
+
+exit status 1
+🥊 eslint: 可自动修复的问题已修复，剩下的按上面的报错手动修改后重新 git add
+```
+
+最后一行写明了下一步。把 `any` 改成 `number`，重新 `git add` 再提交，就通过了。
+
+### 要看整个项目的，完整检查时报出 {#full-check}
+
+有些问题要读完整个项目才能发现，提交时不查。比如在组件里直接调用请求函数：
+
+```ts
+// src/api/user.ts
+export async function fetchUser(id: string): Promise<string> {
+  const response = await fetch(`/api/users/${id}`)
+  return response.text()
+}
+```
+
+```vue
+<!-- src/components/UserCard.vue -->
+<script setup lang="ts">
+import { fetchUser } from '@/api/user'
+
+const user = await fetchUser('1')
+</script>
+
+<template>
+  <p>{{ user }}</p>
+</template>
+```
+
+提交能通过。跑 `pnpm verify` 时，依赖检查会报出来：
+
+```
+  error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
+    components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
+    @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
+```
+
+输出里还有几条 `no-unused-files` 警告（这几个示例文件还没有被引用），这里略去。
+
+所以改完代码后，记得跑一次 `pnpm verify`。
 
 ## 每道关卡跑什么 {#matrix}
 
-| 检查                                            | 编辑器              | `git commit`（接入了 Git hooks） | `pnpm verify` 和 CI |
-| ----------------------------------------------- | ------------------- | -------------------------------- | ------------------- |
-| oxlint + ESLint                                 | 实时提示，保存时修  | 暂存的脚本文件，修复后重新暂存   | 整个项目，只检查    |
-| stylelint                                       | 实时提示，保存时修  | 暂存的样式文件，修复后重新暂存   | 整个项目，只检查    |
-| Prettier                                        | 保存时格式化        | 暂存的文件，格式化后重新暂存     | —                   |
-| 类型检查                                        | 实时提示            | 暂存改动所在的包和依赖它们的包   | 所有包              |
-| 依赖检查                                        | **不运行**          | **不运行**                       | 整个项目            |
-| 测试                                            | 手动（Vitest 扩展） | **不运行**                       | 所有包              |
-| 提交前的安全检查（禁止文件、密钥、lockfile 等） | —                   | 运行                             | —                   |
-| 提交信息格式                                    | —                   | 运行                             | —                   |
-| 构建约定（`conventions()`）                     | —                   | —                                | 读取 Vite 配置时    |
+| 在哪里        | 范围       | 跑什么                                                 | 会改文件吗             |
+| ------------- | ---------- | ------------------------------------------------------ | ---------------------- |
+| 编辑器        | 当前文件   | lint、样式检查、类型检查，实时提示                     | 保存时自动修复、格式化 |
+| `git commit`  | 暂存的文件 | lint、样式检查、格式化、提交信息等；类型检查查整个项目 | 修复后直接进入这次提交 |
+| `pnpm verify` | 整个项目   | 类型检查、lint、样式检查、依赖检查、测试               | 不改，只检查           |
+| CI            | 整个项目   | 和 `pnpm verify` 相同                                  | 不改，只检查           |
 
-几点说明：
+只暂存了一部分文件时，提交会要求先处理其余的改动，见 [Git hooks：日常使用](./git-hooks/daily-use#partial)。
 
-- **依赖检查不在编辑器和提交时运行**：dependency-cruiser 要读完整个项目才能判断，见 [处理依赖检查报错](./depcheck/fixing#where)
-- **提交时只查增量**：pre-commit 为了几秒内完成，不跑测试、依赖检查和没被这次改动波及的包，原因见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)
-- **构建约定**在 Vite 读取配置时检查（dev、build、跑测试都会读），违反约定直接报错，见 [处理 Vite 报错](./vite/fixing)
-- 编辑器里需要装哪些扩展，见 [编辑器设置](./editor)
+模板不带 CI 配置。最后一道关卡要你在自己的流水线里加一步 `pnpm verify`。
 
-## 会不会改文件 {#fix}
+::: info 为什么提交时只查增量
+提交时的检查要在几秒内完成，大家才愿意每次都跑。所以 lint 和格式化只看这次暂存的文件，依赖检查和测试不在提交时跑，交给 `pnpm verify` 和 CI。详见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)。
+:::
 
-| 在哪里                                            | 会改文件吗 | 用来做什么                     |
-| ------------------------------------------------- | ---------- | ------------------------------ |
-| 编辑器保存时                                      | 会         | 写代码时顺手修好               |
-| `pnpm lint:fix`、`pnpm lint:style:fix`            | 会         | 修复能自动修的问题，报出剩下的 |
-| `git commit`                                      | 会         | 修复结果直接进入这次提交       |
-| `pnpm lint`、`pnpm lint:style`、`pnpm verify`、CI | 不会       | 只检查，有问题就失败           |
+## 碰到报错怎么办 {#errors}
 
-所以碰到 lint 报错时，先跑一次带 fix 的命令，再看剩下什么。`pnpm verify` 不能改文件，CI 和本地跑出来的结果才一致。
+1. **先跑自动修复**：`pnpm lint:fix`，样式用 `pnpm lint:style --fix`。import 排序、没用到的 import、属性顺序这类问题会直接修好
+2. **照着报错改**：每条报错都写了应该怎么改，或者给出了规则名，可以到 [参考](/reference/) 里查
+3. **不要绕过检查**：不要用 `any`、`eslint-disable`、`.skip`、`--no-verify` 让检查不再报错。规则确实不合适时去改规则，见 [调整规则](./customize)
+
+各个工具的报错怎么读、常见的报错怎么改：
+
+| 报错来自                      | 看哪一页                                     |
+| ----------------------------- | -------------------------------------------- |
+| oxlint、ESLint                | [处理 ESLint 报错](./eslint/fixing)          |
+| Stylelint                     | [处理 Stylelint 报错](./stylelint/fixing)    |
+| 依赖检查                      | [处理依赖检查报错](./depcheck/fixing)        |
+| Vite（`ConventionsError`）    | [处理 Vite 报错](./vite/fixing)              |
+| 提交被拦下（`🥊` 开头的一行） | [Git hooks：日常使用](./git-hooks/daily-use) |
 
 ## 改完代码跑什么 {#after-change}
 
-改完代码跑一次 `pnpm verify`。它把类型检查、lint、依赖检查、测试一起跑完，失败时也会跑完所有任务、只输出错误。本仓库根目录的写法：
+跑一次 `pnpm verify`。它只检查、不改文件，本地和 CI 跑出来的结果才一致。生成的项目里它是这样写的：
 
 ```json
 {
   "scripts": {
-    "verify": "turbo run typecheck lint depcheck test turbo:check --continue --output-logs=errors-only"
+    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm test"
   }
 }
 ```
 
-- `--continue`：一项失败不中断其他项，一次看到所有问题
+前一项失败，后面的就不跑了，修好再跑一次。
+
+::: details monorepo 里用 Turborepo 组合
+用 turbo 可以并行跑、命中缓存，并且一次看到所有问题：
+
+```json
+{
+  "scripts": {
+    "verify": "turbo run typecheck lint lint:style depcheck test --continue --output-logs=errors-only"
+  }
+}
+```
+
+- `--continue`：一项失败不中断其他项
 - `--output-logs=errors-only`：只输出失败任务的日志
-- `turbo:check` 是 [turbo-discover](./turbo) 的检查，只在 Turborepo 的 monorepo 里需要
 
-单包项目没有 turbo 时，可以用 `pnpm run typecheck && pnpm run lint && pnpm run depcheck && pnpm run test` 代替，但前一项失败后面就不跑了。
+turbo 的任务配置可以用 [turbo-discover](./turbo) 检查。
+:::
 
-各工具的脚本写法见各自的接入页：[ESLint](./eslint/setup#scripts)、[Stylelint](./stylelint/setup#scripts)、[依赖检查](./depcheck/setup#scripts)。
+## 下一步 {#next}
+
+- [调整规则](./customize)：规则不适合项目时怎么改
+- [编辑器设置](./editor)：让问题在写代码时就显示出来

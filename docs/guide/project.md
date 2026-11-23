@@ -1,0 +1,216 @@
+# 认识生成的项目
+
+`create-ruleo` 生成的项目里，除了业务代码，就是一组很薄的配置文件。这一页带你逐个看一遍，以 `vue-app` 模板为例。
+
+## 目录结构 {#tree}
+
+```mermaid
+---
+config:
+  treeView:
+    showIcons: true
+    defaultIconPack: tabler
+    extensionIcons:
+      .ts: file-type-ts
+      .vue: file-type-vue
+      .json: json
+      .html: file-type-html
+      .yml: file-settings
+---
+treeView-beta
+my-app/
+├── src/ ## 业务代码，按层组织
+│   ├── router/ ## 路由表
+│   ├── views/ ## 页面，现在只有起始页
+│   ├── App.vue
+│   ├── main.ts
+│   └── test-setup.ts ## 测试的 setup 文件
+├── tsconfig.json ## TypeScript：src/ 下的代码
+├── tsconfig.node.json ## TypeScript：配置文件
+├── eslint.config.ts ## ESLint
+├── .oxlintrc.json ## oxlint
+├── stylelint.config.ts ## Stylelint
+├── .dependency-cruiser.ts ## 依赖检查
+├── vite.config.ts ## Vite 和测试
+├── lefthook.yml ## Git hooks
+├── .prettierrc ## Prettier（另有 .prettierignore）
+├── .vscode/ ## 推荐的扩展、保存时自动修复
+├── .gitignore
+├── index.html
+└── package.json ## 依赖和脚本
+```
+
+## 工具配置 {#configs}
+
+下面是每个配置文件的完整内容。规则都在共享包里，这里只写这个项目自己的信息。
+
+### TypeScript {#typescript}
+
+::: code-group
+
+```json [tsconfig.json]
+{
+  "extends": "@ruleo/ts-config/vue-app.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] },
+    // 写 types 会整个替换 vue-app.json 里的列表，前两项要保留；第三项是 __APP_METADATA__ 的类型
+    "types": ["vite/client", "vitest/globals", "@ruleo/vite-config/client"]
+  },
+  // 必须显式写 .vue：只写 "src" 时 .vue 不在 include 里，Vite 的 tsconfigPaths 不处理 .vue 里的导入，@/ 别名会解析失败
+  "include": ["src", "src/**/*.vue"]
+}
+```
+
+```json [tsconfig.node.json]
+{
+  "extends": "@ruleo/ts-config/node.json",
+  "include": ["vite.config.ts", "eslint.config.ts", "stylelint.config.ts", ".dependency-cruiser.ts"]
+}
+```
+
+:::
+
+严格模式等选项都在 `extends` 的预设里。两个文件分开管浏览器里跑的代码和 Node 里跑的配置文件；`@/` 别名只在这里写一次。详见 [TypeScript 配置](./typescript)。
+
+### ESLint {#eslint}
+
+::: code-group
+
+```ts [eslint.config.ts]
+import { defineConfig } from '@ruleo/eslint-config'
+
+export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
+```
+
+```json [.oxlintrc.json]
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // 规则来自 @ruleo/eslint-config；这里只写规则以外的设置（oxlint 的 extends 不继承 env 和 ignorePatterns）
+  "extends": ["./node_modules/@ruleo/eslint-config/oxlintrc.json"],
+  "env": {
+    "builtin": true,
+    "es2026": true,
+    "browser": true
+  },
+  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]
+}
+```
+
+:::
+
+检查 `.ts`、`.vue` 文件里的代码。lint 由两个工具接力：oxlint 很快，先跑最常见的一批规则，ESLint 再跑其余的。详见 [ESLint](./eslint/)。
+
+### Stylelint {#stylelint}
+
+::: code-group
+
+```ts [stylelint.config.ts]
+import { defineConfig } from '@ruleo/stylelint-config'
+
+export default defineConfig()
+```
+
+:::
+
+检查 `.css`、`.scss` 和 `.vue` 里的 `<style>`。详见 [Stylelint](./stylelint/)。
+
+### 依赖检查 {#depcheck}
+
+::: code-group
+
+```ts [.dependency-cruiser.ts]
+// Vue 预设：分层依赖方向（router → views → components → composables → stores → api → types / utils）、
+// 禁止循环依赖、依赖卫生和 Vue 特有的约束。违规时 `pnpm depcheck` 的报错写明了应该怎么改
+
+import { defineConfig } from '@ruleo/depcruise-config'
+
+export default defineConfig({ framework: 'vue' })
+```
+
+:::
+
+检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)。详见 [依赖检查](./depcheck/)。
+
+### Vite {#vite}
+
+::: code-group
+
+```ts [vite.config.ts]
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置
+
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+import { conventions } from '@ruleo/vite-config'
+import { testing } from '@ruleo/vite-config/vitest'
+
+export default defineConfig({
+  plugins: [vue(), conventions(), testing()],
+})
+```
+
+:::
+
+仍然是 Vite 原生的写法，只是 `plugins` 里多了两项：`conventions()` 补上构建约定，`testing()` 补上 Vitest 的默认配置。详见 [Vite](./vite/)。
+
+### Git hooks {#git-hooks}
+
+::: code-group
+
+```yaml [lefthook.yml]
+# 通用规则来自 @ruleo/lefthook-config，这里只放本项目特有的配置
+extends:
+  - node_modules/@ruleo/lefthook-config/lefthook.yml
+```
+
+:::
+
+`git commit` 时检查并修复暂存的文件、检查提交信息。详见 [Git hooks](./git-hooks/)。
+
+### Prettier 和编辑器 {#editor}
+
+格式化交给 Prettier（`.prettierrc`），lint 里不含格式类规则。`.vscode/` 里是推荐的扩展和保存时自动修复的设置，见 [编辑器设置](./editor)。
+
+## 脚本 {#scripts}
+
+| 脚本                          | 做什么                     |
+| ----------------------------- | -------------------------- |
+| `pnpm dev`                    | 启动开发服务器             |
+| `pnpm build`                  | 构建                       |
+| `pnpm verify`                 | 完整检查：依次跑下面五项   |
+| `pnpm typecheck`              | 类型检查                   |
+| `pnpm lint` / `pnpm lint:fix` | lint：只检查 / 自动修复    |
+| `pnpm lint:style`             | 样式检查                   |
+| `pnpm depcheck`               | 依赖检查                   |
+| `pnpm test`                   | 测试                       |
+| `pnpm format`                 | 用 Prettier 格式化全部文件 |
+
+每项检查在什么时候运行，见 [日常开发流程](./workflow)。
+
+## 业务代码放在哪 {#src}
+
+`src/` 按层组织，依赖只能从左往右：
+
+```mermaid
+flowchart LR
+  router[router/] --> views[views/] --> components[components/] --> composables[composables/] --> stores[stores/] --> api[api/] --> base[types/ · utils/]
+```
+
+比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
+
+生成的项目里只有 `router/` 和 `views/`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+
+## 起始页 {#welcome-page}
+
+`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/views/WelcomeView.vue` 一个文件里。开始写自己的页面时：
+
+1. 删掉 `src/views/WelcomeView.vue` 和 `src/views/WelcomeView.test.ts`
+2. 把 `src/router/index.ts` 里的路由改成指向你自己的页面
+
+项目里一个测试文件都没有时，`pnpm test` 会因为找不到测试而失败。删掉起始页的测试后，记得加上你自己页面的测试。
+
+## 下一步 {#next}
+
+- [日常开发流程](./workflow)：这些检查分别在什么时候运行
+- [调整规则](./customize)：嫌某条规则太严时怎么改

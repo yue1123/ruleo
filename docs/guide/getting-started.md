@@ -1,261 +1,116 @@
 # 快速开始
 
-这一页带你给一个 Vite 项目（Vue 或 React）按顺序接入全部共享配置。每一步只给最少的配置，为什么这样写、还能怎么调整，见每步末尾链接的接入页。
+这一页带你用 `create-ruleo` 创建一个项目，跑通开发、检查和提交。类型检查、lint、样式检查、依赖检查、测试和 Git hooks 在生成的项目里都已经配好，不用自己写配置。
 
-只想接入其中某一个包的话，直接看它的接入页即可，各包之间没有强制依赖。
-
-新建项目的话不用照这页一步步接入，直接用 [创建项目](./create/) 生成，生成的项目已经接好了全部配置。
-
-## 环境要求 {#requirements}
-
-| 工具       | 版本    | 说明                                                     |
-| ---------- | ------- | -------------------------------------------------------- |
-| pnpm       | —       | 文档按 pnpm 编写，没有适配其他包管理器                   |
-| Node       | ≥ 22.18 | 配置文件用 TypeScript 写，由 Node 自带的类型擦除直接加载 |
-| TypeScript | `~6.0`  | typescript-eslint 还不支持 TS 7                          |
-| Vite       | 8.x     | 路径别名用的是 Vite 8 原生的 `resolve.tsconfigPaths`     |
-| Git        | —       | 项目要在 Git 仓库里，Git hooks 才能安装                  |
-
-下文以单包项目为例，所有文件都在项目根目录。monorepo 里哪些文件放根目录、哪些放各个包，见各包的接入页。
-
-## 1. 安装依赖 {#install}
-
-::: code-group
-
-```sh [Vue]
-pnpm add -D typescript@~6.0 vue-tsc @ruleo/ts-config \
-  eslint oxlint jiti @ruleo/eslint-config \
-  stylelint @ruleo/stylelint-config \
-  dependency-cruiser @ruleo/depcruise-config \
-  vite vitest jsdom @ruleo/vite-config \
-  lefthook prettier @ruleo/lefthook-config
-```
-
-```sh [React]
-pnpm add -D typescript@~6.0 @ruleo/ts-config \
-  eslint oxlint jiti @ruleo/eslint-config \
-  stylelint @ruleo/stylelint-config \
-  dependency-cruiser @ruleo/depcruise-config \
-  vite vitest jsdom @ruleo/vite-config \
-  lefthook prettier @ruleo/lefthook-config
-```
-
+::: tip 已经有项目了？
+见 [接入已有项目](./existing-project)。
 :::
 
-各个插件、预设都是这些共享包自己的依赖，不用另外装。框架插件（`@vitejs/plugin-vue` / `@vitejs/plugin-react`）项目里本来就有。
+## 准备 {#requirements}
 
-## 2. TypeScript 配置 {#typescript}
+| 工具 | 版本    | 说明                                               |
+| ---- | ------- | -------------------------------------------------- |
+| Node | ≥ 22.18 | 配置文件是 TypeScript，Node 从这个版本起能直接加载 |
+| pnpm | —       | 文档按 pnpm 编写，没有适配其他包管理器             |
+| Git  | —       | Git hooks 要装在 git 仓库里                        |
 
-`tsconfig.json` 管 `src/`，`tsconfig.node.json` 管配置文件：
+## 1. 创建项目 {#create}
 
-::: code-group
-
-```jsonc [Vue：tsconfig.json]
-{
-  "extends": "@ruleo/ts-config/vue-app.json",
-  "compilerOptions": {
-    "paths": { "@/*": ["./src/*"] },
-    "types": ["vite/client", "vitest/globals", "@ruleo/vite-config/client"],
-  },
-  "include": ["src"],
-}
-```
-
-```jsonc [React：tsconfig.json]
-{
-  "extends": "@ruleo/ts-config/react-app.json",
-  "compilerOptions": {
-    "paths": { "@/*": ["./src/*"] },
-    "types": ["vite/client", "vitest/globals", "@ruleo/vite-config/client"],
-  },
-  "include": ["src"],
-}
-```
-
-```jsonc [tsconfig.node.json]
-{
-  "extends": "@ruleo/ts-config/node.json",
-  "include": [
-    "vite.config.ts",
-    "eslint.config.ts",
-    "stylelint.config.ts",
-    ".dependency-cruiser.ts",
-  ],
-}
-```
-
+::: warning 共享包还没有发布
+`@ruleo/*` 和 `@ruleo/create` 还没有发布到包注册表，下面的命令现在用不了。想在本机完整试一遍，见 [共享包发布之前怎么试用](./create/#before-publish)。
 :::
-
-`paths` 用相对路径，不写 `baseUrl`；`types` 会替换预设里的列表，三项都要写全。详见 [接入 TypeScript 配置](./typescript)。
-
-## 3. ESLint {#eslint}
-
-`.oxlintrc.json`：
-
-```json
-{
-  "extends": ["./node_modules/@ruleo/eslint-config/oxlintrc.json"],
-  "env": { "builtin": true, "es2026": true, "browser": true },
-  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]
-}
-```
-
-`eslint.config.ts`：
-
-::: code-group
-
-```ts [Vue]
-import { defineConfig } from '@ruleo/eslint-config'
-
-export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
-```
-
-```ts [React]
-import { defineConfig } from '@ruleo/eslint-config'
-
-export default defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })
-```
-
-:::
-
-`tsconfigRootDir` 是必填的。详见 [接入 ESLint](./eslint/setup)。
-
-## 4. Stylelint {#stylelint}
-
-`stylelint.config.ts`：
-
-```ts
-import { defineConfig } from '@ruleo/stylelint-config'
-
-export default defineConfig()
-```
-
-不需要框架开关，每类文件按扩展名自动套用对应的规则。详见 [接入 Stylelint](./stylelint/setup)。
-
-## 5. 依赖检查 {#depcheck}
-
-`.dependency-cruiser.ts`：
-
-::: code-group
-
-```ts [Vue]
-import { defineConfig } from '@ruleo/depcruise-config'
-
-export default defineConfig({ framework: 'vue' })
-```
-
-```ts [React]
-import { defineConfig } from '@ruleo/depcruise-config'
-
-export default defineConfig({ framework: 'react' })
-```
-
-:::
-
-路径别名写在 `tsconfig.json` 以外的文件里时（如 create-vue 的 `tsconfig.app.json`），要加 `tsConfig` 选项。`package.json` 里没有 `"type": "module"` 时会多打一段警告。详见 [接入依赖检查](./depcheck/setup)。
-
-## 6. Vite {#vite}
-
-`vite.config.ts`：
-
-::: code-group
-
-```ts [Vue]
-import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
-import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
-
-export default defineConfig({
-  plugins: [vue(), conventions(), testing()],
-})
-```
-
-```ts [React]
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
-
-export default defineConfig({
-  plugins: [react(), conventions(), testing()],
-})
-```
-
-:::
-
-原来手写的 `resolve.alias` **必须删掉**，别名只写在 tsconfig 里。再新建测试的 setup 文件 `src/test-setup.ts`（不需要 setup 时可以是空文件）。详见 [接入 Vite](./vite/setup)。
-
-## 7. Git hooks {#git-hooks}
-
-`lefthook.yml`：
-
-```yaml
-extends:
-  - node_modules/@ruleo/lefthook-config/lefthook.yml
-```
-
-lefthook 的路径写错时会被静默忽略，第 9 步会确认。详见 [接入 Git hooks](./git-hooks/setup)。
-
-## 8. 添加脚本 {#scripts}
-
-在 `package.json` 里：
-
-::: code-group
-
-```json [Vue]
-{
-  "type": "module",
-  "scripts": {
-    "prepare": "lefthook install",
-    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "lint:style": "stylelint \"src/**/*.{css,scss,vue}\" --cache --cache-location node_modules/.cache/stylelint/ --cache-strategy content",
-    "lint:style:fix": "stylelint \"src/**/*.{css,scss,vue}\" --fix --cache --cache-location node_modules/.cache/stylelint/ --cache-strategy content",
-    "depcheck": "depcruise src --config .dependency-cruiser.ts --output-type err-long",
-    "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm test"
-  }
-}
-```
-
-```json [React]
-{
-  "type": "module",
-  "scripts": {
-    "prepare": "lefthook install",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "lint:style": "stylelint \"src/**/*.{css,scss}\" --cache --cache-location node_modules/.cache/stylelint/ --cache-strategy content",
-    "lint:style:fix": "stylelint \"src/**/*.{css,scss}\" --fix --cache --cache-location node_modules/.cache/stylelint/ --cache-strategy content",
-    "depcheck": "depcruise src --config .dependency-cruiser.ts --output-type err-long",
-    "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm test"
-  }
-}
-```
-
-:::
-
-- `prepare` 让 `pnpm install` 之后自动安装 Git hooks
-- `typecheck` 这个名字不能改：提交时的类型检查调用的就是它
-- `lint:style` 的 glob 只列项目里真有的扩展名
-- `verify` 是改完代码后跑的完整检查；monorepo 里用 Turborepo 组合，见 [检查在哪里运行](./workflow#after-change)
-
-## 9. 确认生效 {#verify}
 
 ```sh
-pnpm install   # 触发 prepare，安装 Git hooks
-pnpm dev       # 生成 src/environment.d.ts（项目里有带 VITE_ 前缀的环境变量时）
+pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
+```
+
+```
+已创建 my-app：模板 vue-app，21 个文件
+模板来源：<模板仓库地址>#main
+
+接下来：
+  cd my-app
+  pnpm install
+  pnpm dev
+  pnpm build
+  pnpm verify
+```
+
+- `my-app` 是项目目录，也是 `package.json` 里的 `name`
+- `--template` 是模板名。现在只有 `vue-app`（Vite + Vue Router + Pinia）
+- `--source` 是模板仓库的地址。模板放在一个独立的 git 仓库里，地址还没有定下来，现在每次都要写
+
+更多用法（指定模板版本、私有仓库的权限、报错怎么办）见 [创建项目](./create/)。
+
+## 2. 安装并启动 {#run}
+
+```sh
+cd my-app
+pnpm install
+pnpm dev
+```
+
+`pnpm install` 会顺便装上 Git hooks。安装时 pnpm 提示忽略了 lefthook 的构建脚本（`Ignored build scripts`）是正常的，hooks 由项目自己的 `prepare` 脚本安装。
+
+`pnpm dev` 打开的是一个起始页，开始写自己的页面时把它换掉，见 [起始页](./project#welcome-page)。
+
+## 3. 跑一遍完整检查 {#verify}
+
+```sh
 pnpm verify
 ```
 
-`pnpm verify` 通过后，再按 [接入 Git hooks](./git-hooks/setup#verify) 里「确认生效」一节做一次提交，确认 hooks 在运行。第一次接入的老项目，`pnpm verify` 多半会报出一批问题：能自动修的先跑 `pnpm lint:fix` 和 `pnpm lint:style:fix`；依赖检查一时改不完的，见 [定制依赖检查规则](./depcheck/customize#baseline) 里「现有代码一时改不完」一节。
+它依次跑五项检查，有一项失败就停下：
+
+| 检查     | 脚本              | 规则来自                             |
+| -------- | ----------------- | ------------------------------------ |
+| 类型检查 | `pnpm typecheck`  | [TypeScript 配置](./typescript)      |
+| lint     | `pnpm lint`       | [ESLint](./eslint/)                  |
+| 样式检查 | `pnpm lint:style` | [Stylelint](./stylelint/)            |
+| 依赖检查 | `pnpm depcheck`   | [依赖检查](./depcheck/)              |
+| 测试     | `pnpm test`       | [Vite](./vite/) 里的 Vitest 默认配置 |
+
+刚生成的项目应该全部通过。以后每次改完代码都跑一次。
+
+## 4. 做第一次提交 {#commit}
+
+`create-ruleo` 已经执行过 `git init`，直接提交：
+
+```sh
+git add -A
+git commit -m 'init'
+```
+
+提交被拦下了：
+
+```
+提交信息第一行不符合 Conventional Commits：init
+可用的 type：feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+
+exit status 1
+🥊 conventional-commits: 提交信息第一行需符合 Conventional Commits，例如：feat(web): 新增用户列表页
+```
+
+这是 [Git hooks](./git-hooks/) 在工作。最后一行写明了下一步怎么做，按它改提交信息：
+
+```sh
+git commit -m 'chore: 初始化项目'
+```
+
+这次提交成功。检查全部通过时，hooks 不输出任何内容。
+
+::: details 第一次提交时多出来的一段输出
+仓库里还没有任何提交时，lefthook 会先打印这样一段：
+
+```
+│  > git show --no-patch --format="%P"
+│    致命错误：您的当前分支 'main' 尚无任何提交
+```
+
+它不影响提交，从第二次提交起就没有了。
+:::
 
 ## 下一步 {#next}
 
-- 配好编辑器，写代码时就能看到问题：[编辑器设置](./editor)
-- 了解每项检查在什么时候运行：[检查在哪里运行](./workflow)
-- 把各包的「处理报错」页发给团队里写代码的人（和 agent）：[ESLint](./eslint/fixing)、[Stylelint](./stylelint/fixing)、[依赖检查](./depcheck/fixing)、[Vite](./vite/fixing)、[Git hooks](./git-hooks/daily-use)
+- [认识生成的项目](./project)：每个配置文件是什么、业务代码放在哪
+- [日常开发流程](./workflow)：写代码、提交、跑检查时分别会发生什么

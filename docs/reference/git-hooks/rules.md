@@ -50,7 +50,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 ### risky-paths
 
-改动了关键配置的提交单独标出来：人提交只提示，agent 提交则阻断，直到人确认。
+改动了关键配置的提交单独标出来：人提交照常通过，只打印一行提示（默认的输出设置下看不到，[查看完整输出](/guide/git-hooks/configuration#output) 时才有）；agent 提交则阻断，直到人确认。
 
 - 被拦下时：agent 先尝试去掉这些改动；确实需要的，由用户查看后运行 `approve`。完整流程见 [与 AI agent 协作](/guide/git-hooks/ai-agents#risky-paths)
 
@@ -132,7 +132,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 | -------------------------------- | ----------------------------------------------------------- |
 | monorepo，且有 `turbo.json`      | `turbo run typecheck --filter=...{./包目录}`                |
 | pnpm monorepo，没有 `turbo.json` | `pnpm -r --if-present --filter ...{./包目录} run typecheck` |
-| 单包项目                         | `npm run typecheck`                                         |
+| 单包项目（见下面的细节）         | `npm run typecheck`                                         |
 | 没有任何包提供 `typecheck` 脚本  | 跳过                                                        |
 
 细节：
@@ -140,7 +140,8 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 - 有 `turbo.json` 却没装 turbo 时报错（多半是忘了 install）
 - 没有 `typecheck` 脚本的包由 turbo / pnpm 自己跳过
 - 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/ts-config` 已经开启
-- 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效
+- 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效：只要还暂存了没被排除的文件，被排除的文件照样参与类型检查。暂存的文件全部被排除时，这条规则不运行
+- 「单包项目」指根目录没有 `pnpm-workspace.yaml`、`package.json` 里也没有 `workspaces`。单包项目里多出一个 `pnpm-workspace.yaml`（比如 `pnpm approve-builds` 生成的）时会被当成 monorepo，暂存的文件不属于任何子包，类型检查被跳过，见 [常见问题](/guide/git-hooks/faq#typecheck-skipped)
 
 ## commit-msg {#commit-msg}
 
@@ -162,7 +163,7 @@ feature: 新增登录页              ✗ type 不在列表里
 限制正文的写法：
 
 - 有正文时，标题和正文之间空一行
-- 正文只能是 `- ` 开头的列表
+- 正文只能是 `- ` 开头的列表（`* ` 开头也可以）；`Signed-off-by` 这类 trailer 行不算正文
 - 最多 5 条
 
 ```
@@ -184,7 +185,7 @@ refactor(lefthook-config): 规则按 hook 分目录
 
 ### commit-no-co-author
 
-提交信息里不加 `Co-Authored-By` 之类的署名行。AI 工具默认会加。
+提交信息里不加 `Co-Authored-By` 署名行。AI 工具默认会加。只拦 `Co-Authored-By:` 开头的行，`git commit -s` 加的 `Signed-off-by` 不拦。
 
 ### 为什么不用 commitlint {#why-not-commitlint}
 

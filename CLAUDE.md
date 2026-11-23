@@ -203,7 +203,8 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## 文档
 
-- 文档站按读者的任务分四类，不按包平铺：`docs/guide/`（入门和日常操作，每个包一个子目录）、`docs/reference/`（按条目查的规则、预设、选项）、`docs/design/`（原理和架构决策）、`docs/contributing/`（维护者）。一页放哪类、怎么写，见 `docs/contributing/docs.md`；导航和侧边栏在 `docs/.vitepress/config.ts` 的 `NAV` 和 `*_SIDEBAR` 常量
+- 文档站按读者的任务分四类，不按包平铺：`docs/guide/`（入门和日常操作；从入门到深入分「开始 / 基础 / 工具 / 进阶」四层，以 create-ruleo 生成的项目为主线，每个工具一个子目录）、`docs/reference/`（按条目查的规则、预设、选项）、`docs/design/`（原理和架构决策）、`docs/contributing/`（维护者）。一页放哪类、指南怎么写（先给例子、主线要短、设计理由放 `::: info 为什么……`），见 `docs/contributing/docs.md`；导航和侧边栏在 `docs/.vitepress/config.ts` 的 `NAV` 和 `*_SIDEBAR` 常量
+- `docs/guide/project.md` 和各工具的概览页原样展示模板仓库里的配置文件（`tsconfig.json`、`eslint.config.ts` 等）：模板改了这些文件，或共享包改了入口写法，要同步更新这些页面
 - 做出新的架构选型、或推翻已有选型时，在 `docs/design/decisions/` 下新增/更新一篇（格式见 `docs/contributing/docs.md`），并在 `docs/.vitepress/config.ts` 的 `DESIGN_SIDEBAR` 中按主题分组加链接
 - 被推翻的决策不删除，状态改为"已废弃"并链接到新决策
 

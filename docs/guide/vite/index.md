@@ -1,59 +1,155 @@
 # Vite
 
-`@ruleo/vite-config` 是一套共享的 Vite 约定，做成两个 Vite 插件：
+`@ruleo/vite-config` 管 Vite 和 Vitest 里每个项目都要重复写一遍的配置：路径别名、环境变量的类型、版本信息、测试环境。项目的 `vite.config.ts` 里只多了两个插件。
 
-- `conventions()`：路径别名、带类型的环境变量、构建元数据，以及按需开启的旧浏览器兼容、预压缩、体积分析
-- `testing()`：Vitest 的默认配置（jsdom、globals、测试文件位置、setup 文件）
+## 项目里的配置 {#config}
 
-项目的 `vite.config.ts` 仍然是原生写法，只是在 `plugins` 里多了两项：
+::: code-group
 
-```ts
-// vite.config.ts
-import react from '@vitejs/plugin-react'
+```ts [vite.config.ts]
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置
+
 import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
 import { conventions } from '@ruleo/vite-config'
 import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
-  plugins: [react(), conventions(), testing()],
+  plugins: [vue(), conventions(), testing()],
 })
 ```
 
-## 它解决什么问题
+```ts [src/test-setup.ts]
+// 由 @ruleo/vite-config 的 testing() 默认加载：给 expect 加上 toBeInTheDocument 等 DOM 断言
 
-每个 Vite 项目都会写一遍差不多的配置：别名、环境变量的类型、测试环境……各写各的，时间一长就各不相同：
+import '@testing-library/jest-dom/vitest'
+```
 
-- **别名写两遍**：tsconfig 的 `paths` 和 `vite.config.ts` 的 `resolve.alias` 各写一份，改了一处忘了另一处，类型检查和打包解析到不同的文件
-- **环境变量全是字符串**：`.env` 里写 `VITE_ENABLE_MOCK=false`，代码里拿到的是字符串 `"false"`，`if (import.meta.env.VITE_ENABLE_MOCK)` 永远成立；`ImportMetaEnv` 的类型也要手写，经常和 `.env` 对不上
-- **线上跑的是哪个版本说不清**：排查问题时第一件事是确认版本，却没有地方能看到
-- **测试配置各不相同**：有的项目用 jsdom，有的用 happy-dom；有的开了 globals，有的没开
+:::
 
-`conventions()` 和 `testing()` 把这些做成统一的默认值。新项目接入后直接可用；某个项目确实需要不同的做法时，在 `vite.config.ts` 里写原生字段覆盖即可。
+`create-ruleo` 生成的项目已经带上这两个文件和 `dev`、`build`、`test` 脚本。已有的项目见 [接入 Vite](./setup)。
 
-## 两条原则
+- `vue()`：框架插件自己写。React 项目写 `react()`
+- `conventions()`：路径别名、环境变量、构建元数据这几项约定
+- `testing()`：Vitest 的默认值。测试配置也读这个文件，没有单独的 `vitest.config.ts`
 
-**只补缺省值，不覆盖你写的配置。** 插件只填你没写过的字段。比如你在 `vite.config.ts` 里写了 `test: { environment: 'node' }`，`testing()` 就不会再把它改成 jsdom。要改什么，直接写原生的 Vite / Vitest 配置，不需要学一套新的选项。
+配合它们的 `tsconfig.json` 见 [认识生成的项目](../project#typescript)。
 
-**违反约定直接报错，报错第一行写明怎么改。** 比如别名在两处都写了、同一个插件加了两次、选项名写错，构建会直接失败，而不是悄悄按某一边执行。人和 AI agent 都可以照着报错修改，见 [处理报错](./fixing)。
+::: info 为什么做成两个插件
+`defineConfig` 仍然来自 `vite`，没有再包一层。配置文件读起来和普通的 Vite 项目一样，Vite 官方文档里的写法都能直接用。详见 [架构决策：Vite 共享配置](/design/decisions/vite-config)。
+:::
 
-为什么做成插件而不是包装 `defineConfig`、为什么没有内置更多功能，见 [架构决策：Vite 共享配置](/design/decisions/vite-config)。
+## 它替你做了什么 {#what}
 
-## 一次构建的经过
+### 路径别名 {#paths}
+
+`@/` 只在 `tsconfig.json` 的 `paths` 里写一次，几个工具读的都是这一处：
 
 ```mermaid
 flowchart LR
-  config([vite.config.ts]) --> fill[config 钩子<br/>只补你没写的字段] --> resolved[Vite 合并出<br/>最终配置] --> check[configResolved<br/>检查是否违反约定] --> build[dev / build / test]
-  class check ghHit
+  paths[tsconfig.json 的 paths] --> tsc[类型检查]
+  paths --> vite[Vite：dev 和 build]
+  paths --> vitest[Vitest：测试]
+  paths --> dep[依赖检查]
+  class paths ghHit
 ```
 
-两个插件只在 Vite 读取配置时工作：先补上缺省值，再检查最终配置有没有违反约定。之后的 dev、build、测试都是 Vite 和 Vitest 自己在跑，插件不改变它们的行为。
+所以 `vite.config.ts` 里不用写 `resolve.alias`，再写一份 `@` 会直接报错。
 
-## 按你要做的事阅读
+### 带类型的环境变量 {#env}
 
-**在已接入的项目里写代码**：读 [约定详解](/reference/vite/conventions)，了解环境变量、别名、`__APP_METADATA__` 怎么用。构建或测试报错时看 [处理报错](./fixing)。
+`.env` 里的值按内容解析，类型自动生成。比如 `false` 是布尔值，而 Vite 默认把它当成字符串 `"false"`，放进 `if` 里永远成立：
 
-**把它接入一个项目**：按 [接入项目](./setup) 做完，测试相关的默认值见 [测试配置](/reference/vite/testing)。
+::: code-group
 
-**修改这个包本身**：读 [维护本包](/contributing/vite)。
+```sh [.env]
+# 是否开启接口 mock
+VITE_ENABLE_MOCK=false
+# 列表每页条数
+VITE_PAGE_SIZE=20
+VITE_APP_TITLE=订单后台
+```
 
-遇到奇怪的情况，先看 [常见问题](./faq)。
+```ts [src/environment.d.ts（自动生成）]
+// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新
+
+// prettier-ignore
+interface ImportMetaEnv {
+  readonly VITE_APP_TITLE: string
+  /** 是否开启接口 mock */
+  readonly VITE_ENABLE_MOCK: boolean
+  /** 列表每页条数 */
+  readonly VITE_PAGE_SIZE: number
+}
+```
+
+:::
+
+刚生成的项目里没有 `.env`。加了变量后运行 `pnpm dev`、`pnpm build` 或 `pnpm test`，`src/environment.d.ts` 随之生成，这个文件要提交。解析规则见 [conventions() 选项：env](/reference/vite/conventions#env)。
+
+::: warning 提交 `.env` 会被 Git hooks 拦下
+`.env` 和 `.env.*`（`.env.example` 除外）里常有密钥，提交时会被拦下。确实要提交时见 [Git hooks 常见问题](../git-hooks/faq#env)。
+:::
+
+### 构建元数据 {#metadata}
+
+全局常量 `__APP_METADATA__` 里有版本号、构建时间和 git commit，排查线上问题时用它确认跑的是哪个版本：
+
+```ts
+const { version, buildTime, commit } = __APP_METADATA__
+```
+
+刚生成的项目里 `version` 是 `0.0.0`，`commit` 是 `undefined`，原因见 [常见问题](./faq#metadata)。
+
+### 测试默认值 {#testing}
+
+`testing()` 给 Vitest 补上四个默认值：
+
+- `environment: 'jsdom'`：测试里有 DOM，可以挂载组件
+- `globals: true`：`describe`、`it`、`expect` 不用 import
+- `include`：只运行 `src/**/*.test.{ts,tsx}`，测试放在源文件旁边
+- `setupFiles`：每个测试文件之前先运行 `src/test-setup.ts`，引入 DOM 断言
+
+`*.spec.ts` 和 `tests/` 目录下的测试默认不会运行，怎么改见 [testing() 默认值](/reference/vite/testing)。
+
+### 多语言图片 {#i18n-images}
+
+带文字的图片每种语言要换一张时用。项目里没有 `src/assets/i18n/` 目录时它什么都不做，用法见 [多语言图片](../tailwind#i18n-images)。
+
+## 它怎么运行 {#how}
+
+两个插件随 `pnpm dev`、`pnpm build`、`pnpm test` 运行，编辑器里和 `git commit` 时不检查。启动时做两件事：
+
+**只补缺省值。** 你写的原生字段一律生效。比如纯逻辑的项目不需要 DOM：
+
+```ts
+/// <reference types="vitest/config" />
+// …import 不变
+
+export default defineConfig({
+  plugins: [vue(), conventions(), testing()],
+  test: { environment: 'node' }, // 不会被改回 jsdom
+})
+```
+
+第一行是 Vitest 要求的，没有它 TypeScript 不认识 `test` 字段，见 [常见问题](./faq#test-type)。
+
+**违反约定直接报错。** 别名写了两处、同一个插件加了两次、选项名拼错时，一启动就失败，报错的第一行就是改法。
+
+## 日常使用 {#daily}
+
+```sh
+pnpm dev     # 启动开发服务器
+pnpm build   # 构建到 dist/
+pnpm test    # 跑一遍测试
+```
+
+旧浏览器兼容、预压缩、体积分析默认关闭，用到时在 [conventions() 选项](/reference/vite/conventions) 里打开，不用另装插件。
+
+## 下一步 {#next}
+
+- 报错了：[处理 Vite 报错](./fixing)
+- 查某个选项或默认值：[conventions() 选项](/reference/vite/conventions)、[testing() 默认值](/reference/vite/testing)
+- 不报错，但结果和预期不一样：[Vite 常见问题](./faq)
