@@ -20,6 +20,12 @@ export function disables(): Config[] {
       rules: { 'no-console': 'off' },
     },
     {
+      // Stylelint 关闭规则的原生写法就是 null（`'color-named': null`），不用每处都写禁用注释
+      name: 'ruleo/disables/stylelint-config',
+      files: ['**/stylelint.config.{js,mjs,cjs,ts,mts,cts}'],
+      rules: { 'unicorn/no-null': 'off' },
+    },
+    {
       // describe → it → 回调 天然有 3 层嵌套
       name: 'ruleo/disables/tests',
       files: GLOB_TESTS,

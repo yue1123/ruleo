@@ -72,3 +72,5 @@ pnpm --filter @ruleo/vite-config test
 ## 一个容易踩的坑
 
 `src/features/testing/index.ts` 必须从 `vitest/config` 引入一个具体的类型（目前是 `ViteUserConfig`）。这个引入的另一个作用是带上 Vitest 对 Vite 配置类型的扩充（`test` 字段）。如果写成 `import type {} from 'vitest/config'`，`lint:fix` 会把它当成空引入删掉，`test` 字段的类型随之消失，而本包自己的类型检查发现不了，只有在使用方的类型检查里才会暴露。
+
+这条 import 只在仓库内（直接用源码）起作用。`testing()` 的签名里没有 Vitest 的类型，tsdown 打包类型声明时会把它摇掉，所以文件开头还有一行 `/// <reference types="vitest/config" preserve="true" />`：带 `preserve="true"` 的指令会原样留在 `dist/vitest.d.mts` 里，使用方从 npm 安装后引入 `testing` 就能写 `test` 字段，不用自己加三斜线指令。去掉这一行或去掉 `preserve`，`test/package.test.ts` 里对打包产物跑 tsc 的用例会失败。

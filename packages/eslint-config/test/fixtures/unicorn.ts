@@ -20,3 +20,8 @@ export function kind(value: number): string {
   }
   return label
 }
+
+export function emptyValue(): unknown {
+  // expect: unicorn/no-null
+  return null
+}

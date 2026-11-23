@@ -37,6 +37,7 @@ export const FILE_KIND_LABELS: Record<FileKindId, string> = {
   cjs: 'CJS',
   test: '测试',
   config: '工具配置',
+  stylelintConfig: 'Stylelint 配置',
   vitepress: 'VitePress 配置',
   vitepressData: 'VitePress 数据加载器',
   vitepressPaths: 'VitePress 动态路由',

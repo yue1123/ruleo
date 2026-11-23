@@ -563,4 +563,54 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
     const output = await outputOf(repository.script('typecheck', ['a.ts']))
     expect(output).toContain('package.json 中没有 typecheck 脚本，跳过')
   })
+
+  // pnpm 10 的设置也写在 pnpm-workspace.yaml 里（pnpm approve-builds 会在单包项目里生成它）。
+  // 没有 packages 字段、或它是空数组时，pnpm 只认根目录，要按单包项目检查
+  describe.each([
+    { label: '只有设置', workspace: 'onlyBuiltDependencies:\n  - esbuild\n' },
+    { label: 'packages 是空数组', workspace: 'packages: []\nonlyBuiltDependencies: [esbuild]\n' },
+    { label: '空文件', workspace: '' },
+    // 缩进的 packages 是别的设置的子字段，不是子包列表
+    { label: 'packages 不在顶层', workspace: 'updateConfig:\n  packages:\n    - a\n' },
+  ])('pnpm-workspace.yaml 没有声明子包（$label）：按单包项目检查', ({ workspace }) => {
+    async function singlePackage(content: string): Promise<TemporaryRepository> {
+      const repository = await TemporaryRepository.create({
+        packageJson: { name: 'consumer', scripts: { typecheck: '! grep -q TYPE_ERROR src/a.ts' } },
+      })
+      await repository.write('pnpm-workspace.yaml', workspace)
+      await repository.write('src/a.ts', content)
+      await repository.stage('pnpm-workspace.yaml', 'src/a.ts')
+      return repository
+    }
+
+    it('类型错误：拦下', async () => {
+      const repository = await singlePackage('TYPE_ERROR\n')
+      const result = await repository.script('typecheck', ['src/a.ts'])
+      expect(result.status, result.output).toBe(1)
+      expect(result.output.split('\n', 1)[0]).toBe('类型检查未通过，按下面的报错修改：')
+    })
+
+    it('没有类型错误：通过，不打印「跳过」', async () => {
+      const repository = await singlePackage('export const a = 1\n')
+      const result = await repository.script('typecheck', ['src/a.ts'])
+      expect(result.status, result.output).toBe(0)
+      expect(result.output).not.toContain('跳过')
+    })
+  })
+
+  it.each([
+    { label: '行内数组', workspace: 'packages: [packages/*]\n' },
+    { label: '带引号的键', workspace: '"packages":\n  - "packages/*"\n' },
+    {
+      label: '前面有别的设置',
+      workspace: "onlyBuiltDependencies: [esbuild]\npackages:\n  - 'packages/*'\n",
+    },
+  ])('pnpm-workspace.yaml 声明了子包（$label）：仍按 monorepo 检查', async ({ workspace }) => {
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('pnpm-workspace.yaml', workspace)
+    await repository.stage('pnpm-workspace.yaml')
+    const result = await repository.script('typecheck', ['packages/a/src/index.ts'])
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repository)).toEqual(['a', 'b'])
+  })
 })

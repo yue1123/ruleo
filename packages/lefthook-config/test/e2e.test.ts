@@ -280,6 +280,44 @@ describe('typecheck', () => {
     expect(result.status, result.output).toBe(0)
     expect(await repository.read('packages/c/src/index.ts')).toContain('TYPE_ERROR')
   })
+
+  describe('单包项目里有只放设置的 pnpm-workspace.yaml（pnpm approve-builds 生成的）', () => {
+    /** typecheck 脚本把自己记到 typecheck.log（断言确实跑了），src/ 里出现 TYPE_ERROR 时失败 */
+    async function singlePackage(): Promise<TemporaryRepository> {
+      const repository = await TemporaryRepository.create({
+        packageJson: {
+          name: 'consumer',
+          scripts: { typecheck: 'echo root >> typecheck.log && ! grep -rq TYPE_ERROR src' },
+        },
+      })
+      await repository.write('.gitignore', 'node_modules\n.home\ntypecheck.log\n')
+      await repository.write('pnpm-workspace.yaml', 'onlyBuiltDependencies:\n  - esbuild\n')
+      await repository.stage('.gitignore', 'pnpm-workspace.yaml')
+      await repository.commit('chore: pnpm 设置', NO_HOOKS)
+      return repository
+    }
+
+    it('类型错误拦下提交', async () => {
+      const repository = await singlePackage()
+      await repository.write('src/a.ts', 'export const a = 1; // TYPE_ERROR\n')
+      await repository.stage('src/a.ts')
+      const before = await repository.commitCount()
+      const result = await repository.commit('feat: a')
+      expect(result.status, result.output).not.toBe(0)
+      expect(await repository.commitCount()).toBe(before)
+      expect(result.output).toMatch(failedJob('typecheck'))
+      expect(firstLine(result), result.raw).toBe('类型检查未通过，按下面的报错修改：')
+    })
+
+    it('没有类型错误：跑过根目录的 typecheck 后放行', async () => {
+      const repository = await singlePackage()
+      await repository.write('src/a.ts', 'export const a = 1;\n')
+      await repository.stage('src/a.ts')
+      const result = await repository.commit('feat: a')
+      expect(result.status, result.output).toBe(0)
+      expect(await repository.read('typecheck.log')).toBe('root\n')
+    })
+  })
 })
 
 describe('压缩产物不做 lint 和格式化（判定边界见 scripts.test.ts 的 is_minified）', () => {

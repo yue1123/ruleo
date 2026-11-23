@@ -7,8 +7,10 @@
 #
 # 文件所在的包 = 往上找到的第一个有 package.json 的目录。按顺序选第一个适用的方式：
 #   1. monorepo 且有 turbo.json：turbo run typecheck --filter=...{./包目录}（命中 Turborepo 缓存时几乎不花时间）
-#   2. pnpm monorepo（pnpm-workspace.yaml）：pnpm -r --if-present --filter ...{./包目录} run typecheck
+#   2. pnpm monorepo（pnpm-workspace.yaml 声明了子包）：pnpm -r --if-present --filter ...{./包目录} run typecheck
 #   3. 单包项目：npm run typecheck
+# - pnpm-workspace.yaml 也是 pnpm 10 放设置的地方（pnpm approve-builds 会在单包项目里生成它）：
+#   没有 packages 字段、或它是空数组时 pnpm 只认根目录，按单包项目检查
 # - 没有任何包提供 typecheck 脚本时跳过；包里没有 typecheck 脚本的由 turbo / pnpm 自己跳过
 # - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢
 # - 有 turbo.json 却没装 turbo 时报错（见 tool.sh）
@@ -86,7 +88,14 @@ package_dir() {
   echo "$dir"
 }
 
-if [ ! -f pnpm-workspace.yaml ] && ! has_key workspaces; then
+# pnpm-workspace.yaml 声明了子包：有顶层的 packages 字段（缩进的是别的设置的子字段），且不是空数组
+pnpm_workspace() {
+  [ -f pnpm-workspace.yaml ] || return 1
+  packages=$(grep -E "^[\"']?packages[\"']?[[:space:]]*:" pnpm-workspace.yaml) || return 1
+  ! printf '%s\n' "$packages" | grep -q -E ':[[:space:]]*\[[[:space:]]*\][[:space:]]*(#.*)?$'
+}
+
+if ! pnpm_workspace && ! has_key workspaces; then
   run_root_typecheck 'package.json 中没有 typecheck 脚本，跳过'
 fi
 
@@ -105,7 +114,7 @@ fi
 if [ -f turbo.json ] || [ -f turbo.jsonc ]; then
   require_tool turbo turbo.json turbo.jsonc # 有配置文件：没装就报错退出，不会返回 1
   runner=turbo
-elif [ -f pnpm-workspace.yaml ]; then
+elif pnpm_workspace; then
   runner=pnpm
 else
   run_root_typecheck '根目录 package.json 中没有 typecheck 脚本（npm / yarn workspaces 需要 turbo 才能只检查部分包），跳过'

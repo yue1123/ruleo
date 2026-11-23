@@ -340,6 +340,7 @@ export const REPRESENTATIVE_FILES = {
   cjs: 'example.cjs',
   test: 'src/example.test.ts',
   config: 'vite.config.ts',
+  stylelintConfig: 'stylelint.config.ts',
   vitepress: '.vitepress/config.ts',
   vitepressData: '.vitepress/loaders/example.data.ts',
   vitepressPaths: 'packages/[slug].paths.ts',
