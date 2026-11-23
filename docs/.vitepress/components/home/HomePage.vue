@@ -68,21 +68,25 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
 }
 
 /*
- * 画布比首屏高出 --scene-bleed 像素（不带单位，SceneCanvas 按数字读），伸到下面的特色卡片后面，从首屏底边附近开始淡出：
- * 地面网格一路淡下去，不在首屏底边被切断。SceneCanvas 读这个变量，取景时不把多出来的一段算进去
+ * 画布比首屏高出 --scene-bleed 像素（不带单位，SceneCanvas 按数字读），只伸到特色卡片上方的留白里（HomeFeatures 的上内边距是 72px）：
+ * 地面网格从首屏底边上方 --fade-start 处开始淡出，在卡片之前淡完，不在首屏底边被切断，也不出现在卡片后面。
+ * SceneCanvas 读 --scene-bleed，取景时不把多出来的一段算进去
  */
 /* 选择器多写一层 .portal：SceneCanvas 自己把画布设成了 height: 100%，要盖过它 */
 .portal > .backdrop {
-  --scene-bleed: 320;
+  --scene-bleed: 56;
+  --fade-start: 180px;
   position: absolute;
   top: 0;
   left: 0;
   height: calc(100% + var(--scene-bleed) * 1px);
   /* 动画整体淡一点，不和文字抢 */
   opacity: 0.82;
+  /* 中间加一个停靠点：前半段淡得快，淡出在首屏里就看得出来，后半段拖一条很淡的尾巴 */
   mask-image: linear-gradient(
     to bottom,
-    #000 calc(100% - var(--scene-bleed) * 1px - 120px),
+    #000 calc(100% - var(--scene-bleed) * 1px - var(--fade-start)),
+    rgb(0 0 0 / 30%) calc(100% - var(--scene-bleed) * 1px - var(--fade-start) / 3),
     transparent 100%
   );
 }
