@@ -33,7 +33,6 @@ export default defineConfig(
 ```ts [Stylelint]
 // stylelint.config.ts：字段和 stylelint 原生配置相同，关闭规则写 null
 export default defineConfig({
-  // eslint-disable-next-line unicorn/no-null -- Stylelint 用 null 关闭规则
   rules: { 'order/properties-order': null },
 })
 ```

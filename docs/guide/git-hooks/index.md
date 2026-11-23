@@ -25,7 +25,7 @@ extends:
 `create-ruleo` 生成的项目已经带上这两处。已有的项目见 [接入 Git hooks](./setup)。
 
 - `extends`：引用包里的全部规则。项目自己的调整写在它下面，见 [配置与定制](./configuration)
-- `prepare`：每次 `pnpm install` 之后把 hooks 装进 `.git/hooks`。这时 pnpm 会提示 `Ignored build scripts`，不要照提示运行 `pnpm approve-builds`，见 [常见问题](./faq#typecheck-skipped)
+- `prepare`：每次 `pnpm install` 之后把 hooks 装进 `.git/hooks`
 
 ::: info 为什么用 lefthook
 [lefthook](https://lefthook.dev) 一个工具就做了 husky 加 lint-staged 的事，配置还能 `extends`，所以规则可以放在包里，项目只留一行引用。详见 [架构决策：Git hooks](/design/decisions/git-hooks)。

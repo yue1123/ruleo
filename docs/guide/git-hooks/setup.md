@@ -45,11 +45,8 @@ extends:
 lefthook 的 npm 包自带安装脚本，但 pnpm 10 默认不运行依赖包的安装脚本，只提示 `Ignored build scripts: lefthook`。项目自己的 `prepare` 照常执行，所以 hooks 靠它安装，这条提示不用理会。详见 [架构决策：Git hooks](/design/decisions/git-hooks)。
 :::
 
-::: warning 两种要注意的环境
-
-- 没有 `.git` 的环境（如 Docker 构建时没有复制 `.git`）：`lefthook install` 会失败，用 `pnpm install --ignore-scripts`
-- 单包项目不要按提示运行 `pnpm approve-builds`：它生成的 `pnpm-workspace.yaml` 会让类型检查被跳过，见 [Git hooks 常见问题](./faq#typecheck-skipped)
-
+::: warning 没有 `.git` 的环境
+比如 Docker 构建时没有复制 `.git`：`lefthook install` 会失败，用 `pnpm install --ignore-scripts`。
 :::
 
 ## 4. 确认生效 {#verify}

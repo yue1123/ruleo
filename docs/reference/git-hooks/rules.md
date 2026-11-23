@@ -141,7 +141,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 - 没有 `typecheck` 脚本的包由 turbo / pnpm 自己跳过
 - 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/ts-config` 已经开启
 - 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效：只要还暂存了没被排除的文件，被排除的文件照样参与类型检查。暂存的文件全部被排除时，这条规则不运行
-- 「单包项目」指根目录没有 `pnpm-workspace.yaml`、`package.json` 里也没有 `workspaces`。单包项目里多出一个 `pnpm-workspace.yaml`（比如 `pnpm approve-builds` 生成的）时会被当成 monorepo，暂存的文件不属于任何子包，类型检查被跳过，见 [常见问题](/guide/git-hooks/faq#typecheck-skipped)
+- 「单包项目」指 `pnpm-workspace.yaml` 没有声明子包、`package.json` 里也没有 `workspaces`。pnpm 10 的设置也写在 `pnpm-workspace.yaml` 里（比如 `pnpm approve-builds` 生成的）：没有这个文件、文件里没有顶层的 `packages` 字段、或 `packages` 是空数组，都按单包项目运行根目录的 `typecheck`
 
 ## commit-msg {#commit-msg}
 

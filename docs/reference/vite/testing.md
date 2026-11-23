@@ -28,7 +28,6 @@ export default defineConfig({
 直接写原生的 `test` 字段，写了的字段以你的为准，没写的仍用默认值：
 
 ```ts
-/// <reference types="vitest/config" />
 // …import 不变
 
 export default defineConfig({
@@ -40,7 +39,7 @@ export default defineConfig({
 })
 ```
 
-第一行是 Vitest 要求的，没有它 TypeScript 不认识 `test` 字段，见 [Vite 常见问题](/guide/vite/faq#test-type)。
+`test` 字段的类型随 `testing` 的引入一起带上，不用像 Vitest 文档那样在开头写 `/// <reference types="vitest/config" />`。
 
 常见的几种：
 

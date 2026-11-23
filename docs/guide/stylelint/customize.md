@@ -8,15 +8,12 @@ import { defineConfig } from '@ruleo/stylelint-config'
 export default defineConfig({
   rules: {
     // 关闭一条规则
-    // eslint-disable-next-line unicorn/no-null -- Stylelint 用 null 关闭规则
     'order/properties-order': null,
     // 开启一条默认没开的规则
     'selector-class-pattern': ['^[a-z][a-z0-9-]*$', { message: '类名用小写字母和短横线' }],
   },
 })
 ```
-
-`null` 上面那行注释不能省：这个文件也要过 ESLint，而 ESLint 不允许写 `null`，不加的话 `pnpm lint` 会报 `unicorn/no-null`。
 
 对象里可以写五个字段：`rules`、`overrides`、`ignoreFiles`、`extends`、`plugins`。名字和含义都与 stylelint 原生配置相同，按 [stylelint 官方文档](https://stylelint.io/user-guide/configure) 写即可。你写的设置排在共享包的规则之后，所以能覆盖它们。
 
@@ -43,7 +40,6 @@ export default defineConfig({
     {
       // 图标字体没有通用字体族可写
       files: ['src/styles/iconfont.css'],
-      // eslint-disable-next-line unicorn/no-null -- Stylelint 用 null 关闭规则
       rules: { 'font-family-no-missing-generic-family-keyword': null },
     },
   ],
@@ -68,7 +64,6 @@ export default defineConfig({ ignoreFiles: ['src/legacy/**', 'public/vendor/**']
 
 ```ts
 export default defineConfig({
-  // eslint-disable-next-line unicorn/no-null -- Stylelint 用 null 关闭规则
   rules: { 'ruleo/media-prefers-reduced-motion': null },
 })
 ```

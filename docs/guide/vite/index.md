@@ -125,7 +125,6 @@ const { version, buildTime, commit } = __APP_METADATA__
 **只补缺省值。** 你写的原生字段一律生效。比如纯逻辑的项目不需要 DOM：
 
 ```ts
-/// <reference types="vitest/config" />
 // …import 不变
 
 export default defineConfig({
@@ -133,8 +132,6 @@ export default defineConfig({
   test: { environment: 'node' }, // 不会被改回 jsdom
 })
 ```
-
-第一行是 Vitest 要求的，没有它 TypeScript 不认识 `test` 字段，见 [常见问题](./faq#test-type)。
 
 **违反约定直接报错。** 别名写了两处、同一个插件加了两次、选项名拼错时，一启动就失败，报错的第一行就是改法。
 

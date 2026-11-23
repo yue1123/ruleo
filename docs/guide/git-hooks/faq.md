@@ -55,16 +55,6 @@ pre-commit:
 
 排除之后所有规则都不再看这些文件，包括密钥扫描。
 
-### 提交里有类型错误，却通过了 {#typecheck-skipped}
-
-看项目根目录有没有 `pnpm-workspace.yaml`。单包项目里有这个文件时，hooks 把项目当成 monorepo，找不到子包就跳过类型检查，而且不提示。完整输出里是这一句：
-
-```
-暂存文件都不属于任何子包，跳过
-```
-
-这个文件常常是 `pnpm approve-builds` 生成的：`pnpm install` 结尾提示 `Ignored build scripts: core-js, lefthook.` 并建议运行它，不要照做。已经生成了的，把里面的设置挪到 `package.json` 的 `pnpm` 字段，再删掉这个文件。
-
 ### 改了 `lefthook.yml` 没生效 {#config}
 
 - `extends` 的路径相对于仓库根目录，写错时被静默忽略。用 `pnpm exec lefthook dump` 看合并结果

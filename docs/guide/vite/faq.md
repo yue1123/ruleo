@@ -61,20 +61,6 @@
 
 默认只运行 `src/**/*.test.{ts,tsx}`。`*.spec.ts` 和 `tests/` 目录下的测试要自己写 `test.include`，写法见 [testing() 默认值](/reference/vite/testing)。
 
-### 写了 `test` 字段，类型检查不认识它 {#test-type}
-
-```
-vite.config.ts(12,3): error TS2769: No overload matches this call.
-  The last overload gave the following error.
-    Object literal may only specify known properties, and 'test' does not exist in type 'UserConfigExport'.
-```
-
-`defineConfig` 来自 `vite`，类型里没有 Vitest 的 `test` 字段。在 `vite.config.ts` 开头加一行：
-
-```ts
-/// <reference types="vitest/config" />
-```
-
 ## 其他 {#other}
 
 ### 不想要某个约定 {#disable}

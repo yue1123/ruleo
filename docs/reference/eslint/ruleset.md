@@ -93,6 +93,7 @@ flowchart TB
 | 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                                                                            | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
 | `.d.ts`                                                                                                                               | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
 | 运行在 Node 上的文件：`*.config.*`、`.dependency-cruiser.*`、`scripts/`、`.cjs`、VitePress 的配置、数据加载器和动态路由的 `*.paths.*` | 有 Node 全局变量；允许 `export default`（工具的配置文件需要默认导出）      |
+| `stylelint.config.*`                                                                                                                  | 允许写 `null`（Stylelint 关闭规则的原生写法）                              |
 | `scripts/`                                                                                                                            | 允许 `console`                                                             |
 | `.cjs`                                                                                                                                | 允许 `require`                                                             |
 
