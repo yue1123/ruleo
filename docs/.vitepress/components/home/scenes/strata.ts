@@ -41,7 +41,7 @@ const INTRO = { layerStagger: 180, apps: 900, appStagger: 120, grow: 700, agentP
  * 透视下不同高度的平行线在屏幕上并不平行，网格放低一些看起来就像和薄板转得不同步。
  * 透明度最大 alpha（只做衬底，要比粒子淡得多），按远近分成 levels 档；开场时用 fadeIn 毫秒淡入
  */
-const GRID = { step: 1.1, reach: 26, alpha: 0.06, levels: 12, fadeIn: 1400 }
+const GRID = { step: 0.825, reach: 35, alpha: 0.06, levels: 12, fadeIn: 1400 }
 const GRID_SIDE = GRID.reach * 2 + 1
 /** 主视角和背景粒子共用的相机角度 */
 const BASE_CAMERA = { yaw: 0.62, pitch: 0.4, distance: 16 }

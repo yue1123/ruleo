@@ -26,6 +26,8 @@ export interface View {
   /** CSS 像素 */
   width: number
   height: number
+  /** 画布底部多画出来的一段（CSS 像素）：用来往下一屏淡出，取景时不算在内 */
+  bleed: number
   palette: Palette
   readonly isReducedMotion: boolean
 }
@@ -76,17 +78,18 @@ export function seeded(seed: number): () => number {
  * size 是主体大约能占的像素宽度。960px 与 HomePage.vue 的断点（也是 VitePress 导航栏的断点）一致。
  */
 export function focus(view: View): { x: number; y: number; size: number } {
+  const height = view.height - view.bleed
   if (view.width >= 960) {
     return {
       x: view.width * 0.68,
-      y: view.height * 0.52,
-      size: Math.min(view.width * 0.6, view.height * 1.02),
+      y: height * 0.52,
+      size: Math.min(view.width * 0.54, height * 0.92),
     }
   }
   return {
     x: view.width / 2,
-    y: view.height * 0.34,
-    size: Math.min(view.width * 0.95, view.height * 0.55),
+    y: height * 0.34,
+    size: Math.min(view.width * 0.95, height * 0.55),
   }
 }
 

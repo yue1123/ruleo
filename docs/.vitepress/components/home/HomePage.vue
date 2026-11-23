@@ -2,6 +2,7 @@
 import { withBase } from 'vitepress'
 
 import SceneCanvas from './SceneCanvas.vue'
+import HomeFeatures from './HomeFeatures.vue'
 import { createStrata } from './scenes/strata'
 
 /** 基建的四个板块，还没有文档的先标「规划中」 */
@@ -44,6 +45,8 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
       </template>
     </nav>
   </section>
+
+  <HomeFeatures />
 </template>
 
 <style scoped>
@@ -51,25 +54,37 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
   /* 文字和底部板块列表的左边距：与 VitePress 内容区（1280px）的左边对齐 */
   --portal-gutter: max(24px, calc((100vw - 1280px) / 2 + 32px));
   position: relative;
-  overflow: hidden;
   height: calc(100svh - var(--vp-nav-height));
   min-height: 560px;
   background: var(--vp-c-bg);
 }
 
-/* 宽屏时导航栏是固定定位、首页顶部透明：画面往上铺到导航栏下面，占满整屏 */
+/* 宽屏时导航栏是固定定位、首页顶部透明：画面往上铺到导航栏下面。只占屏幕的 4/5，让下面的特色卡片露出一截 */
 @media (min-width: 960px) {
   .portal {
-    height: 100svh;
+    height: 80svh;
     margin-top: calc(-1 * var(--vp-nav-height));
   }
 }
 
-.backdrop {
+/*
+ * 画布比首屏高出 --scene-bleed 像素（不带单位，SceneCanvas 按数字读），伸到下面的特色卡片后面，从首屏底边附近开始淡出：
+ * 地面网格一路淡下去，不在首屏底边被切断。SceneCanvas 读这个变量，取景时不把多出来的一段算进去
+ */
+/* 选择器多写一层 .portal：SceneCanvas 自己把画布设成了 height: 100%，要盖过它 */
+.portal > .backdrop {
+  --scene-bleed: 320;
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  height: calc(100% + var(--scene-bleed) * 1px);
   /* 动画整体淡一点，不和文字抢 */
   opacity: 0.82;
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--scene-bleed) * 1px - 120px),
+    transparent 100%
+  );
 }
 
 /* 文字下面垫一层渐变，保证压在动画上也看得清 */
@@ -209,6 +224,12 @@ a.pillar:hover {
 
 /* 窄屏：动画在上半部分，文字压在下半部分 */
 @media (max-width: 959px) {
+  /* 首屏底部已经被渐变盖成背景色，画布不用往下伸 */
+  .portal > .backdrop {
+    --scene-bleed: 0;
+    mask-image: none;
+  }
+
   .veil {
     background: linear-gradient(
       0deg,

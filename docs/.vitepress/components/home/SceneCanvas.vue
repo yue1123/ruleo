@@ -34,6 +34,7 @@ onMounted(() => {
     context,
     width: 0,
     height: 0,
+    bleed: 0,
     palette: readPalette(element),
     isReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   }
@@ -81,6 +82,8 @@ onMounted(() => {
     dpr = Math.min(globalThis.devicePixelRatio || 1, 2)
     view.width = entry.contentRect.width
     view.height = entry.contentRect.height
+    // 使用方用 --scene-bleed（像素数，不带单位）告诉画布：底部这一段是往下一屏淡出用的，不算进取景
+    view.bleed = Number(getComputedStyle(element).getPropertyValue('--scene-bleed')) || 0
     element.width = Math.round(view.width * dpr)
     element.height = Math.round(view.height * dpr)
     // 不播放动画时（prefers-reduced-motion），效果自己会直接画出开场结束后的样子
