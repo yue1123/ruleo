@@ -1,8 +1,10 @@
 /*
  * 效果「地层」：四层粒子薄板从下往上叠起来——工程底座、共享配置、组件与包、开发 CLI，项目立在最上面。
- * agent（像素螃蟹）在项目之间跳来跳去，落到一个项目上改动，改动随后从上往下一层层校验，经过的粒子亮绿。
+ * agent（像素螃蟹）在项目之间跳来跳去，落到一个项目上改动，改动随后从上往下一层层校验，经过的粒子亮成强调色。
+ * 颜色：粒子、薄板和网格都是文字色；项目立柱按技术栈分三种颜色；强调色只给 agent、它正在改的项目和校验波纹。
  * 整个画面里还飘着一层大小不一的粒子，视角固定，让空间铺满全屏；指针附近的粒子（背景和板上的）以指针为中心被排开，移走后回位。
- * 指针进入时层与层拉开、画面跟着指针转；点击顶层的空位立起一个新项目。
+ * 最底层薄板立在一张很大的地面网格线上（同一个平面、同一个镜头），近处的格子铺满画面底部，往远处淡出。
+ * 指针进入时层与层拉开、画面跟着指针转；点击顶层的空位立起一个新项目，agent 随即跳过去改它。
  */
 
 import type { Lens, Vec3, Point, SceneFactory } from './shared'
@@ -12,7 +14,7 @@ import { dot, damp, lerp, clamp, focus, seeded, easeOut, easeInOut, createLens }
 
 /** 四层板的半边长，从下往上：工程底座、共享配置、组件与包、开发 CLI */
 const LAYERS = [3.3, 2.85, 2.45, 2.05]
-const DUST = 1100
+const DUST = 480
 /** 指针排开粒子的范围和最大距离（像素） */
 const REPEL_RADIUS = 120
 const REPEL_DISTANCE = 42
@@ -33,6 +35,14 @@ const DODGE = { hit: 26, crab: 26, away: 140 }
  * 展开和长出都用 grow 毫秒；螃蟹等最后一个初始项目长完，再过 agentPause 才淡入
  */
 const INTRO = { layerStagger: 180, apps: 900, appStagger: 120, grow: 700, agentPause: 200 }
+/**
+ * 地面网格：和最底层薄板在同一个水平面上，每隔 step 一条线，两个方向各 reach×2+1 条。
+ * 最底层薄板的边（±3.3）是 step 的整数倍，正好压在线上：必须同一个平面才对得齐，
+ * 透视下不同高度的平行线在屏幕上并不平行，网格放低一些看起来就像和薄板转得不同步。
+ * 透明度最大 alpha（只做衬底，要比粒子淡得多），按远近分成 levels 档；开场时用 fadeIn 毫秒淡入
+ */
+const GRID = { step: 1.1, reach: 26, alpha: 0.06, levels: 12, fadeIn: 1400 }
+const GRID_SIDE = GRID.reach * 2 + 1
 /** 主视角和背景粒子共用的相机角度 */
 const BASE_CAMERA = { yaw: 0.62, pitch: 0.4, distance: 16 }
 /** 项目立柱四个角的方向 */
@@ -49,7 +59,7 @@ for (let row = -2; row <= 2; row += 1) {
     if (row !== 0 || column !== 0) SLOTS.push({ x: column * 0.78, y: row * 0.78 })
 }
 type Hue = 'react' | 'vite' | 'vue'
-/** 项目颜色轮流取：紫色（vite）多一些，绿色少一些，免得和校验的绿色混在一起 */
+/** 项目颜色轮流取：紫色（vite）多一些 */
 const HUES: Hue[] = ['vite', 'react', 'vite', 'vue']
 const INITIAL = [1, 3, 7, 10, 14, 17, 20, 22]
 
@@ -92,7 +102,6 @@ interface Mote extends Push {
   alpha: number
   /** 往上飘的速度（世界单位 / 毫秒） */
   rise: number
-  isWarm: boolean
 }
 
 const random = seeded(11)
@@ -203,7 +212,6 @@ function motes(): Mote[] {
     size: grainSize(),
     alpha: 0.3 + random() * 0.55,
     rise: 0.00008 + random() * 0.00018,
-    isWarm: random() < 0.06,
     pushX: 0,
     pushY: 0,
   }))
@@ -212,6 +220,11 @@ function motes(): Mote[] {
 /** 远处的粒子淡一些 */
 function fade(depth: number): number {
   return clamp(1.9 - depth * 2.6, 0.3, 1)
+}
+
+/** 地面网格的远近淡出：和薄板差不多远的地方最清楚，再往后逐渐消失，看不到网格的尽头 */
+function gridFade(depth: number): number {
+  return clamp((0.93 - depth) / 0.45, 0, 1) ** 1.5
 }
 
 interface Ring {
@@ -231,9 +244,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
 
 export const createStrata: SceneFactory = (view) => {
   const layerGrains = LAYERS.map((half) => grains(half))
-  /** 背景粒子按颜色分成两组画，不用每颗都切换 fillStyle */
   const dust = motes()
-  const dustGroups = [dust.filter((mote) => !mote.isWarm), dust.filter((mote) => mote.isWarm)]
   const apps: App[] = INITIAL.map((slot, index) => ({
     slot,
     height: 0.35 + ((index * 37) % 10) / 14,
@@ -253,10 +264,17 @@ export const createStrata: SceneFactory = (view) => {
   /** 背景粒子用的固定视角：不跟指针转，也不随时间转 */
   let stillLens: Lens = () => {}
   let topY = 0
-  /** agent 站在哪个项目上、从哪个项目跳过来、这一跳从什么时候开始 */
-  const agent: { app?: App; from?: App; hopAt: number; hasChecked: boolean } = {
+  /** agent 站在哪个项目上、从哪个项目跳过来、这一跳从什么时候开始；isCalled 表示这一跳是被点击叫来的 */
+  const agent: {
+    app?: App
+    from?: App
+    hopAt: number
+    hasChecked: boolean
+    isCalled: boolean
+  } = {
     hopAt: 0,
     hasChecked: false,
+    isCalled: false,
   }
   const checks: Check[] = []
 
@@ -266,7 +284,7 @@ export const createStrata: SceneFactory = (view) => {
   const grown = (now: number, from: number): number =>
     view.isReducedMotion ? 1 : easeOut(clamp((now - from) / INTRO.grow, 0, 1))
 
-  /** 校验的绿色波纹此刻在第 index 层的圆环：从上往下每层晚一点出现，在层内从改动的项目向外扩散 */
+  /** 校验波纹此刻在第 index 层的圆环：从上往下每层晚一点出现，在层内从改动的项目向外扩散 */
   const ringsOn = (index: number, now: number): Ring[] => {
     const rings: Ring[] = []
     for (const check of checks) {
@@ -310,6 +328,49 @@ export const createStrata: SceneFactory = (view) => {
   const isOffscreen = (x: number, y: number, pad: number): boolean =>
     x < -pad || y < -pad || x > view.width + pad || y > view.height + pad
 
+  /** 地面网格上每个点这一帧的屏幕位置，每帧覆盖，不重新分配 */
+  const gridPoints: ReturnType<Lens>[] = Array.from({ length: GRID_SIDE ** 2 })
+
+  /** 地面网格：height 是最底层薄板的高度，和薄板用同一个镜头，所以透视一致，也跟着一起转、一起拉开 */
+  const drawGrid = (height: number, now: number): void => {
+    const { context, palette } = view
+    const shown = view.isReducedMotion ? 1 : clamp(now / GRID.fadeIn, 0, 1)
+    if (shown <= 0) return
+    for (let row = 0; row < GRID_SIDE; row += 1) {
+      for (let column = 0; column < GRID_SIDE; column += 1) {
+        gridPoints[row * GRID_SIDE + column] = lens({
+          x: (column - GRID.reach) * GRID.step,
+          y: height,
+          z: (row - GRID.reach) * GRID.step,
+        })
+      }
+    }
+    // 按远近分档，每档的线段攒成一条路径一起画：几千条线段只描 levels 次
+    const paths = Array.from({ length: GRID.levels }, () => new Path2D())
+    const connect = (from: ReturnType<Lens>, to: ReturnType<Lens>): void => {
+      if (!from || !to) return
+      const level = Math.ceil(gridFade((from.depth + to.depth) / 2) * GRID.levels)
+      const path = paths[level - 1]
+      if (!path) return
+      path.moveTo(from.x, from.y)
+      path.lineTo(to.x, to.y)
+    }
+    for (let row = 0; row < GRID_SIDE; row += 1) {
+      for (let column = 0; column < GRID_SIDE; column += 1) {
+        const at = gridPoints[row * GRID_SIDE + column]
+        if (column + 1 < GRID_SIDE) connect(at, gridPoints[row * GRID_SIDE + column + 1])
+        if (row + 1 < GRID_SIDE) connect(at, gridPoints[(row + 1) * GRID_SIDE + column])
+      }
+    }
+    context.strokeStyle = palette.text
+    context.lineWidth = 1
+    for (const [index, path] of paths.entries()) {
+      context.globalAlpha = ((index + 1) / GRID.levels) * GRID.alpha * shown
+      context.stroke(path)
+    }
+    context.globalAlpha = 1
+  }
+
   const drawLayer = (index: number, height: number, now: number): void => {
     const { context, palette } = view
     const born = grown(now, index * INTRO.layerStagger)
@@ -336,7 +397,7 @@ export const createStrata: SceneFactory = (view) => {
       context.globalAlpha = Math.min(1, alpha + boost * 0.7) * born
       dot(context, x, y, clamp(home.scale * 0.02 * grain.size * (1 + boost * 0.9), 0.6, 4.2))
     }
-    context.fillStyle = palette.ok
+    context.fillStyle = palette.accent
     context.globalAlpha = 1
     for (const item of lit) dot(context, item.x, item.y, item.size)
   }
@@ -344,23 +405,21 @@ export const createStrata: SceneFactory = (view) => {
   /** 背景粒子：铺满整个空间，慢慢往上飘，远的淡、近的大；视角固定，不跟着指针晃 */
   const drawDust = (dt: number): void => {
     const { context, palette } = view
-    for (const [group, list] of dustGroups.entries()) {
-      context.fillStyle = group === 0 ? palette.text : palette.accent
-      for (const mote of list) {
-        if (!view.isReducedMotion) mote.y += mote.rise * dt
-        if (mote.y > SPACE.y1) mote.y = SPACE.y0
-        const base = stillLens(mote)
-        // 远在画面外的粒子指针碰不到，跳过排开的计算
-        if (!base || isOffscreen(base.x, base.y, REPEL_DISTANCE + 8)) continue
-        repel(mote, base)
-        const x = base.x + mote.pushX
-        const y = base.y + mote.pushY
-        if (isOffscreen(x, y, 8)) continue
-        // 刚从底部重新出现、快到顶时淡入淡出
-        const edge = Math.min(mote.y - SPACE.y0, SPACE.y1 - mote.y)
-        context.globalAlpha = mote.alpha * fade(base.depth) * clamp(edge, 0, 1)
-        dot(context, x, y, clamp(base.scale * 0.024 * mote.size, 0.6, 3.6))
-      }
+    context.fillStyle = palette.text
+    for (const mote of dust) {
+      if (!view.isReducedMotion) mote.y += mote.rise * dt
+      if (mote.y > SPACE.y1) mote.y = SPACE.y0
+      const base = stillLens(mote)
+      // 远在画面外的粒子指针碰不到，跳过排开的计算
+      if (!base || isOffscreen(base.x, base.y, REPEL_DISTANCE + 8)) continue
+      repel(mote, base)
+      const x = base.x + mote.pushX
+      const y = base.y + mote.pushY
+      if (isOffscreen(x, y, 8)) continue
+      // 刚从底部重新出现、快到顶时淡入淡出
+      const edge = Math.min(mote.y - SPACE.y0, SPACE.y1 - mote.y)
+      context.globalAlpha = mote.alpha * fade(base.depth) * clamp(edge, 0, 1)
+      dot(context, x, y, clamp(base.scale * 0.024 * mote.size, 0.6, 3.6))
     }
     context.globalAlpha = 1
   }
@@ -439,6 +498,7 @@ export const createStrata: SceneFactory = (view) => {
     agent.app = next
     agent.hopAt = now
     agent.hasChecked = false
+    agent.isCalled = false
   }
 
   /** 指针是否在这个项目上：离立柱的竖线（往上延伸到螃蟹头顶）足够近 */
@@ -454,7 +514,8 @@ export const createStrata: SceneFactory = (view) => {
 
   /**
    * agent（像素螃蟹）的状态：跳到一个项目上 → 改动（项目闪烁）→ 校验波纹往下传 → 到时间跳下一个。
-   * 指针碰到螃蟹站的项目时，落地后立刻跳到离指针远的项目上。
+   * 指针碰到螃蟹站的项目时，落地后立刻跳到离指针远的项目上；被点击叫来的那一次，指针就停在新项目上，
+   * 所以等校验发出去之后才躲。
    */
   const updateAgent = (now: number): void => {
     if (!agent.app || !apps.includes(agent.app)) {
@@ -467,7 +528,8 @@ export const createStrata: SceneFactory = (view) => {
       const slot = SLOTS[agent.app.slot] as Point
       checks.push({ x: slot.x, z: slot.y, at: now })
     }
-    if (phase > HOP.jump && isPointerOn(agent.app, now)) hopTo(pickApp(now, pointer), now)
+    const dodgeAfter = agent.isCalled ? HOP.check : HOP.jump
+    if (phase > dodgeAfter && isPointerOn(agent.app, now)) hopTo(pickApp(now, pointer), now)
     else if (phase > HOP.cycle) hopTo(pickApp(now), now)
   }
 
@@ -502,7 +564,7 @@ export const createStrata: SceneFactory = (view) => {
     drawCrab(view.context, foot, {
       color: view.palette.accent,
       eye: view.palette.bg,
-      pixel: clamp(foot.scale * 0.04, 2, 3.2),
+      pixel: clamp(foot.scale * 0.048, 2.4, 4.2),
       alpha: clamp((now - agentFrom) / HOP.jump, 0, 1),
       step: Math.floor(now / (from ? 110 : 380)),
     })
@@ -530,6 +592,9 @@ export const createStrata: SceneFactory = (view) => {
       bornAt: latest,
       pushes: new Map(),
     })
+    // 新项目一立起来，agent 就跳过去改，校验随后往下传
+    hopTo(apps.at(-1), latest)
+    agent.isCalled = true
   }
 
   return {
@@ -565,6 +630,7 @@ export const createStrata: SceneFactory = (view) => {
       topY = layerY(LAYERS.length - 1, gap)
       while (checks.length > 0 && now - (checks[0]?.at ?? 0) > 3000) checks.shift()
 
+      drawGrid(layerY(0, gap), now)
       drawDust(dt)
       for (const index of LAYERS.keys()) drawLayer(index, layerY(index, gap), now)
       if (!view.isReducedMotion && apps.length > 0 && now >= agentFrom) updateAgent(now)

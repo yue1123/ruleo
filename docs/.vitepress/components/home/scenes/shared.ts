@@ -5,7 +5,7 @@
  */
 
 /** 动画用到的颜色，对应 SceneCanvas.vue 上的 `--sc-<名字>` CSS 变量 */
-export const PALETTE_KEYS = ['bg', 'text', 'accent', 'ok', 'react', 'vue', 'vite'] as const
+export const PALETTE_KEYS = ['bg', 'text', 'accent', 'react', 'vue', 'vite'] as const
 
 export type Palette = Record<(typeof PALETTE_KEYS)[number], string>
 
@@ -78,9 +78,9 @@ export function seeded(seed: number): () => number {
 export function focus(view: View): { x: number; y: number; size: number } {
   if (view.width >= 960) {
     return {
-      x: view.width * 0.64,
+      x: view.width * 0.68,
       y: view.height * 0.52,
-      size: Math.min(view.width * 0.55, view.height * 0.95),
+      size: Math.min(view.width * 0.6, view.height * 1.02),
     }
   }
   return {

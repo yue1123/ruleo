@@ -149,7 +149,6 @@ onBeforeUnmount(() => {
   --sc-text: var(--vp-c-text-1);
   /* 浅色主题的品牌色是近黑色，粒子仍用金色；暗色主题直接用品牌色 */
   --sc-accent: #d99a0b;
-  --sc-ok: #1f9d55;
   --sc-react: #0e9fc4;
   --sc-vue: #2f9e6e;
   --sc-vite: #8b5cf6;
@@ -157,7 +156,6 @@ onBeforeUnmount(() => {
 
 .dark .canvas {
   --sc-accent: var(--vp-c-brand-1);
-  --sc-ok: #4ade80;
   --sc-react: #61dafb;
   --sc-vue: #42b883;
   --sc-vite: #a78bfa;
