@@ -19,7 +19,7 @@ kanban
     evals[agent 指令回归测试]
   infra[待评估：工程成熟度]
     contract[API 契约层]
-    release[Changesets 发布]
+    release[发版流程收进 CLI]
     upgrade[模板升级]
     budget[体积与性能预算]
     mutation[变异测试]
@@ -67,9 +67,11 @@ kanban
 
 由 OpenAPI 生成类型和 MSW mock，`api/` 层的边界用 zod 做运行时校验，agent 就不会编造字段。属于业务选择，适合做成模板的可选层。
 
-### Changesets 发布 {#changesets}
+### 发版流程收进 CLI {#release}
 
 `@ruleo/*` 以 npm 包发布，目前没有版本号和 changelog 的流程，使用方升级时不知道改了什么。
+
+打算做成 CLI 的一个子命令，和 [cli-skills 决策](/design/decisions/cli-skills) 里的检查命令放在同一个 CLI 里，流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
 
 ### 模板升级 {#template-upgrade}
 
