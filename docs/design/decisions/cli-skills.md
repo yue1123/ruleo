@@ -93,6 +93,15 @@ new file mode 100644
 - **补丁是建议，不是自动修改**：`turbo-discover` 自己仍然不写文件。turbo.json 属于 `risky-paths`，agent 应用补丁后照常停下来请人 `approve`
 - **测试**：在临时仓库里生成补丁，用 `git apply --check` 和 `git apply` 真实应用，应用后再运行 `turbo-discover --check` 应当通过；另外覆盖带注释的 turbo.json、已有同名任务、新建包级 turbo.json 三种情况
 
+### 待办：模板里预置第三方 skill modern-web-guidance
+
+（2026-11-25 记录）[modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) 是 Chrome、Edge、Firefox、MDN 团队维护的 skill：agent 写 HTML / CSS / 前端 JS 之前，先用它的 CLI（`pnpx modern-web-guidance@latest search` / `retrieve`）按需取回现代写法的 guide，避免照训练数据里的旧写法写。我们自己的 skill 管「怎么用本仓库的工具」，它管「业务 UI 怎么写」，两者不重叠，所以不自己写这类内容，直接引用。
+
+- **装在哪**：装在 create 生成的项目里，不装在本仓库。它在描述里写明 Vite、ESLint、tsconfig 这类工具链任务不触发，本仓库大部分改动用不上
+- **怎么装**：Claude Code 的项目级插件，模板的 `.claude/settings.json` 写 `extraKnownMarketplaces`（`GoogleChrome/modern-web-guidance`）和 `enabledPlugins`（`modern-web-guidance@googlechrome`）。用插件而不是把 SKILL.md 复制进 `.claude/skills/`：guide 每周更新，复制的版本会过时
+- **浏览器支持策略**：它默认 Baseline Widely available 的特性可以直接用，其余按 guide 加降级方案，并建议在 CLAUDE.md 里写明项目的策略。模板的 CLAUDE.md 要按 [浏览器档位](./browser-tiers) 各写一行：兼容档（Chrome 69+）比 Baseline 的范围窄得多，不写的话 agent 会用上 Chrome 69 没有的特性
+- **要验证的**：每次调用都是 `pnpx …@latest`，需要联网，首次会弹权限确认；落地前确认在国内网络下能正常用，以及要不要在模板里放行这一条命令
+
 ## 原因
 
 **为什么先收进 CLI 再写 skill**：skill 是说明，CLI 是能力。如果先写 skill，skill 里就得解释每个包的命令装在哪、怎么调用；工具分散时，说明会比工具本身变得更快。先统一入口，skill 只需要讲流程。
