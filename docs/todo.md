@@ -14,6 +14,7 @@ kanban
   agent[待评估：agent 协作]
     split[CLAUDE.md 按包拆分]
     skills[落地 cli-skills 决策]
+    mwg[模板预置 modern-web-guidance]
     hook[编辑后即时 lint]
     evals[agent 指令回归测试]
   infra[待评估：工程成熟度]
@@ -47,6 +48,10 @@ kanban
 ### 落地 cli-skills 决策 {#cli-skills}
 
 [检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。
+
+### 模板预置 modern-web-guidance {#modern-web-guidance}
+
+[modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) 是浏览器厂商和 MDN 维护的 skill，agent 写 HTML / CSS / 前端 JS 之前先取回现代写法的 guide。打算在模板的 `.claude/settings.json` 里以项目级插件的方式启用，并在模板的 `AGENTS.md` 里写明浏览器支持策略（按 [浏览器档位](/design/decisions/browser-tiers)）。落地前要确认国内网络下能不能用。详见 [cli-skills 决策](/design/decisions/cli-skills) 末尾的待办。
 
 ### 编辑后即时 lint {#edit-hook}
 
