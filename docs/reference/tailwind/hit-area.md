@@ -39,8 +39,8 @@
 }
 .hit-x-2:after {
   --hit-x: calc(var(--spacing) * 2);
-  z-index: -1;
   inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  z-index: -1;
   content: "";
   position: absolute;
 }

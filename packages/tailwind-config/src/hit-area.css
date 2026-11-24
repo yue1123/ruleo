@@ -38,8 +38,8 @@
     --hit-y: calc(var(--spacing) * --value(number));
     --hit-y: --value([length]);
     position: absolute;
-    z-index: -1;
     inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    z-index: -1;
     content: '';
   }
 }
@@ -55,8 +55,8 @@
     --hit-x: calc(var(--spacing) * --value(number));
     --hit-x: --value([length]);
     position: absolute;
-    z-index: -1;
     inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    z-index: -1;
     content: '';
   }
 }
@@ -72,8 +72,8 @@
     --hit-y: calc(var(--spacing) * --value(number));
     --hit-y: --value([length]);
     position: absolute;
-    z-index: -1;
     inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+    z-index: -1;
     content: '';
   }
 }
@@ -81,8 +81,8 @@
 /* 调试用：把热区描出来。只在开发时临时加上，确认范围后删掉 */
 @utility debug-hit {
   &::after {
+    background: oklch(63% 0.25 27 / 10%);
     outline: 1px dashed oklch(63% 0.25 27);
     outline-offset: -1px;
-    background: oklch(63% 0.25 27 / 10%);
   }
 }
