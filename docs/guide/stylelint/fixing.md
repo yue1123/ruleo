@@ -32,12 +32,12 @@ pnpm lint:style --fix
 <div class="gh-term-title">src/components/DemoCard.vue</div>
 <div class="gh-part gh-part-1"><span>8:3  ✖  Expected "position" to come before "color"  order/properties-order</span><span>属性顺序，能自动修复</span></div>
 <div class="gh-part gh-part-2"><span>9:3  ✖  Unknown property "colr"  property-no-unknown</span><span>写错了，要手动改</span></div>
-<div class="gh-part gh-part-3"><span>10:3  ✖  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion</span><span>减弱动态效果，能自动修复</span></div>
+<div class="gh-part gh-part-3"><span>10:3  ⚠  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion</span><span>减弱动态效果，是警告，能自动修复</span></div>
 </div>
 <figcaption><code>pnpm lint:style</code> 的输出，省略了对齐用的空格和末尾的汇总</figcaption>
 </figure>
 
-每行依次是 `行:列`、报错内容、规则名，行号是整个 `.vue` 文件里的行号。输出末尾的 `2 errors potentially fixable with the "--fix" option.` 说明其中两条能自动修复。
+每行依次是 `行:列`、报错内容、规则名，行号是整个 `.vue` 文件里的行号。`✖` 是错误，`⚠` 是警告：只有警告时 `pnpm lint:style` 仍然通过。输出末尾的 `1 error and 1 warning potentially fixable with the "--fix" option.` 说明其中两条能自动修复。
 
 规则名没有前缀的是 stylelint 自带的规则，在 [stylelint 规则列表](https://stylelint.io/user-guide/rules) 里按名字搜。`order/` 是 [属性顺序](/reference/stylelint/ruleset#order)，`ruleo/` 是共享包自己的规则，`scss/` 来自 stylelint-scss 插件。
 
@@ -72,19 +72,18 @@ pnpm lint:style --fix
 
 上面例子里的三条之外，还常碰到这几条：
 
-- `declaration-property-value-keyword-no-deprecated`、`property-no-deprecated`：用了已废弃的值或属性（如 `word-break: break-word`、`clip`），按报错换成新写法
+- `selector-no-deprecated`：用了已废弃的选择器（如 `:-webkit-any()`），按报错换成新写法。这条不自动修复：它的修复会换成 `:is()`，要求的浏览器版本更高，要自己确认目标浏览器支持
 - `selector-pseudo-class-no-unknown`：伪类拼错，改对。Vue 的 `:deep()`、`:global()`、`:slotted()` 已放行
-- `scss/at-rule-no-unknown`：用了不认识的 `@` 规则，常见于 Tailwind，见 [常见问题：Tailwind](./faq#tailwind)
+- `no-duplicate-selectors`：同一个选择器写了两次，合并成一处。嵌套展开后相同的也算（`.panel { .title {} }` 和 `.panel .title {}`）
+- `scss/at-rule-no-unknown`：用了不认识的 `@` 规则，多半是拼错了。Tailwind 的 `@` 规则已放行，见 [常见问题：Tailwind](./faq#tailwind)
 
 ::: details 只在 `.css` 文件里出现的报错
 `.scss` 和 `.vue` 用的是官方的 SCSS 预设，下面几条在那里是关掉的。
 
-| 规则                                    | 通常的原因                                      | 怎么处理                                 |
-| --------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
-| `declaration-property-value-no-unknown` | 属性值不合法（拼错，或这个属性不接受它）        | 改对属性值                               |
-| `no-descending-specificity`             | 后面的选择器优先级更低，会被前面的覆盖          | 调整选择器顺序，或提高后面选择器的优先级 |
-| `no-duplicate-selectors`                | 同一个选择器写了两次                            | 合并成一处                               |
-| `at-rule-no-unknown`                    | 用了不认识的 `@` 规则：Tailwind，或 SCSS 的写法 | 见 [常见问题](./faq)                     |
+| 规则                                    | 通常的原因                                           | 怎么处理                                                     |
+| --------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| `declaration-property-value-no-unknown` | 属性值不合法（拼错，或这个属性不接受它）             | 改对属性值                                                   |
+| `at-rule-no-unknown`                    | 用了不认识的 `@` 规则：拼错，或在 `.css` 里写了 SCSS | 改对，或把文件改成 `.scss`，见 [常见问题](./faq#scss-in-css) |
 
 :::
 

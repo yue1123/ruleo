@@ -1,6 +1,6 @@
 # 减弱动态效果
 
-`ruleo/media-prefers-reduced-motion` 是本包自己写的规则，默认开启：**用了过渡或动画的地方，要为开启了「减弱动态效果」的用户关掉它。**
+`ruleo/media-prefers-reduced-motion` 是本包自己写的规则，默认开启，级别是警告（不会让检查失败）：**用了过渡或动画的地方，要为开启了「减弱动态效果」的用户关掉它。**
 
 ## 为什么要管 {#why}
 
@@ -23,8 +23,8 @@ macOS、iOS、Windows、Android 都有「减弱动态效果」的系统设置。
 
 ```
 motion/nested.scss
-  2:3  ✖  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
-  5:5  ✖  "&__icon" 的 animation 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 animation: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
+  2:3  ⚠  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
+  5:5  ⚠  "&__icon" 的 animation 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 animation: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
 ```
 
 ## 三种改法 {#how}

@@ -62,24 +62,24 @@ export default defineConfig()
 }
 ```
 
-运行 `pnpm exec stylelint src/demo.css`，应该报出三个问题，分别来自属性顺序、官方预设、减弱动态效果：
+运行 `pnpm exec stylelint src/demo.css`，应该报出三个问题，分别来自属性顺序、官方预设、减弱动态效果（最后一条是警告）：
 
 ```
 src/demo.css
   3:3  ✖  Expected "position" to come before "color"                                                                                                                                                                 order/properties-order
   4:3  ✖  Unknown property "colr"                                                                                                                                                                                    property-no-unknown
-  5:3  ✖  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
+  5:3  ⚠  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion
 
-✖ 3 problems (3 errors, 0 warnings)
-  2 errors potentially fixable with the "--fix" option.
+✖ 3 problems (2 errors, 1 warning)
+  1 error and 1 warning potentially fixable with the "--fix" option.
 ```
 
-再确认 `.vue` 也被检查了：在任意 `.vue` 的 `<style>` 里写一行 `word-break: break-word;`，应当报 `declaration-property-value-keyword-no-deprecated`。确认完删掉这些改动。
+再确认 `.vue` 也被检查了：在任意 `.vue` 的 `<style>` 里写一行 `colr: red;`，应当报 `property-no-unknown`。确认完删掉这些改动。
 
 ## 下一步 {#next}
 
-- 第一次跑出一大批报错：先运行 `pnpm lint:style --fix`，属性顺序和减弱动态效果会自动修好。减弱动态效果报得太多时可以 [先关掉这条规则](./customize#reduced-motion)
+- 第一次跑出一大批报错：先运行 `pnpm lint:style --fix`，属性顺序和减弱动态效果会自动修好。减弱动态效果只是警告，不会让 `pnpm lint:style` 失败
 - 报错怎么读、怎么改：[处理 Stylelint 报错](./fixing)
 - 想调整规则：[定制 Stylelint 规则](./customize)
 
-从旧版 `@nexus/config-stylelint` 迁移过来的项目，第一次跑会多报一些问题，原因见 [与旧版共享配置的差异](/reference/stylelint/ruleset#legacy)。
+从旧版 `@nexus/config-stylelint` 迁移过来的项目，第一次跑会多报一些问题，哪些地方不一样见 [与旧版共享配置的差异](/reference/stylelint/ruleset#legacy)。

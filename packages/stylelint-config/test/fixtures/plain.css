@@ -41,3 +41,24 @@
   /* expect: declaration-property-value-no-unknown */
   width: 10pxx;
 }
+
+/* 优先级从高到低排不报错 */
+.card .link {
+  color: red;
+}
+
+.link {
+  color: blue;
+}
+
+/* 图标字体不用补通用字体族；废弃的属性和值暂时不查（兼容档还要用） */
+.iconfont {
+  font-family: iconfont;
+  word-break: break-word;
+}
+
+/* 废弃的选择器照样报错，但不自动修复（修复会换成要求更高浏览器版本的 :is()） */
+/* expect: selector-no-deprecated */
+.menu:-webkit-any(a, button) {
+  color: red;
+}

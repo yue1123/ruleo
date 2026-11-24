@@ -1,0 +1,30 @@
+// Tailwind 写在 .scss 里：查未知 @ 规则的是 scss/ 版本，同样放行
+
+@use 'sass:math';
+
+@theme {
+  --color-brand: red;
+}
+
+@utility card {
+  padding: math.div(8px, 2);
+
+  &:hover {
+    color: red;
+  }
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 1px solid;
+  }
+}
+
+.title {
+  @apply font-bold;
+}
+
+// expect: scss/at-rule-no-unknown
+@utilty typo {
+  color: red;
+}

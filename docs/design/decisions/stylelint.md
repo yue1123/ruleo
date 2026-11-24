@@ -1,6 +1,6 @@
 # 样式检查：stylelint，继承官方 recommended
 
-- 状态：试验中（与旧版共享配置的差异待确认）
+- 状态：已采纳（2026-11-24 确认与旧版共享配置的差异）
 - 日期：2026-11-15
 
 ## 背景
@@ -17,8 +17,10 @@ ESLint / oxlint 只管脚本，样式文件（`.css`、`.scss`、`.vue` 的 `<st
 - **按扩展名指定语法**：`.css` 用标准 CSS 解析，`.scss` 用 postcss-scss，`.vue` 和 HTML 类文件（`.html`、`.astro`、`.svelte` 等）用 postcss-html；`.vue` 的 `<style>` 按 SCSS 规则检查，`<style lang="scss">` 也能用
 - **不含格式规则**：和 ESLint 配置一致，格式交给 Prettier（去掉旧版的 @stylistic / stylelint-prettier）
 - **属性顺序**沿用旧版的分组（`stylelint-order`，可自动修复）
-- **`ruleo/media-prefers-reduced-motion` 默认开启**：TS 重写，不再引用 stylelint 内部文件；用了 `transition` / `animation` 的选择器要在 `@media (prefers-reduced-motion: reduce)` 里关掉，可自动修复
+- **`ruleo/media-prefers-reduced-motion` 默认开启，级别是警告（2026-11-24 修订，原先是错误）**：只提醒、不让检查失败，存量项目里报得多，也不是每个动效都要关；TS 重写，不再引用 stylelint 内部文件；用了 `transition` / `animation` 的选择器要在 `@media (prefers-reduced-motion: reduce)` 里关掉，可自动修复
 - 外部模块在 `src/modules.ts` 里从本包位置解析成绝对路径：使用方用 pnpm 时，这些预设和插件不会提升到项目根目录，写包名 stylelint 找不到
+- **内置放行 Tailwind，不设开关（2026-11-24 修订，原先要使用方自己在 `overrides` 里放行）**：官方预设不认识 Tailwind 的 `@` 规则和函数，`@theme`、`@utility`、`--spacing()` 都报错，`@ruleo/tailwind-config` 和多语言图片生成的 CSS 一接上就过不了检查。放行的是 v4 的指令和函数，加上 v3 的 `@tailwind`、`@screen`（[兼容档](./browser-tiers) 用 v3），以及 `@utility` / `@variant` / `@custom-variant` 里的 `&`。不设开关：没用 Tailwind 的项目不会写这些 `@` 规则，放行对它们没有影响，使用方也少记一个选项。`@utility` 里用多行 `--value()` 给自定义属性兜底仍然报 `declaration-block-no-duplicate-custom-properties`：那条规则只能按属性名放行，分不出值里有没有 `--value()`
+- **对官方规则的调整（2026-11-24）**：关闭 `font-family-no-missing-generic-family-keyword`（图标字体只写自己的字体名）；暂时关闭 `property-no-deprecated`、`declaration-property-value-keyword-no-deprecated`，它们要求的替代写法超出 [兼容档](./browser-tiers) 的浏览器版本，兼容档定下来后再决定；`selector-no-deprecated` 只报错不修复（`disableFix`）；关闭 `no-descending-specificity`（报的是源码顺序的可读性，不是 bug）；`no-duplicate-selectors` 在 `.scss` / `.vue` 也打开（官方 SCSS 预设关掉它的理由是嵌套下误报多，实测常见嵌套写法下 `.scss` 和 `.css` 的结果完全相同）。原则是**自动修复不能改变样式的行为**：提交时 Git hooks 带 `--fix` 运行并重新暂存，修复结果不经过人看。会把 `:-webkit-any()` 换成 `:is()`、把 `overflow: overlay` 换成 `auto` 这类修复，都会悄悄改变兼容性或表现
 - **`defineConfig` 只接受一个选项对象**，字段沿用 stylelint 原生的名字和含义（`rules`、`overrides`、`ignoreFiles`、`extends`、`plugins`），没有照搬 `@ruleo/eslint-config` 的 `defineConfig(options, ...userConfigs)`，原因见下文
 
 ## 原因
@@ -39,8 +41,10 @@ ESLint / oxlint 只管脚本，样式文件（`.css`、`.scss`、`.vue` 的 `<st
 
 ## 代价与约束
 
-- 官方预设与旧版不一致的地方暂时按官方的来，逐条记录在 `src/configs/legacy-differences.ts`（标了 `TODO(待确认)`），`test/legacy-differences.test.ts` 保证记录与实际差异完全一致。确认后改回旧版行为的写进 `src/configs/project.ts`，全部确认后删除记录和对应测试
-- 默认开启的减弱动态效果规则在存量项目里报错会很多，可以先 `rules: { 'ruleo/media-prefers-reduced-motion': null }` 关掉再逐步修
+- 与旧版共享配置的差异（2026-11-24 逐条确认）：除了 Tailwind 比旧版放行得更多，其余都按官方的来，没有改回旧版行为。`.css` 不再按 SCSS 解析，在 `.css` 里写了 SCSS 语法的存量项目要把文件改成 `.scss`；官方新增的合法性检查（尤其是 `declaration-property-value-no-unknown`）会查出存量代码里拼错和非标准的值。逐条差异见 [规则集：与旧版的差异](/reference/stylelint/ruleset#legacy)，原先的对照记录和测试已删除
+- 属性顺序的自动修复会把写在简写前面的单边属性挪到后面（`margin-top: 0; margin: 10px;` → `margin: 10px; margin-top: 0;`），改变生效的值；原本能报出它的 `declaration-block-no-shorthand-property-overrides` 在修复之后就看不到了（stylelint 先执行插件规则）。考虑过包一层顺序规则、遇到简写覆盖时不排序，决定接受：写法本身就容易出错，文档里提醒
+- 减弱动态效果改成警告后，提交时仍会被自动补上 `@media` 块：hooks 带 `--fix --max-warnings=0` 运行，能修的直接修掉。补上的代码只影响开启了减弱动态效果的用户，是规则想要的结果
+- 默认开启的减弱动态效果规则在存量项目里会报很多警告，嫌干扰可以 `rules: { 'ruleo/media-prefers-reduced-motion': null }` 关掉
 - 暂不支持 Less（lefthook 会把 `.less` 交给 stylelint，按标准 CSS 解析会报语法错误）
 - 自定义规则把嵌套按 Sass 的方式展开成平铺选择器再比较（`.a { &:hover {} }` 等同 `.a:hover`），媒体查询用 stylelint 同款的解析器判断 `not` 的范围；`:is()` 等不做语义上的等价判断
 - 自定义规则只能看到当前文件：全局重置（reduce 里的 `*` 选择器）写在同一文件时自动识别，写在其他文件时整条规则没有意义，由使用方关闭

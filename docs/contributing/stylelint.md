@@ -36,9 +36,9 @@ packages/stylelint-config/
 │   ├── globs.ts ## 默认忽略的文件
 │   ├── configs/
 │   │   ├── base.ts ## 官方预设，按文件类型
+│   │   ├── tailwind.ts ## 放行 Tailwind 的 @ 规则和函数
 │   │   ├── order.ts ## 属性顺序
-│   │   ├── project.ts ## 本项目的规则
-│   │   └── legacy-differences.ts ## 与旧版的差异记录（待确认，不参与配置）
+│   │   └── project.ts ## 本项目的规则
 │   └── rules/
 │       └── media-prefers-reduced-motion.ts ## 自定义规则
 └── test/
@@ -56,6 +56,7 @@ stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSy
 ## 改规则 {#change-rule}
 
 - **调整官方预设的规则**：写在 `src/configs/project.ts` 的 `rules` 里，不要改 `base.ts` 的继承关系
+- **Tailwind 的写法**：放行列表在 `src/configs/tailwind.ts`。它把几条核心规则写在顶层，又在 `.scss` / `.vue` 的 `overrides` 里重新关掉，因为 SCSS 预设本来就关着它们，写在顶层会被重新打开。改列表后在 `test/fixtures/tailwind.css`、`tailwind.scss` 里补对应的写法
 - **按文件类型调整**：在 `base.ts` 里加 `overrides`，再在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加这类文件的代表路径，快照才会覆盖它
 - **改了之后**：运行测试，快照测试会失败并显示 diff，确认变化是你想要的，再 `test -u` 更新
 
@@ -69,23 +70,12 @@ stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSy
 - 报错文字写明「应该怎么改」，用户和 AI 都会照着报错改代码
 - 只能用 stylelint 和 postcss 的公开 API。旧版规则深引用了 `stylelint/lib/utils/*`，升级随时会坏，这是重写的原因之一
 
-## 处理与旧版的差异 {#legacy}
-
-`src/configs/legacy-differences.ts` 逐条记录了现在的配置和旧版 `@nexus/config-stylelint` 不一样的地方，每条标了 `TODO(待确认)`。它只是记录，不参与配置。
-
-`test/legacy-differences.test.ts` 用旧版的规则（`test/legacy-config.ts`）和现在的配置逐类文件对比，保证记录不多也不少：
-
-- 测试报「多出」的规则：升级官方预设或改了 `base.ts` 后出现了新差异，补一条记录
-- 测试报「缺少」的规则：差异已经不存在了，删掉对应的记录
-
-确认一条差异后：要保留旧版行为的，把设置写进 `src/configs/project.ts`；接受官方行为的，直接删掉记录。全部确认完，删除记录文件、`test/legacy-config.ts` 和对应的测试。
-
 ## 升级官方预设或 stylelint {#upgrade}
 
 官方预设升级时可能新增或调整规则，这正是直接继承的目的。升级后：
 
 1. 运行测试，看规则快照的 diff，确认新增的检查合理
-2. `legacy-differences.test.ts` 失败时，按上一节补记录
+2. 新增的检查如果把 Tailwind 的写法报成错误（`tailwind` 样例会失败），在 `src/configs/tailwind.ts` 里放行
 3. 查一下 `stylelint-config-recess-order` 是否已经支持新版 stylelint：支持的话，可以考虑把 `order.ts` 里抄来的分组换成直接依赖它
 
 ## 测试 {#tests}
@@ -97,7 +87,6 @@ stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSy
 | `expectations.test.ts` + `fixtures/`   | 每个 `expect: 规则名` 标记恰好报一次，且没有多余的报错；每类文件至少一个样例  |
 | `snapshot.test.ts` + `__snapshots__/`  | 每类文件实际生效的规则和选项                                                  |
 | `media-prefers-reduced-motion.test.ts` | 自定义规则的拦下、放行、自动修复                                              |
-| `legacy-differences.test.ts`           | 与旧版的差异记录完整且准确                                                    |
 | `define-config.test.ts`                | `defineConfig` 的选项按 stylelint 原生的含义生效                              |
 | `package.test.ts`                      | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据） |
 

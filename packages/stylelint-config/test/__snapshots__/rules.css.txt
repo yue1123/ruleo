@@ -3,18 +3,16 @@ at-charset-rule-no-invalid
 at-rule-descriptor-no-unknown
 at-rule-descriptor-value-no-unknown
 at-rule-no-deprecated
-at-rule-no-unknown
-at-rule-prelude-no-invalid [{"ignoreAtRules":["media"]}]
+at-rule-no-unknown [{"ignoreAtRules":["tailwind","apply","theme","utility","variant","custom-variant","source","plugin","config","reference","screen"]}]
+at-rule-prelude-no-invalid [{"ignoreAtRules":["media","tailwind","apply","theme","utility","variant","custom-variant","source","plugin","config","reference","screen"]}]
 block-no-empty
 comment-no-empty
 custom-property-no-missing-var-function
 declaration-block-no-duplicate-custom-properties
 declaration-block-no-duplicate-properties [{"ignore":["consecutive-duplicates-with-different-syntaxes"]}]
 declaration-block-no-shorthand-property-overrides
-declaration-property-value-keyword-no-deprecated
-declaration-property-value-no-unknown
+declaration-property-value-no-unknown [{"ignoreProperties":{"/.+/":["/(?:^|[\\s,(])(?:--spacing|--alpha|theme)\\(/"]}}]
 font-family-no-duplicate-names
-font-family-no-missing-generic-family-keyword
 function-calc-no-unspaced-operator
 keyframe-block-no-duplicate-selectors
 keyframe-declaration-no-important
@@ -23,8 +21,7 @@ media-feature-name-value-no-unknown
 media-query-no-invalid
 media-type-no-deprecated
 named-grid-areas-no-invalid
-nesting-selector-no-missing-scoping-root
-no-descending-specificity
+nesting-selector-no-missing-scoping-root [{"ignoreAtRules":["utility","variant","custom-variant"]}]
 no-duplicate-at-import-rules
 no-duplicate-selectors
 no-empty-source
@@ -33,11 +30,10 @@ no-invalid-position-at-import-rule
 no-invalid-position-declaration
 no-irregular-whitespace
 order/properties-order 16 组
-property-no-deprecated
 property-no-unknown
-ruleo/media-prefers-reduced-motion
+ruleo/media-prefers-reduced-motion [{"severity":"warning"}]
 selector-anb-no-unmatchable
-selector-no-deprecated
+selector-no-deprecated [{"disableFix":true}]
 selector-no-invalid
 selector-no-unmatchable
 selector-pseudo-class-no-unknown

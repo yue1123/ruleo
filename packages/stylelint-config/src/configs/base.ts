@@ -6,8 +6,6 @@
  * - `.scss`：postcss-scss + stylelint-config-recommended-scss
  * - `.vue`：postcss-html + recommended-scss + Vue 语法放行（`<style>` 和 `<style lang="scss">` 都能检查）
  * - HTML 类文件（`.html`、`.astro`、`.svelte`、`.php`、`.xml` 等）：postcss-html + stylelint-config-recommended
- *
- * 与旧版共享配置不一致的地方没有改回去，记录在 `legacy-differences.ts`，待确认。
  */
 
 import type { Config } from 'stylelint'

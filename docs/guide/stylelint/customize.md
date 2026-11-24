@@ -38,9 +38,9 @@ export default defineConfig({
 export default defineConfig({
   overrides: [
     {
-      // 图标字体没有通用字体族可写
-      files: ['src/styles/iconfont.css'],
-      rules: { 'font-family-no-missing-generic-family-keyword': null },
+      // 覆盖组件库样式的文件，同一个选择器按组件分几处写
+      files: ['src/styles/vendor-overrides.css'],
+      rules: { 'no-duplicate-selectors': null },
     },
   ],
 })
@@ -49,7 +49,7 @@ export default defineConfig({
 按文件类型区分（`.css`、`.scss`、`.vue`）共享包已经处理了，不用自己写。
 
 ::: warning 只想改某一类文件时，不要写在顶层
-顶层的 `rules` 对所有文件生效。`at-rule-no-unknown` 这类规则在 `.scss` 和 `.vue` 上本来是关着的，写在顶层会把它重新打开，SCSS 的 `@use`、`@mixin` 都会报错。只想改 `.css` 上的设置时，放进 `overrides` 并写 `files: ['**/*.css']`，例子见 [常见问题：Tailwind](./faq#tailwind)。
+顶层的 `rules` 对所有文件生效。`at-rule-no-unknown` 这类规则在 `.scss` 和 `.vue` 上本来是关着的，写在顶层会把它重新打开，SCSS 的 `@use`、`@mixin` 都会报错。只想改 `.css` 上的设置时，放进 `overrides` 并写 `files: ['**/*.css']`。这几条规则还带着 Tailwind 的放行列表，重写选项前先看 [常见问题：Tailwind](./faq#tailwind)。
 :::
 
 ## 忽略一些文件 {#ignore}
@@ -68,10 +68,10 @@ export default defineConfig({
 })
 ```
 
-两种情况可以关掉它：
+它是警告，不会让检查失败。两种情况可以关掉它：
 
 - 项目已经在全局样式（如 `base.css`）里统一关掉了动画。stylelint 一次只看一个文件，看不到别的文件里的全局重置，其他文件里的报错都是多余的。全局重置的写法见 [减弱动态效果：全局重置](/reference/stylelint/reduced-motion#global-reset)
-- 存量项目第一次接入，报错太多，先关掉再逐步修
+- 存量项目第一次接入，警告太多，干扰看真正的错误
 
 ## 开启更多规则 {#plugins}
 

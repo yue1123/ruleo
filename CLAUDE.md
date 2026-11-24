@@ -84,8 +84,9 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
 - 基础规则直接继承官方 `stylelint-config-recommended` / `-scss` / `-vue/scss` / `stylelint-config-html`，按扩展名指定语法（`.css` 标准、`.scss` postcss-scss、`.vue` / HTML 类 postcss-html）；不含格式规则
 - 外部模块统一在 `src/modules.ts` 里从本包位置解析成绝对路径（使用方用 pnpm 时写包名找不到），新增预设或插件时在这里加
 - `defineConfig` 只接受一个选项对象，字段沿用 stylelint 原生的 `rules` / `overrides` / `ignoreFiles` / `extends` / `plugins`：`defineConfig({ ignoreFiles: [...], rules: { 'xxx': null } })`。**与 ESLint 的 `defineConfig(options, ...userConfigs)` 不同是有意的**，不要对齐，原因见 `docs/design/decisions/stylelint.md`
-- 自定义规则 `ruleo/media-prefers-reduced-motion` 在 `src/rules/`，默认开启；改行为时先在 `test/media-prefers-reduced-motion.test.ts` 加用例
-- 与旧版共享配置的差异记录在 `src/configs/legacy-differences.ts`（待用户确认，**不要自行改回或删除**），`legacy-differences.test.ts` 保证记录与实际一致；确认后要保留旧行为的写进 `src/configs/project.ts`
+- 自定义规则 `ruleo/media-prefers-reduced-motion` 在 `src/rules/`，默认开启、级别是警告；改行为时先在 `test/media-prefers-reduced-motion.test.ts` 加用例
+- 对官方规则的调整写在 `src/configs/project.ts`。**自动修复不能改变样式的行为**（提交时 hooks 带 `--fix` 运行，结果不经过人看）：修复会改变兼容性或表现的规则加 `disableFix`，并在 `test/autofix.test.ts` 加用例。已知例外（用户确认接受）：属性顺序的修复会把写在简写前面的单边属性挪到后面；减弱动态效果的修复会补上 `@media` 块
+- Tailwind 的 `@` 规则和函数在 `src/configs/tailwind.ts` 里放行，不设开关；它把几条核心规则写在顶层，再在 `.scss` / `.vue` 的 `overrides` 里关回去（SCSS 预设本来关着它们）。改列表后在 `test/fixtures/tailwind.css` / `tailwind.scss` 补写法
 - 测试：`fixtures/` 样例（`expect: 规则名` 标记下一行）、`__snapshots__/rules.*.txt` 规则快照（看过 diff 再 `-u`）、`package.test.ts` 打包后真实安装运行；新增按文件类型区分的设置时在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 加代表文件
 - 文档在文档站的「样式检查」（指南 `docs/guide/stylelint/`、参考 `docs/reference/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `docs/reference/stylelint/reduced-motion.md`）
 

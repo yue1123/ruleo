@@ -1,6 +1,6 @@
 # @ruleo/stylelint-config
 
-共享的 stylelint 配置：官方 recommended 系列（CSS / SCSS / Vue / HTML 类文件）+ 属性顺序 + 减弱动态效果检查。只管正确性和属性顺序，格式交给 Prettier。
+共享的 stylelint 配置：官方 recommended 系列（CSS / SCSS / Vue / HTML 类文件）+ 放行 Tailwind 的写法 + 属性顺序 + 减弱动态效果检查。只管正确性和属性顺序，格式交给 Prettier。
 
 本文只是速查。完整的文档在文档站的「样式检查」，源文件在仓库的 [`docs/guide/stylelint/`](../../docs/guide/stylelint/index.md)，本地用 `pnpm docs:dev` 查看。为什么这么选，见 [样式检查决策](../../docs/design/decisions/stylelint.md)。
 
@@ -44,10 +44,12 @@
 所有文件另外检查：
 
 - `order/properties-order`：属性按「定位 → 显示 → 盒模型 → 文字 → 外观 → 动画」分组排列，可自动修复
-- `ruleo/media-prefers-reduced-motion`：用了过渡或动画（`transition*` / `animation*`，简写和分开写的属性都算，时长不超过 10ms 的不算）的选择器，要在 `@media (prefers-reduced-motion: reduce)` 里关掉：设为 `none` 或把时长设为不超过 10ms；也可以把动画写进 `@media (prefers-reduced-motion: no-preference)`。可自动修复
+- `ruleo/media-prefers-reduced-motion`：用了过渡或动画（`transition*` / `animation*`，简写和分开写的属性都算，时长不超过 10ms 的不算）的选择器，要在 `@media (prefers-reduced-motion: reduce)` 里关掉：设为 `none` 或把时长设为不超过 10ms；也可以把动画写进 `@media (prefers-reduced-motion: no-preference)`。级别是警告，可自动修复
   - 同一文件里有全局重置（reduce 里的 `*, *::before, *::after { transition-duration: 0.01ms !important; … }`）时，整个文件都算已关掉
   - 规则只能看到当前文件：全局重置写在另一个文件（如 `base.css`）里时，所有元素都已覆盖，直接关闭这条规则：`rules: { 'ruleo/media-prefers-reduced-motion': null }`
   - 写在 reduce 媒体查询里的动画也会报错：那是在给要求减弱动态效果的用户加动画
+
+对官方规则的调整：关闭 `font-family-no-missing-generic-family-keyword`；暂时关闭 `property-no-deprecated`、`declaration-property-value-keyword-no-deprecated`（替代写法超出兼容档的浏览器版本）；`selector-no-deprecated` 只报错不自动修复；关闭 `no-descending-specificity`；`no-duplicate-selectors` 在 `.scss` / `.vue` 也打开。
 
 ## 调整
 
@@ -77,5 +79,5 @@ export default defineConfig({
 ## 开发
 
 - 外部模块在 `src/modules.ts` 里解析成绝对路径，新增预设或插件时在这里加一条
-- 测试（`test/`）：自定义规则用例、`fixtures/` 样例（`expect: 规则名` 标记下一行）、每类文件的规则快照、与旧版的差异核对、打包后真实安装运行（需要联网）
+- 测试（`test/`）：自定义规则用例、`fixtures/` 样例（`expect: 规则名` 标记下一行）、每类文件的规则快照、打包后真实安装运行（需要联网）
 - 改了规则或升级预设后快照变化是预期的：看过 diff 再 `pnpm --filter @ruleo/stylelint-config test -u`

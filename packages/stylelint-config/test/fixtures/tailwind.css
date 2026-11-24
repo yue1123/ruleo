@@ -1,0 +1,63 @@
+/* Tailwind：v4 的指令和函数、v3 的写法都放行，拼错的 @ 规则和属性值照样报错 */
+
+@import 'tailwindcss' source('../src');
+@import './base.css' layer(base);
+@reference './theme.css';
+@source '../components';
+@plugin '@tailwindcss/typography';
+@config './tailwind.config.js';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@custom-variant pointer-fine {
+  @media (pointer: fine) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --color-brand: oklch(60% 0.2 250);
+  --spacing-gutter: 12px;
+}
+
+@utility hit-x-* {
+  margin-inline: calc(--spacing(--value(number)) * -1);
+
+  :where(&) {
+    position: relative;
+  }
+
+  &::after {
+    content: '';
+  }
+}
+
+.card {
+  @apply flex items-center px-2;
+
+  margin: --spacing(4);
+  color: --alpha(var(--color-brand) / 50%);
+
+  @variant hover {
+    color: red;
+  }
+}
+
+/* v3（兼容档） */
+@tailwind base;
+@tailwind utilities;
+
+@screen md {
+  .title {
+    width: theme('spacing.4');
+  }
+}
+
+/* expect: at-rule-no-unknown */
+@utilty typo {
+  color: red;
+}
+
+.icon {
+  /* expect: declaration-property-value-no-unknown */
+  width: 10pxx;
+}

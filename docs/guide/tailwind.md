@@ -120,10 +120,6 @@ src/assets/i18n/
 - **切换语言时同步改 `<html lang>`**（把 `document.documentElement.lang` 设成当前语言），背景图靠它切换
 - **某个语言缺图时显示默认语言的图**。默认语言是 `zh`，不是中文的项目写 `conventions({ i18nImages: { defaultLang: 'en' } })`
 
-::: warning 还要改 Stylelint 配置
-生成的 `i18n-images.css` 里有 Tailwind 的 `@utility`，`pnpm lint:style` 会报 `Unknown at-rule "@utility"`。照 [Stylelint 常见问题](./stylelint/faq#tailwind) 放行。
-:::
-
 ::: details 只用背景图时，`pnpm depcheck` 警告 `src/i18n-images.ts` 没用到
 
 没有任何地方引用 `i18nImage()` 时，依赖检查会有一条 `no-unused-files` 警告。这个文件不要删，在 `.dependency-cruiser.ts` 里排除它：

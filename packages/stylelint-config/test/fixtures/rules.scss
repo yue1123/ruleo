@@ -10,3 +10,15 @@
 
 // expect: scss/at-rule-no-unknown
 @unknown-rule foo;
+
+// 重复的选择器：嵌套展开后和平铺的写法是同一个选择器
+.panel {
+  .title {
+    color: red;
+  }
+}
+
+// expect: no-duplicate-selectors
+.panel .title {
+  margin: 0;
+}

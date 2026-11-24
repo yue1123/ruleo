@@ -10,7 +10,7 @@
 | [创建项目](./create)                 | `create-ruleo` 从独立的模板仓库拉取模板，按层组合；质量工具按模板固定，不给开关；TS 必选                                                                                      |
 | [TypeScript 配置](./typescript)      | 固定 TS `~6.0`，strict + `noUncheckedIndexedAccess`，配置也用 TS，开启 `incremental`；`@ruleo/ts-config` 提供 React / Vue 预设                                                |
 | [Lint](./lint)                       | 规则在 `@ruleo/eslint-config` 定义，ESLint 为主；oxlint 按手写的配置先跑一批规则                                                                                              |
-| [样式检查](./stylelint)              | stylelint 继承官方 recommended，规则在 `@ruleo/stylelint-config`；与旧版的差异待确认                                                                                          |
+| [样式检查](./stylelint)              | stylelint 继承官方 recommended，规则在 `@ruleo/stylelint-config`；内置放行 Tailwind                                                                                           |
 | [应用分层](./layering)               | 传统分层 + dependency-cruiser 强制依赖方向，按框架区分 React / Vue                                                                                                           |
 | [依赖检查](./depcheck)               | 用 dependency-cruiser 而不是 ESLint 规则，规则在 `@ruleo/depcruise-config`                                                                                                    |
 | [Vite 共享配置](./vite-config)       | 做成插件 `conventions()` / `testing()`，只补缺省值、违反约定直接报错，规则在 `@ruleo/vite-config`                                                                             |

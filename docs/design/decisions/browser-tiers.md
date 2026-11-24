@@ -104,3 +104,4 @@
 - 兼容档的热区要求手写 `relative`，还是像现代档一样自动补
 - 兼容输出用子路径（本文的倾向），还是单独建包
 - Chrome 69 的实测环境用哪种
+- 废弃写法的检查（`property-no-deprecated`、`declaration-property-value-keyword-no-deprecated`）现在对所有项目暂时关着：只在现代档开启，还是继续关着

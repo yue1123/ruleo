@@ -1,50 +1,40 @@
 # Stylelint 常见问题
 
-## Tailwind 的 `@theme`、`@utility`、`@apply` 报错 {#tailwind}
+## Tailwind 的写法会不会报错 {#tailwind}
 
-官方预设不认识 Tailwind 的 `@` 规则：`.css` 里 `@theme` 报 `at-rule-no-unknown`，`@apply flex` 报 `at-rule-prelude-no-invalid`；`.scss` 和 `.vue` 里 `@theme` 报 `scss/at-rule-no-unknown`。把它们加进放行列表：
+不会，共享包已经放行了 Tailwind 的 `@` 规则和函数，`.css`、`.scss`、`.vue` 里都一样，不用自己配置：
 
-```ts
-import { defineConfig } from '@ruleo/stylelint-config'
+- v4 的 `@theme`、`@utility`、`@variant`、`@custom-variant`、`@source`、`@plugin`、`@config`、`@reference`、`@apply`
+- v3 的 `@tailwind`、`@screen`（兼容档用 v3）
+- 属性值里的 `--spacing()`、`--alpha()`、`theme()`
+- `@utility`、`@variant`、`@custom-variant` 里的 `&`
 
-const TAILWIND_AT_RULES = [
-  'tailwind',
-  'apply',
-  'theme',
-  'utility',
-  'variant',
-  'custom-variant',
-  'source',
-  'plugin',
-  'config',
-  'reference',
-]
+[多语言图片](/guide/tailwind#i18n-images) 生成的 `src/i18n-images.css` 也能直接通过检查。拼错的 `@` 规则（如 `@utilty`）照样会报错。
 
-export default defineConfig({
-  overrides: [
-    {
-      files: ['**/*.css'],
-      rules: {
-        'at-rule-no-unknown': [true, { ignoreAtRules: TAILWIND_AT_RULES }],
-        'at-rule-prelude-no-invalid': [true, { ignoreAtRules: ['media', ...TAILWIND_AT_RULES] }],
-      },
-    },
-    {
-      // .scss 和 .vue 上查未知 @ 规则的是 scss/ 版本
-      files: ['**/*.scss', '**/*.vue'],
-      rules: { 'scss/at-rule-no-unknown': [true, { ignoreAtRules: TAILWIND_AT_RULES }] },
-    },
-  ],
-})
+只有一种写法还会报：`@utility` 里用多行 `--value()` 给**自定义属性**兜底。
+
+```css
+@utility tab-* {
+  --tab: --value(integer);
+  --tab: --value([integer]);
+  tab-size: var(--tab);
+}
 ```
 
-[多语言图片](/guide/tailwind#i18n-images) 生成的 `src/i18n-images.css` 里有 `@utility`，也靠这段配置放行。
+```
+src/style.css
+  3:3  ✖  Duplicate custom property "--tab"  declaration-block-no-duplicate-custom-properties
+```
 
-::: details 改这段配置前要知道的两点
+普通属性（`tab-size: --value(integer); tab-size: --value([integer]);`）不报。这条规则只能按属性名放行，分不出值里有没有 `--value()`，所以共享包没有放行。能合并成一行就合并（`--value(integer, [integer])`）；合并不了的，在那一行压掉并写明原因：
 
-- **两条核心规则只写给 `.css`**：它们在 `.scss` 和 `.vue` 上本来是关着的，写在顶层的 `rules` 里会被重新打开，SCSS 的 `@use`、`@mixin` 都会报错
-- **`at-rule-prelude-no-invalid` 的列表里保留 `media`**：这是官方预设原有的设置，覆盖时不写就丢了
+```css
+/* stylelint-disable-next-line declaration-block-no-duplicate-custom-properties -- Tailwind 的 --value() 兜底 */
+--tab: --value([integer]);
+```
 
+::: details 自己改这几条规则的选项时
+`at-rule-no-unknown`、`at-rule-prelude-no-invalid`、`declaration-property-value-no-unknown`、`nesting-selector-no-missing-scoping-root`、`scss/at-rule-no-unknown` 已经带了 Tailwind 的放行列表。在 `rules` 或 `overrides` 里重写这几条的选项，会整个替换掉内置的列表，要把 Tailwind 的部分一起写上。列表见 `packages/stylelint-config/src/configs/tailwind.ts`。
 :::
 
 ## 用了 Less {#less}

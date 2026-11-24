@@ -26,3 +26,14 @@ $gap: 8px;
     }
   }
 }
+
+// 先写组件里的链接、再写全局的链接：选择器优先级从高到低排，不报错（no-descending-specificity 已关闭）
+.card {
+  a {
+    color: red;
+  }
+}
+
+a {
+  color: blue;
+}
