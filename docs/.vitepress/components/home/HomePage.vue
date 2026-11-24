@@ -5,14 +5,6 @@ import SceneCanvas from './SceneCanvas.vue'
 import HomeFeatures from './HomeFeatures.vue'
 import { createStrata } from './scenes/strata'
 
-/** 基建的四个板块，还没有文档的先标「规划中」 */
-const PILLARS = [
-  { name: '共享配置', link: '/guide/' },
-  { name: 'NPM 包' },
-  { name: '开发 CLI' },
-  { name: 'UI 组件库' },
-]
-
 /** 给读屏软件的动画说明 */
 const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面，一只像素螃蟹在项目之间跳来跳去'
 </script>
@@ -31,19 +23,6 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
         <a class="button alt" :href="withBase('/design/decisions/')">架构决策</a>
       </div>
     </div>
-
-    <nav class="pillars" aria-label="基建板块">
-      <template v-for="(pillar, index) in PILLARS" :key="pillar.name">
-        <a v-if="pillar.link" class="pillar" :href="withBase(pillar.link)">
-          <span class="no">0{{ index + 1 }}</span
-          >{{ pillar.name }}
-        </a>
-        <span v-else class="pillar is-planned">
-          <span class="no">0{{ index + 1 }}</span
-          >{{ pillar.name }}<span class="soon">规划中</span>
-        </span>
-      </template>
-    </nav>
   </section>
 
   <HomeFeatures />
@@ -182,39 +161,6 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
   border-color: var(--vp-c-text-2);
 }
 
-.pillars {
-  position: absolute;
-  bottom: 32px;
-  left: var(--portal-gutter);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  pointer-events: none;
-}
-
-.pillar {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--vp-c-text-1);
-  text-decoration: none;
-}
-
-a.pillar {
-  pointer-events: auto;
-}
-
-a.pillar:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.pillar.is-planned {
-  color: var(--vp-c-text-3);
-}
-
 .no {
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
@@ -263,29 +209,16 @@ a.pillar:hover {
     justify-content: center;
     margin-top: 24px;
   }
-
-  .pillars {
-    right: 24px;
-    left: 24px;
-    bottom: 24px;
-    justify-content: center;
-    gap: 6px 18px;
-  }
 }
 
 @media (max-width: 520px) {
-  .content,
-  .pillars {
+  .content {
     left: 16px;
     right: 16px;
   }
 
   .sub {
     font-size: 14px;
-  }
-
-  .pillar {
-    font-size: 13px;
   }
 }
 </style>
