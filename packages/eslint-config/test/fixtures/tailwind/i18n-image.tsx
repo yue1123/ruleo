@@ -3,7 +3,7 @@
 export function I18nImage() {
   return (
     <div className="flex gap-2">
-      <div className="bg-i18n-banner md:bg-i18n-banner h-20 bg-contain">合法：生成过的图片名</div>
+      <div className="h-20 bg-i18n-banner bg-contain md:bg-i18n-banner">合法：生成过的图片名</div>
       <div
         // expect: better-tailwindcss/no-unknown-classes
         className="bg-i18n-baner h-20"

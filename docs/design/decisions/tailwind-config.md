@@ -66,7 +66,7 @@ Tailwind 的工具类和构建工具无关，用 PostCSS 或 Tailwind CLI 的项
 - **类名是否存在交给 [eslint-plugin-better-tailwindcss](https://github.com/schoero/eslint-plugin-better-tailwindcss) 的 `no-unknown-classes`**：它加载项目的 CSS 入口，用 Tailwind 自己编译每个类名。没有自己写正则模仿 `--value()` 的规则：判断依据就是 Tailwind，升级不会对不上；以后新增的工具类自动覆盖；普通 Tailwind 类名写错（`text-gray-450`）也能查出来
 - ~~检查所有类名，不只查 `hit-*`~~（已收窄为只查 `hit-*`，见 [下一条修订](#revision-lint-narrow)）。当时只开这一条时实测：1000 个组件文件完整跑一遍多 2 秒左右（后来加了更多规则，耗时见 [下文](#revision-lint-more)）
 - **热区和 `after:` 由自己写的 `ruleo/no-hit-area-after` 检查**：better-tailwindcss 的 `no-conflicting-classes` 实测不合用：`hit-x-2 hit-y-2`（都设置了 `isolation`）被误报成冲突，真正冲突的 `hit-2 after:…` 又发现不了
-- 同时开 `no-concatenated-classes`（拼接的类名扫描不到）和 `no-duplicate-classes`；排序、换行等格式类规则不开，格式交给 Prettier
+- 同时开 `no-concatenated-classes`（拼接的类名扫描不到）和 `no-duplicate-classes`；排序、换行等格式类规则不开，格式交给 Prettier（排序后来改由 ESLint 执行，见 [修订](#revision-class-order)）
 - 检查是静态的：从变量、props 传进来的类名查不到
 
 ## 修订：`no-unknown-classes` 只查 `hit-*`（2026-11-22） {#revision-lint-narrow}
@@ -90,7 +90,7 @@ Tailwind 的工具类和构建工具无关，用 PostCSS 或 Tailwind CLI 的项
 - **`enforce-canonical-classes`**：用 Tailwind 官方的规范化逻辑（编辑器插件 Tailwind IntelliSense 用的也是这套），把等价写法统一成一种（`w-4 h-4` → `size-4`、`p-[0.5rem]` → `p-2`、`!flex` → `flex!`、`bg-[var(--x)]` → `bg-(--x)`）。这条是统一写法而不是查错，和最初「只开查错的规则」的原则不同；因为全部可以自动修复，提交时的 hook 会直接改掉，所以开启。代价是速度：实测 1000 个组件文件（4 万个 `className`）它一条约 26 秒（每个文件约 25 毫秒），六条规则合计约 36～43 秒，不开时约 1 秒；有缓存时只检查改动的文件，没有缓存的完整检查要付出全部耗时。权衡后保留：日常开发（编辑器、缓存、提交时只查暂存文件）每个文件只多约 25 毫秒，统一写法的收益更大；完整检查变慢可以接受。v3 改名的类会和上一条各报一次，修复结果相同
 - **`no-unnecessary-whitespace`**：上一条合并类名时会在字符串里留下多余的空格（实测 `w-4 h-4` 修复后是 `"size-4 "`），Prettier 不改字符串内容，需要它清掉
 
-没有加的：`enforce-shorthand-classes`、`enforce-consistent-important-position`、`enforce-consistent-variable-syntax` 已被 `enforce-canonical-classes` 覆盖；类名排序（`enforce-consistent-class-order`）应该交给 Tailwind 官方的 Prettier 插件；`enforce-logical-properties`（`ml-*` → `ms-*`）只在支持从右往左的语言时有用，暂不开；`no-conflicting-classes` 的误报见上文。
+没有加的：`enforce-shorthand-classes`、`enforce-consistent-important-position`、`enforce-consistent-variable-syntax` 已被 `enforce-canonical-classes` 覆盖；类名排序（`enforce-consistent-class-order`）应该交给 Tailwind 官方的 Prettier 插件（这个插件一直没有装上，后来改由 ESLint 执行，见 [修订](#revision-class-order)）；`enforce-logical-properties`（`ml-*` → `ms-*`）只在支持从右往左的语言时有用，暂不开；`no-conflicting-classes` 的误报见上文。
 
 ### 热区的报错换成具体提示 {#hit-area-message}
 
@@ -101,3 +101,14 @@ Tailwind 的工具类和构建工具无关，用 PostCSS 或 Tailwind CLI 的项
 ## 修订：`no-unknown-classes` 加上 `bg-i18n-*`（2026-11-22） {#revision-lint-i18n}
 
 `@ruleo/vite-config` 新增了 [多语言图片](./i18n-images)，按图片目录生成 `bg-i18n-<名字>`。名字写错时 Tailwind 同样什么都不生成，所以 `ignore` 正则改为放过「既不是 `hit-*`、也不是 `bg-i18n-` 开头」的类名（`src/rules/class-names.ts` 的 `NOT_CHECKED`），报错同样换成中文提示（包装从 `hit-area-message.ts` 改名为 `unknown-class-message.ts`）。思路不变：只查本仓库自己提供的类名，判断依据仍然是 Tailwind。
+
+## 修订：类名排序由 ESLint 执行（2026-11-24） {#revision-class-order}
+
+上一条修订说类名排序交给 Tailwind 官方的 Prettier 插件，但这个插件一直没有装进模板，两边都没管，类名不会自动排序。补上时比较了两种做法：
+
+| 做法                                                            | 好处                                                                                                 | 问题                                                                                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prettier 插件 `prettier-plugin-tailwindcss`                     | Tailwind 官方的做法；`.html` 里的类名也能排                                                          | 模板要多装一个依赖；Tailwind v4 必须配 `tailwindStylesheet`，不配时认不出 `hit-*` 这类自定义工具类；monorepo 里每个 Tailwind 包都要在 Prettier 里单独配一份 |
+| ESLint 规则 `better-tailwindcss/enforce-consistent-class-order` | 复用 `tailwind: { entryPoint }` 已经加载的 CSS 入口，使用方零配置；monorepo 里每个包天然用自己的入口 | 推翻了「格式交给 Prettier」的分工；只排 ESLint 检查的文件，纯 `.html` 里的类名不排                                                                          |
+
+选 ESLint 规则。实测两者排出的顺序完全相同（规则默认的 `official` 顺序调用的就是 Tailwind 自己的排序），都能认出 `hit-*`、`bg-i18n-*`。性能差别很小：200 个组件文件，Prettier 加插件后从约 925 毫秒变成约 1155 毫秒，ESLint 加这条规则后从约 4.49 秒变成约 4.55 秒；ESLint 便宜是因为其他 Tailwind 规则已经加载过 CSS 入口，排序规则直接复用。可以自动修复，编辑器保存和提交时都会排好。

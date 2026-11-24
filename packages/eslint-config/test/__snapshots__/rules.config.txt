@@ -1,4 +1,4 @@
-# vite.config.ts：oxlint 80 条，ESLint 448 条
+# vite.config.ts：oxlint 80 条，ESLint 449 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @typescript-eslint/ban-ts-comment  [{"ts-ignore":"allow-with-description"}]
 eslint  error  @typescript-eslint/consistent-type-definitions  ["interface"]
@@ -33,6 +33,7 @@ eslint  error  antfu/consistent-chaining
 eslint  error  antfu/top-level-function
 eslint  error  array-callback-return  [{"allowImplicit":false,"checkForEach":false,"allowVoid":false}]
 eslint  error  better-tailwindcss/enforce-canonical-classes
+eslint  error  better-tailwindcss/enforce-consistent-class-order
 eslint  error  better-tailwindcss/no-concatenated-classes
 eslint  error  better-tailwindcss/no-deprecated-classes
 eslint  error  better-tailwindcss/no-duplicate-classes

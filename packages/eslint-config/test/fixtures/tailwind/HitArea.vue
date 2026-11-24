@@ -17,7 +17,7 @@ defineProps<{
     <!-- expect: better-tailwindcss/no-unknown-classes -->
     <button class="hit-x-[red]" type="button">任意值不是长度</button>
     <!-- expect: better-tailwindcss/no-deprecated-classes, better-tailwindcss/enforce-canonical-classes -->
-    <button class="flex-grow card-box" type="button">
+    <button class="card-box flex-grow" type="button">
       v3 的旧类名；组件自己的 card-box 不受影响
     </button>
     <span class="hit-count">项目自己的 hit-count 不会被当成写错的热区</span>

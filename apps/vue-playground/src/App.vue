@@ -23,12 +23,12 @@ function switchLang(next: string): void {
       </p>
       <div class="flex items-center gap-8 py-4">
         <button
-          class="hit-4 debug-hit size-6 rounded-full bg-blue-500"
+          class="hit-4 size-6 rounded-full bg-blue-500 debug-hit"
           type="button"
           @click="count++"
         />
         <button
-          class="hit-x-6 hit-y-2 debug-hit size-6 rounded-full bg-green-500"
+          class="hit-x-6 hit-y-2 size-6 rounded-full bg-green-500 debug-hit"
           type="button"
           @click="count++"
         />
@@ -53,9 +53,9 @@ function switchLang(next: string): void {
           {{ item }}
         </button>
       </div>
-      <div class="bg-i18n-banner h-20 w-80 bg-contain bg-no-repeat" data-testid="banner-bg" />
+      <div class="h-20 w-80 bg-i18n-banner bg-contain bg-no-repeat" data-testid="banner-bg" />
       <img alt="banner" class="h-20 w-80" :src="i18nImage('banner', lang)" />
-      <div class="bg-i18n-badge h-20 w-80 bg-contain bg-no-repeat" data-testid="badge-bg" />
+      <div class="h-20 w-80 bg-i18n-badge bg-contain bg-no-repeat" data-testid="badge-bg" />
     </section>
   </main>
 </template>

@@ -170,6 +170,13 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
       '同一个效果只留一种写法：能合并的合并（`w-8 h-8` → `size-8`），任意值能对上刻度的用刻度（`p-[0.5rem]` → `p-2`），important 写在末尾。全部可以自动修复。',
   },
   {
+    id: 'class-order',
+    title: '类名按 Tailwind 官方的顺序排列',
+    category: 'Tailwind',
+    description:
+      '顺序和 Tailwind 官方的 Prettier 插件一致：布局在前、外观在后，带 `hover:` 这类前缀的排在最后。顺序固定后，diff 里只看得到真正增删的类名。可以自动修复，保存和提交时会自动排好。',
+  },
+  {
     id: 'hit-area-after',
     title: '热区和 after: 不写在同一个元素上',
     category: 'Tailwind',

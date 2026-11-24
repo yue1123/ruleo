@@ -19,7 +19,7 @@ import { GLOB_JS, GLOB_TS, GLOB_DTS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../glo
  */
 
 /**
- * Tailwind CSS 类名检查（排序、换行等格式规则不开，格式交给 Prettier）：
+ * Tailwind CSS 类名检查（换行等格式规则不开，格式交给 Prettier）：
  * - better-tailwindcss 加载项目的 CSS 入口，用 Tailwind 自己判断：热区、多语言图片类名写错（`hit-x-1.3`、`bg-i18n-baner`，报错换成了具体的中文提示，
  *   见 rules/unknown-class-message.ts）、
  *   拼接出来的类名（Tailwind 扫描不到）、重复的类名
@@ -27,6 +27,8 @@ import { GLOB_JS, GLOB_TS, GLOB_DTS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../glo
  * - 统一成 Tailwind 官方的规范写法（`w-4 h-4` → `size-4`、`!flex` → `flex!`），全部可自动修复：
  *   同一个意思只留一种写法。v3 改名的类两条规则都会报，修复结果相同
  * - 类名字符串里多余的空格：Prettier 不改字符串内容，规范写法合并类名（`w-4 h-4` → `size-4`）后会留下空格，靠它清掉
+ * - 类名排序（`enforce-consistent-class-order`，默认的 official 顺序，和 Tailwind 官方的 Prettier 插件一致，可自动修复）：
+ *   放在 ESLint 而不是 Prettier，复用上面已经加载的 CSS 入口，使用方不用另配 Prettier 插件和样式路径
  * - `ruleo/no-hit-area-after`：热区和 `after:` 抢同一个伪元素
  *
  * 不开 no-conflicting-classes：实测它把 `hit-x-2 hit-y-2`（都设置了 isolation）误报成冲突，
@@ -70,6 +72,7 @@ export function tailwind(options: TailwindOptions, tsconfigRootDir: string): Con
         'better-tailwindcss/no-deprecated-classes': 'error',
         'better-tailwindcss/enforce-canonical-classes': 'error',
         'better-tailwindcss/no-unnecessary-whitespace': 'error',
+        'better-tailwindcss/enforce-consistent-class-order': 'error',
         'ruleo/no-hit-area-after': 'error',
       },
     },

@@ -173,15 +173,16 @@ src/components/CloseButton.vue
 
 ### 检查哪些 {#lint-rules}
 
-| 规则                                           | 查什么                                                                | 自动修复 |
-| ---------------------------------------------- | --------------------------------------------------------------------- | -------- |
-| `better-tailwindcss/no-unknown-classes`        | `hit-*` 写错，`bg-i18n-*` 的名字不存在                                | —        |
-| `ruleo/no-hit-area-after`                       | 热区和 `after:` 写在同一个元素上                                      | —        |
-| `better-tailwindcss/no-concatenated-classes`   | 拼接的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                | —        |
-| `better-tailwindcss/no-deprecated-classes`     | v3 的旧类名：改了名的（`flex-shrink-0`）、已删除的（`bg-opacity-50`） | 改名的能 |
-| `better-tailwindcss/enforce-canonical-classes` | 统一成规范写法：`w-4 h-4` → `size-4`、`!flex` → `flex!`               | 能       |
-| `better-tailwindcss/no-duplicate-classes`      | 重复的类名                                                            | 能       |
-| `better-tailwindcss/no-unnecessary-whitespace` | 类名字符串里多余的空格                                                | 能       |
+| 规则                                                | 查什么                                                                | 自动修复 |
+| --------------------------------------------------- | --------------------------------------------------------------------- | -------- |
+| `better-tailwindcss/no-unknown-classes`             | `hit-*` 写错，`bg-i18n-*` 的名字不存在                                | —        |
+| `ruleo/no-hit-area-after`                            | 热区和 `after:` 写在同一个元素上                                      | —        |
+| `better-tailwindcss/no-concatenated-classes`        | 拼接的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                | —        |
+| `better-tailwindcss/no-deprecated-classes`          | v3 的旧类名：改了名的（`flex-shrink-0`）、已删除的（`bg-opacity-50`） | 改名的能 |
+| `better-tailwindcss/enforce-canonical-classes`      | 统一成规范写法：`w-4 h-4` → `size-4`、`!flex` → `flex!`               | 能       |
+| `better-tailwindcss/no-duplicate-classes`           | 重复的类名                                                            | 能       |
+| `better-tailwindcss/no-unnecessary-whitespace`      | 类名字符串里多余的空格                                                | 能       |
+| `better-tailwindcss/enforce-consistent-class-order` | 类名按 Tailwind 官方的顺序排列（和官方的 Prettier 插件一致）          | 能       |
 
 检查是静态的：从变量、props 传进来的类名查不到。
 
@@ -213,6 +214,7 @@ agent 不认识这些新增的类名。把下面这段放进项目的 `CLAUDE.md
 - 不需要另外写 `relative`，工具类会补上；元素已经是 `absolute` / `fixed` / `sticky` 时保留原本的定位。不要在同一个元素上写 `static`
 - 热区占用元素的 `::after`，同一个元素上不要再写 `after:` 开头的类（`ruleo/no-hit-area-after` 会报错）
 - 类名必须写完整，不要拼接；热区数值写错 Tailwind 不会报错，跑 lint 才能发现
+- 类名顺序不用手动排，`pnpm lint:fix`、保存和提交时会按 Tailwind 官方的顺序自动排好
 - 用 Tailwind v4 的写法：`shrink-0` 而不是 `flex-shrink-0`，透明度写 `bg-black/50` 而不是 `bg-opacity-50`，important 写在末尾（`flex!`）
 - 调试时临时加 `debug-hit` 看热区范围，提交前删掉
 

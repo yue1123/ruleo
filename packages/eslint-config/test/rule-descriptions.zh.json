@@ -359,6 +359,10 @@
     "en": "Enforce canonical class names.",
     "zh": "类名统一成 Tailwind 官方的规范写法（如 `w-4 h-4` → `size-4`、`!flex` → `flex!`）"
   },
+  "better-tailwindcss/enforce-consistent-class-order": {
+    "en": "Enforce a consistent order for tailwind classes.",
+    "zh": "类名按 Tailwind 官方的顺序排列（和官方的 Prettier 插件一致）"
+  },
   "better-tailwindcss/no-concatenated-classes": {
     "en": "Disallow concatenated classes in Tailwind CSS class strings.",
     "zh": "禁止拼接出来的类名（如 `` `hit-x-${n}` ``）：Tailwind 静态扫描源码，扫描不到就不会生成对应的 CSS"

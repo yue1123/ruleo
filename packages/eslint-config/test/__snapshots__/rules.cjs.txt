@@ -1,10 +1,11 @@
-# example.cjs：oxlint 82 条，ESLint 438 条
+# example.cjs：oxlint 82 条，ESLint 439 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  accessor-pairs  [{"enforceForTSTypes":false,"enforceForClassMembers":true,"getWithoutSet":false,"setWithoutGet":true}]
 eslint  error  antfu/consistent-chaining
 eslint  error  antfu/top-level-function
 eslint  error  array-callback-return  [{"allowImplicit":false,"checkForEach":false,"allowVoid":false}]
 eslint  error  better-tailwindcss/enforce-canonical-classes
+eslint  error  better-tailwindcss/enforce-consistent-class-order
 eslint  error  better-tailwindcss/no-concatenated-classes
 eslint  error  better-tailwindcss/no-deprecated-classes
 eslint  error  better-tailwindcss/no-duplicate-classes

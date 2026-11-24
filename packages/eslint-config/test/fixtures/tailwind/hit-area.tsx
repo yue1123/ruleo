@@ -7,7 +7,7 @@ export function HitArea({ active, size }: { active: boolean; size: number }) {
       <button className="hit-x-2 hit-y-1.5" type="button">
         合法：热区的两个方向组合
       </button>
-      <button className="md:hit-3 hit-[10px] debug-hit" type="button">
+      <button className="hit-[10px] debug-hit md:hit-3" type="button">
         合法：variant、任意值、调试类
       </button>
       <button className="hit-2 before:content-['*']" type="button">
@@ -74,7 +74,7 @@ export function HitArea({ active, size }: { active: boolean; size: number }) {
       </button>
       <button
         // expect: better-tailwindcss/enforce-canonical-classes, better-tailwindcss/enforce-canonical-classes
-        className="w-4 h-4"
+        className="h-4 w-4"
         type="button"
       >
         可以合并成 size-4（两个类各报一次）
