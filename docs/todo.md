@@ -83,7 +83,15 @@ kanban
 
 ### 变异测试 {#mutation}
 
-agent 写的测试常常只是在重复实现，覆盖率高却没测到东西。只对关键模块跑 Stryker，控制成本。
+故意往源码里改出 bug（`>=` 改成 `>`、返回值改成常量），看测试能不能发现。agent 写的测试常常只是在重复实现，覆盖率高却没测到东西，变异测试能把这类测试找出来。
+
+**结论：不急，排在远端 CI 和发版命令之后。** 常规业务项目很少用它（慢、门槛高），所以模板不默认带；本仓库的包是给别人装的基础设施，测试又多由 agent 写，值得做，但只用轻量的做法：
+
+- **工具**：[StrykerJS](https://stryker-mutator.io/)（`@stryker-mutator/core` + `vitest-runner` + `typescript-checker`），JS/TS 里基本是唯一还在维护的选择
+- **什么时候跑**：放进发版命令，只对上次发版以来改过的文件跑；有了远端 CI 后再加每月一次全量。不按周定时跑：没有 CI 就没地方跑，报告也没人看
+- **怎么用结果**：只看这次改动里新增的存活变异体，交给 agent 补测试（补的测试要人看一眼）；总分只记趋势，不当门禁。确实杀不死的用 `// Stryker disable next-line …: 原因` 标出
+- **跑哪些包**：逻辑多、直接 import 源码做单元测试的模块，如 `create` 的 `compose.ts`、`depcruise-config` 的 `rule-settings.ts`。起子进程的端到端测试统计不到覆盖，`lefthook-config` 的逻辑在 shell 脚本里，都不适合
+- **第一步**：在 `compose.ts` 上手动跑一次，看耗时和存活变异体里真漏洞的比例，再决定后面做不做
 
 ### 设计 token {#design-tokens}
 
