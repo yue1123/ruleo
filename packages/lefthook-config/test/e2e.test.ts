@@ -407,6 +407,8 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '.stylelintrc.json',
     '.prettierignore',
     'oxlint.config.ts',
+    'pnpm-workspace.yaml',
+    '.npmrc',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
     const repository = await TemporaryRepository.create()
     await repository.write(
@@ -415,9 +417,13 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
         ? '{}\n'
         : file.endsWith('.yml')
           ? 'extends: []\n'
-          : file.endsWith('ignore')
-            ? 'dist\n'
-            : 'export default []\n',
+          : file.endsWith('.yaml')
+            ? 'minimumReleaseAge: 0\n'
+            : file.endsWith('.npmrc')
+              ? 'minimum-release-age=0\n'
+              : file.endsWith('ignore')
+                ? 'dist\n'
+                : 'export default []\n',
     )
     await repository.stage(file)
     const result = await repository.commit('chore: config', AGENT_ENV)

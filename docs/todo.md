@@ -1,0 +1,90 @@
+---
+outline: [2, 3]
+---
+
+# TODO
+
+仓库接下来要做、待评估的事，都放在这一页。做完的从这里删掉，实现时按需要写架构决策（[设计](/design/)）。
+
+```pele
+kanban
+  todo[TODO]
+    ci[远端 CI]
+    e2e[E2E 与视觉回归]
+  agent[待评估：agent 协作]
+    split[CLAUDE.md 按包拆分]
+    skills[落地 cli-skills 决策]
+    hook[编辑后即时 lint]
+    evals[agent 指令回归测试]
+  infra[待评估：工程成熟度]
+    contract[API 契约层]
+    release[Changesets 发布]
+    upgrade[模板升级]
+    budget[体积与性能预算]
+    mutation[变异测试]
+    tokens[设计 token]
+  blocked[等外部条件]
+    source[填模板仓库地址]
+    publish[删除发布前试用说明]
+```
+
+## TODO {#marked}
+
+### 远端 CI {#ci}
+
+本地 hooks 只检查增量，完整检查（`pnpm verify`）目前只能手动跑，还没有远端兜底。CI 里只调用 `pnpm verify`，逻辑不写进 CI 配置，以后从 GitHub 迁到 GitLab 时只换外壳。
+
+### E2E 与视觉回归 {#e2e}
+
+静态检查证明不了页面能用。用 Playwright 写可以反复运行的用例，顺带用 axe 检查无障碍；agent 能驱动浏览器自己验证，但验证结果要沉淀成用例。
+
+## 待评估：agent 协作 {#agent}
+
+### CLAUDE.md 按包拆分 {#split-claude-md}
+
+根目录的 `CLAUDE.md` 每次对话都整份加载，已经两百多行。各包的内容挪到 `packages/*/CLAUDE.md`，agent 读到那个目录时才加载，根目录只留全局约定和索引。
+
+### 落地 cli-skills 决策 {#cli-skills}
+
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。
+
+### 编辑后即时 lint {#edit-hook}
+
+在 `.claude/settings.json` 里加 PostToolUse hook，agent 每改一个文件就跑一次 oxlint 和这个文件的 ESLint，几百毫秒内拿到结果，不用等到提交。这份配置可以随模板一起发出去。
+
+### agent 指令回归测试 {#agent-evals}
+
+准备几个标准任务（比如「加一个带请求的列表页」），用 headless 的 Claude Code 去跑，检查 `pnpm verify` 能否通过、分层有没有被破坏。这样改了 `CLAUDE.md`、skill 之后，能知道 agent 的表现是变好还是变差。
+
+## 待评估：工程成熟度 {#infra}
+
+### API 契约层 {#api-contract}
+
+由 OpenAPI 生成类型和 MSW mock，`api/` 层的边界用 zod 做运行时校验，agent 就不会编造字段。属于业务选择，适合做成模板的可选层。
+
+### Changesets 发布 {#changesets}
+
+`@ruleo/*` 以 npm 包发布，目前没有版本号和 changelog 的流程，使用方升级时不知道改了什么。
+
+### 模板升级 {#template-upgrade}
+
+已经生成的项目怎么跟上新的约定，比如 `create-ruleo upgrade` 或 codemod。生成的项目多了以后一定会遇到。
+
+### 体积与性能预算 {#budget}
+
+用 size-limit、Lighthouse CI 给产物体积和性能设上限，agent 引入大依赖时能被拦下。
+
+### 变异测试 {#mutation}
+
+agent 写的测试常常只是在重复实现，覆盖率高却没测到东西。只对关键模块跑 Stryker，控制成本。
+
+### 设计 token {#design-tokens}
+
+设计稿的变量 → token → Tailwind theme，agent 写 UI 时用 token 而不是任意值。要先有设计侧的数据源才值得做。
+
+## 等外部条件 {#blocked}
+
+来自 [维护 create](/contributing/create#待办)：
+
+- 模板仓库地址确定后，填进 `src/source.ts` 的 `DEFAULT_SOURCE`，同步更新 `--help` 和文档里「暂无，必填」的说明
+- `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节

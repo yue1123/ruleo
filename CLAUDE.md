@@ -185,6 +185,7 @@ router → pages → components → hooks → api / stores → types / utils
 - `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/design/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`，由各项目自己写（共享预设不预置，原因见 `docs/design/decisions/typescript.md`）
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
+- `pnpm-workspace.yaml` 开了依赖的供应链防护（原因见 `docs/design/decisions/supply-chain.md`）：只安装发布满 1 天的版本（`@ruleo/*` 除外），新依赖带安装脚本时 `pnpm install` 直接失败。遇到时停下来告诉用户是哪个包、脚本做什么，不要自己改这个文件（它在 `risky-paths` 里）
 - `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
 
 ## Git hooks（lefthook，试验中）
@@ -205,6 +206,7 @@ router → pages → components → hooks → api / stores → types / utils
 ## 文档
 
 - 文档站按读者的任务分四类，不按包平铺：`docs/guide/`（入门和日常操作；从入门到深入分「开始 / 基础 / 工具 / 进阶」四层，以 create-ruleo 生成的项目为主线，每个工具一个子目录）、`docs/reference/`（按条目查的规则、预设、选项）、`docs/design/`（原理和架构决策）、`docs/contributing/`（维护者）。一页放哪类、指南怎么写（先给例子、主线要短、设计理由放 `::: info 为什么……`），见 `docs/contributing/docs.md`；导航和侧边栏在 `docs/.vitepress/config.ts` 的 `NAV` 和 `*_SIDEBAR` 常量
+- 模板仓库的每个模板带一份给 agent 的 `AGENTS.md`（`CLAUDE.md` 只写 `@AGENTS.md`）：共享包改了分层、报错处理方式、hooks 行为时，同步改它
 - `docs/guide/project.md` 和各工具的概览页原样展示模板仓库里的配置文件（`tsconfig.json`、`eslint.config.ts` 等）：模板改了这些文件，或共享包改了入口写法，要同步更新这些页面
 - 做出新的架构选型、或推翻已有选型时，在 `docs/design/decisions/` 下新增/更新一篇（格式见 `docs/contributing/docs.md`），并在 `docs/.vitepress/config.ts` 的 `DESIGN_SIDEBAR` 中按主题分组加链接
 - 被推翻的决策不删除，状态改为"已废弃"并链接到新决策

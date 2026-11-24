@@ -5,6 +5,7 @@
 | 主题                                 | 结论                                                                                                                                                                         |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Monorepo](./monorepo)               | pnpm workspace + Turborepo                                                                                                                                                   |
+| [供应链防护](./supply-chain)         | pnpm 自带的 `minimumReleaseAge`（只装发布满 1 天的版本）+ `strictDepBuilds`（安装脚本要明确允许或忽略），配置文件纳入 `risky-paths`                                          |
 | [CLI 与 skill](./cli-skills)         | （提议中）检查脚本收进一个 CLI，`--help` 是用法的唯一来源；skill 只沉淀何时用、按什么流程用                                                                                  |
 | [turbo 配置](./turbo-discover)       | `turbo-discover` 按脚本实际做的事给建议、检查配错，不生成 turbo.json，规则在 `@ruleo/turbo-config`                                                                            |
 | [创建项目](./create)                 | `create-ruleo` 从独立的模板仓库拉取模板，按层组合；质量工具按模板固定，不给开关；TS 必选                                                                                      |

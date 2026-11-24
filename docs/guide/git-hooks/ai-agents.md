@@ -25,6 +25,7 @@ agent 被检查拦住时，最省事的办法是去改检查本身：关掉一�
 - `tsconfig.json`、`tsconfig.node.json`
 - `eslint.config.ts`、`.oxlintrc.json`、`stylelint.config.ts`、`.dependency-cruiser.ts`
 - `.prettierrc`、`.prettierignore`、`lefthook.yml`
+- `pnpm-workspace.yaml`：依赖的 [供应链防护](/design/decisions/supply-chain)
 - 项目里以后有了也算：其他 ignore 文件（如 `.stylelintignore`）、`.claude/settings*.json`、测试快照 `__snapshots__/`
 
 `vite.config.ts`、`package.json` 和 `src/` 下的代码不算。人提交时不拦；仓库的第一次提交、新建一个包时带的配置、新增的测试快照也不用确认。完整的列表见 [Git hooks 规则：risky-paths](/reference/git-hooks/rules#risky-paths)。

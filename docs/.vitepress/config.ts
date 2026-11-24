@@ -146,6 +146,7 @@ const NAV: DefaultTheme.NavItem[] = [
   },
   { text: '设计', link: '/design/', activeMatch: '^/design/' },
   { text: '贡献', link: '/contributing/', activeMatch: '^/contributing/' },
+  { text: 'TODO', link: '/todo', activeMatch: '^/todo' },
   {
     text: navIcon('simple-icons:npm', 'Packages'),
     link: '/packages/',
@@ -299,6 +300,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
     text: '仓库与工程',
     items: [
       { text: 'Monorepo：pnpm + Turborepo', link: '/design/decisions/monorepo' },
+      { text: '依赖的供应链防护', link: '/design/decisions/supply-chain' },
       { text: 'turbo 配置：发现程序', link: '/design/decisions/turbo-discover' },
       { text: '创建项目：独立模板仓库', link: '/design/decisions/create' },
       { text: 'TypeScript 配置', link: '/design/decisions/typescript' },

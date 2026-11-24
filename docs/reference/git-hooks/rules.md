@@ -59,6 +59,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 - hooks 会执行的每个工具的配置和 ignore 文件：ESLint、oxlint、stylelint、Prettier、secretlint
 - `tsconfig*.json`、`.dependency-cruiser.*`
 - `lefthook*.yml`、`.claude/settings*.json`
+- pnpm 的设置 `pnpm-workspace.yaml`、`.npmrc`：依赖的 [供应链防护](/design/decisions/supply-chain) 写在这里
 - 测试快照 `__snapshots__/`
 
 往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`；加项目自己的关键路径见 [配置与定制](/guide/git-hooks/configuration#risky-paths-local)。

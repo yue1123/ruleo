@@ -16,6 +16,8 @@ config:
       .json: json
       .html: file-type-html
       .yml: file-settings
+      .yaml: file-settings
+      .md: markdown
 ---
 treeView-beta
 my-app/
@@ -33,9 +35,11 @@ my-app/
 ├── .dependency-cruiser.ts ## 依赖检查
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
+├── pnpm-workspace.yaml ## pnpm 设置：依赖的供应链防护
 ├── .prettierrc ## Prettier（另有 .prettierignore）
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
 ├── .gitignore
+├── AGENTS.md ## 给 AI agent 的说明（CLAUDE.md 引用它）
 ├── index.html
 └── package.json ## 依赖和脚本
 ```
@@ -168,9 +172,51 @@ extends:
 
 `git commit` 时检查并修复暂存的文件、检查提交信息。详见 [Git hooks](./git-hooks/)。
 
+### pnpm 设置 {#pnpm}
+
+::: code-group
+
+```yaml [pnpm-workspace.yaml]
+# 单包项目也用这个文件写 pnpm 的设置（不需要 packages 字段）
+# 依赖的供应链防护：改这里会被 Git hooks 的 risky-paths 标记，agent 提交时需要人确认
+
+# 只安装发布满 1 天（单位：分钟）的版本：被投毒的版本通常在几小时内被发现并撤下
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@ruleo/*'
+# 依赖带安装脚本、又没有写进下面两个列表时，安装直接失败。新依赖需要运行脚本时，用 pnpm approve-builds 选择
+strictDepBuilds: true
+# 不运行安装脚本的包：lefthook 的脚本是 lefthook install，和 package.json 的 prepare 重复；core-js 的脚本只打印赞助信息
+ignoredBuiltDependencies:
+  - core-js
+  - lefthook
+```
+
+:::
+
+刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
+
+::: info 为什么要等一天
+被投毒的版本通常几个小时内就会被发现、撤下，中招的是这段时间里安装的人。agent 加依赖很随意，包名还可能是编出来的，而抢注这类名字的包几乎都是新发布的。详见 [架构决策：依赖的供应链防护](/design/decisions/supply-chain)。
+:::
+
 ### Prettier 和编辑器 {#editor}
 
 格式化交给 Prettier（`.prettierrc`），lint 里不含格式类规则。`.vscode/` 里是推荐的扩展和保存时自动修复的设置，见 [编辑器设置](./editor)。
+
+## 给 AI agent 的说明 {#agents}
+
+`AGENTS.md` 写给在项目里干活的 AI agent：常用命令、代码放在哪一层、检查没过时怎么办（修代码而不是放宽检查、不跳过 hooks、被 `risky-paths` 拦下时停下来找人）。Codex、Cursor 等 agent 都会读这个文件；Claude Code 读 `CLAUDE.md`，里面只有一行：
+
+::: code-group
+
+```md [CLAUDE.md]
+@AGENTS.md
+```
+
+:::
+
+项目有了自己的约定（业务术语、接口规范），直接写进 `AGENTS.md`。
 
 ## 脚本 {#scripts}
 
