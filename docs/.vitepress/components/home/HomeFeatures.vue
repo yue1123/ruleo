@@ -11,33 +11,33 @@ import highVoltage from './icons/high-voltage.png'
 const FEATURES = [
   {
     icon: robot,
-    title: 'agent 友好一等公民',
-    text: 'Git hooks 能认出 agent 的提交，改关键配置要等人确认；文档里有专门写给 agent 的说明。',
+    title: 'Agent 是一等公民',
+    text: '对 Agent 极度友好的原生架构，整个系统都围绕它的顺畅运行来设计。',
   },
   {
     icon: memo,
-    title: '代码是 agent 的第一提示词',
-    text: '目录分层、命名和类型约定处处一致，agent 读过现有代码，就知道新代码该写在哪、怎么写。',
+    title: '代码是 Agent 的第一提示词',
+    text: '目录分层、命名和类型约定处处一致，Agent 读过现有代码，就知道新代码该写在哪、怎么写。',
   },
   {
     icon: lightBulb,
     title: '报错信息友好',
-    text: '每条报错的第一行都是一句完整的改法，人和 agent 都不用猜。',
+    text: '每条报错的第一行都是一句完整的改法，人和 Agent 都不用猜。',
   },
   {
     icon: feather,
-    title: '使用端薄配置',
-    text: '每个工具的配置只有几行，规则在共享包里统一维护，升级就能拿到改进。',
+    title: '薄配置',
+    text: '每个项目只需配短短几行，核心规则全放在共享包里集中维护，升级一下包就能同步最新能力。',
   },
   {
     icon: highVoltage,
     title: '快，更快，再快',
-    text: 'oxlint 先跑一遍，ESLint 和类型检查带缓存，提交时只检查这次改到的包。',
+    text: '以缓存与 Rust 原生工具链驱动减少本地开发与流水线中的等待耗时。',
   },
   {
     icon: locked,
     title: '约定不靠自觉',
-    text: '分层方向、依赖卫生、提交规范都写成工具能检查的规则，违反了当场报错。',
+    text: '把代码分层、依赖规范、Commit 格式全变成工具能跑的硬规则，一违规马上报错。',
   },
 ]
 
