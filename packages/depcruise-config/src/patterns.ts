@@ -6,6 +6,12 @@
  */
 export const TEST_FILES = String.raw`(\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/|(^|/)(test-setup|setup-tests|setupTests|vitest\.setup)\.[cm]?[jt]s$|(^|/)test-utils(\.[cm]?[jt]sx?$|/)|(^|/)testing/)`
 
+/** 接口 mock（MSW 的 handlers、worker 和测试用的 server）所在的目录，相对源码目录 */
+export const MOCKS_DIRECTORY = 'mocks'
+
+/** 入口文件：Vue 的 main.ts、React 的 main.tsx，相对源码目录 */
+export const ENTRY_FILE = String.raw`main\.[cm]?[jt]sx?$`
+
 /** 类型声明文件 */
 export const DECLARATION_FILES = String.raw`\.d\.[cm]?ts$`
 

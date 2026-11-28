@@ -131,13 +131,13 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
 
   it('exclude.from：not-to-dev-dep 放过只在开发时加载的目录', () => {
     const files = {
-      ...packages({ devDependencies: ['msw'] }),
-      'src/mocks/browser.ts': importValue('msw'),
-      'src/utils/a.ts': importValue('msw'),
+      ...packages({ devDependencies: ['vconsole'] }),
+      'src/debug/console.ts': importValue('vconsole'),
+      'src/utils/a.ts': importValue('vconsole'),
     }
     expect(
-      cruise(files, { rules: { 'not-to-dev-dep': { exclude: { from: ['^src/mocks/'] } } } }),
-    ).toEqual(['src/utils/a.ts -> node_modules/msw/index.js (not-to-dev-dep)'])
+      cruise(files, { rules: { 'not-to-dev-dep': { exclude: { from: ['^src/debug/'] } } } }),
+    ).toEqual(['src/utils/a.ts -> node_modules/vconsole/index.js (not-to-dev-dep)'])
   })
 
   it('例外追加在内置例外后面，内置的仍然保留', () => {

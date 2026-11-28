@@ -36,10 +36,10 @@
 
 ## 预设
 
-| `framework` | 内容                                                        |
-| ----------- | ----------------------------------------------------------- |
-| `'vue'`     | 分层 + 循环依赖 + 依赖卫生 + Vue 特有的约束，共 18 条规则   |
-| `'react'`   | 分层 + 循环依赖 + 依赖卫生 + React 特有的约束，共 18 条规则 |
+| `framework` | 内容                                                                    |
+| ----------- | ----------------------------------------------------------------------- |
+| `'vue'`     | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + Vue 特有的约束，共 22 条规则   |
+| `'react'`   | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + React 特有的约束，共 22 条规则 |
 
 Vue 的分层：
 
@@ -64,7 +64,7 @@ defineConfig({
   rules: {
     'views-not-to-other-views': 'off', // 关闭
     'no-unused-files': { exclude: { to: ['^src/modules/'] } }, // 加例外（正则），追加在内置例外后面
-    'not-to-dev-dep': { severity: 'warn', exclude: { from: ['^src/mocks/'] } }, // 改级别 + 加例外
+    'not-to-dev-dep': { severity: 'warn', exclude: { from: ['^src/debug/'] } }, // 改级别 + 加例外
   },
   forbidden: [], // 追加规则，或整条替换某条内置规则
 })

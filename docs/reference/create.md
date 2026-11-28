@@ -59,8 +59,8 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
   "schemaVersion": 1,
   "templates": {
     "vue-app": {
-      "description": "Vue 应用（Vite + Vue Router + Pinia）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest"]
+      "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
+      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw"]
     }
   }
 }

@@ -18,8 +18,8 @@ README.md 等          模板仓库自己的文件，不会进入生成的项目
   "schemaVersion": 1,
   "templates": {
     "vue-app": {
-      "description": "Vue 应用（Vite + Vue Router + Pinia）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest"]
+      "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
+      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw"]
     }
   }
 }
@@ -35,7 +35,7 @@ CLI 按 `layers` 的顺序依次叠加 `layers/<层>/` 下的文件，最后叠�
 flowchart TB
   subgraph layers["layers/：按 layers 的顺序叠加"]
     direction LR
-    base --> eslint --> stylelint --> depcheck --> vitest
+    base --> eslint --> stylelint --> depcheck --> vitest --> msw
   end
   layers --> tpl["templates/vue-app"] --> out[生成的项目]
   class tpl ghHit
@@ -79,15 +79,16 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`），由各模板自己提供。
 
-::: details 现有的五个层各带什么
+::: details 现有的六个层各带什么
 
-| 层          | 内容                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------- |
-| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置；`.gitignore`；`prepare` / `format` 脚本 |
-| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                         |
-| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                 |
-| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                 |
-| `vitest`    | Vitest、jsdom、jest-dom 的依赖和 `test` 脚本、`src/test-setup.ts`                           |
+| 层          | 内容                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本 |
+| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                     |
+| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                             |
+| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                             |
+| `vitest`    | Vitest、jsdom、jest-dom 的依赖和 `test` 脚本；`src/test-setup.ts` 由各模板自己写                                                        |
+| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`  |
 
 :::
 
@@ -128,7 +129,7 @@ node <ruleo 路径>/packages/create/src/cli.ts my-app --template vue-app --sourc
 
 - **Vue 模板的 tsconfig 要显式包含 `.vue`。** `"include": ["src"]` 匹配不到 `.vue` 文件，启动、测试、构建时都会报错，要加上 `"src/**/*.vue"`，见 [处理 Vite 报错](../vite/fixing#vue-include)
 - **应用内的导入不要带 `.ts` 后缀。** 应用的 tsconfig 没有开 `allowImportingTsExtensions`，写 `@/router/index.ts` 会让类型检查失败，写成 `@/router`
-- **`vitest` 层要求有 `src/test-setup.ts`。** `testing()` 默认加载这个文件，文件不存在时测试直接报错
+- **用 `vitest` 层的模板要自己写 `src/test-setup.ts`。** `testing()` 默认加载这个文件，文件不存在时测试直接报错。它放在模板里而不是 `vitest` 层：用了 `msw` 层的模板要在里面启动 mock server，没用的不需要
 - **模板里至少要有一个测试文件。** 没有测试时 `vitest run` 会失败，`pnpm verify` 跟着失败
 
 ## 依赖版本 {#versions}

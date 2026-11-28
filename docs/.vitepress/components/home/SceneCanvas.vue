@@ -1,4 +1,6 @@
 <script setup lang="ts">
+/* eslint-disable no-restricted-globals -- 首页的 canvas 动画只往画布上画、不读写 DOM，不需要 @ruleo/frame 的读写分步；滚出视口时自己停下 */
+
 import { useData } from 'vitepress'
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 

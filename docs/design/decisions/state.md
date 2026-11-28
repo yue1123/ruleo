@@ -36,3 +36,7 @@
 - Pinia 在 action 里发请求是 Vue 社区的常见写法，官方文档也这样示范；禁止它会让大部分现成的 Vue 代码和教程都不合规
 - 服务端数据仍推荐在 `composables/` 里用 `@tanstack/vue-query` 封装，store 调 api 是允许而不是推荐
 - store 仍然不能引用 UI 层和 `composables/`，组件不能直接调 `api/`，由 `@ruleo/depcruise-config` 的 Vue 分层检查
+
+## 模板预置 TanStack Query
+
+2026-11-25 补充。模板现在直接装好 TanStack Query 和开发工具，`@tanstack/vue-query` 只能在 `composables/` 里用（Pinia store 调 api 照旧允许，但 store 里不用 vue-query），见 [模板的数据请求和工具库](./data-libraries)。

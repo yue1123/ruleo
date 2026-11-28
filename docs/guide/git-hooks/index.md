@@ -35,14 +35,14 @@ extends:
 
 按下面的顺序执行，有一条失败就停下：
 
-| 检查什么       | 具体是                                                      |
-| -------------- | ----------------------------------------------------------- |
-| 不该提交的文件 | `.env` 和 `dist/`；密钥扫描 [默认没有开](./faq#secrets)     |
-| 关键配置       | [AI agent](./ai-agents) 改了 lint 配置、tsconfig 时等人确认 |
-| lockfile       | 改了 `package.json` 时，确认 `pnpm-lock.yaml` 也更新了      |
-| lint 和格式    | oxlint、ESLint、Stylelint、Prettier，能修的自动修好         |
-| 类型           | 类型检查，查整个项目                                        |
-| 提交信息       | 标题写成 `type: 描述`，正文只能是短列表                     |
+| 检查什么       | 具体是                                                         |
+| -------------- | -------------------------------------------------------------- |
+| 不该提交的文件 | `.env.local` 这类本地配置和 `dist/`；[密钥扫描](./faq#secrets) |
+| 关键配置       | [AI agent](./ai-agents) 改了 lint 配置、tsconfig 时等人确认    |
+| lockfile       | 改了 `package.json` 时，确认 `pnpm-lock.yaml` 也更新了         |
+| lint 和格式    | oxlint、ESLint、Stylelint、Prettier，能修的自动修好            |
+| 类型           | 类型检查，查整个项目                                           |
+| 提交信息       | 标题写成 `type: 描述`，正文只能是短列表                        |
 
 lint 和格式化修好的内容直接进入这次提交，其余检查不改文件。12 条规则各自的细节见 [Git hooks 规则](/reference/git-hooks/rules)。
 

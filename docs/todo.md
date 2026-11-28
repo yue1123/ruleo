@@ -65,7 +65,7 @@ kanban
 
 ### API 契约层 {#api-contract}
 
-由 OpenAPI 生成类型和 MSW mock，`api/` 层的边界用 zod 做运行时校验，agent 就不会编造字段。属于业务选择，适合做成模板的可选层。
+模板已经固定用 MSW 写接口 mock（见 [模板的数据请求和工具库](/design/decisions/data-libraries)），但 DTO 类型和 mock 数据都是手写的。有 OpenAPI 文档的项目可以由它生成 DTO 类型和 MSW 的 handlers，`api/` 层的边界再用 zod 做运行时校验，agent 就不会编造字段。依赖后端有没有 OpenAPI，属于业务选择，适合做成模板的可选层。
 
 ### 发版流程收进 CLI {#release}
 

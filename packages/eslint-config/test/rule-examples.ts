@@ -184,6 +184,27 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
       '热区（`hit-*`）用元素的 `::after` 实现，`after:` 写的也是同一个伪元素，两边互相覆盖，不是热区失效就是 after: 的内容错位。把 after: 的内容放到子元素上。',
   },
   {
+    id: 'query-key',
+    title: 'queryFn 用到的变量都写进 queryKey',
+    category: 'TanStack Query',
+    description:
+      'TanStack Query 按 queryKey 缓存数据。queryFn 用到的参数没写进 key 时，参数变了也不会重新请求，页面上显示的是上一个参数的数据。需要传 tanstackQuery: true 开启。',
+  },
+  {
+    id: 'es-toolkit',
+    title: '工具函数用 es-toolkit',
+    category: '项目约定',
+    description:
+      '同一件事只留一个工具库。lodash、lodash-es、underscore、ramda 改用 es-toolkit；es-toolkit/compat 是替换 lodash 用的兼容层，新代码也不用。原生 API 能做的直接用原生。',
+  },
+  {
+    id: 'animation-frame',
+    title: '逐帧执行用 @ruleo/frame',
+    category: '项目约定',
+    description:
+      '各个组件各自调 requestAnimationFrame、在回调里先读后写时，读写交替让浏览器每帧反复计算布局。@ruleo/frame 让所有组件共用一个循环，读放 frame.read、写放 frame.render，所有的读都排在写前面。普通的界面动画先考虑 CSS transition、<Transition> 或 element.animate()。',
+  },
+  {
     id: 'no-focused-tests',
     title: '不残留 .only',
     category: '测试',

@@ -166,3 +166,43 @@ describe('http-client-only-in-api：请求库只在 api 层', () => {
     expect(cruise({ ...PACKAGES, 'src/api/index.ts': MODULE, [file]: source })).toEqual([])
   })
 })
+
+describe('query-only-in-composables：vue-query 只在 composables 里用', () => {
+  const PACKAGES = packages({ dependencies: ['@tanstack/vue-query'] })
+
+  it.each([
+    ['src/components/UserCard.vue', 'vue'],
+    ['src/views/Home.vue', 'vue'],
+    ['src/stores/user.ts', 'ts'],
+    ['src/api/user.ts', 'ts'],
+  ])('%s 引用 @tanstack/vue-query', (file, kind) => {
+    const source =
+      kind === 'vue'
+        ? vueComponent("import { value } from '@tanstack/vue-query'\nconst copy = value\n")
+        : importValue('@tanstack/vue-query')
+    const violations = cruise({ ...PACKAGES, [file]: source })
+    expect(violations).toEqual([
+      `${file} -> node_modules/@tanstack/vue-query/index.js (query-only-in-composables)`,
+    ])
+  })
+
+  it.each([
+    ['composables/', 'src/composables/useUser.ts', importValue('@tanstack/vue-query')],
+    ['hooks/（composables 的别名）', 'src/hooks/useUser.ts', importValue('@tanstack/vue-query')],
+    ['入口 main.ts 安装插件', 'src/main.ts', importValue('@tanstack/vue-query')],
+    [
+      'App.vue',
+      'src/App.vue',
+      vueComponent("import { value } from '@tanstack/vue-query'\nconst copy = value\n"),
+    ],
+    [
+      '只引用类型',
+      'src/components/UserCard.vue',
+      vueComponent(
+        "import type { Value } from '@tanstack/vue-query'\ndefineProps<{ value: Value }>()\n",
+      ),
+    ],
+  ])('%s', (_, file, source) => {
+    expect(cruise({ ...PACKAGES, [file]: source })).toEqual([])
+  })
+})

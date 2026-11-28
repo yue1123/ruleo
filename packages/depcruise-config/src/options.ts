@@ -19,7 +19,9 @@ export function cruiseOptions(tsConfig: string): ICruiseOptions {
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ['exports'],
-      conditionNames: ['import', 'require', 'node', 'default'],
+      // 带上 types（dependency-cruiser 推荐的写法）：msw 的 `msw/browser` 写了 `"node": null`、`msw/node` 写了 `"browser": null`，
+      // 只按 node / browser 选总有一个解析不到；按 exports 里写在最前面的 types 选，两个都能解析到
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
     },
   }
 }

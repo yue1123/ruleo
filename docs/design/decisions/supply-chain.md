@@ -24,6 +24,7 @@ strictDepBuilds: true
 ignoredBuiltDependencies:
   - core-js
   - lefthook
+  - vue-demi
 ```
 
 | 设置                       | 作用                                                                                                   |
@@ -41,7 +42,7 @@ ignoredBuiltDependencies:
 
 - **pnpm 自带，不加新工具**：pnpm 10.16 起支持 `minimumReleaseAge`，`strictDepBuilds` 更早。使用方本来就用 pnpm，不用额外装扫描工具，也不用联网查漏洞库
 - **1 天**：足够覆盖大多数恶意版本被发现、撤下的时间。代价是新版本晚一天才能用，修安全漏洞的紧急版本可以临时加进 `minimumReleaseAgeExclude`（这个改动同样要人确认）
-- **把「忽略」写明**：现有依赖里 lefthook、core-js（本仓库还有 esbuild）带安装脚本，pnpm 10 默认就不运行，一直没出问题。写进 `ignoredBuiltDependencies` 不改变行为，只是把「看过、不需要」记下来；以后再出现新的带脚本的包，安装会失败，逼着有人看一眼
+- **把「忽略」写明**：现有依赖里 lefthook、core-js（本仓库还有 esbuild）带安装脚本，pnpm 10 默认就不运行，一直没出问题。写进 `ignoredBuiltDependencies` 不改变行为，只是把「看过、不需要」记下来；以后再出现新的带脚本的包，安装会失败，逼着有人看一眼。第一个这样被拦下的是 `@tanstack/vue-query` 依赖的 vue-demi，看过后也加进了忽略列表（见 [模板的数据请求和工具库](./data-libraries#代价与约束)）
 - **配置文件要人确认**：防护写在文件里，agent 同样能改掉，所以和 lint、tsconfig 一样纳入 `risky-paths`
 
 ## 代价与约束

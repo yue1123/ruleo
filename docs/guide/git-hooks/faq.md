@@ -27,7 +27,7 @@ ls .git/hooks/pre-commit   # 存在说明已安装
 
 ### 密钥扫描怎么打开 {#secrets}
 
-生成的项目没有装 secretlint，`secrets` 这条规则会跳过，而且不提示。需要时装上它，不用改配置，下次提交就开始扫描：
+`create-ruleo` 生成的项目已经装好 secretlint，提交时就会扫描。手动接入的项目没装时，`secrets` 这条规则会跳过，而且不提示。需要时装上它，不用改配置，下次提交就开始扫描：
 
 ```sh
 pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend
@@ -42,18 +42,11 @@ pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend
 
 ## 检查没有按预期运行 {#not-running}
 
-### 提交 `.env` 被 `forbidden-files` 拦下 {#env}
+### 提交 `.env.local` 被 `forbidden-files` 拦下 {#env}
 
-`.env`、`.env.*`（`.env.example` 除外）里常有真实的密钥，所以不让提交。确认文件里只有可以公开的变量后（密钥放 `.env.local`，它已经在 `.gitignore` 里），在 `lefthook.yml` 里排除它：
+`.local` 结尾的环境变量文件（`.env.local`、`.env.development.local` 等）是个人的本地配置，放密钥和只在自己机器上用的值，不进版本库。用 `git restore --staged <文件>` 移出暂存区；它们已经在生成的项目的 `.gitignore` 里，被暂存多半是用了 `git add -f`。
 
-```yaml
-pre-commit:
-  exclude:
-    - '**/.env'
-    - '**/.env.production'
-```
-
-排除之后所有规则都不再看这些文件，包括密钥扫描。
+团队要共用的值写进 `.env` 或 `.env.<环境>`（如 `.env.development`），这些文件可以提交。不要把密钥写进去：提交时 `secrets` 只认得出 AWS、GitHub 这类有固定格式的密钥。
 
 ### 改了 `lefthook.yml` 没生效 {#config}
 

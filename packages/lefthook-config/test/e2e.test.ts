@@ -70,8 +70,8 @@ describe('pre-commit', () => {
   it.each([
     {
       content: 'TOKEN=1\n',
-      file: '.env',
-      first: '不要提交环境变量文件或构建产物：.env',
+      file: '.env.local',
+      first: '不要提交本地环境变量文件或构建产物：.env.local',
       job: 'forbidden-files',
     },
     {
@@ -128,8 +128,8 @@ describe('pre-commit', () => {
       config:
         'extends:\n  - node_modules/@ruleo/lefthook-config/lefthook.yml\npre-commit:\n  exclude_tags: [lockfile, forbidden-files]\n',
     })
-    await repository.write('.env', 'TOKEN=1\n')
-    await repository.stage('.env')
+    await repository.write('.env.local', 'TOKEN=1\n')
+    await repository.stage('.env.local')
     const result = await repository.commit('chore: env')
     expect(result.status, result.output).toBe(0)
   })
@@ -352,11 +352,17 @@ describe('压缩产物不做 lint 和格式化（判定边界见 scripts.test.ts
 
 describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配根目录）', () => {
   it.each([
-    { files: ['.env'], blocked: true },
     { files: ['.env.local'], blocked: true },
-    { files: ['apps/web/.env.production'], blocked: true },
+    { files: ['apps/web/.env.local'], blocked: true },
+    { files: ['.env.development.local'], blocked: true },
+    { files: ['apps/web/.env.production.local'], blocked: true },
     { files: ['dist/index.js'], blocked: true },
     { files: ['packages/foo/dist/a/index.js'], blocked: true },
+    // 团队共用的环境变量文件可以提交：Vite 的约定，@ruleo/vite-config 按它们生成类型
+    {
+      files: ['.env', 'apps/web/.env', '.env.development', 'apps/web/.env.production'],
+      blocked: false,
+    },
     { files: ['.env.example', 'apps/web/.env.example'], blocked: false },
     { files: ['docs/distribution.md', 'src/dist.ts'], blocked: false },
     { files: ['.envrc', '.env-cmdrc', 'apps/web/.envrc.example'], blocked: false },
@@ -368,7 +374,7 @@ describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配�
     if (blocked) {
       expect(result.status, result.output).not.toBe(0)
       expect(result.output).toMatch(failedJob('forbidden-files'))
-      expect(firstLine(result)).toBe(`不要提交环境变量文件或构建产物：${files[0]}`)
+      expect(firstLine(result)).toBe(`不要提交本地环境变量文件或构建产物：${files[0]}`)
     } else {
       expect(result.status, result.output).toBe(0)
     }
@@ -376,12 +382,14 @@ describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配�
 
   it('同时暂存多个违规文件：每个文件一行，不重复', async () => {
     const repository = await TemporaryRepository.create()
-    await repository.write('.env', 'A=1\n')
-    await repository.write('apps/web/.env', 'A=1\n')
-    await repository.stage('.env', 'apps/web/.env')
+    await repository.write('.env.local', 'A=1\n')
+    await repository.write('apps/web/.env.local', 'A=1\n')
+    await repository.stage('.env.local', 'apps/web/.env.local')
     const result = await repository.commit('chore: env')
-    expect(result.output.match(/不要提交环境变量文件或构建产物：\.env$/gm)).toHaveLength(1)
-    expect(result.output).toContain('不要提交环境变量文件或构建产物：apps/web/.env')
+    expect(result.output.match(/不要提交本地环境变量文件或构建产物：\.env\.local$/gm)).toHaveLength(
+      1,
+    )
+    expect(result.output).toContain('不要提交本地环境变量文件或构建产物：apps/web/.env.local')
   })
 })
 

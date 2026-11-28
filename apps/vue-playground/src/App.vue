@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { VueQueryDevtools } from '@tanstack/vue-query-devtools'
 
 import { i18nImage } from '@/i18n-images'
+import FrameView from '@/views/FrameView.vue'
+import UsersView from '@/views/UsersView.vue'
 
 const count = ref(0)
 
@@ -57,7 +60,24 @@ function switchLang(next: string): void {
       <img alt="banner" class="h-20 w-80" :src="i18nImage('banner', lang)" />
       <div class="h-20 w-80 bg-i18n-badge bg-contain bg-no-repeat" data-testid="badge-bg" />
     </section>
+
+    <section class="playground-card flex flex-col gap-3">
+      <p class="text-sm text-gray-500">
+        TanStack Query + MSW + es-toolkit：接口由 src/mocks/handlers.ts 模拟（.env.development 的
+        VITE_ENABLE_MOCK），搜索框用 es-toolkit 的 debounce，右下角的按钮打开 Query 开发工具看缓存：
+      </p>
+      <UsersView />
+    </section>
+
+    <section class="playground-card flex flex-col gap-3">
+      <p class="text-sm text-gray-500">
+        @ruleo/frame：在灰色区域里移动指针，点每帧先读区域位置、再算缓动、最后写
+        transform；点「让一个回调抛错」后控制台有报错，点照样跟着走：
+      </p>
+      <FrameView />
+    </section>
   </main>
+  <VueQueryDevtools />
 </template>
 
 <style scoped>

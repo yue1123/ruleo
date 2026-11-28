@@ -168,3 +168,31 @@ describe('http-client-only-in-api：请求库只在 api 层', () => {
     expect(violations).toEqual([])
   })
 })
+
+describe('query-only-in-hooks：react-query 只在 hooks 里用', () => {
+  const PACKAGES = packages({ dependencies: ['@tanstack/react-query'] })
+
+  it.each([
+    ['src/components/UserCard.tsx', component('@tanstack/react-query')],
+    ['src/pages/Home.tsx', component('@tanstack/react-query')],
+    ['src/api/user.ts', importValue('@tanstack/react-query')],
+  ])('%s 引用 @tanstack/react-query', (file, source) => {
+    const violations = cruise({ ...PACKAGES, [file]: source }, react)
+    expect(violations).toEqual([
+      `${file} -> node_modules/@tanstack/react-query/index.js (query-only-in-hooks)`,
+    ])
+  })
+
+  it.each([
+    ['hooks/', 'src/hooks/useUser.ts', importValue('@tanstack/react-query')],
+    ['入口 main.tsx', 'src/main.tsx', component('@tanstack/react-query')],
+    ['App.tsx 写 QueryClientProvider', 'src/App.tsx', component('@tanstack/react-query')],
+    [
+      '只引用类型',
+      'src/components/UserCard.tsx',
+      "import type { Value } from '@tanstack/react-query'\n\nexport type Copy = Value\n",
+    ],
+  ])('%s', (_, file, source) => {
+    expect(cruise({ ...PACKAGES, [file]: source }, react)).toEqual([])
+  })
+})

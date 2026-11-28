@@ -227,6 +227,30 @@
     "en": "Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.",
     "zh": "要求组件或自定义 Hook 中的每个 `setTimeout` 都有对应的 `clearTimeout`"
   },
+  "@tanstack/query/exhaustive-deps": {
+    "en": "Exhaustive deps rule for useQuery",
+    "zh": "`queryFn` 里用到的变量都要写进 `queryKey`（漏写时参数变了不会重新请求）"
+  },
+  "@tanstack/query/infinite-query-property-order": {
+    "en": "Ensure correct order of inference sensitive properties for infinite queries",
+    "zh": "无限查询里影响类型推断的属性按固定顺序书写"
+  },
+  "@tanstack/query/mutation-property-order": {
+    "en": "Ensure correct order of inference-sensitive properties in useMutation()",
+    "zh": "`useMutation()` 里影响类型推断的属性按固定顺序书写"
+  },
+  "@tanstack/query/no-rest-destructuring": {
+    "en": "Disallows rest destructuring in queries",
+    "zh": "不对查询结果做剩余解构（会订阅所有字段，任何变化都触发更新）"
+  },
+  "@tanstack/query/no-unstable-deps": {
+    "en": "Disallow putting the result of query hooks directly in a React hook dependency array",
+    "zh": "不把查询 hook 的整个返回值放进 React hook 的依赖数组（只对 React 生效）"
+  },
+  "@tanstack/query/stable-query-client": {
+    "en": "Makes sure that QueryClient is stable",
+    "zh": "`QueryClient` 不能在组件里每次渲染都新建（只检查 `@tanstack/react-query`）"
+  },
   "@typescript-eslint/ban-ts-comment": {
     "en": "Disallow `@ts-<directive>` comments or require descriptions after directives",
     "zh": "禁止 `@ts-<directive>` 注释，或要求指令后附带说明"
@@ -794,6 +818,18 @@
   "no-regex-spaces": {
     "en": "Disallow multiple spaces in regular expressions",
     "zh": "禁止在正则表达式中使用多个连续空格"
+  },
+  "no-restricted-globals": {
+    "en": "Disallow specified global variables",
+    "zh": "禁止使用指定的全局变量（本项目：requestAnimationFrame 改用 @ruleo/frame）"
+  },
+  "no-restricted-imports": {
+    "en": "Disallow specified modules when loaded by `import`",
+    "zh": "禁止引入指定的模块（本项目：lodash 等工具库改用 es-toolkit）"
+  },
+  "no-restricted-properties": {
+    "en": "Disallow certain properties on certain objects",
+    "zh": "禁止使用对象上指定的属性（本项目：`window.requestAnimationFrame` 等改用 @ruleo/frame）"
   },
   "no-restricted-syntax": {
     "en": "Disallow specified syntax",

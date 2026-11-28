@@ -37,7 +37,7 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
 ```
 
 - `my-app` 是项目目录，也是 `package.json` 里的 `name`
-- `--template` 是模板名。现在只有 `vue-app`（Vite + Vue Router + Pinia）
+- `--template` 是模板名。现在只有 `vue-app`（Vite + Vue Router + Pinia + TanStack Query）
 - `--source` 是模板仓库的地址。模板放在一个独立的 git 仓库里，地址还没有定下来，现在每次都要写
 
 更多用法（指定模板版本、私有仓库的权限、报错怎么办）见 [创建项目](./create/)。

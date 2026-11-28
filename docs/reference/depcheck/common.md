@@ -1,15 +1,18 @@
 # 通用规则
 
-这一页的规则在 Vue 和 React 预设里都有，和框架无关：循环依赖 1 条，依赖卫生 5 条。各预设的分层和框架特有的约束，见 [Vue 预设](./vue) 和 [React 预设](./react)。
+这一页的规则在 Vue 和 React 预设里都有，和框架无关：循环依赖 1 条，依赖卫生 5 条，接口 mock 3 条。各预设的分层和框架特有的约束，见 [Vue 预设](./vue) 和 [React 预设](./react)。
 
-| 规则                                          | 级别 | 管什么                           |
-| --------------------------------------------- | ---- | -------------------------------- |
-| [`no-circular`](#no-circular)                 | 错误 | 不能出现 A → B → A 这样的环      |
-| [`no-non-package-json`](#no-non-package-json) | 错误 | 用到的包要在 package.json 里声明 |
-| [`not-to-unresolvable`](#not-to-unresolvable) | 错误 | 引用的路径要能解析到文件         |
-| [`not-to-dev-dep`](#not-to-dev-dep)           | 错误 | 业务代码不引用 devDependencies   |
-| [`not-to-test`](#not-to-test)                 | 错误 | 业务代码不引用测试文件           |
-| [`no-unused-files`](#no-unused-files)         | 警告 | 从入口引用不到的文件             |
+| 规则                                                              | 级别 | 管什么                           |
+| ----------------------------------------------------------------- | ---- | -------------------------------- |
+| [`no-circular`](#no-circular)                                     | 错误 | 不能出现 A → B → A 这样的环      |
+| [`no-non-package-json`](#no-non-package-json)                     | 错误 | 用到的包要在 package.json 里声明 |
+| [`not-to-unresolvable`](#not-to-unresolvable)                     | 错误 | 引用的路径要能解析到文件         |
+| [`not-to-dev-dep`](#not-to-dev-dep)                               | 错误 | 业务代码不引用 devDependencies   |
+| [`not-to-test`](#not-to-test)                                     | 错误 | 业务代码不引用测试文件           |
+| [`no-unused-files`](#no-unused-files)                             | 警告 | 从入口引用不到的文件             |
+| [`not-to-mocks`](#not-to-mocks)                                   | 错误 | 业务代码不引用 `src/mocks/`      |
+| [`msw-only-in-mocks`](#msw-only-in-mocks)                         | 错误 | msw 只在 `src/mocks/` 和测试里用 |
+| [`mocks-only-to-api-types-utils`](#mocks-only-to-api-types-utils) | 错误 | mock 只引用 api、types、utils    |
 
 ## 循环依赖 {#circular}
 
@@ -50,13 +53,14 @@ rules: { 'not-to-unresolvable': { exclude: { to: ['^#imports$'] } } }
 - 只引用类型：`import type { ... } from 'vitest'`
 - 类型声明文件里的三斜线引用：`env.d.ts` 里的 `/// <reference types="vite/client" />`
 - 测试文件里的引用（测试文件自己的依赖都不检查）
+- `src/mocks/` 里的引用：它只在开发环境和测试里加载，msw 本来就该是开发依赖（见 [接口 mock](#mocks)）
 
 **怎么改**：运行时要用的包挪到 `dependencies`；只有测试用的代码，放进测试文件里。
 
-只在开发环境加载的目录（比如用 msw 的 `src/mocks/`，在入口文件里 `if (import.meta.env.DEV)` 才加载），可以放过它：
+其他只在开发环境加载的目录（比如入口文件里 `if (import.meta.env.DEV)` 才加载的调试面板），可以放过它：
 
 ```ts
-rules: { 'not-to-dev-dep': { exclude: { from: ['^src/mocks/'] } } }
+rules: { 'not-to-dev-dep': { exclude: { from: ['^src/debug/'] } } }
 ```
 
 ### `not-to-test` {#not-to-test}
@@ -78,7 +82,7 @@ rules: { 'not-to-dev-dep': { exclude: { from: ['^src/mocks/'] } } }
 - 通过 `import.meta.glob` 批量加载的文件，dependency-cruiser 看不到这种引用
 - 只被构建配置（`vite.config.ts`）或测试用到的文件
 
-类型声明文件（`*.d.ts`）和测试文件不报。没有入口文件的项目（比如组件库）这条规则不生效。
+类型声明文件（`*.d.ts`）、测试文件和 `src/mocks/` 不报（测试用的 mock server 只被 test-setup 引用）。没有入口文件的项目（比如组件库）这条规则不生效。
 
 **怎么改**：确认没用就删掉。是误报的话，把这些文件排除掉：
 
@@ -87,6 +91,33 @@ rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }
 ```
 
 入口不是 `src/main.ts` / `src/main.tsx` 的项目，见 [定制规则：整条替换一条内置规则](/guide/depcheck/customize#replace)。
+
+## 接口 mock {#mocks}
+
+`src/mocks/` 放 [MSW](https://mswjs.io/) 的接口 mock：`handlers.ts` 写每个接口返回什么，`browser.ts` 在开发环境里拦截请求，`server.ts` 在测试里拦截请求。它不属于任何一层，和业务代码之间只有两条通路：入口文件在开发环境动态加载它，test-setup 在测试时启动它。模板里的写法见 [接口数据和 mock](/guide/project#data)。
+
+### `not-to-mocks` {#not-to-mocks}
+
+**业务代码不能引用 `src/mocks/`。** mock 数据一旦被业务代码用上，生产环境就会带着假数据，或者因为 msw 是开发依赖而直接报错。
+
+不算违规的情况：
+
+- 入口文件 `src/main.ts`（React 是 `src/main.tsx`）：在 `import.meta.env.DEV` 时动态加载 `./mocks/browser`
+- 测试文件和 test-setup
+
+**怎么改**：业务代码需要的数据从 `api/` 请求，开发时由 mock 拦截返回。
+
+### `msw-only-in-mocks` {#msw-only-in-mocks}
+
+**msw 只能在 `src/mocks/` 和测试文件里使用。** 散落在各处的 `http.get(...)` 会让同一个接口有好几份 mock，改接口时漏改。
+
+**怎么改**：新的接口 mock 写进 `mocks/handlers.ts`。某个测试要换一种返回（出错、空列表），在测试里用 `server.use(...)` 覆盖，测试结束后自动复原。
+
+### `mocks-only-to-api-types-utils` {#mocks-only-to-api-types-utils}
+
+**`src/mocks/` 只能引用 `api/`、`types/`、`utils/`。** mock 模拟的是后端，返回的数据要和真实接口一致：按 `api/` 里的 DTO 类型来写，接口字段一改，mock 就报类型错误。引用组件、composables、store 说明 mock 在做业务逻辑。
+
+**怎么改**：mock 里只造数据，用到的类型从 `api/`（DTO）或 `types/` 引用。
 
 ## 检查的范围 {#scope}
 

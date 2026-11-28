@@ -28,17 +28,17 @@ hooks 的输出会出现在三个地方，要求各不相同：
 
 <figure class="gh-fig">
 <div class="gh-cols">
-<div class="gh-term"><div class="gh-term-title">终端</div><div class="gh-term-body">不要提交环境变量文件或构建产物：.env<br>exit status 1<br>🥊 forbidden-files: 不要提交环境变量文件或构建产物：用 git restore --staged &lt;文件&gt; 移出暂存区，必要时补充 .gitignore (0.00 seconds)</div></div>
-<div class="gh-term"><div class="gh-term-title">VS Code 的弹窗（示意）</div><div class="gh-term-body gh-term-plain"><div class="gh-dialog"><div class="gh-dialog-title">Git</div><div>不要提交环境变量文件或构建产物：.env</div><div class="gh-dialog-btns"><span class="gh-btn gh-btn-primary">显示命令输出</span><span class="gh-btn">取消</span></div></div></div></div>
-<div class="gh-term"><div class="gh-term-title">agent 读到的命令结果</div><div class="gh-term-body">不要提交环境变量文件或构建产物：.env<br>exit status 1<br>🥊 forbidden-files: 不要提交环境变量文件或构建产物：用 git restore --staged &lt;文件&gt; 移出暂存区，必要时补充 .gitignore (0.00 seconds)</div></div>
+<div class="gh-term"><div class="gh-term-title">终端</div><div class="gh-term-body">不要提交本地环境变量文件或构建产物：.env.local<br>exit status 1<br>🥊 forbidden-files: 不要提交本地环境变量文件（.env.local、.env.*.local）或构建产物：用 git restore --staged &lt;文件&gt; 移出暂存区，必要时补充 .gitignore (0.00 seconds)</div></div>
+<div class="gh-term"><div class="gh-term-title">VS Code 的弹窗（示意）</div><div class="gh-term-body gh-term-plain"><div class="gh-dialog"><div class="gh-dialog-title">Git</div><div>不要提交本地环境变量文件或构建产物：.env.local</div><div class="gh-dialog-btns"><span class="gh-btn gh-btn-primary">显示命令输出</span><span class="gh-btn">取消</span></div></div></div></div>
+<div class="gh-term"><div class="gh-term-title">agent 读到的命令结果</div><div class="gh-term-body">不要提交本地环境变量文件或构建产物：.env.local<br>exit status 1<br>🥊 forbidden-files: 不要提交本地环境变量文件（.env.local、.env.*.local）或构建产物：用 git restore --staged &lt;文件&gt; 移出暂存区，必要时补充 .gitignore (0.00 seconds)</div></div>
 </div>
-<figcaption>提交了 <code>.env</code> 时，同一份输出在三个地方的样子</figcaption>
+<figcaption>提交了 <code>.env.local</code> 时，同一份输出在三个地方的样子</figcaption>
 </figure>
 
 lefthook 默认输出的第一行是带颜色码的标题框，弹窗里看到的就是乱码。所以：
 
 - 入口设置 `output: [failure]`：全部通过时什么都不输出；失败时只输出失败的那条规则。summary 也不输出，否则 commit-msg 失败时，前面已经通过的 pre-commit 的 summary 会占掉弹窗的第一行
-- 每个脚本失败时，第一行都是一句完整的说明，如「不要提交环境变量文件或构建产物：.env」。调用 lint 工具时，也先打印一行说明再打印工具的原始输出
+- 每个脚本失败时，第一行都是一句完整的说明，如「不要提交本地环境变量文件或构建产物：.env.local」。调用 lint 工具时，也先打印一行说明再打印工具的原始输出
 - 非终端环境下 lefthook 本来就不输出颜色码，所以不需要再给 agent 单独准备一份配置
 
 代价是通过的规则的输出也看不到了，比如人提交时 `risky-paths` 的提示。需要时设置 `LEFTHOOK_OUTPUT` 查看，见 [配置与定制](/guide/git-hooks/configuration#output)。
@@ -51,11 +51,11 @@ lefthook 默认输出的第一行是带颜色码的标题框，弹窗里看到�
 
 hook 不应该重新实现一套 lint。分工是：
 
-| 要判断什么                                      | 放在哪里                                    | 例子                                        |
-| ----------------------------------------------- | ------------------------------------------- | ------------------------------------------- |
-| 文件路径                                        | lefthook 的 `glob`                          | 禁止提交 `.env`、`dist/`；关键配置的路径    |
-| 代码内容                                        | ESLint / oxlint 规则                        | 测试里残留的 `.only`、`eslint-disable`      |
-| lint 查不到、但有判定逻辑的（提交信息、依赖等） | `src/scripts/<规则名>.sh`，yml 只负责调用它 | 提交信息格式、lockfile 是否同步、受影响的包 |
+| 要判断什么                                      | 放在哪里                                    | 例子                                           |
+| ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------- |
+| 文件路径                                        | lefthook 的 `glob`                          | 禁止提交 `.env.local`、`dist/`；关键配置的路径 |
+| 代码内容                                        | ESLint / oxlint 规则                        | 测试里残留的 `.only`、`eslint-disable`         |
+| lint 查不到、但有判定逻辑的（提交信息、依赖等） | `src/scripts/<规则名>.sh`，yml 只负责调用它 | 提交信息格式、lockfile 是否同步、受影响的包    |
 
 代码内容交给 lint 的好处是：编辑器里写代码时就能看到，pre-commit 和 CI 的完整检查都会跑，不用在 hook 里再维护一套正则。
 

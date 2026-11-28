@@ -27,6 +27,8 @@ export interface Options {
   vue?: boolean
   /** 启用 Tailwind CSS 类名检查：热区类名写错、拼接的类名、重复的类名等（需要项目装了 tailwindcss v4） */
   tailwind?: TailwindOptions
+  /** 启用 TanStack Query 的用法检查（`@tanstack/vue-query` / `@tanstack/react-query`）：queryKey 漏写依赖、QueryClient 不稳定等 */
+  tanstackQuery?: boolean
   /**
    * 与 oxlint 分工：关闭 ESLint 中已由 oxlint 执行的规则（默认 true）。
    * - `true`：从 `tsconfigRootDir` 逐级向上找最近的 .oxlintrc.json（和 oxlint 找配置的方式一致），找不到时报错

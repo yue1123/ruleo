@@ -4,6 +4,7 @@ import { vue } from './frameworks/vue.ts'
 import { antfu } from './configs/antfu.ts'
 import { jsdoc } from './configs/jsdoc.ts'
 import { tests } from './configs/tests.ts'
+import { query } from './frameworks/query.ts'
 import { react } from './frameworks/react.ts'
 import { imports } from './configs/imports.ts'
 import { project } from './configs/project.ts'
@@ -36,6 +37,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     react: enableReact = false,
     vue: enableVue = false,
     tailwind: tailwindOptions,
+    tanstackQuery: enableQuery = false,
     oxlint: withOxlint = true,
     ignores = [],
   } = options
@@ -61,6 +63,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ...(enableReact ? react() : []),
     ...(enableVue ? vue() : []),
     ...(tailwindOptions ? tailwind(tailwindOptions, tsconfigRootDir) : []),
+    ...(enableQuery ? query() : []),
     ...project(),
     ...disables(),
     // 排在使用方配置之前：使用方给同类文件设置自己的 processor 时，以使用方的为准

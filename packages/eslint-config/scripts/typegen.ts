@@ -65,6 +65,7 @@ export async function generateRuleTypes(): Promise<string> {
       react: true,
       vue: true,
       tailwind: { entryPoint: 'test/fixtures/tailwind.css' },
+      tanstackQuery: true,
       oxlint: false,
     }),
   ]

@@ -11,6 +11,8 @@
 
 import type { RuleContext, FrameworkPreset } from '../types.ts'
 
+import { queryRule } from '../rules/query.ts'
+import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
@@ -53,6 +55,12 @@ function vueRules(context: RuleContext) {
       apiLayer: 'api',
       allowedFiles: [String.raw`^${root}/utils/http(\.[cm]?[jt]s$|/)`],
       places: 'api/ 和 utils/http',
+    }),
+    queryRule('query-only-in-composables', context, {
+      logicLayer: 'composables',
+      packageName: '@tanstack/vue-query',
+      comment:
+        '@tanstack/vue-query 只在 composables/ 里使用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx 拿数据。安装 VueQueryPlugin 写在入口 main.ts。',
     }),
   ])
 }
@@ -116,5 +124,5 @@ export const vue = {
       comment: 'types 只放类型定义，不能依赖其他层。',
     },
   ],
-  extraRules: (context) => [...hygieneRules(context), ...vueRules(context)],
+  extraRules: (context) => [...hygieneRules(context), ...mockRules(context), ...vueRules(context)],
 } as const satisfies FrameworkPreset

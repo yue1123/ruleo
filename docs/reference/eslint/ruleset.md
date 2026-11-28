@@ -20,7 +20,8 @@
 | React          | eslint-plugin-react-hooks、@eslint-react              | Hooks 规则（含 React Compiler 规则）和组件写法，`react: true` 时开启                                                                                              |
 | Vue            | eslint-plugin-vue flat/recommended                    | 模板和 `<script setup>` 的写法，`vue: true` 时开启                                                                                                                |
 | Tailwind       | eslint-plugin-better-tailwindcss、本包的 `ruleo/` 规则 | 热区类名写错、拼接的类名、重复的类名、v3 旧类名、规范写法、热区和 `after:` 冲突，`tailwind: { entryPoint }` 时开启，见 [用 ESLint 检查类名](/guide/tailwind#lint) |
-| 项目约定       | `no-restricted-syntax`                                | 只用命名导出、不用 `const enum` 等                                                                                                                                |
+| TanStack Query | @tanstack/eslint-plugin-query recommended             | `queryFn` 用到的变量要写进 `queryKey` 等，`tanstackQuery: true` 时开启，见 [下文](#tanstack-query)                                                                |
+| 项目约定       | `no-restricted-syntax`、`no-restricted-imports`       | 只用命名导出、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等）                                                                                          |
 
 ### 规则名保留社区前缀 {#prefix}
 
@@ -52,6 +53,22 @@
 
 遇到确实需要压掉的情况怎么写，见 [处理 ESLint 报错](/guide/eslint/fixing#disable)。
 
+### 同一件事只用一个库 {#one-library}
+
+工具函数统一用 [es-toolkit](https://es-toolkit.dev/)：`no-restricted-imports` 拦下 lodash、lodash-es（包括 `lodash/debounce`、`lodash.debounce` 这类单函数包）、underscore、ramda，以及 `es-toolkit/compat`（替换 lodash 用的兼容层，新代码用主入口）。报错里写明改用什么，原生 API 能做的直接用原生。
+
+逐帧执行统一用 [`@ruleo/frame`](/reference/frame)：`no-restricted-globals`、`no-restricted-properties` 拦下直接调用的 `requestAnimationFrame`、`cancelAnimationFrame`（包括 `window.requestAnimationFrame` 等写法），报错里写明读写分步的用法，以及普通界面动画先考虑 CSS、`<Transition>`、`element.animate()`。
+
+使用方在自己的配置里写 `no-restricted-imports` 时，会整条替换掉这份列表（ESLint 规则的选项不合并），要自己带上这几项。为什么选 es-toolkit，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
+
+## TanStack Query {#tanstack-query}
+
+`tanstackQuery: true` 时开启 [@tanstack/eslint-plugin-query](https://tanstack.com/query/latest/docs/eslint/eslint-plugin-query) 的 recommended 规则，`@tanstack/vue-query` 和 `@tanstack/react-query` 都检查，最常碰到的是 `exhaustive-deps`：`queryFn` 用到的变量没写进 `queryKey`，参数变了也不会重新请求。
+
+- 关掉了 `no-void-query-fn`：它要类型信息，本包不开类型感知的规则，开着也永远不报
+- `stable-query-client`、`no-unstable-deps` 只对 React 生效
+- 插件只看 import 的模块名，本包不依赖 TanStack Query 本身
+
 ## 不包含什么 {#excluded}
 
 - **格式类规则**（缩进、引号、分号、换行）：交给 Prettier 自动修好，不让格式问题出现在 lint 报错里，和真正的代码问题抢注意力
@@ -68,7 +85,7 @@ flowchart TB
     direction LR
     js[JavaScript] --> comments[注释] --> ts[TypeScript] --> more[……] --> tests[测试]
   end
-  rules --> fw[3 框架规则<br/>react / vue / tailwind 开启时才有]
+  rules --> fw[3 框架规则<br/>react / vue / tailwind / tanstackQuery 开启时才有]
   fw --> project[4 项目约定]
   project --> disables[5 按文件类型放宽]
   disables --> user[6 你自己的配置<br/>defineConfig 后面的参数]

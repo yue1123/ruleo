@@ -1,15 +1,16 @@
 # React 预设
 
-`defineConfig({ framework: 'react' })` 会开启下面全部 18 条规则，分成四组：
+`defineConfig({ framework: 'react' })` 会开启下面全部 22 条规则，分成五组：
 
-| 分组                          | 规则数 | 管什么                                         |
-| ----------------------------- | ------ | ---------------------------------------------- |
-| [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                 |
-| [React 特有的约束](#react)    | 4      | 页面之间、JSX 文件的位置、请求库的使用范围     |
-| [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                    |
-| [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件 |
+| 分组                          | 规则数 | 管什么                                              |
+| ----------------------------- | ------ | --------------------------------------------------- |
+| [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                      |
+| [React 特有的约束](#react)    | 5      | 页面之间、JSX 文件的位置、请求库和 Query 的使用范围 |
+| [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                         |
+| [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件      |
+| [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                     |
 
-后两组和框架无关，写在 [通用规则](./common) 里。除了 `no-unused-files` 是警告，其余都是错误。每条规则都可以单独关闭、调整级别或加例外，见 [定制规则](/guide/depcheck/customize)。
+后三组和框架无关，写在 [通用规则](./common) 里。除了 `no-unused-files` 是警告，其余都是错误。每条规则都可以单独关闭、调整级别或加例外，见 [定制规则](/guide/depcheck/customize)。
 
 这套预设面向**单页应用**：Vite + React Router + TanStack Query + zustand，这也是本仓库 `apps/web` 的技术栈。Next.js 这类由框架决定目录结构的项目（`app/` 目录、服务端组件），分层方式差别很大，不适合直接套用。
 
@@ -147,3 +148,11 @@ export function useUser(id: string) {
   return useQuery({ queryKey: ['user', id], queryFn: () => fetchUser(id) })
 }
 ```
+
+### `query-only-in-hooks`
+
+**TanStack Query（`@tanstack/react-query`）只能在 `hooks/` 里使用。** 服务端数据统一封装成 `useXxx`，组件和页面只拿结果，查询的 key、缓存时间、失效都集中在一处。
+
+入口 `main.tsx`、`App.tsx`（源码目录第一级的文件）也可以用：它们要写 `QueryClientProvider`、放开发工具。只引用类型不受限制。
+
+**怎么改**：把 `useQuery` / `useMutation` 挪进 `hooks/useXxx.ts`，原来的地方调用它。

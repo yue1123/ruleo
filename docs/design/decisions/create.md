@@ -30,8 +30,8 @@ templates/<模板>/     这个模板独有的文件，最后叠加
   "schemaVersion": 1,
   "templates": {
     "vue-app": {
-      "description": "Vue 应用（Vite + Vue Router + Pinia）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest"]
+      "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
+      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw"]
     }
   }
 }

@@ -1,0 +1,39 @@
+/**
+ * 接口 mock（MSW）的规则，与框架无关。`src/mocks/` 不属于任何一层：
+ * 开发时由入口文件按 `import.meta.env.DEV` 动态加载，测试时由 test-setup 启动，业务代码看不到它。
+ */
+
+import type { RuleContext } from '../types.ts'
+
+import { defineRules } from './define.ts'
+import { ENTRY_FILE, TEST_FILES, MOCKS_DIRECTORY } from '../patterns.ts'
+
+export function mockRules({ root, layers }: RuleContext) {
+  const mocks = `^${root}/${MOCKS_DIRECTORY}/`
+  return defineRules([
+    {
+      name: 'not-to-mocks',
+      severity: 'error',
+      comment:
+        "业务代码不能引用 mocks/：mock 数据一旦被业务代码用上，生产环境就会带着假数据。mocks/ 只由入口文件在开发环境动态加载（if (import.meta.env.DEV) { await import('./mocks/browser') }），测试由 test-setup 启动。业务代码需要的数据请从 api/ 请求。",
+      from: { path: `^${root}/`, pathNot: [mocks, `^${root}/${ENTRY_FILE}`, TEST_FILES] },
+      to: { path: mocks },
+    },
+    {
+      name: 'msw-only-in-mocks',
+      severity: 'error',
+      comment:
+        'msw 只能在 mocks/ 和测试文件里使用。新的接口 mock 写进 mocks/handlers.ts；某个测试要换一种返回，在测试里用 server.use(...) 覆盖。',
+      from: { path: `^${root}/`, pathNot: [mocks, TEST_FILES] },
+      to: { path: '(^|/)node_modules/msw/' },
+    },
+    {
+      name: 'mocks-only-to-api-types-utils',
+      severity: 'error',
+      comment:
+        'mocks/ 只模拟接口，只能引用 api（接口的 DTO 类型）、types、utils。mock 返回的数据要和真实接口一致，按 api/ 里的 DTO 类型来写。',
+      from: { path: mocks },
+      to: { path: `^${root}/`, pathNot: [mocks, layers(['api', 'types', 'utils'])] },
+    },
+  ])
+}

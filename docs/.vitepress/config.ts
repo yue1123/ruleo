@@ -267,6 +267,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
     ],
   },
   { text: 'Tailwind', items: [{ text: '热区', link: '/reference/tailwind/hit-area' }] },
+  { text: '逐帧执行', items: [{ text: '@ruleo/frame', link: '/reference/frame' }] },
   {
     text: '依赖检查',
     items: [
@@ -293,6 +294,8 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '设计总览', link: '/design/' },
       { text: 'Git hooks 工作原理', link: '/design/git-hooks/how-it-works' },
       { text: 'Git hooks 设计理念', link: '/design/git-hooks/principles' },
+      { text: '逐帧执行的工作原理', link: '/design/frame/how-it-works' },
+      { text: '图解：一帧里的事件循环', link: '/design/frame/event-loop' },
     ],
   },
   { text: '架构决策', items: [{ text: '总览与写法', link: '/design/decisions/' }] },
@@ -325,6 +328,11 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
     items: [
       { text: '应用分层与依赖约束', link: '/design/decisions/layering' },
       { text: '状态管理：TanStack Query + zustand', link: '/design/decisions/state' },
+      {
+        text: '数据请求和工具库：Query、MSW、es-toolkit',
+        link: '/design/decisions/data-libraries',
+      },
+      { text: '逐帧执行：自己实现 @ruleo/frame', link: '/design/decisions/frame' },
     ],
   },
   {
@@ -353,6 +361,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '依赖检查', link: '/contributing/depcheck' },
       { text: 'Vite', link: '/contributing/vite' },
       { text: 'Tailwind', link: '/contributing/tailwind' },
+      { text: '@ruleo/frame', link: '/contributing/frame' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
       { text: 'create-ruleo', link: '/contributing/create' },
     ],

@@ -1,0 +1,8 @@
+{
+  // src/ 是浏览器里运行的代码：不带 Node 的类型
+  "extends": "@ruleo/ts-config/base.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}

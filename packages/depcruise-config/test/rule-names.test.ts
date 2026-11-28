@@ -26,10 +26,14 @@ const VUE = [
   'not-to-dev-dep',
   'not-to-test',
   'no-unused-files',
+  'not-to-mocks',
+  'msw-only-in-mocks',
+  'mocks-only-to-api-types-utils',
   'views-not-to-other-views',
   'logic-not-to-vue',
   'no-vue-in-logic-layers',
   'http-client-only-in-api',
+  'query-only-in-composables',
 ] as const
 
 const REACT = [
@@ -47,10 +51,14 @@ const REACT = [
   'not-to-dev-dep',
   'not-to-test',
   'no-unused-files',
+  'not-to-mocks',
+  'msw-only-in-mocks',
+  'mocks-only-to-api-types-utils',
   'pages-not-to-other-pages',
   'logic-not-to-jsx',
   'no-jsx-in-logic-layers',
   'http-client-only-in-api',
+  'query-only-in-hooks',
 ] as const
 
 describe('规则名', () => {

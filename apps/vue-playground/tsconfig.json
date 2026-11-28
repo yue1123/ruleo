@@ -2,8 +2,8 @@
   "extends": "@ruleo/ts-config/vue-app.json",
   "compilerOptions": {
     "paths": { "@/*": ["./src/*"] },
-    // 这个应用不写测试：写 types 会整个替换 vue-app.json 里的列表，去掉 vitest/globals
-    "types": ["vite/client"]
+    // 写 types 会整个替换 vue-app.json 里的列表，前两项要保留
+    "types": ["vite/client", "vitest/globals"]
   },
   "include": ["src/**/*.ts", "src/**/*.vue"]
 }

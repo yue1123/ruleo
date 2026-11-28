@@ -37,7 +37,7 @@ CLI 里没有模板，每次运行时现拉。目录名和目标目录在拉取�
 
 ```
 非交互环境下要用 --template 指定模板，可选：
-  vue-app  Vue 应用（Vite + Vue Router + Pinia）
+  vue-app  Vue 应用（Vite + Vue Router + Pinia + TanStack Query）
 ```
 
 `--help` 的原文和退出码见 [create-ruleo 参考](/reference/create)。
@@ -87,7 +87,7 @@ CLI 不会再 `git init`，输出里多一行：
 
 ## 模板一览 {#templates}
 
-现在只有一个模板：`vue-app`，Vue 应用（Vite + Vue Router + Pinia）。React 应用、工具库、组件库的模板还在规划中。
+现在只有一个模板：`vue-app`，Vue 应用（Vite + Vue Router + Pinia + TanStack Query）。React 应用、工具库、组件库的模板还在规划中。
 
 所有模板都用 TypeScript，没有 JS 版本。用哪些工具由模板决定，创建时没有「不要 ESLint」这类开关，原因见 [调一条规则，不要关掉整个工具](../customize#no-switches)。
 

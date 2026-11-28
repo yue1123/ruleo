@@ -12,8 +12,8 @@ export default defineConfig({
   rules: {
     // src/modules/ 下的文件经 import.meta.glob 加载，查不到引用
     'no-unused-files': { exclude: { to: ['^src/modules/'] } },
-    // src/mocks/ 只在开发时加载，可以用 devDependencies 里的 msw
-    'not-to-dev-dep': { exclude: { from: ['^src/mocks/'] } },
+    // src/debug/ 只在开发时加载，可以用 devDependencies 里的调试工具
+    'not-to-dev-dep': { exclude: { from: ['^src/debug/'] } },
   },
 })
 ```

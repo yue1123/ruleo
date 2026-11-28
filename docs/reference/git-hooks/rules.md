@@ -8,7 +8,7 @@
 
 | 规则                                          | hook       | 做什么                                     | 会改文件 |
 | --------------------------------------------- | ---------- | ------------------------------------------ | -------- |
-| [forbidden-files](#forbidden-files)           | pre-commit | 禁止提交 `.env` 和 `dist/`                 | 否       |
+| [forbidden-files](#forbidden-files)           | pre-commit | 禁止提交 `.env.local` 和 `dist/`           | 否       |
 | [secrets](#secrets)                           | pre-commit | 扫描密钥、令牌                             | 否       |
 | [risky-paths](#risky-paths)                   | pre-commit | 关键配置有改动时，agent 提交需人工确认     | 否       |
 | [lockfile](#lockfile)                         | pre-commit | 改了 `package.json` 时确认 lockfile 已更新 | 否       |
@@ -25,15 +25,16 @@
 
 ### forbidden-files
 
-禁止提交环境变量文件和构建产物：`.env`、`.env.*`（`.env.example` 除外）、`dist/`。
+禁止提交本地环境变量文件和构建产物：`.env.local`、`.env.*.local`（如 `.env.development.local`）、`dist/`。
 
-- 为什么：`.env` 里通常有真实的密钥；构建产物会让 diff 膨胀、制造冲突。两者都应该在 `.gitignore` 里，但 `.gitignore` 漏写、或用 `git add -f` 时就会混进来
+- 为什么：`.local` 结尾的是个人的本地配置，按 Vite 的约定放密钥和只在自己机器上用的值，不进版本库；构建产物会让 diff 膨胀、制造冲突。两者都应该在 `.gitignore` 里，但 `.gitignore` 漏写、或用 `git add -f` 时就会混进来
+- `.env`、`.env.development`、`.env.production` 这类可以提交：它们放团队共用、可以公开的值，[环境变量的类型](/reference/vite/conventions#env) 也按它们生成。误写进去的密钥由下面的 [secrets](#secrets) 按内容扫描
 - 被拦下时：`git restore --staged <文件>` 移出暂存区，必要时补充 `.gitignore`
 
 ::: details 判定方式与取舍
 怎么判定：完全由 `glob` 决定，能进入这条规则的文件都是违规的。
 
-为什么不写 `**/.env*`：会误伤 `.envrc`（direnv）、`.env-cmdrc` 这类不是环境变量文件的配置。
+为什么不再拦 `.env`：原先 `.env`、`.env.*` 都不让提交，和 Vite「`.env` 提交、`.local` 不提交」的约定冲突，模板里放 mock 开关的 `.env` 也提交不了。现在只拦 `.local`，密钥靠 secrets 扫描，见 [架构决策](/design/decisions/git-hooks)。
 :::
 
 ### secrets
@@ -41,7 +42,8 @@
 用 [secretlint](https://github.com/secretlint/secretlint) 扫描暂存文件里的密钥、令牌（AWS、GitHub、私钥等，规则集是 `@secretlint/secretlint-rule-preset-recommend`）。
 
 - 被拦下时：从代码中移除，改为读环境变量。如果密钥已经提交过，就要视为已泄露并更换，从历史里删掉不够
-- 可选，装了才扫描：`secretlint` 和规则集是本包的可选 peer，不会自动安装。需要密钥扫描时在项目根目录安装：`pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend`。没装、项目里也没有它的痕迹时，这条规则会跳过；`package.json` 里声明了却没装时报错
+- 可选，装了才扫描：`secretlint` 和规则集是本包的可选 peer，不会自动安装。`create-ruleo` 生成的项目已经装好；手动接入的项目需要密钥扫描时在项目根目录安装：`pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend`。没装、项目里也没有它的痕迹时，这条规则会跳过；`package.json` 里声明了却没装时报错
+- 只认有固定格式的密钥（AWS、GitHub、私钥等）：`DB_PASSWORD=hunter2` 这种普通的键值认不出来，这类值放 `.env.local`
 - 配置：规则集固定是本包的 `src/config/secretlint.json`，不读项目自己的 `.secretlintrc`；项目根目录的 `.secretlintignore` 仍然生效
 
 ::: details 为什么用 secretlint 而不是 gitleaks

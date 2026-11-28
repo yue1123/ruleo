@@ -17,7 +17,7 @@
 
 ```
 apps/web/            # 主应用（React + Vite）
-apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），`.claude/launch.json` 里有启动配置
+apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），以及模板采用的 TanStack Query + MSW + es-toolkit（src/views/UsersView.vue，按 Vue 分层写，有 depcheck 和测试），`.claude/launch.json` 里有启动配置
 packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
@@ -25,6 +25,7 @@ packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 re
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
 packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
 packages/tailwind-config/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
+packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
@@ -53,6 +54,8 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
 - 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例
 - Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查本仓库提供的 `hit-*` 和 `bg-i18n-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）/ `enforce-consistent-class-order`（类名排序，和官方 Prettier 插件同一个顺序；不装 Prettier 插件，原因见决策的修订）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/unknown-class-message.ts`），热区和多语言图片类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `unknown-class-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名要检查由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `isI18nImageClass` / `NOT_CHECKED` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`（引入了模拟生成结果的 `fixtures/tailwind/i18n-images.css`）
+- `tanstackQuery: true` 开启 `@tanstack/eslint-plugin-query` 的 recommended（`src/frameworks/query.ts`），关掉了要类型信息的 `no-void-query-fn`；插件只看 import 的模块名，本包不依赖 TanStack Query，样例里用到的第三方模块在 `test/fixtures/modules.d.ts` 里声明类型
+- 工具函数库统一用 es-toolkit：`src/configs/project.ts` 的 `no-restricted-imports` 默认拦下 lodash / lodash-es / underscore / ramda 和 `es-toolkit/compat`。为什么见 `docs/design/decisions/data-libraries.md`
 - 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
   - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
@@ -117,7 +120,9 @@ router → pages → components → hooks → api / stores → types / utils
 - `src/frameworks/` 每个框架一个文件：分层（层、目录、禁止的依赖、报错文字）+ 框架特有的规则 + 选用哪些通用规则；`src/rules/` 放与框架无关的规则（`layers.ts` 把分层定义转成规则、`circular.ts`、`hygiene.ts` 依赖卫生）；共用的路径正则在 `src/patterns.ts`，解析选项在 `src/options.ts`
 - Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束
 - React 预设（面向 Vite + React Router + TanStack Query + zustand 的单页应用）：分层 `router → pages → components → hooks → api / stores → types / utils`（`services/`、`store/`、`lib/` 分别算 api、stores、utils 层；zustand store 不能调 api）+ 依赖卫生 + React 特有约束（页面之间不互相引用、api / stores / types / utils 不碰 JSX 文件但 hooks 可以是 .tsx、请求库只在 api 层）
-- 两个预设都有、只是参数不同的规则写成 `src/rules/` 下的构造函数（`pages.ts`、`http-client.ts`），由各预设传入目录名和报错文字
+- 两个预设都有、只是参数不同的规则写成 `src/rules/` 下的构造函数（`pages.ts`、`http-client.ts`、`query.ts`），由各预设传入目录名和报错文字
+- `src/mocks/`（MSW）不属于任何一层，规则在 `src/rules/mocks.ts`（两个预设都有）：业务代码不能引用它（入口文件和测试除外）、msw 只在这里和测试里用、它只能引用 api / types / utils；`not-to-dev-dep` 和 `no-unused-files` 内置放过它
+- 解析条件（`src/options.ts` 的 `conditionNames`）带 `types`：msw 的 `msw/browser` 写了 `"node": null`，去掉 `types` 会解析不到
 - 测试文件不是被排除，而是 `doNotFollow`：留在依赖图里（`not-to-test` 才能发现业务代码引用测试文件），但不看它们自己的依赖
 - 每条规则的 `comment` 就是报错，要写明「应该怎么改」
 - `rules` 选项的规则名类型从预设推导（`src/rule-names.ts`）：新规则用 `src/rules/define.ts` 的 `defineRules` 定义，预设写成 `as const satisfies FrameworkPreset`，否则规则名退化成 `string`；改规则时同步更新 `test/rule-names.test.ts` 里独立手写的规则名清单
@@ -148,6 +153,13 @@ router → pages → components → hooks → api / stores → types / utils
 - 命名跟着 Tailwind 原生走（`hit-x-2` 对应 `px-2`，数值用 `--value(number)` 乘 `--spacing`，任意值用 `--value([length])`）；工具类需要的前提自己补上，但写在 `:where(&)` 里、优先级为 0，用户写的原生类总能覆盖（如热区补 `position: relative`），不要求使用方多写配套的类
 - 测试经过 `optimize`（Lightning CSS）再检查，和使用方构建结果一致；每个工具类都要有「不生成任何 CSS」的用例（Tailwind 对认不出的写法静默忽略）。点击、层叠这类行为要在浏览器里实测
 - 改了工具类，同步更新 `docs/reference/tailwind/`、`docs/guide/tailwind.md`（含给 agent 的说明段落）和包里的 README
+
+## 逐帧执行（`packages/frame/`）
+
+- 自己实现而不是用 Motion 的 frame，原因和对照表见 `docs/design/decisions/frame.md`：接口只实现 Motion 文档里公开的部分，名字和行为跟着 Motion；不同之处（抛错不停循环、每次现取 rAF 让假计时器能接管、取消对这一帧生效、全部取消后撤回申请）写在 `src/loop.ts` 开头，`test/motion.test.ts` 两边对照
+- 仓库里的应用直接引用源码：`src/` 里的相对导入不带 `.ts` 后缀；不要在模块顶层存下 `requestAnimationFrame`
+- `@ruleo/eslint-config` 默认禁止直接调 `requestAnimationFrame` / `cancelAnimationFrame`（`src/configs/project.ts`），本包只对 `src/loop.ts` 关掉；文档站首页的 canvas 动画在文件里写了 `eslint-disable` 和原因
+- 维护说明在 `docs/contributing/frame.md`，用法在 `docs/reference/frame.md`
 
 ## turbo 配置的发现程序（`packages/turbo-config/`）
 

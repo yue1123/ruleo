@@ -14,6 +14,7 @@
 | `@ruleo/depcruise-config` | `defineConfig({ framework, rules, ... })`                                         | [定制规则](/guide/depcheck/customize)                                                              |
 | `@ruleo/vite-config`      | `plugins: [conventions(选项), testing()]`                                         | [conventions() 选项](./vite/conventions)、[testing() 默认值](./vite/testing)                       |
 | `@ruleo/tailwind-config`  | CSS 里 `@import '@ruleo/tailwind-config'`，没有选项                                | [热区](./tailwind/hit-area)                                                                        |
+| `@ruleo/frame`            | 业务代码里 `import { frame, cancelFrame } from '@ruleo/frame'`，没有选项           | [@ruleo/frame](./frame)                                                                             |
 | `@ruleo/lefthook-config`  | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                       |
 | `@ruleo/turbo-config`     | 命令行 `turbo-discover`                                                           | [参数](/guide/turbo#options)                                                                       |
 | `@ruleo/create`           | 命令行 `create-ruleo`，模板仓库里的 `templates.json`                               | [create-ruleo](./create)                                                                            |

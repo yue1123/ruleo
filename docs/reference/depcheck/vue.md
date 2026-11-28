@@ -1,15 +1,16 @@
 # Vue 预设
 
-`defineConfig({ framework: 'vue' })` 会开启下面全部 18 条规则，分成四组：
+`defineConfig({ framework: 'vue' })` 会开启下面全部 22 条规则，分成五组：
 
-| 分组                          | 规则数 | 管什么                                         |
-| ----------------------------- | ------ | ---------------------------------------------- |
-| [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                 |
-| [Vue 特有的约束](#vue)        | 4      | 页面之间、`.vue` 文件的位置、请求库的使用范围  |
-| [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                    |
-| [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件 |
+| 分组                          | 规则数 | 管什么                                                 |
+| ----------------------------- | ------ | ------------------------------------------------------ |
+| [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                         |
+| [Vue 特有的约束](#vue)        | 5      | 页面之间、`.vue` 文件的位置、请求库和 Query 的使用范围 |
+| [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                            |
+| [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件         |
+| [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                        |
 
-后两组和框架无关，React 预设里也有，写在 [通用规则](./common) 里。
+后三组和框架无关，React 预设里也有，写在 [通用规则](./common) 里。
 
 除了 `no-unused-files` 是警告，其余都是错误。每条规则都可以单独关闭、调整级别或加例外，见 [定制规则](/guide/depcheck/customize)。
 
@@ -133,3 +134,11 @@ export async function fetchUser(id: string): Promise<User> {
   return { id: data.user_id, name: data.nick_name }
 }
 ```
+
+### `query-only-in-composables`
+
+**TanStack Query（`@tanstack/vue-query`）只能在 `composables/` 里使用。** 服务端数据统一封装成 `useXxx`，组件和页面只拿结果，查询的 key、缓存时间、失效都集中在一处。
+
+入口 `main.ts`、`App.vue`（源码目录第一级的文件）也可以用：它们要安装 `VueQueryPlugin`、放开发工具。只引用类型不受限制。
+
+**怎么改**：把 `useQuery` / `useMutation` 挪进 `composables/useXxx.ts`，原来的地方调用它。Pinia store 里需要接口数据时，直接在 action 里调用 `api/` 的请求函数，不要在 store 里用 vue-query。

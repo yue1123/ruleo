@@ -97,6 +97,12 @@ export { default as pluginPerfectionist } from 'eslint-plugin-perfectionist'
 export { default as pluginUnusedImports } from 'eslint-plugin-unused-imports'
 
 /**
+ * TanStack Query 的用法检查：queryKey 漏写依赖、QueryClient 不稳定、对象属性顺序影响类型推断等
+ * @see https://github.com/TanStack/query/tree/main/packages/eslint-plugin-query
+ */
+export { default as pluginTanstackQuery } from '@tanstack/eslint-plugin-query'
+
+/**
  * Vue 官方的 TypeScript 解析配置（create-vue 同款）
  * @see https://github.com/vuejs/eslint-config-typescript
  */

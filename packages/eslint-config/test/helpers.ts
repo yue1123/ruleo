@@ -25,6 +25,7 @@ const ALL_FEATURES = {
   react: true,
   vue: true,
   tailwind: { entryPoint: TAILWIND_ENTRY },
+  tanstackQuery: true,
 } as const
 
 export type Tool = 'eslint' | 'oxlint'

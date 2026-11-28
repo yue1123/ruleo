@@ -27,20 +27,20 @@
 
 ## 规则
 
-| 规则（`src/<hook>/*.yml`） | hook       | 做什么                                                                           | 判定逻辑                              | 会改文件 |
-| -------------------------- | ---------- | -------------------------------------------------------------------------------- | ------------------------------------- | -------- |
-| `forbidden-files`          | pre-commit | 禁止提交 `.env`、`.env.*`（`.env.example` 除外）和 `dist/`                       | glob（内联命令）                      | 否       |
-| `secrets`                  | pre-commit | secretlint 扫描密钥、令牌（规则集 `src/config/secretlint.json`）                 | `src/scripts/secrets.sh`              | 否       |
-| `risky-paths`              | pre-commit | 改动了关键配置（lint、tsconfig、hooks 等，按 glob 匹配），agent 提交时需人工确认 | `src/scripts/risky-paths.sh`          | 否       |
-| `lockfile`                 | pre-commit | 改了 `package.json` 时确认 `pnpm-lock.yaml` 已更新                               | 内联命令                              | 否       |
-| `oxlint`                   | pre-commit | `oxlint --fix` 检查并修复暂存的脚本文件，结果重新暂存                            | `src/scripts/oxlint.sh`               | 是       |
-| `eslint`                   | pre-commit | `eslint --fix` 检查并修复暂存的脚本文件，结果重新暂存                            | `src/scripts/eslint.sh`               | 是       |
-| `stylelint`                | pre-commit | `stylelint --fix` 检查并修复暂存的样式文件（含 `.vue`），结果重新暂存            | `src/scripts/stylelint.sh`            | 是       |
-| `format`                   | pre-commit | `prettier --write` 格式化暂存文件，结果重新暂存                                  | `src/scripts/format.sh`               | 是       |
-| `typecheck`                | pre-commit | 只对暂存改动所在的包和依赖它们的包跑 `typecheck` 脚本                            | `src/scripts/typecheck.sh`            | 否       |
-| `conventional-commits`     | commit-msg | 第一行符合 Conventional Commits                                                  | `src/scripts/conventional-commits.sh` | 否       |
-| `commit-body`              | commit-msg | 正文只能是「- 」列表、最多 5 条，标题下空一行；简单改动只写标题                  | `src/scripts/commit-body.sh`          | 否       |
-| `commit-no-co-author`      | commit-msg | 不加 `Co-Authored-By` 等署名行                                                   | `src/scripts/commit-no-co-author.sh`  | 否       |
+| 规则（`src/<hook>/*.yml`） | hook       | 做什么                                                                             | 判定逻辑                              | 会改文件 |
+| -------------------------- | ---------- | ---------------------------------------------------------------------------------- | ------------------------------------- | -------- |
+| `forbidden-files`          | pre-commit | 禁止提交 `.env.local`、`.env.*.local` 和 `dist/`（`.env`、`.env.<环境>` 可以提交） | glob（内联命令）                      | 否       |
+| `secrets`                  | pre-commit | secretlint 扫描密钥、令牌（规则集 `src/config/secretlint.json`）                   | `src/scripts/secrets.sh`              | 否       |
+| `risky-paths`              | pre-commit | 改动了关键配置（lint、tsconfig、hooks 等，按 glob 匹配），agent 提交时需人工确认   | `src/scripts/risky-paths.sh`          | 否       |
+| `lockfile`                 | pre-commit | 改了 `package.json` 时确认 `pnpm-lock.yaml` 已更新                                 | 内联命令                              | 否       |
+| `oxlint`                   | pre-commit | `oxlint --fix` 检查并修复暂存的脚本文件，结果重新暂存                              | `src/scripts/oxlint.sh`               | 是       |
+| `eslint`                   | pre-commit | `eslint --fix` 检查并修复暂存的脚本文件，结果重新暂存                              | `src/scripts/eslint.sh`               | 是       |
+| `stylelint`                | pre-commit | `stylelint --fix` 检查并修复暂存的样式文件（含 `.vue`），结果重新暂存              | `src/scripts/stylelint.sh`            | 是       |
+| `format`                   | pre-commit | `prettier --write` 格式化暂存文件，结果重新暂存                                    | `src/scripts/format.sh`               | 是       |
+| `typecheck`                | pre-commit | 只对暂存改动所在的包和依赖它们的包跑 `typecheck` 脚本                              | `src/scripts/typecheck.sh`            | 否       |
+| `conventional-commits`     | commit-msg | 第一行符合 Conventional Commits                                                    | `src/scripts/conventional-commits.sh` | 否       |
+| `commit-body`              | commit-msg | 正文只能是「- 」列表、最多 5 条，标题下空一行；简单改动只写标题                    | `src/scripts/commit-body.sh`          | 否       |
+| `commit-no-co-author`      | commit-msg | 不加 `Co-Authored-By` 等署名行                                                     | `src/scripts/commit-no-co-author.sh`  | 否       |
 
 pre-commit 的规则按上表顺序执行，前面失败就停止。每条规则的细节见 [规则参考](../../docs/reference/git-hooks/rules.md)。
 

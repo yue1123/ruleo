@@ -24,9 +24,11 @@ my-app/
 ├── src/ ## 业务代码，按层组织
 │   ├── router/ ## 路由表
 │   ├── views/ ## 页面，现在只有起始页
+│   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
 │   ├── App.vue
-│   ├── main.ts
-│   └── test-setup.ts ## 测试的 setup 文件
+│   ├── main.ts ## 入口：安装插件，开发环境启动 mock
+│   ├── environment.d.ts ## 环境变量的类型，按 .env 生成
+│   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、启动 mock
 ├── tsconfig.json ## TypeScript：src/ 下的代码
 ├── tsconfig.node.json ## TypeScript：配置文件
 ├── eslint.config.ts ## ESLint
@@ -38,6 +40,7 @@ my-app/
 ├── pnpm-workspace.yaml ## pnpm 设置：依赖的供应链防护
 ├── .prettierrc ## Prettier（另有 .prettierignore）
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
+├── .env ## 环境变量（另有 .env.development）
 ├── .gitignore
 ├── AGENTS.md ## 给 AI agent 的说明（CLAUDE.md 引用它）
 ├── index.html
@@ -83,7 +86,12 @@ my-app/
 ```ts [eslint.config.ts]
 import { defineConfig } from '@ruleo/eslint-config'
 
-export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
+// tanstackQuery：检查 queryKey 漏写依赖等 TanStack Query 的用法
+export default defineConfig({
+  tsconfigRootDir: import.meta.dirname,
+  vue: true,
+  tanstackQuery: true,
+})
 ```
 
 ```json [.oxlintrc.json]
@@ -102,7 +110,7 @@ export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
 
 :::
 
-检查 `.ts`、`.vue` 文件里的代码。lint 由两个工具接力：oxlint 很快，先跑最常见的一批规则，ESLint 再跑其余的。详见 [ESLint](./eslint/)。
+检查 `.ts`、`.vue` 文件里的代码。lint 由两个工具接力：oxlint 很快，先跑最常见的一批规则，ESLint 再跑其余的。`tanstackQuery: true` 打开 TanStack Query 的用法检查。详见 [ESLint](./eslint/)。
 
 ### Stylelint {#stylelint}
 
@@ -143,6 +151,7 @@ export default defineConfig({ framework: 'vue' })
 // 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
 // 这里只写本应用自己的配置
 
+import { msw } from 'msw/vite'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -150,13 +159,20 @@ import { conventions } from '@ruleo/vite-config'
 import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
-  plugins: [vue(), conventions(), testing()],
+  plugins: [
+    vue(),
+    conventions(),
+    testing(),
+    // dev 时提供 MSW 的 worker 脚本（src/mocks/）。worker-only：只提供脚本，由 main.ts 用 setupWorker 启动；
+    // 这个模式在 build 时也会把脚本写进 dist/，生产环境用不到，所以只在 dev（serve）时启用
+    { ...msw({ mode: 'worker-only' }), apply: 'serve' },
+  ],
 })
 ```
 
 :::
 
-仍然是 Vite 原生的写法，只是 `plugins` 里多了两项：`conventions()` 补上构建约定，`testing()` 补上 Vitest 的默认配置。详见 [Vite](./vite/)。
+仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定，`testing()` 补上 Vitest 的默认配置，`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。详见 [Vite](./vite/)。
 
 ### Git hooks {#git-hooks}
 
@@ -186,10 +202,12 @@ minimumReleaseAgeExclude:
   - '@ruleo/*'
 # 依赖带安装脚本、又没有写进下面两个列表时，安装直接失败。新依赖需要运行脚本时，用 pnpm approve-builds 选择
 strictDepBuilds: true
-# 不运行安装脚本的包：lefthook 的脚本是 lefthook install，和 package.json 的 prepare 重复；core-js 的脚本只打印赞助信息
+# 不运行安装脚本的包：lefthook 的脚本是 lefthook install，和 package.json 的 prepare 重复；core-js 的脚本只打印赞助信息；
+# vue-demi（@tanstack/vue-query 的依赖）的脚本按装的 Vue 版本切换 lib/，包里默认就是 Vue 3 版本，不运行结果一样
 ignoredBuiltDependencies:
   - core-js
   - lefthook
+  - vue-demi
 ```
 
 :::
@@ -246,6 +264,25 @@ flowchart LR
 比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
 
 生成的项目里只有 `router/` 和 `views/`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+
+## 接口数据和 mock {#data}
+
+模板固定用这几个库，同一件事不引入第二个：
+
+| 库                                                     | 做什么                                                     | 放在哪                                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [TanStack Query](https://tanstack.com/query)（Vue 版） | 服务端数据的请求、缓存、失效                               | `composables/` 里封装成 `useXxx`                                         |
+| [MSW](https://mswjs.io/)                               | 拦截请求返回 mock 数据，开发时在浏览器里，测试时在 Node 里 | `src/mocks/`，业务代码不能引用它                                         |
+| [`@ruleo/frame`](/reference/frame)                      | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
+| [es-toolkit](https://es-toolkit.dev/)                  | 原生 API 没有的工具函数（`debounce`、`isEqual` 等）        | 哪一层都能用；lodash 等同类库会被 `pnpm lint` 拦下                       |
+
+加一个接口的顺序：`api/` 写 DTO 类型和请求函数 → `mocks/handlers.ts` 按 DTO 写 mock → `composables/` 用 `useQuery` 封装 → 页面调用。
+
+- 开发时用不用 mock 由 `.env.development` 的 `VITE_ENABLE_MOCK` 决定，后端接口能用了就改成 `false`。生产构建里没有 mock 的代码，也没有 worker 脚本
+- 测试里没写 mock 的请求直接失败；某个测试要换一种返回时，用 `server.use(...)` 覆盖
+- 开发时页面右下角有 TanStack Query 开发工具的按钮，能看到每个查询的缓存和状态
+
+用法写在项目的 `AGENTS.md` 里，agent 照着写。为什么选这三个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
 
 ## 起始页 {#welcome-page}
 

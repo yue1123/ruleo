@@ -12,6 +12,8 @@
 
 import type { RuleContext, FrameworkPreset } from '../types.ts'
 
+import { queryRule } from '../rules/query.ts'
+import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
@@ -56,6 +58,12 @@ function reactRules(context: RuleContext) {
       // 封装请求客户端的地方：utils/http（本项目的约定）、lib/api-client（Bulletproof React 的写法）
       allowedFiles: [String.raw`^${root}/(utils|lib)/(http|api-client)(\.[cm]?[jt]s$|/)`],
       places: 'api/（services/）和 utils/http、lib/api-client',
+    }),
+    queryRule('query-only-in-hooks', context, {
+      logicLayer: 'hooks',
+      packageName: '@tanstack/react-query',
+      comment:
+        '@tanstack/react-query 只在 hooks/ 里使用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx 拿数据。QueryClientProvider 写在入口 main.tsx 或 App.tsx。',
     }),
   ])
 }
@@ -119,5 +127,9 @@ export const react = {
       comment: 'types 只放类型定义，不能依赖其他层。',
     },
   ],
-  extraRules: (context) => [...hygieneRules(context), ...reactRules(context)],
+  extraRules: (context) => [
+    ...hygieneRules(context),
+    ...mockRules(context),
+    ...reactRules(context),
+  ],
 } as const satisfies FrameworkPreset

@@ -47,6 +47,23 @@ describe('not-to-unresolvable：引用的路径要能解析', () => {
     })
     expect(violations).toEqual([])
   })
+
+  it('exports 里把某个环境写成 null 的包（msw 的 msw/browser、msw/node）', () => {
+    // 写成 JSON 字符串：值是 null 的条件正是要测的写法
+    const entry = (name: string, excluded: string) =>
+      `{ "types": "./${name}.d.ts", "${excluded}": null, "default": "./${name}.js" }`
+    const violations = cruise({
+      ...packages({ devDependencies: ['msw'] }),
+      'node_modules/msw/package.json': `{ "name": "msw", "exports": { "./browser": ${entry('browser', 'node')}, "./node": ${entry('node', 'browser')} } }`,
+      'node_modules/msw/browser.js': 'export const value = 1\n',
+      'node_modules/msw/browser.d.ts': 'export declare const value: number\n',
+      'node_modules/msw/node.js': 'export const value = 1\n',
+      'node_modules/msw/node.d.ts': 'export declare const value: number\n',
+      'src/mocks/browser.ts': importValue('msw/browser'),
+      'src/mocks/server.ts': importValue('msw/node'),
+    })
+    expect(violations).toEqual([])
+  })
 })
 
 describe('not-to-dev-dep：业务代码不引用 devDependencies', () => {
@@ -78,6 +95,7 @@ describe('not-to-dev-dep：业务代码不引用 devDependencies', () => {
     ['Testing Library 惯例的 test-utils', 'src/utils/test-utils.tsx', importValue('vitest')],
     ['Bulletproof React 惯例的 testing/ 目录', 'src/testing/mocks.ts', importValue('vitest')],
     ['类型声明文件里的三斜线引用', 'src/env.d.ts', '/// <reference types="vitest" />\n'],
+    ['mocks/（只在开发环境和测试里加载）', 'src/mocks/handlers.ts', importValue('vitest')],
   ])('%s', (_, file, source) => {
     expect(cruise({ ...PACKAGES, [file]: source })).toEqual([])
   })
@@ -119,6 +137,15 @@ describe('no-unused-files：从 main.ts 引用不到的文件（警告）', () =
     expect(violations).toEqual([
       'src/components/Unused.vue -> src/components/Unused.vue (no-unused-files)',
     ])
+  })
+
+  it('mocks/ 里没被入口引用的文件不报（测试用的 server 只被 test-setup 引用）', () => {
+    const violations = cruise({
+      ...APP,
+      'src/mocks/server.ts': MODULE,
+      'src/test-setup.ts': "import '@/mocks/server'\n",
+    })
+    expect(violations).toEqual([])
   })
 
   it('React 的入口 main.tsx 同样适用', () => {

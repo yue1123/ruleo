@@ -6,9 +6,16 @@
 import type { RuleContext } from '../types.ts'
 
 import { defineRules } from './define.ts'
-import { TEST_FILES, VIRTUAL_MODULES, DECLARATION_FILES } from '../patterns.ts'
+import {
+  ENTRY_FILE,
+  TEST_FILES,
+  MOCKS_DIRECTORY,
+  VIRTUAL_MODULES,
+  DECLARATION_FILES,
+} from '../patterns.ts'
 
 export function hygieneRules({ root }: RuleContext) {
+  const mocks = `^${root}/${MOCKS_DIRECTORY}/`
   return defineRules([
     {
       name: 'no-non-package-json',
@@ -31,8 +38,9 @@ export function hygieneRules({ root }: RuleContext) {
       severity: 'error',
       comment:
         '业务代码引用了 devDependencies 里的包，生产环境可能装不上它。运行时要用的包请移到 dependencies；只给测试用的代码请放进测试文件。',
-      // 类型声明文件里的 `/// <reference types="vite/client" />` 不算运行时引用；测试文件的依赖不在图里（见 options.ts）
-      from: { path: `^${root}/`, pathNot: DECLARATION_FILES },
+      // 类型声明文件里的 `/// <reference types="vite/client" />` 不算运行时引用；测试文件的依赖不在图里（见 options.ts）；
+      // mocks/ 只在开发环境（入口里 `import.meta.env.DEV` 才动态加载）和测试里用，msw 本来就该是开发依赖
+      from: { path: `^${root}/`, pathNot: [DECLARATION_FILES, mocks] },
       // 纯类型引用编译后就没有了，不影响运行时
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
     },
@@ -49,8 +57,9 @@ export function hygieneRules({ root }: RuleContext) {
       comment:
         "从入口 main.ts（main.tsx）出发引用不到这个文件，多半是没用的代码：确认没用就删掉。经 import.meta.glob 等方式加载的文件查不到引用，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 排除，如 { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }。",
       // 入口是 main.ts（Vue）或 main.tsx（React）；没有入口（如组件库）时这条规则不匹配任何文件，不会报
-      from: { path: String.raw`^${root}/main\.[cm]?[jt]sx?$` },
-      to: { path: `^${root}/`, pathNot: [TEST_FILES, DECLARATION_FILES], reachable: false },
+      from: { path: `^${root}/${ENTRY_FILE}` },
+      // mocks/ 里测试用的 server 只被 test-setup 引用（测试文件的依赖不在图里），没用到的 handler 也不算没用的代码
+      to: { path: `^${root}/`, pathNot: [TEST_FILES, DECLARATION_FILES, mocks], reachable: false },
     },
   ])
 }

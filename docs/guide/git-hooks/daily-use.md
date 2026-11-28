@@ -44,16 +44,16 @@ flowchart LR
 
 ### 常见的几种情况 {#common}
 
-| 被哪条规则拦下     | 通常的原因                          | 怎么处理                                                |
-| ------------------ | ----------------------------------- | ------------------------------------------------------- |
-| `forbidden-files`  | 暂存了 `.env` 或 `dist/`            | `git restore --staged <文件>`，另见 [`.env`](./faq#env) |
-| `lockfile`         | 改了 `package.json` 没更新 lockfile | `pnpm install`，然后 `git add pnpm-lock.yaml`           |
-| `oxlint`、`eslint` | 有自动修不了的 lint 问题            | 见 [处理 ESLint 报错](../eslint/fixing)                 |
-| `stylelint`        | 有自动修不了的样式问题              | 见 [处理 Stylelint 报错](../stylelint/fixing)           |
-| `format`           | 文件有语法错误，Prettier 解析不了   | 修掉语法错误                                            |
-| `typecheck`        | 类型错误，或项目里还有没暂存的文件  | 修类型错误；后一种见 [只提交一部分改动](#partial)       |
-| 提交信息的三条规则 | 提交信息格式不符                    | 见 [提交信息怎么写](#commit-message)                    |
-| `risky-paths`      | AI agent 的提交里改了关键配置       | 见 [与 AI agent 协作](./ai-agents#risky-paths)          |
+| 被哪条规则拦下     | 通常的原因                          | 怎么处理                                                      |
+| ------------------ | ----------------------------------- | ------------------------------------------------------------- |
+| `forbidden-files`  | 暂存了 `.env.local` 或 `dist/`      | `git restore --staged <文件>`，另见 [`.env.local`](./faq#env) |
+| `lockfile`         | 改了 `package.json` 没更新 lockfile | `pnpm install`，然后 `git add pnpm-lock.yaml`                 |
+| `oxlint`、`eslint` | 有自动修不了的 lint 问题            | 见 [处理 ESLint 报错](../eslint/fixing)                       |
+| `stylelint`        | 有自动修不了的样式问题              | 见 [处理 Stylelint 报错](../stylelint/fixing)                 |
+| `format`           | 文件有语法错误，Prettier 解析不了   | 修掉语法错误                                                  |
+| `typecheck`        | 类型错误，或项目里还有没暂存的文件  | 修类型错误；后一种见 [只提交一部分改动](#partial)             |
+| 提交信息的三条规则 | 提交信息格式不符                    | 见 [提交信息怎么写](#commit-message)                          |
+| `risky-paths`      | AI agent 的提交里改了关键配置       | 见 [与 AI agent 协作](./ai-agents#risky-paths)                |
 
 每条规则的完整说明见 [Git hooks 规则](/reference/git-hooks/rules)。
 

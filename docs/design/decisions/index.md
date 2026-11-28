@@ -19,6 +19,8 @@
 | [浏览器兼容](./browser-tiers)        | （提议中）创建项目时选现代档（Tailwind v4）或兼容档（Chrome 69+，Tailwind v3），目标浏览器写进 browserslist，两档写法相同                                                    |
 | [多语言图片](./i18n-images)          | （试验中）`conventions({ i18nImages })` 扫描 `src/assets/i18n/<语言>/`，生成 `:lang()` 切换的 CSS 变量和 `bg-i18n-*`、类型化的 `i18nImage()`；名字写错由 lint 和类型检查报出 |
 | [状态管理](./state)                  | 服务端数据用 TanStack Query，客户端 UI 状态用 zustand                                                                                                                        |
+| [逐帧执行](./frame)                  | 自己实现 `@ruleo/frame`：所有组件共用一个循环、先读后写，接口和 Motion 的 frame 一致；一个回调抛错不影响其他回调，测试里假计时器能控制；lint 禁止直接调 rAF                   |
+| [数据请求和工具库](./data-libraries) | 模板固定用 TanStack Query、MSW（`src/mocks/`，开发和测试共用）、es-toolkit；用法由 lint 和依赖检查固定                                                                       |
 | [文档站](./docs-site)                | VitePress                                                                                                                                                                    |
 | [包列表](./packages-page)            | 构建时从 GitLab 拉取，描述和 README 读自 tarball，浏览器不请求 GitLab                                                                                                        |
 | [Git hooks](./git-hooks)             | lefthook，规则在 `@ruleo/lefthook-config`；pre-commit 检查暂存文件和受影响包的类型，`pnpm install` 后经 `prepare` 自动安装                                                    |
