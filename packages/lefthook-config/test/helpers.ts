@@ -328,16 +328,6 @@ export class TemporaryRepository {
     if (tools.includes('turbo')) {
       await symlink(path.join(PKG_DIR, 'node_modules/turbo'), path.join(modules, 'turbo'))
     }
-    if (!tools.includes('secretlint')) {
-      return
-    }
-
-    // secretlint 从当前目录解析规则集
-    await mkdir(path.join(modules, '@secretlint'))
-    await symlink(
-      path.join(PKG_DIR, 'node_modules/@secretlint/secretlint-rule-preset-recommend'),
-      path.join(modules, '@secretlint/secretlint-rule-preset-recommend'),
-    )
   }
 
   private async mustRun(

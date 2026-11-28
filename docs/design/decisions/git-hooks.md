@@ -54,7 +54,7 @@
 - **lint / 格式化工具「装了哪个就跑哪个」**：共享给不同项目，有的只用 ESLint，有的不用 Prettier。没装的工具跳过，但根 `package.json` 声明了它或有它的配置文件时报错，避免依赖没装时检查静默失效
 - **针对 AI 的常见失误**：改了依赖没更新 lockfile、把 token 写进代码、提交信息加署名，这些 lint 查不到，hook 来兜底
 - **`fail_text` 写修复方法而不是描述问题**：agent 读到"执行什么命令"比读一串报错更容易修对
-- **密钥扫描用 secretlint 而不是 gitleaks**：secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 需要单独装系统二进制
+- **密钥扫描用 secretlint 而不是 gitleaks**：secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 需要单独装系统二进制。2026-11-29 修订：secretlint 升到 14，官方规则集内置进 secretlint，peer 里删掉已废弃的 `@secretlint/secretlint-rule-preset-recommend`；规则 id 不变，`src/config/secretlint.json` 不用改。仍然用 `--secretlintrc` 指定本包的配置（v14 没有配置文件时也会跑推荐规则，但会先读项目自己的 `.secretlintrc`）
 - **工具声明为 peerDependencies（2026-11-10 修订，原先不声明，只在 README 说明）**：让使用方从 `package.json` 就能看出要装哪些工具、支持什么版本。`lefthook` 是必需的 peer；lint、格式化工具、`secretlint` 和规则集、`turbo` 标为可选（`peerDependenciesMeta`）。同日修订：`secretlint` 和规则集原先是必需的 peer，会被自动安装；改为可选后与其他工具一致，「装了才扫描」，不需要密钥扫描的项目不用装。代价：项目没装时 `secrets` 静默跳过，密钥扫描不再是默认就有的。实测 npm 和 pnpm 10 都会自动安装缺少的必需 peer，并链接到根目录的 `node_modules/.bin`，规则照常能找到；可选的 peer 不会被自动安装，「装了哪个就跑哪个」不受影响。原先担心的「pnpm 会把工作区包的 peer 装成它自己的依赖」，在本仓库只影响 `packages/lefthook-config` 自己（它的 `devDependencies` 本来就装了这些工具），根目录没有多出可选的工具。曾考虑过让 secretlint 作为本包的 `dependencies`、脚本从本包位置解析它：每次提交多启动一次 Node（约 20ms），也打破了「工具由使用方安装」的统一做法，最后没有采用
 - **共享包 + 使用方覆盖**：与 `@ruleo/eslint-config`、`@ruleo/ts-config` 的做法一致，规则单一来源；只有依赖本仓库特有脚本的检查放在使用方
 - **不用 commitlint / commitizen**：评估过「commitlint 与内置规则二选一、commitizen 可选」的槽位方案。提交信息规则只有三条，用脚本实现零依赖、每次提交不多启动一个 Node 进程；同时保留两种实现等于同一套规范维护两份，已经出现过不一致（commitlint 预设自带标题长度、大小写等额外规则）。commitizen 只对人有用，而大部分提交来自 agent（总是用 `-m`）
@@ -74,7 +74,7 @@
 
 ## 代价与约束
 
-- 使用方需要自己安装 `lefthook`（必需的 peer，npm / pnpm 默认会自动安装），以及实际使用的 `oxlint` / `eslint` / `stylelint` / `prettier` / `secretlint` + `@secretlint/secretlint-rule-preset-recommend` / `turbo`（都要装在根目录，脚本从根目录 `node_modules/.bin` 调用），并通过 `extends: [node_modules/@ruleo/lefthook-config/lefthook.yml]` 引用
+- 使用方需要自己安装 `lefthook`（必需的 peer，npm / pnpm 默认会自动安装），以及实际使用的 `oxlint` / `eslint` / `stylelint` / `prettier` / `secretlint` / `turbo`（都要装在根目录，脚本从根目录 `node_modules/.bin` 调用），并通过 `extends: [node_modules/@ruleo/lefthook-config/lefthook.yml]` 引用
 - `piped: true`：前面的 job 失败后面就不再执行，一次只看到一类问题
 - 输出只有失败的 job（`output: [failure]`），成功的 job 的输出看不到（如人提交时 `risky-paths` 的提示）；想看完整输出要设置 `LEFTHOOK_OUTPUT` 或个人的 `lefthook-local.yml`，使用方的 `lefthook.yml` 覆盖不了入口的 `output`
 - `extends` 中的路径相对于仓库根目录而不是当前文件，写错时 lefthook 会静默忽略，所以入口里的路径写死为 `node_modules/@ruleo/lefthook-config/src/<hook>/...`

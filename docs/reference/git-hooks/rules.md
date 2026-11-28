@@ -39,10 +39,10 @@
 
 ### secrets
 
-用 [secretlint](https://github.com/secretlint/secretlint) 扫描暂存文件里的密钥、令牌（AWS、GitHub、私钥等，规则集是 `@secretlint/secretlint-rule-preset-recommend`）。
+用 [secretlint](https://github.com/secretlint/secretlint) 扫描暂存文件里的密钥、令牌（AWS、GitHub、私钥等，规则集是 secretlint 自带的 `@secretlint/secretlint-rule-preset-recommend`）。
 
 - 被拦下时：从代码中移除，改为读环境变量。如果密钥已经提交过，就要视为已泄露并更换，从历史里删掉不够
-- 可选，装了才扫描：`secretlint` 和规则集是本包的可选 peer，不会自动安装。`create-ruleo` 生成的项目已经装好；手动接入的项目需要密钥扫描时在项目根目录安装：`pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend`。没装、项目里也没有它的痕迹时，这条规则会跳过；`package.json` 里声明了却没装时报错
+- 可选，装了才扫描：`secretlint`（14 及以上）是本包的可选 peer，不会自动安装。`create-ruleo` 生成的项目已经装好；手动接入的项目需要密钥扫描时在项目根目录安装：`pnpm add -D secretlint`。规则集从 v14 起内置在 secretlint 里，不用另装 `@secretlint/secretlint-rule-preset-recommend`（这个包已废弃，v14 也不会加载它）。没装、项目里也没有它的痕迹时，这条规则会跳过；`package.json` 里声明了却没装时报错
 - 只认有固定格式的密钥（AWS、GitHub、私钥等）：`DB_PASSWORD=hunter2` 这种普通的键值认不出来，这类值放 `.env.local`
 - 配置：规则集固定是本包的 `src/config/secretlint.json`，不读项目自己的 `.secretlintrc`；项目根目录的 `.secretlintignore` 仍然生效
 

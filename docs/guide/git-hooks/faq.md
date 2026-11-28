@@ -30,8 +30,10 @@ ls .git/hooks/pre-commit   # 存在说明已安装
 `create-ruleo` 生成的项目已经装好 secretlint，提交时就会扫描。手动接入的项目没装时，`secrets` 这条规则会跳过，而且不提示。需要时装上它，不用改配置，下次提交就开始扫描：
 
 ```sh
-pnpm add -D secretlint @secretlint/secretlint-rule-preset-recommend
+pnpm add -D secretlint
 ```
+
+规则集随 secretlint 自带（v14 起），不用另装。从 secretlint 13 升上来的项目，`package.json` 里的 `@secretlint/secretlint-rule-preset-recommend` 可以删掉：v14 不再加载它，装着它 pnpm 还会提示已废弃。
 
 ::: details 提示「项目未使用 xxx，跳过」或「未安装 xxx」
 

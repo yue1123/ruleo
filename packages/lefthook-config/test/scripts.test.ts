@@ -383,7 +383,7 @@ describe('工具检测（oxlint / eslint / stylelint / format / secrets / typech
     },
     {
       files: {},
-      packageJson: { devDependencies: { secretlint: '^13' } },
+      packageJson: { devDependencies: { secretlint: '^14' } },
       script: 'secrets',
       status: 1,
       text: 'package.json',

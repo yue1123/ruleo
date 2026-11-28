@@ -12,7 +12,7 @@
    pnpm add -D lefthook @ruleo/lefthook-config
    ```
 
-   再按项目实际使用的工具安装 `oxlint`、`eslint`、`stylelint`、`prettier`，需要密钥扫描时安装 `secretlint` 和 `@secretlint/secretlint-rule-preset-recommend`：装了哪个就跑哪个。monorepo 推荐装 `turbo`。这些工具都要装在仓库根目录。
+   再按项目实际使用的工具安装 `oxlint`、`eslint`、`stylelint`、`prettier`，需要密钥扫描时安装 `secretlint`（14 及以上，规则集已内置，不用另装 preset 包）：装了哪个就跑哪个。monorepo 推荐装 `turbo`。这些工具都要装在仓库根目录。
 
 2. 在仓库根目录的 `lefthook.yml` 中引用入口：
 
