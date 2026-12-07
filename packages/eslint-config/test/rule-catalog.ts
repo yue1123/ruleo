@@ -32,6 +32,7 @@ export const FILE_KIND_LABELS: Record<FileKindId, string> = {
   ts: 'TS',
   tsx: 'TSX',
   vue: 'Vue',
+  vuePage: 'Vue 页面',
   js: 'JS',
   dts: '.d.ts',
   cjs: 'CJS',

@@ -66,7 +66,7 @@ pnpm lint:style --fix
 - 后面补了一段 `@media (prefers-reduced-motion: reduce)`，为开启「减弱动态效果」的用户关掉过渡
 - 拼错的属性名修不了，仍然报 `property-no-unknown`，要手动改
 
-不想要补上的那一段，可以把过渡写进 `@media (prefers-reduced-motion: no-preference)`，生成的项目的起始页 `src/views/WelcomeView.vue` 就是这样写的。两种写法见 [减弱动态效果](/reference/stylelint/reduced-motion#how)。
+不想要补上的那一段，可以把过渡写进 `@media (prefers-reduced-motion: no-preference)`，生成的项目的起始页 `src/pages/index.vue` 就是这样写的。两种写法见 [减弱动态效果](/reference/stylelint/reduced-motion#how)。
 
 ## 其他常见的报错 {#common}
 

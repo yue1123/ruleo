@@ -29,6 +29,7 @@ const VUE = [
   'not-to-mocks',
   'msw-only-in-mocks',
   'mocks-only-to-api-types-utils',
+  'views-only-in-router',
   'views-not-to-other-views',
   'logic-not-to-vue',
   'no-vue-in-logic-layers',

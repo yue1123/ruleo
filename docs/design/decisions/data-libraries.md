@@ -39,7 +39,7 @@ MSW 的接法：
 - 入口文件在 `import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK` 时动态加载 `mocks/browser`，用稳定的 `setupWorker` 启动；生产构建里没有 mock 的代码
 - `VITE_ENABLE_MOCK` 写在 `.env`（`false`）和 `.env.development`（`true`），类型由 `@ruleo/vite-config` 生成为 `boolean`
 
-`apps/vue-playground` 里有完整的演示（`src/views/UsersView.vue`）：搜索框防抖、带 mock 的列表和新增、开发工具、用 MSW 的组件测试。
+`apps/vue-playground` 里有完整的演示（`src/pages/users/`）：搜索框防抖、带 mock 的列表和新增、开发工具、用 MSW 的组件测试。
 
 ## 原因
 

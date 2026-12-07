@@ -14,6 +14,7 @@ exports[`全部关闭 > serve 时的插件 1`] = `
 
 exports[`全部开启 > build 时的插件 1`] = `
 [
+  "vue-router",
   "ruleo:paths",
   "ruleo:metadata",
   "ruleo:env",
@@ -30,6 +31,7 @@ exports[`全部开启 > build 时的插件 1`] = `
 
 exports[`全部开启 > serve 时的插件 1`] = `
 [
+  "vue-router",
   "ruleo:paths",
   "ruleo:metadata",
   "ruleo:env",

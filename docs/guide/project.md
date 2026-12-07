@@ -22,12 +22,13 @@ config:
 treeView-beta
 my-app/
 ├── src/ ## 业务代码，按层组织
-│   ├── router/ ## 路由表
-│   ├── views/ ## 页面，现在只有起始页
+│   ├── router/ ## 创建路由，路由表按 pages/ 自动生成
+│   ├── pages/ ## 页面，目录结构就是访问路径；现在只有起始页
 │   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
 │   ├── App.vue
 │   ├── main.ts ## 入口：安装插件，开发环境启动 mock
 │   ├── environment.d.ts ## 环境变量的类型，按 .env 生成
+│   ├── route-map.d.ts ## 路由名和参数的类型，按 pages/ 生成
 │   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、启动 mock
 ├── tsconfig.json ## TypeScript：src/ 下的代码
 ├── tsconfig.node.json ## TypeScript：配置文件
@@ -131,7 +132,7 @@ export default defineConfig()
 ::: code-group
 
 ```ts [.dependency-cruiser.ts]
-// Vue 预设：分层依赖方向（router → views → components → composables → stores → api → types / utils）、
+// Vue 预设：分层依赖方向（router → pages → components → composables → stores → api → types / utils）、
 // 禁止循环依赖、依赖卫生和 Vue 特有的约束。违规时 `pnpm depcheck` 的报错写明了应该怎么改
 
 import { defineConfig } from '@ruleo/depcruise-config'
@@ -148,7 +149,7 @@ export default defineConfig({ framework: 'vue' })
 ::: code-group
 
 ```ts [vite.config.ts]
-// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据、约定式路由）和测试默认值来自 @ruleo/vite-config，
 // 这里只写本应用自己的配置
 
 import { msw } from 'msw/vite'
@@ -161,7 +162,9 @@ import { testing } from '@ruleo/vite-config/vitest'
 export default defineConfig({
   plugins: [
     vue(),
-    conventions(),
+    // fileRoutes：约定式路由，src/pages/ 下的 .vue 都是页面，路径按目录结构生成；
+    // 页面旁边的 components/ 不生成路由；路由类型写到 src/route-map.d.ts（要提交）
+    conventions({ fileRoutes: true }),
     testing(),
     // dev 时提供 MSW 的 worker 脚本（src/mocks/）。worker-only：只提供脚本，由 main.ts 用 setupWorker 启动；
     // 这个模式在 build 时也会把脚本写进 dist/，生产环境用不到，所以只在 dev（serve）时启用
@@ -172,7 +175,7 @@ export default defineConfig({
 
 :::
 
-仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定，`testing()` 补上 Vitest 的默认配置，`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。详见 [Vite](./vite/)。
+仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`testing()` 补上 Vitest 的默认配置，`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。详见 [Vite](./vite/)。
 
 ### Git hooks {#git-hooks}
 
@@ -258,12 +261,31 @@ ignoredBuiltDependencies:
 
 ```mermaid
 flowchart LR
-  router[router/] --> views[views/] --> components[components/] --> composables[composables/] --> stores[stores/] --> api[api/] --> base[types/ · utils/]
+  router[router/] --> pages[pages/] --> components[components/] --> composables[composables/] --> stores[stores/] --> api[api/] --> base[types/ · utils/]
 ```
 
 比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
 
-生成的项目里只有 `router/` 和 `views/`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+生成的项目里只有 `router/` 和 `pages/`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+
+## 页面和路由 {#pages}
+
+路由用 vue-router 的约定式路由：不写路由表，`src/pages/` 的目录结构就是访问路径。页面写复杂了，拆出来的组件放在页面旁边的 `components/` 里，不生成路由：
+
+```
+src/pages/
+  index.vue              → /
+  users/
+    index.vue            → /users
+    [id].vue             → /users/:id
+    components/          users 下的页面拆出来的组件
+```
+
+- 页面文件不能被其他文件 import，放错位置的组件会被 `pnpm depcheck` 拦下，见 [`views-only-in-router`](/reference/depcheck/vue#views-only-in-router)
+- `users.vue` 和 `users/` 同时存在时，`users.vue` 是父路由，必须写 `<RouterView />`，否则子页面空白，由 `pnpm lint` 检查，见 [约定式路由的父路由](/reference/eslint/ruleset#vue-pages)
+- 路由名和参数有类型，写在生成的 `src/route-map.d.ts` 里。它在 `pnpm dev` / `pnpm build` 时更新，增删页面后先跑一次再跑 `pnpm verify`
+
+路由名的写法、meta 怎么写等细节在项目的 `AGENTS.md` 里。
 
 ## 接口数据和 mock {#data}
 
@@ -286,10 +308,7 @@ flowchart LR
 
 ## 起始页 {#welcome-page}
 
-`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/views/WelcomeView.vue` 一个文件里。开始写自己的页面时：
-
-1. 删掉 `src/views/WelcomeView.vue` 和 `src/views/WelcomeView.test.ts`
-2. 把 `src/router/index.ts` 里的路由改成指向你自己的页面
+`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/pages/index.vue` 一个文件里，它就是首页 `/`。开始写自己的页面时，直接改写它和旁边的 `index.test.ts`，其他页面在 `src/pages/` 下按访问路径新建。
 
 项目里一个测试文件都没有时，`pnpm test` 会因为找不到测试而失败。删掉起始页的测试后，记得加上你自己页面的测试。
 

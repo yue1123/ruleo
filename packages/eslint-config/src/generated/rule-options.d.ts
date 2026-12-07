@@ -3463,6 +3463,10 @@ export interface RuleOptions {
    */
   'ruleo/no-hit-area-after'?: Linter.RuleEntry<[]>
   /**
+   * Require `<RouterView>` in a file-based route that has a directory of child routes with the same name
+   */
+  'ruleo/router-view-in-parent-route'?: Linter.RuleEntry<[]>
+  /**
    * Disallow assignments that can lead to race conditions due to usage of `await` or `yield`
    * @see https://eslint.org/docs/latest/rules/require-atomic-updates
    */

@@ -18,6 +18,10 @@ export async function searchUsers(keyword: string): Promise<User[]> {
   return dtos.map((dto) => toUser(dto))
 }
 
+export async function getUser(id: number): Promise<User> {
+  return toUser(await request<UserDto>(`/api/users/${String(id)}`))
+}
+
 export async function createUser(name: string): Promise<User> {
   const dto = await request<UserDto>('/api/users', {
     method: 'POST',

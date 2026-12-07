@@ -15,7 +15,7 @@ export const ENTRY_FILE = String.raw`main\.[cm]?[jt]sx?$`
 /** 类型声明文件 */
 export const DECLARATION_FILES = String.raw`\.d\.[cm]?ts$`
 
-/** 构建插件提供的虚拟模块，在磁盘上解析不到：Vite 的 `virtual:*`、unplugin-icons 的 `~icons/*`、unplugin-vue-router 的 `vue-router/auto-routes` */
+/** 构建插件提供的虚拟模块，在磁盘上解析不到：Vite 的 `virtual:*`、unplugin-icons 的 `~icons/*`、vue-router 约定式路由的 `vue-router/auto-routes` */
 export const VIRTUAL_MODULES = '^(virtual:|~icons/|vue-router/auto-routes$)'
 
 export function escapeRegExp(text: string): string {

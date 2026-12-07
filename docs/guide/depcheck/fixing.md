@@ -65,7 +65,8 @@ x 3 dependency violations (0 errors, 3 warnings). 10 modules, 10 dependencies cr
 | 规则                        | 通常的原因                           | 怎么改                                           |
 | --------------------------- | ------------------------------------ | ------------------------------------------------ |
 | `components-not-to-api`     | 组件里直接调用了请求函数             | 封装成 `composables/useXxx` 或 store 的 action   |
-| `views-not-to-other-views`  | 一个页面 import 了另一个页面         | 同业务放进同一目录，或把共用部分抽成组件         |
+| `views-only-in-router`      | 页面文件被 import 了                 | 页面拆出来的部分挪进旁边的 `components/`         |
+| `views-not-to-other-views`  | 用了另一组页面目录里的文件           | 共用的部分抽到 `src/components/` 等目录          |
 | `composables-not-to-...`    | 逻辑里引用了组件或页面               | 返回数据和方法，由组件负责渲染                   |
 | `http-client-only-in-api`   | 在 api 层以外直接用了 axios 等请求库 | 在 `api/` 里写请求函数，原来的地方调用它         |
 | `query-only-in-composables` | 组件或 store 里直接用了 `useQuery`   | 封装成 `composables/useXxx`，组件调用它          |
@@ -76,7 +77,7 @@ x 3 dependency violations (0 errors, 3 warnings). 10 modules, 10 dependencies cr
 | `not-to-dev-dep`            | 业务代码用了 devDependencies 里的包  | 挪到 `dependencies`，或只在测试里使用            |
 | `no-unused-files`（警告）   | 文件没有被任何地方用到               | 确认没用就删掉                                   |
 
-表里是 Vue 预设的规则名，分层规则形如 `<谁>-not-to-<不能引用的层>`。详细说明：前四条见 [Vue 预设](/reference/depcheck/vue)（React 项目见 [React 预设](/reference/depcheck/react)），其余见 [通用规则](/reference/depcheck/common)。
+表里是 Vue 预设的规则名，分层规则形如 `<谁>-not-to-<不能引用的层>`。详细说明：前五条见 [Vue 预设](/reference/depcheck/vue)（React 项目见 [React 预设](/reference/depcheck/react)），其余见 [通用规则](/reference/depcheck/common)。
 
 报错看起来不对时，见 [依赖检查常见问题](./faq#results)。
 

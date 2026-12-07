@@ -106,6 +106,7 @@ flowchart TB
 | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `.js`                                                                                                                                 | 没有 TypeScript 规则                                                       |
 | `.vue`                                                                                                                                | 命名规范（`naming-convention`）不检查；允许 `export default`               |
+| 页面：`src/pages/`、`src/views/` 下不在 `components/` 里的 `.vue`                                                                     | 父路由要写 `<RouterView>`（[见下](#vue-pages)）                            |
 | `.jsx` / `.tsx`                                                                                                                       | `react: true` 时开启 React 规则                                            |
 | 测试：`*.test.*`、`*.spec.*`、`__tests__/`                                                                                            | 开启 Vitest 规则；回调嵌套放宽到 5 层（describe → it → 回调本来就有 3 层） |
 | `.d.ts`                                                                                                                               | 不检查受限语法（如 `export default`）、重复 import、未使用的变量           |
@@ -121,3 +122,14 @@ flowchart TB
 - `<script>` 必须写 `lang="ts"` 或 `lang="tsx"`；`<style>` 的 `lang` 只能是 `scss` 或 `css`，不写也可以（`vue/block-lang` 检查）
 - 必须用 `<script setup>` 或 Composition API（`vue/component-api-style` 检查）
 - `<template>` 里的规则只能由 ESLint 执行，oxlint 只检查 `<script>` 部分
+- vue-router 全局注册的 `<RouterLink>`、`<RouterView>` 不用 import（`vue/no-undef-components` 放行了它们）；约定式路由生成的类型文件 `route-map.d.ts` / `typed-router.d.ts` 默认不检查
+
+### 约定式路由的父路由 {#vue-pages}
+
+`ruleo/router-view-in-parent-route`：页面目录里 `users.vue` 和 `users/` 同时存在时，vue-router 把 `users.vue` 当成父路由，`users/` 下的页面渲染在它的 `<RouterView>` 里。父路由里没写 `<RouterView>`，`/users/1` 这样的子页面打开是空白，不报错，类型检查也能过：
+
+```
+users.vue 旁边有同名目录 users/，约定式路由把 users.vue 当成 users/ 下页面的父路由，子页面渲染在它的 <RouterView> 里，现在打开是空白。它是这些页面共用的布局，就在模板里加上 <RouterView />；它只是 /users 这一个页面，就挪成 users/index.vue
+```
+
+`users/` 里只有 `components/` 时不算有子路由（约定是用路由插件的 `exclude` 把 `components/` 排除出路由）。只检查 `src/pages/`、`src/views/` 下的 `.vue`，和[依赖检查的页面约定](/reference/depcheck/vue#vue)一致。

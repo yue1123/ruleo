@@ -7,6 +7,7 @@ import type { EnvironmentOptions } from './features/environment/index.ts'
 import type {
   LegacyOptions,
   AnalyzeOptions,
+  FileRoutesOptions,
   CompressionOptions,
 } from './features/third-party/index.ts'
 
@@ -57,6 +58,13 @@ export interface ConventionsOptions {
    * @default false
    */
   analyze?: Feature<AnalyzeOptions>
+  /**
+   * vue-router 的约定式路由（`vue-router/vite`）：按 `src/pages/` 的目录结构生成路由，
+   * 页面旁边的 `components/` 不生成路由，路由类型写到 `src/route-map.d.ts`。
+   * 需要项目装了 vue-router 5，React 等项目用不到，所以默认关闭。
+   * @default false
+   */
+  fileRoutes?: Feature<FileRoutesOptions>
 }
 
 export type ConventionName = keyof ConventionsOptions
@@ -66,5 +74,6 @@ export type { EnvironmentOptions } from './features/environment/index.ts'
 export type {
   LegacyOptions,
   AnalyzeOptions,
+  FileRoutesOptions,
   CompressionOptions,
 } from './features/third-party/index.ts'

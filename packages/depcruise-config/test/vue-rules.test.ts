@@ -6,46 +6,111 @@ import { it, expect, describe } from 'vitest'
 
 import { MODULE, cruise, packages, importValue, vueComponent } from './helpers.ts'
 
+/** 页面相关的用例没有入口 main.ts，页面文件引用不到的组件会被 no-unused-files 报出来，与这里要测的无关 */
+const PAGE_RULES = { rules: { 'no-unused-files': 'off' } } as const
+
 function importComponent(specifier: string): string {
   return vueComponent(`import Child from '${specifier}'\nconst child = Child\n`)
 }
 
-describe('views-not-to-other-views：页面之间不互相引用', () => {
+describe('views-only-in-router：页面文件只出现在路由表里', () => {
   it.each([
     ['views/Home.vue', 'views/About.vue'],
     ['views/Home.vue', 'views/HomeHeader.vue'],
-    ['views/Home/index.vue', 'views/About/index.vue'],
-    ['views/Home/index.vue', 'pages/About.vue'],
-    ['views/order/List.vue', 'views/user/Detail.vue'],
-  ])('%s → %s', (from, to) => {
-    const violations = cruise({
-      [`src/${to}`]: vueComponent(''),
-      [`src/${from}`]: importComponent(`@/${to}`),
-    })
-    expect(violations).toEqual([`src/${from} -> src/${to} (views-not-to-other-views)`])
-  })
-
-  it.each([
-    ['views/Home.vue', 'views/Home/Header.vue'],
     ['views/Home/index.vue', 'views/Home/Header.vue'],
     ['views/Home/index.vue', 'views/Home/parts/List.vue'],
-  ])('页面引用自己目录下的子组件：%s → %s', (from, to) => {
-    const violations = cruise({
-      [`src/${to}`]: vueComponent(''),
-      [`src/${from}`]: importComponent(`@/${to}`),
-    })
+    ['views/order/List.vue', 'views/order/Detail.vue'],
+    ['views/order/List.vue', 'views/user/Detail.vue'],
+    ['pages/user/index.vue', 'pages/user/about.vue'],
+    ['pages/user/components/Header.vue', 'pages/user/index.vue'],
+    ['App.vue', 'views/Home.vue'],
+  ])('%s → %s', (from, to) => {
+    const violations = cruise(
+      {
+        [`src/${to}`]: vueComponent(''),
+        [`src/${from}`]: importComponent(`@/${to}`),
+      },
+      PAGE_RULES,
+    )
+    // 页面放在别的业务目录里时，只报这一条，不再重复报 views-not-to-other-views
+    expect(violations).toEqual([`src/${from} -> src/${to} (views-only-in-router)`])
+  })
+
+  it.each([
+    ['router/index.ts', 'views/Home.vue'],
+    ['router/routes.ts', 'pages/user/[id].vue'],
+  ])('路由表引用页面：%s → %s', (from, to) => {
+    const violations = cruise(
+      {
+        [`src/${to}`]: vueComponent(''),
+        [`src/${from}`]: `export const routes = [{ component: () => import('@/${to}') }]\n`,
+      },
+      PAGE_RULES,
+    )
     expect(violations).toEqual([])
   })
 
   it.each([
-    ['views/order/List.vue', 'views/order/Detail.vue'],
-    ['views/order.vue', 'views/order/Detail.vue'],
-  ])('同一业务目录下的页面互相引用：%s → %s', (from, to) => {
-    const violations = cruise({
-      [`src/${to}`]: vueComponent(''),
-      [`src/${from}`]: importComponent(`@/${to}`),
-    })
+    ['views/Home.vue', 'views/Home/components/Header.vue'],
+    ['views/Home/index.vue', 'views/Home/components/Header.vue'],
+    ['views/Home/index.vue', 'views/Home/components/parts/List.vue'],
+    ['pages/components/Layout.vue', 'pages/components/Sidebar.vue'],
+    ['pages/user/about/index.vue', 'pages/user/components/Header.vue'],
+    ['pages/user/index.vue', 'pages/user/about/components/Card.vue'],
+    ['pages/users/[id]/index.vue', 'pages/users/[id]/components/Profile.vue'],
+    ['pages/(admin)/dashboard.vue', 'pages/(admin)/components/Chart.vue'],
+  ])('页面引用 components/ 里的组件：%s → %s', (from, to) => {
+    const violations = cruise(
+      {
+        [`src/${to}`]: vueComponent(''),
+        [`src/${from}`]: importComponent(`@/${to}`),
+      },
+      PAGE_RULES,
+    )
     expect(violations).toEqual([])
+  })
+
+  it('components/ 引用页面只报分层规则，不重复报', () => {
+    const violations = cruise(
+      {
+        'src/pages/user/[id].vue': vueComponent(''),
+        'src/components/UserCard.vue': importComponent('@/pages/user/[id].vue'),
+      },
+      PAGE_RULES,
+    )
+    expect(violations).toEqual([
+      'src/components/UserCard.vue -> src/pages/user/[id].vue (components-not-to-views-router)',
+    ])
+  })
+
+  it('只引用页面文件的类型不报', () => {
+    const violations = cruise(
+      {
+        'src/views/user/index.vue': vueComponent('export interface Filters { page: number }\n'),
+        'src/views/user/components/Table.vue': vueComponent(
+          "import type { Filters } from '../index.vue'\ndefineProps<{ filters: Filters }>()\n",
+        ),
+      },
+      PAGE_RULES,
+    )
+    expect(violations).toEqual([])
+  })
+})
+
+describe('views-not-to-other-views：页面目录之间不互相引用', () => {
+  it.each([
+    ['views/Home/index.vue', 'views/About/components/Header.vue'],
+    ['views/Home.vue', 'pages/About/components/Header.vue'],
+    ['pages/order/components/Table.vue', 'pages/user/components/Avatar.vue'],
+  ])('%s → %s', (from, to) => {
+    const violations = cruise(
+      {
+        [`src/${to}`]: vueComponent(''),
+        [`src/${from}`]: importComponent(`@/${to}`),
+      },
+      PAGE_RULES,
+    )
+    expect(violations).toEqual([`src/${from} -> src/${to} (views-not-to-other-views)`])
   })
 
   describe('跨业务引用另一个页面目录里的文件', () => {
@@ -65,14 +130,14 @@ describe('views-not-to-other-views：页面之间不互相引用', () => {
         ),
       ],
     ])('只引用类型（%s）不报', (_, file, source) => {
-      expect(cruise({ ...USER_TYPES, [file]: source })).toEqual([])
+      expect(cruise({ ...USER_TYPES, [file]: source }, PAGE_RULES)).toEqual([])
     })
 
     it('引用值仍然报错', () => {
-      const violations = cruise({
-        ...USER_TYPES,
-        'src/views/order/filters.ts': importValue('@/views/user/types'),
-      })
+      const violations = cruise(
+        { ...USER_TYPES, 'src/views/order/filters.ts': importValue('@/views/user/types') },
+        PAGE_RULES,
+      )
       expect(violations).toEqual([
         'src/views/order/filters.ts -> src/views/user/types.ts (views-not-to-other-views)',
       ])
@@ -121,7 +186,8 @@ describe('logic-not-to-vue / no-vue-in-logic-layers：.vue 只在 UI 层', () =>
     const violations = cruise({
       'src/components/Button.vue': vueComponent(''),
       'src/views/Home.vue': importComponent('@/components/Button.vue'),
-      'src/App.vue': importComponent('@/views/Home.vue'),
+      'src/App.vue': importComponent('@/components/Button.vue'),
+      'src/main.ts': "import App from './App.vue'\n\nexport const app = App\n",
     })
     expect(violations).toEqual([])
   })

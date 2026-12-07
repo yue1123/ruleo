@@ -1,13 +1,13 @@
 # 依赖检查
 
-`@ruleo/depcruise-config` 检查文件之间谁引用了谁：代码按层放，依赖只能从上往下。它还会查出循环依赖、没声明的包和没人用的文件。18 条规则都在包里，项目里只有一个文件。
+`@ruleo/depcruise-config` 检查文件之间谁引用了谁：代码按层放，依赖只能从上往下。它还会查出循环依赖、没声明的包和没人用的文件。Vue 预设的 23 条规则都在包里，项目里只有一个文件。
 
 ## 项目里的配置 {#config}
 
 ::: code-group
 
 ```ts [.dependency-cruiser.ts]
-// Vue 预设：分层依赖方向（router → views → components → composables → stores → api → types / utils）、
+// Vue 预设：分层依赖方向（router → pages → components → composables → stores → api → types / utils）、
 // 禁止循环依赖、依赖卫生和 Vue 特有的约束。违规时 `pnpm depcheck` 的报错写明了应该怎么改
 
 import { defineConfig } from '@ruleo/depcruise-config'

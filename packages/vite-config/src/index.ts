@@ -16,7 +16,12 @@ import { metadataPlugin } from './features/metadata/index.ts'
 import { resolveFeature, validateOptions } from './options.ts'
 import { i18nImagesPlugin } from './features/i18n-images/index.ts'
 import { environmentPlugin } from './features/environment/index.ts'
-import { legacyPlugin, analyzePlugin, compressionPlugin } from './features/third-party/index.ts'
+import {
+  legacyPlugin,
+  analyzePlugin,
+  fileRoutesPlugin,
+  compressionPlugin,
+} from './features/third-party/index.ts'
 
 export type { AppMetadata } from './features/metadata/index.ts'
 export type {
@@ -25,6 +30,7 @@ export type {
   AnalyzeOptions,
   ConventionName,
   I18nImagesOptions,
+  FileRoutesOptions,
   CompressionOptions,
   ConventionsOptions,
   EnvironmentOptions,
@@ -54,6 +60,10 @@ export function conventions(options: ConventionsOptions = {}): PluginOption[] {
 
   const analyze = resolveFeature('analyze', options.analyze)
   if (analyze) plugins.push(analyzePlugin(analyze, owned))
+
+  // 插件自己声明了 enforce: 'pre'，所以 conventions() 写在 vue() 后面也能先于 Vue 插件执行
+  const fileRoutes = resolveFeature('fileRoutes', options.fileRoutes)
+  if (fileRoutes) plugins.push(fileRoutesPlugin(fileRoutes, owned))
 
   plugins.push(checksPlugin(owned))
   return plugins

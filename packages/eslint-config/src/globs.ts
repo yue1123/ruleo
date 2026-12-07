@@ -5,6 +5,10 @@ export const GLOB_JSX = '**/*.{jsx,mjsx,cjsx}'
 export const GLOB_TS = '**/*.{ts,mts,cts}'
 export const GLOB_TSX = '**/*.{tsx,mtsx,ctsx}'
 export const GLOB_VUE = '**/*.vue'
+/** 约定式路由的页面目录里的 .vue（与 @ruleo/depcruise-config 的 Vue 预设一致：src/ 下的 pages/、views/） */
+export const GLOB_VUE_PAGES = '**/src/{pages,views}/**/*.vue'
+/** 页面拆出来的组件所在的目录，不生成路由 */
+export const GLOB_COMPONENTS = '**/components/**'
 export const GLOB_DTS = '**/*.d.{ts,mts,cts}'
 export const GLOB_CJS = '**/*.cjs'
 export const GLOB_TESTS = ['**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}', '**/__tests__/**']
@@ -30,4 +34,7 @@ export const GLOB_IGNORES = [
   '**/.nuxt',
   '**/.vitepress/{cache,dist}',
   '**/pnpm-lock.yaml',
+  // vue-router 约定式路由生成的类型（dts 选项的官方推荐名和默认名），开头的 eslint-disable 过不了注释规则
+  '**/route-map.d.ts',
+  '**/typed-router.d.ts',
 ]

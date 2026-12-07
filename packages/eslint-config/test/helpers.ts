@@ -336,6 +336,7 @@ export const REPRESENTATIVE_FILES = {
   ts: 'src/example.ts',
   tsx: 'src/Example.tsx',
   vue: 'src/Example.vue',
+  vuePage: 'src/pages/example.vue',
   js: 'src/example.js',
   dts: 'src/example.d.ts',
   cjs: 'example.cjs',

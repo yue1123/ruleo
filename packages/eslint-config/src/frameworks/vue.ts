@@ -1,6 +1,7 @@
 import type { Rules, Config } from '../types.ts'
 
-import { GLOB_VUE } from '../globs.ts'
+import { pluginCustomRules } from '../rules/index.ts'
+import { GLOB_VUE, GLOB_VUE_PAGES, GLOB_COMPONENTS } from '../globs.ts'
 import { pluginVue, vueTsConfigs, defineConfigWithVueTs } from '../modules.ts'
 
 /**
@@ -85,7 +86,11 @@ export function vue(): Config[] {
           'error',
           { allowReferrer: true, enforceDynamicLinks: 'always' },
         ],
-        'vue/no-undef-components': 'error',
+        // vue-router 全局注册了 RouterLink / RouterView，模板里直接用，不用 import
+        'vue/no-undef-components': [
+          'error',
+          { ignorePatterns: ['^(RouterLink|RouterView|router-link|router-view)$'] },
+        ],
         'vue/no-undef-properties': 'error',
         'vue/no-unused-emit-declarations': 'error',
         'vue/no-use-v-else-with-v-for': 'error',
@@ -110,6 +115,16 @@ export function vue(): Config[] {
         'vue/v-for-delimiter-style': ['error', 'in'],
 
         ...formattingRulesOff(),
+      },
+    },
+    {
+      // 约定式路由（vue-router 5）：父路由文件里必须有 <RouterView>
+      name: 'ruleo/vue/pages',
+      files: [GLOB_VUE_PAGES],
+      ignores: [GLOB_COMPONENTS],
+      plugins: { ruleo: pluginCustomRules },
+      rules: {
+        'ruleo/router-view-in-parent-route': 'error',
       },
     },
   ])

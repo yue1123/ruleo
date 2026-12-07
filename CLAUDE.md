@@ -17,7 +17,7 @@
 
 ```
 apps/web/            # 主应用（React + Vite）
-apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），以及模板采用的 TanStack Query + MSW + es-toolkit（src/views/UsersView.vue，按 Vue 分层写，有 depcheck 和测试），`.claude/launch.json` 里有启动配置
+apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），以及模板采用的约定式路由（vue-router 5 内置，`src/pages/`，页面拆出的组件在旁边的 `components/`）和 TanStack Query + MSW + es-toolkit（`src/pages/users/`，按 Vue 分层写，有 depcheck 和测试），`.claude/launch.json` 里有启动配置
 packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
 packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
@@ -52,7 +52,7 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
   - `lint` 只检查不修改文件，修复用 `lint:fix`（`pnpm verify` 不能改动代码）
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）
-- 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例
+- 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例。`ruleo/router-view-in-parent-route`（`vue: true` 时对 `src/{pages,views}/` 下的 `.vue` 开启）要看文件系统里有没有同名目录，样例按真实目录结构放在 `fixtures/src/pages/`
 - Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查本仓库提供的 `hit-*` 和 `bg-i18n-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）/ `enforce-consistent-class-order`（类名排序，和官方 Prettier 插件同一个顺序；不装 Prettier 插件，原因见决策的修订）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/unknown-class-message.ts`），热区和多语言图片类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `unknown-class-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名要检查由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `isI18nImageClass` / `NOT_CHECKED` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`（引入了模拟生成结果的 `fixtures/tailwind/i18n-images.css`）
 - `tanstackQuery: true` 开启 `@tanstack/eslint-plugin-query` 的 recommended（`src/frameworks/query.ts`），关掉了要类型信息的 `no-void-query-fn`；插件只看 import 的模块名，本包不依赖 TanStack Query，样例里用到的第三方模块在 `test/fixtures/modules.d.ts` 里声明类型
 - 工具函数库统一用 es-toolkit：`src/configs/project.ts` 的 `no-restricted-imports` 默认拦下 lodash / lodash-es / underscore / ramda 和 `es-toolkit/compat`。为什么见 `docs/design/decisions/data-libraries.md`
@@ -118,7 +118,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 每个框架一套预设，`defineConfig({ framework })` 全开；`rules` 按规则名调整：写级别字符串（`'off'` / `'warn'` …），或写对象 `{ severity?, exclude?: { from?, to? } }`，`exclude` 的正则追加到内置规则的 `pathNot` 后面（`src/rule-settings.ts`）；规则名写错、正则写错都会报错。改规则的匹配条件本身才在 `forbidden` 里写同名规则整条替换；存量违规用 dependency-cruiser 的 baseline（`--ignore-known`）
 - `src/frameworks/` 每个框架一个文件：分层（层、目录、禁止的依赖、报错文字）+ 框架特有的规则 + 选用哪些通用规则；`src/rules/` 放与框架无关的规则（`layers.ts` 把分层定义转成规则、`circular.ts`、`hygiene.ts` 依赖卫生）；共用的路径正则在 `src/patterns.ts`，解析选项在 `src/options.ts`
-- Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束
+- Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束；页面目录按约定式路由（vue-router 5 内置，原 unplugin-vue-router）组织：不在 `components/` 里的 `.vue` 都是页面，只能被路由表引用（`views-only-in-router`），`no-unused-files` 也把它们当入口
 - React 预设（面向 Vite + React Router + TanStack Query + zustand 的单页应用）：分层 `router → pages → components → hooks → api / stores → types / utils`（`services/`、`store/`、`lib/` 分别算 api、stores、utils 层；zustand store 不能调 api）+ 依赖卫生 + React 特有约束（页面之间不互相引用、api / stores / types / utils 不碰 JSX 文件但 hooks 可以是 .tsx、请求库只在 api 层）
 - 两个预设都有、只是参数不同的规则写成 `src/rules/` 下的构造函数（`pages.ts`、`http-client.ts`、`query.ts`），由各预设传入目录名和报错文字
 - `src/mocks/`（MSW）不属于任何一层，规则在 `src/rules/mocks.ts`（两个预设都有）：业务代码不能引用它（入口文件和测试除外）、msw 只在这里和测试里用、它只能引用 api / types / utils；`not-to-dev-dep` 和 `no-unused-files` 内置放过它
@@ -136,7 +136,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 每个插件一个目录 `src/features/<插件>/`：`index.ts` 是插件本体，只放生命周期 hooks，其余工具函数拆到同目录的文件里；插件自己的内容（子选项类型、默认值、校验）都放在自己目录里，外部只引用 `index.ts` 并传参数。跨插件共用的只有 `src/shared/`（`ConventionsError`、`missingDefaults`、生成文件的工具）；`src/index.ts` 只按选项组合插件
 - **只补缺省值**：`config` 钩子只返回用户没写过的字段（`src/shared/defaults.ts` 的 `missingDefaults`），用户写的原生字段一律生效；`user-wins.test.ts` 守着这一点
 - 开关只来自 `conventions()` 的选项（`false` / `true` / 选项对象），不读环境变量；选项名写错直接报错（`src/options.ts`）。新增选项时同时改 `ENABLED_BY_DEFAULT`、`types.ts` 和 `docs/reference/vite/conventions.md`
-- 第三方插件放 `dependencies`、经 `loadThirdParty` 动态 import，并记录插件名供重复插件检查；不要改写插件自己的 `apply`（如 plugin-legacy 在 dev 时也要定义 `import.meta.env.LEGACY`）；`vite` / `vitest` 是 peer
+- 第三方插件放 `dependencies`、经 `loadThirdParty` 动态 import，并记录插件名供重复插件检查（例外：`fileRoutes` 的 vue-router 是可选 peer，插件和运行时必须是同一份；它不读 Vite 的 `root`，测试里要通过选项传临时项目的 `root`，否则类型文件会写进本包）；不要改写插件自己的 `apply`（如 plugin-legacy 在 dev 时也要定义 `import.meta.env.LEGACY`）；`vite` / `vitest` 是 peer
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - 生成文件共用的工具在 `src/shared/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们

@@ -103,6 +103,11 @@ function matrix({ directories, allowed, uiFiles, isolatedLayers }: Expectation, 
   return { files, forbidden: forbidden.toSorted((a, b) => a.localeCompare(b)) }
 }
 
+/**
+ * 矩阵只测分层：Vue 预设把 views/ 下的 .vue 当成入口，没有 main.ts 时其他文件都会被 no-unused-files 报出来
+ */
+const ONLY_LAYERS = { rules: { 'no-unused-files': 'off' } } as const
+
 /** 去掉规则名，只比较 from -> to */
 const withoutRule = (violation: string): string => violation.replace(/ \(.*\)$/, '')
 
@@ -111,13 +116,13 @@ describe.each(Object.keys(EXPECTATIONS) as Framework[])('%s 分层', (framework)
 
   it('只拦下分层表禁止的引用', () => {
     const { files, forbidden } = matrix(expectation, 'src')
-    const violations = cruise(files, { framework })
+    const violations = cruise(files, { framework, ...ONLY_LAYERS })
     expect(violations.map((violation) => withoutRule(violation))).toEqual(forbidden)
   })
 
   it('sourceDirectory 可以改成其他目录', () => {
     const { files, forbidden } = matrix(expectation, 'app')
-    const violations = cruise(files, { framework, sourceDirectory: 'app' })
+    const violations = cruise(files, { framework, sourceDirectory: 'app', ...ONLY_LAYERS })
     expect(violations.map((violation) => withoutRule(violation))).toEqual(forbidden)
   })
 })

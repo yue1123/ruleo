@@ -5,19 +5,23 @@
 
 import { it, expect, describe } from 'vitest'
 
+import type { ConventionsOptions } from '../src/index.ts'
+
 import { conventions } from '../src/index.ts'
 import { resolveIn, pluginNames, createProject } from './helpers.ts'
 
-const CASES = {
-  默认: {},
-  全部开启: { legacy: true, compression: true, analyze: true },
-  全部关闭: { paths: false, env: false, metadata: false, i18nImages: false },
-} as const
+/** 按临时项目的根目录生成选项：约定式路由插件不读 Vite 的 root，要通过选项传，否则会把类型文件写进本包 */
+const CASES: Record<string, (root: string) => ConventionsOptions> = {
+  默认: () => ({}),
+  全部开启: (root) => ({ legacy: true, compression: true, analyze: true, fileRoutes: { root } }),
+  全部关闭: () => ({ paths: false, env: false, metadata: false, i18nImages: false }),
+}
 
 describe.each(Object.entries(CASES))('%s', (_, options) => {
   it.each(['serve', 'build'] as const)('%s 时的插件', async (command) => {
     const root = createProject()
-    expect(await pluginNames(root, conventions(options), command)).toMatchSnapshot()
+    const plugins = conventions(options(root))
+    expect(await pluginNames(root, plugins, command)).toMatchSnapshot()
   })
 })
 

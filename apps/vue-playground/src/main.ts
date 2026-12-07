@@ -4,6 +4,7 @@ import { createApp } from 'vue'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 
 import App from './App.vue'
+import { router } from './router'
 
 /** 开发环境按 .env 的 VITE_ENABLE_MOCK 启动 MSW；生产构建里这段连同 mocks/ 整个被去掉 */
 async function enableMocking(): Promise<void> {
@@ -17,4 +18,4 @@ async function enableMocking(): Promise<void> {
 }
 
 await enableMocking()
-createApp(App).use(VueQueryPlugin).mount('#app')
+createApp(App).use(router).use(VueQueryPlugin).mount('#app')

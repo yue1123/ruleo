@@ -46,7 +46,6 @@ rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }
 ### 满屏都是 `@/...` 解析不到 {#alias}
 
 ```
-  warn no-unused-files: src/views/Home.vue
   warn no-unused-files: src/components/UserCard.vue
   ...
   error not-to-unresolvable: src/views/Home.vue → @/components/UserCard.vue

@@ -1,6 +1,6 @@
 # 约定详解
 
-`conventions()` 有七个选项，前四个默认开启，后三个默认关闭：
+`conventions()` 有八个选项，前四个默认开启，后四个默认关闭：
 
 | 选项                          | 默认 | 一句话                                                        |
 | ----------------------------- | ---- | ------------------------------------------------------------- |
@@ -11,8 +11,9 @@
 | [`legacy`](#legacy)           | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
 | [`compression`](#compression) | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
 | [`analyze`](#analyze)         | 关闭 | 构建时生成产物体积分析报告                                    |
+| [`fileRoutes`](#file-routes)  | 关闭 | Vue 的约定式路由：按 `src/pages/` 的目录结构生成路由          |
 
-每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`i18nImages`、`legacy`、`compression`、`analyze` 还可以写对象，同时开启并传入选项：
+每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`i18nImages`、`legacy`、`compression`、`analyze`、`fileRoutes` 还可以写对象，同时开启并传入选项：
 
 ```ts
 conventions({
@@ -372,3 +373,44 @@ open node_modules/.cache/analyze/stats.html
 ```
 
 写成对象时和默认值浅合并，比如 `analyze: { template: 'sunburst' }` 只改图表样式，其余默认值保留。
+
+## `fileRoutes`：约定式路由 {#file-routes}
+
+基于 vue-router 5 内置的 [约定式路由](https://router.vuejs.org/file-based-routing/)（`vue-router/vite`，原 unplugin-vue-router）。`src/pages/` 的目录结构就是访问路径，不用手写路由表：
+
+```ts
+conventions({ fileRoutes: true })
+```
+
+```ts
+// src/router/index.ts
+import { createRouter, createWebHistory } from 'vue-router'
+import { routes, handleHotUpdate } from 'vue-router/auto-routes'
+
+export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes })
+
+if (import.meta.hot) handleHotUpdate(router)
+```
+
+在插件自己的默认值上补了三项，和 [依赖检查的页面约定](/reference/depcheck/vue#vue)、[ESLint 的父路由检查](/reference/eslint/ruleset#vue-pages) 一致：
+
+| 选项            | 默认值                 | 为什么                                                                                          |
+| --------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `exclude`       | `['**/components/**']` | 页面拆出来的组件放在页面旁边的 `components/`，不生成路由                                        |
+| `dts`           | `'src/route-map.d.ts'` | 路由名和参数的类型。放在 `src/` 里，tsconfig 不用另外 include；要提交，并加进 `.prettierignore` |
+| `caseSensitive` | `true`                 | 只影响 vue-router 实验中的新路由解析器；不写时每次构建和测试都警告「下个大版本默认改成 `true`」 |
+
+**默认关闭**：只有 Vue 项目用得上，React 项目也在用 `conventions()`。
+
+- **要求项目装了 vue-router 5**。vue-router 是本包的可选 peer 依赖，pnpm 会把它解析到项目自己装的那一份，生成路由的插件和运行时的路由库一定是同一个版本。没装时报错：`conventions({ fileRoutes }) 需要 vue-router 5：运行 pnpm add vue-router@^5，或去掉 fileRoutes 选项`
+- **写在 `vue()` 后面也没关系**：插件自己声明了 `enforce: 'pre'`，总是先于 Vue 插件执行
+- **根目录是运行 vite 的目录**（插件自己的默认值，不读 Vite 的 `root`）。在项目目录里运行 `pnpm dev` / `pnpm build` 时不用管；从别的目录运行时传 `fileRoutes: { root: ... }`
+- `route-map.d.ts` 只在 dev 和 build 时更新。增删页面后先跑一次 `pnpm build`（或开着 `pnpm dev`）再做类型检查，否则会报找不到新的路由名
+
+写成对象时和上面的默认值浅合并，其余选项见 [vue-router 的配置说明](https://router.vuejs.org/file-based-routing/configuration)。写了 `exclude` 会整个替换默认值，要保留 `components/` 的排除就一起写上：
+
+```ts
+conventions({ fileRoutes: { exclude: ['**/components/**', '**/_*.vue'] } })
+```
+
+开启后不要再在 `plugins` 里手写 `VueRouter()`，两处都写会报错。

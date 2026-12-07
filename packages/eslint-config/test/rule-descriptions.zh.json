@@ -1103,6 +1103,10 @@
     "en": "Validates that useMemos always return a value and that the result of the useMemo is used by the component/hook. See [`useMemo()` docs](https://react.dev/reference/react/useMemo) for more information.",
     "zh": "确保 `useMemo` 总是返回值，且其结果被组件或 Hook 使用"
   },
+  "ruleo/router-view-in-parent-route": {
+    "en": "Require `<RouterView>` in a file-based route that has a directory of child routes with the same name",
+    "zh": "约定式路由里，旁边有同名子路由目录的页面文件（如 `users.vue` 和 `users/`）必须写 `<RouterView>`，否则子页面是空白"
+  },
   "ruleo/no-hit-area-after": {
     "en": "Disallow `after:` classes on elements that use the hit-area utilities (`hit-*`), which occupy `::after`",
     "zh": "用了热区（`hit-*`）的元素不能再写 `after:` 开头的类：热区占用了 `::after`"

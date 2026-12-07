@@ -607,7 +607,7 @@ eslint  warn   vue/no-template-shadow
 eslint  error  vue/no-template-target-blank  [{"allowReferrer":true,"enforceDynamicLinks":"always"}]
 eslint  error  vue/no-textarea-mustache
 oxlint  error  vue/no-this-in-before-route-enter
-eslint  error  vue/no-undef-components
+eslint  error  vue/no-undef-components  [{"ignorePatterns":["^(RouterLink|RouterView|router-link|router-view)$"]}]
 eslint  error  vue/no-undef-properties
 eslint  error  vue/no-unused-components
 eslint  error  vue/no-unused-emit-declarations

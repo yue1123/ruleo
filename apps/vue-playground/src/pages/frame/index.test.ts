@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 
-import FrameView from './FrameView.vue'
+import FramePage from './index.vue'
 
 /** @ruleo/frame 每次需要下一帧时才取 requestAnimationFrame，组件加载之后装上的假计时器也能接管 */
 function useFakeFrames(): void {
@@ -11,10 +11,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('FrameView', () => {
+describe('逐帧调度页', () => {
   it('点一帧一帧地向指针靠近', async () => {
     useFakeFrames()
-    const wrapper = mount(FrameView)
+    const wrapper = mount(FramePage)
     await wrapper
       .get('[data-testid="follow-area"]')
       .trigger('pointermove', { clientX: 100, clientY: 50 })
@@ -32,7 +32,7 @@ describe('FrameView', () => {
     useFakeFrames()
     const reportError = vi.fn()
     vi.stubGlobal('reportError', reportError)
-    const wrapper = mount(FrameView)
+    const wrapper = mount(FramePage)
     await wrapper.get('button').trigger('click')
     vi.advanceTimersToNextFrame()
     vi.advanceTimersToNextFrame()

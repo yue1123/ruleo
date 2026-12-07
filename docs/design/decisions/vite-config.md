@@ -1,7 +1,7 @@
 # Vite 共享配置：做成插件 `conventions()`，不包装 `defineConfig`
 
 - 状态：已采纳
-- 日期：2026-11-15
+- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer）
 
 ## 背景
 
@@ -34,6 +34,7 @@ export default defineConfig({ plugins: [react(), conventions(), testing()] })
 - **开关只有一个来源**：`conventions()` 的选项，`false` 关闭、`true` 用默认值、对象传选项；不读环境变量。临时开关由使用方显式写 `analyze: process.env.ANALYZE === '1'`
 - 默认开启的约定：`paths`（打开 Vite 8 原生的 `resolve.tsconfigPaths`，别名只在 tsconfig 写）、`env`（环境变量解析成布尔值 / 数字 / JSON，并生成类型）、`metadata`（注入 `__APP_METADATA__`：版本号、构建时间、git commit）
 - 默认关闭、按项目开启：`legacy`、`compression`、`analyze`。插件放在本包的 `dependencies` 里锁定版本，按需动态 import，没开启时不加载
+- **2026-12-08 修订**：新增 `fileRoutes`（vue-router 5 的约定式路由，默认关闭），补上 `exclude: components/`、`dts: src/route-map.d.ts`、`caseSensitive: true` 三个默认值，让这些约定只在一处定义，和依赖检查、ESLint 的页面规则一致。和上一条不同，vue-router **不放 `dependencies`，而是可选的 peer**：生成路由的插件和运行时的路由库必须是同一份 vue-router，放进本包的 `dependencies` 可能和项目装的版本不一致；peer 由 pnpm 解析到项目自己装的那一份（试用项目里实测只有一份 vue-router）
 - **违反约定直接报错**，第一行写明怎么改：`resolve.alias` 与 tsconfig `paths` 重复、选项已开启又手写了同一个插件、`conventions()` 写了两次、选项名写错、跑测试时缺少 setup 文件
 - `testing()` 不接受选项：默认值（jsdom、globals、`src/**/*.test.{ts,tsx}`、`./src/test-setup.ts`）都可以用原生的 `test` 字段改
 

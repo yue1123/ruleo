@@ -35,7 +35,7 @@ cancelFrame(tick)
 
 - `@ruleo/eslint-config` 默认禁止直接调用 `requestAnimationFrame` / `cancelAnimationFrame`（包括 `window.` 等写法），报错提示改用 `@ruleo/frame`，普通界面动画先考虑 CSS、`<Transition>`、`element.animate()`
 - 模板的依赖里带上它，`AGENTS.md` 写明用法
-- `apps/vue-playground` 的 `src/views/FrameView.vue` 是演示：点跟着指针走，可以让一个回调抛错看循环是否还在
+- `apps/vue-playground` 的 `src/pages/frame/index.vue` 是演示：点跟着指针走，可以让一个回调抛错看循环是否还在
 
 ## 原因
 

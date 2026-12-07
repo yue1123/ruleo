@@ -18,7 +18,8 @@
     "@tanstack/vue-query": "^5.108.4",
     "@tanstack/vue-query-devtools": "^6.4.7",
     "es-toolkit": "^1.53.2",
-    "vue": "^3.5.44"
+    "vue": "^3.5.44",
+    "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "@ruleo/depcruise-config": "workspace:*",

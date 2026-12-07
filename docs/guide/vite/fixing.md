@@ -57,7 +57,7 @@ tsconfig 写的是 `"include": ["src"]` 这类不带扩展名的模式，它只�
 ConventionsError: 插件 vite:legacy-config 已由 conventions({ legacy }) 提供：删掉 plugins 里手写的这个插件，选项写到 conventions({ legacy: { ... } })
 ```
 
-`conventions({ legacy: true })` 已经加了 plugin-legacy，`plugins` 里又手写了一个 `legacy()`。`compression`、`analyze` 同理。
+`conventions({ legacy: true })` 已经加了 plugin-legacy，`plugins` 里又手写了一个 `legacy()`。`compression`、`analyze`、`fileRoutes`（手写的 `VueRouter()`）同理。
 
 **怎么改**：删掉手写的插件，原来传给它的选项挪到 `conventions()` 里：
 
@@ -67,6 +67,16 @@ plugins: [conventions({ legacy: true }), legacy({ targets: ['chrome >= 64'] })]
 // 改之后
 plugins: [conventions({ legacy: { targets: ['chrome >= 64'] } })]
 ```
+
+### 约定式路由缺少 vue-router {#file-routes-vue-router}
+
+```
+ConventionsError: conventions({ fileRoutes }) 需要 vue-router 5：运行 pnpm add vue-router@^5，或去掉 fileRoutes 选项
+```
+
+开了 `fileRoutes`，但项目里没装 vue-router，或者装的是 4.x（没有 `vue-router/vite` 这个入口）。约定式路由要用项目自己装的 vue-router 5，本包不自带。
+
+**怎么改**：`pnpm add vue-router@^5`。项目不用约定式路由，就去掉 `fileRoutes`。
 
 ### `conventions()` 加了两次 {#duplicate-conventions}
 
@@ -81,7 +91,7 @@ ConventionsError: conventions() 被添加了不止一次：plugins 里只保留�
 ```
 failed to load config from <项目>/vite.config.ts
 error during build:
-ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths、env、metadata、i18nImages、legacy、compression、analyze
+ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths、env、metadata、i18nImages、legacy、compression、analyze、fileRoutes
 ```
 
 选项名拼错了。给只接受开关的 `paths`、`metadata` 传了对象时是另一条：

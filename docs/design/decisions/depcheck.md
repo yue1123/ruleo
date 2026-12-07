@@ -1,7 +1,7 @@
 # 依赖检查：dependency-cruiser，规则在 `@ruleo/depcruise-config`
 
 - 状态：已采纳
-- 日期：2026-11-15
+- 日期：2026-11-15（2026-12-07 修订：Vue 页面目录按约定式路由组织）
 
 ## 背景
 
@@ -17,6 +17,7 @@
   - **Vue 预设**（为主）：分层（`views` / `pages`、`composables` / `hooks` 都识别，Pinia store 可以调用 api）+ 循环依赖 + 依赖卫生（引用的包要声明、路径能解析、业务代码不引用 devDependencies 和测试文件、从 `main.ts` 引用不到的文件只警告）+ Vue 特有约束（页面之间不互相引用、`.vue` 只在 UI 层、请求库只在 api 层）
   - **React 预设**（2026-11-15 补齐，`apps/web` 使用）：按社区惯例，面向 Vite + React Router + TanStack Query + zustand 的单页应用。分层同原来的 `apps/web`，目录另认 `services/`（api 层）、`store/`（stores 层）、`lib/`（utils 层，shadcn/ui 的惯例）；zustand store 仍不能调用 api（与[状态管理](./state)的决策一致）；加上同样的依赖卫生，以及页面之间不互相引用、请求库只在 api 层、api / stores / types / utils 不碰 JSX 文件。hooks 允许是 `.tsx`：社区常把 Context、Provider 和对应的 hook 写在一起
 - 「页面之间不互相引用」按 `views/` 下的第一级名字分组：同一业务目录（如 `views/order/`）内的页面可以互相引用，只引用类型不受限制。业务目录覆盖了大部分合理的页面间引用，剩下的（页面当弹窗复用）应当抽成组件；真正的例外由使用方在配置里用 `pathNot` 放行，改配置会经过 `risky-paths` 确认
+- **2026-12-07 修订（Vue 预设）**：模板采用约定式路由（vue-router 5 内置的文件路由，原 unplugin-vue-router，已并入 vue-router），页面目录下不在 `components/` 里的 `.vue` 都会生成路由。新增 `views-only-in-router`：页面文件只能被路由表引用，页面拆出来的组件放在页面旁边的 `components/` 里（插件用 `exclude` 排除它）；原来「同一业务目录里的页面可以互相引用」随之取消，页面引用页面一律报错，`views-not-to-other-views` 只管其他页面目录里的 `components/` 和 `.ts`。`no-unused-files` 把页面文件也当成入口，因为页面经虚拟模块加载，从 `main.ts` 找不到。考虑过「页面组件只能被所在目录和子目录使用」的就近规则，没有做：dependency-cruiser 只能把引用方路径里的分组原样拼进被引用方的正则，`[id]`、`(admin)` 这类目录名会被当成正则语法，而且最多只能用 `$1`～`$9`
 - 「孤儿文件」用「从入口 `main.ts` 引用不到」判断，而不是 dependency-cruiser 的 `orphan`（既没人引用、自己也不引用别人）：没用的组件本身会引用 `vue`，按 `orphan` 的定义抓不到
 - 类型引用（`import type`）也受分层约束（`tsPreCompilationDeps: true`）；循环依赖只看运行时依赖
 - 配置文件 `.dependency-cruiser.*` 归入 `@ruleo/eslint-config` 的 Node 文件（`GLOB_NODE`），允许默认导出

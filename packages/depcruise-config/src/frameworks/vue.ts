@@ -7,6 +7,8 @@
  *
  * - 页面目录 `views/`（create-vue 的叫法）和 `pages/` 都算页面层，`composables/` 和 `hooks/` 都算逻辑层
  * - stores 是 Pinia，可以在 action 里调用 api；组件需要接口数据时，经 composables 或 store 拿
+ * - 页面目录按约定式路由（vue-router 5 内置，原 unplugin-vue-router）组织：不在 `components/` 里的 `.vue` 都是页面，
+ *   页面拆出来的内容放在页面旁边的 `components/` 目录里（插件要用 `exclude` 排除 `components/`）
  */
 
 import type { RuleContext, FrameworkPreset } from '../types.ts'
@@ -15,20 +17,30 @@ import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
-import { pageIsolationRule } from '../rules/pages.ts'
 import { httpClientRule } from '../rules/http-client.ts'
+import { pageEntryRule, pageFilePattern, pageIsolationRule } from '../rules/pages.ts'
 
 const PAGE_DIRECTORIES = ['views', 'pages']
 const LOGIC_LAYERS = ['composables', 'stores', 'api', 'types', 'utils']
+const PAGE_FILES = { directories: PAGE_DIRECTORIES, extension: 'vue' }
 
 function vueRules(context: RuleContext) {
   const { root, layers } = context
   const logic = layers(LOGIC_LAYERS)
   return defineRules([
+    pageEntryRule('views-only-in-router', context, {
+      ...PAGE_FILES,
+      // 这些层引用页面已经由分层规则报错
+      checkedLayers: ['components', ...LOGIC_LAYERS],
+      comment:
+        '页面文件（views/、pages/ 下不在 components/ 目录里的 .vue）只能出现在路由表里，不能被其他文件 import：约定式路由会把它们都生成为页面。按情况选一种改法：它是某个页面拆出来的一部分，就挪进那个页面旁边的 components/ 目录（如 pages/user/index.vue 用的 Header.vue 放到 pages/user/components/Header.vue）；页面要当弹窗、抽屉复用时，把内容抽到 components/，页面和弹窗都引用它。只引用类型（import type）不受限制。',
+    }),
     pageIsolationRule('views-not-to-other-views', context, {
       directories: PAGE_DIRECTORIES,
+      // 引用页面文件已经由 views-only-in-router 报错，这里只管其他页面目录里的 components/ 和 .ts
+      exceptTargets: pageFilePattern(context, PAGE_FILES),
       comment:
-        '页面之间不能互相引用，页面只应出现在路由表里。按情况选一种改法：同一业务的页面放进同一个目录（如 views/order/List.vue 和 views/order/Detail.vue）就可以互相引用；页面要当弹窗、抽屉复用时，把内容抽到 components/，页面和弹窗都引用它；多个业务共用的部分抽到 components/、composables/ 或 utils/。只引用类型（import type）不受限制。',
+        '页面之间不能互相引用：pages/user/ 下的文件（包括 pages/user/components/）只给 user 这一组页面用，按 views/、pages/ 下的第一级目录分组。多个页面都要用的组件挪到 src/components/，逻辑挪到 composables/ 或 utils/。只引用类型（import type）不受限制。',
     }),
     {
       name: 'logic-not-to-vue',
@@ -124,5 +136,10 @@ export const vue = {
       comment: 'types 只放类型定义，不能依赖其他层。',
     },
   ],
-  extraRules: (context) => [...hygieneRules(context), ...mockRules(context), ...vueRules(context)],
+  extraRules: (context) => [
+    // 约定式路由的页面经虚拟模块 vue-router/auto-routes 加载，从 main.ts 找不到，页面文件也是入口
+    ...hygieneRules(context, { extraEntries: [pageFilePattern(context, PAGE_FILES)] }),
+    ...mockRules(context),
+    ...vueRules(context),
+  ],
 } as const satisfies FrameworkPreset

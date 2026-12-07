@@ -16,6 +16,7 @@ export const ENABLED_BY_DEFAULT = {
   legacy: false,
   compression: false,
   analyze: false,
+  fileRoutes: false,
 } as const satisfies Record<ConventionName, boolean>
 
 /** 只接受布尔值的选项 */

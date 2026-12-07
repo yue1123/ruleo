@@ -1,11 +1,11 @@
 # Vue 预设
 
-`defineConfig({ framework: 'vue' })` 会开启下面全部 22 条规则，分成五组：
+`defineConfig({ framework: 'vue' })` 会开启下面全部 23 条规则，分成五组：
 
 | 分组                          | 规则数 | 管什么                                                 |
 | ----------------------------- | ------ | ------------------------------------------------------ |
 | [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                         |
-| [Vue 特有的约束](#vue)        | 5      | 页面之间、`.vue` 文件的位置、请求库和 Query 的使用范围 |
+| [Vue 特有的约束](#vue)        | 6      | 页面目录、`.vue` 文件的位置、请求库和 Query 的使用范围 |
 | [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                            |
 | [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件         |
 | [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                        |
@@ -30,16 +30,16 @@ flowchart TD
 
 图里是层的上下顺序：上面的层可以引用下面的层，反过来不行。有一处例外：**组件不能直接调用 api**，要经过 composables 或 store。各层具体能引用谁，以下表为准：
 
-| 目录                     | 放什么                            | 可以引用                                           | 不能引用                                      |
-| ------------------------ | --------------------------------- | -------------------------------------------------- | --------------------------------------------- |
-| `router/`                | 路由表                            | 下面所有层                                         | —                                             |
-| `views/`、`pages/`       | 页面，组合组件和逻辑              | components、composables、stores、api、types、utils | router；[其他页面](#views-not-to-other-views) |
-| `components/`            | 可复用的组件，数据通过 props 传入 | composables、stores、types、utils                  | views、router、**api**                        |
-| `composables/`、`hooks/` | 组合式函数，业务逻辑              | stores、api、types、utils                          | views、router、components                     |
-| `stores/`                | Pinia store                       | api、types、utils                                  | views、router、components、composables        |
-| `api/`                   | 请求函数，DTO → 领域模型的转换    | types、utils                                       | 其余所有层                                    |
-| `utils/`                 | 纯函数                            | types                                              | 其余所有层                                    |
-| `types/`                 | 领域模型的类型                    | —                                                  | 其余所有层                                    |
+| 目录                     | 放什么                            | 可以引用                                           | 不能引用                                                                             |
+| ------------------------ | --------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `router/`                | 路由表                            | 下面所有层                                         | —                                                                                    |
+| `views/`、`pages/`       | 页面，组合组件和逻辑              | components、composables、stores、api、types、utils | router；[页面文件](#views-only-in-router)、[其他页面目录](#views-not-to-other-views) |
+| `components/`            | 可复用的组件，数据通过 props 传入 | composables、stores、types、utils                  | views、router、**api**                                                               |
+| `composables/`、`hooks/` | 组合式函数，业务逻辑              | stores、api、types、utils                          | views、router、components                                                            |
+| `stores/`                | Pinia store                       | api、types、utils                                  | views、router、components、composables                                               |
+| `api/`                   | 请求函数，DTO → 领域模型的转换    | types、utils                                       | 其余所有层                                                                           |
+| `utils/`                 | 纯函数                            | types                                              | 其余所有层                                                                           |
+| `types/`                 | 领域模型的类型                    | —                                                  | 其余所有层                                                                           |
 
 几点说明：
 
@@ -53,35 +53,74 @@ flowchart TD
 
 ## Vue 特有的约束 {#vue}
 
-### `views-not-to-other-views` {#views-not-to-other-views}
-
-**不同的页面之间不能互相引用。**
-
-页面通常带着只在「作为页面」时才成立的东西：用 `useRoute()` 读路由参数、页面级的数据请求、`onBeforeRouteLeave` 这样的路由守卫。把页面 A 嵌进页面 B，这些前提会被悄悄带进去：A 依赖的路由参数，在 B 的路由下根本不存在。
-
-「同一个页面」按 `views/` 下的**第一级名字**划分，同一组里可以随便引用：
+页面目录按约定式路由（[vue-router 5 内置的文件路由](https://router.vuejs.org/file-based-routing/)，原 unplugin-vue-router）组织：`views/`、`pages/` 下**不在 `components/` 目录里的 `.vue` 都是页面**，一个文件对应一个访问路径；页面拆出来的组件放在页面旁边的 `components/` 目录里，由页面的 `index.vue` 拼起来：
 
 ```
-views/
-  Home.vue               ┐
-  Home/                  │ 同一组：Home.vue 可以引用 Home/ 下的文件
-    Header.vue           ┘
-  order/                 ┐
-    List.vue             │ 同一组：同一业务的页面可以互相引用
-    Detail.vue           ┘
+pages/
+  index.vue                  → /
   user/
-    Profile.vue          ← 和 order/ 不是一组，互相引用会报错
+    index.vue                → /user
+    about.vue                → /user/about
+    [id].vue                 → /user/:id
+    components/              不生成路由，user 下的页面都能用
+      Header.vue
+      ProfileCard.vue
 ```
 
-只引用类型（`import type`）不受限制。
+路由插件默认把目录下所有 `.vue` 都生成为页面，`components/` 要排除，否则 `pages/user/components/Header.vue` 会多出一个 `/user/components/Header` 页面。用 `@ruleo/vite-config` 的 [`conventions({ fileRoutes: true })`](/reference/vite/conventions#file-routes) 时已经排除了；自己写 `VueRouter()` 时要加上：
+
+```ts
+// import VueRouter from 'vue-router/vite'
+VueRouter({ exclude: ['**/components/**'] })
+```
+
+手写路由表（`router/` 里 import 页面）也适用下面两条规则，只是页面路径由路由表决定。
+
+### `views-only-in-router` {#views-only-in-router}
+
+**页面文件只能出现在路由表里，不能被其他文件 import。**
+
+约定式路由时页面由插件加载，代码里不会 import 页面；手写路由时只有 `router/` 引用页面。所以一个页面文件被别的文件 import，说明它其实是某个页面的组成部分，只是放错了位置，而且约定式路由还会把它生成为一个多余的页面。下面几种都会报错：
+
+```
+pages/user/index.vue   → pages/user/Header.vue     Header.vue 不在 components/ 里，它是页面
+pages/user/index.vue   → pages/user/about.vue      页面引用页面
+pages/user/components/ProfileCard.vue → pages/user/index.vue
+App.vue                → pages/user/index.vue
+```
+
+只引用类型（`import type`）不受限制。`components/`、`composables/` 等引用页面已经由分层规则报错，这条规则不重复报。
 
 **怎么改**，按情况选一种：
 
-- 同一业务的几个页面要互相引用 → 放进同一个目录，比如 `views/order/`
-- 页面还要当弹窗、抽屉用 → 把内容抽成 `components/OrderDetail.vue`，页面和弹窗都引用它
-- 多个业务共用的部分 → 抽到 `components/`、`composables/` 或 `utils/`
+- 它是某个页面拆出来的一部分 → 挪进那个页面旁边的 `components/`，比如 `pages/user/components/Header.vue`
+- 页面还要当弹窗、抽屉用 → 把内容抽成 `src/components/UserDetail.vue`，页面和弹窗都引用它
 
-个别历史页面暂时改不了，可以先放过它：`'views-not-to-other-views': { exclude: { from: ['^src/views/LegacyReport\\.vue$'] } }`，见 [定制规则：给规则加例外](/guide/depcheck/customize#exclude)。
+个别文件暂时改不了，可以先放过它：`'views-only-in-router': { exclude: { from: ['^src/App\\.vue$'] } }`，见 [定制规则：给规则加例外](/guide/depcheck/customize#exclude)。
+
+### `views-not-to-other-views` {#views-not-to-other-views}
+
+**不同的页面目录之间不能互相引用。**
+
+页面目录里的东西（拆出来的组件、页面自己的工具函数）通常带着只在这组页面里才成立的前提：用 `useRoute()` 读路由参数、页面级的数据请求、只适合这个页面的样式。拿到另一组页面里用，这些前提会被悄悄带过去。
+
+「同一组页面」按 `views/`、`pages/` 下的**第一级名字**划分，同一组里可以随便引用：
+
+```
+pages/
+  user.vue               ┐
+  user/                  │ 同一组：user/ 下所有页面都能用 user/components/，
+    index.vue            │ 子目录 user/settings/ 里的页面也能用
+    components/          │
+    settings/            │
+      index.vue          ┘
+  order/
+    components/          ← 和 user/ 不是一组，互相引用会报错
+```
+
+只引用类型（`import type`）不受限制。第一级名字带正则符号的目录（约定式路由的 `(admin)/` 这类路由分组、`[id].vue` 这类动态参数）不做这项检查：dependency-cruiser 会把目录名原样拼进正则，`(admin)` 会被当成正则分组。
+
+**怎么改**：多个页面目录都要用的组件挪到 `src/components/`，逻辑挪到 `composables/` 或 `utils/`。
 
 ### `logic-not-to-vue` 和 `no-vue-in-logic-layers`
 

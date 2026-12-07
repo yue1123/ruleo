@@ -38,7 +38,7 @@ A 引用 B、B 又引用 A（或者经过更多文件绕回来），就是循环
 
 **引用的路径必须能解析到真实文件。** 通常是拼写错误、文件被移动或删除了、路径别名没有写进 tsconfig。
 
-构建插件提供的「虚拟模块」在磁盘上不存在，已经默认放过：`virtual:*`（Vite 插件常用，如 `virtual:uno.css`）、`~icons/*`（unplugin-icons）、`vue-router/auto-routes`（unplugin-vue-router）。用到别的虚拟模块时加一个例外，比如 Nuxt 的 `#imports`：
+构建插件提供的「虚拟模块」在磁盘上不存在，已经默认放过：`virtual:*`（Vite 插件常用，如 `virtual:uno.css`）、`~icons/*`（unplugin-icons）、`vue-router/auto-routes`（vue-router 5 的约定式路由，原 unplugin-vue-router）。用到别的虚拟模块时加一个例外，比如 Nuxt 的 `#imports`：
 
 ```ts
 rules: { 'not-to-unresolvable': { exclude: { to: ['^#imports$'] } } }
@@ -75,7 +75,7 @@ rules: { 'not-to-dev-dep': { exclude: { from: ['^src/debug/'] } } }
 
 ### `no-unused-files`（警告） {#no-unused-files}
 
-**从入口 `src/main.ts`（React 是 `src/main.tsx`）出发引用不到的文件。** 这种文件多半是改代码时留下的死代码：组件不用了却没删、函数被替换了还留着旧的。路由表里 `() => import('@/views/Home.vue')`、`lazy(() => import('@/pages/Home'))` 这样懒加载的页面能正确识别为「被用到」。
+**从入口 `src/main.ts`（React 是 `src/main.tsx`）出发引用不到的文件。** 这种文件多半是改代码时留下的死代码：组件不用了却没删、函数被替换了还留着旧的。路由表里 `() => import('@/views/Home.vue')`、`lazy(() => import('@/pages/Home'))` 这样懒加载的页面能正确识别为「被用到」。Vue 预设还把页面文件（`views/`、`pages/` 下不在 `components/` 里的 `.vue`）也当成入口：约定式路由的页面由插件经虚拟模块 `vue-router/auto-routes` 加载，沿着 import 找不到它们；页面引用的组件照常检查。
 
 这条规则是警告，不会让检查失败，因为有些文件确实会被误报：
 

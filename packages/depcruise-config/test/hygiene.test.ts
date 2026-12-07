@@ -121,10 +121,11 @@ describe('not-to-test：业务代码不引用测试文件', () => {
 
 describe('no-unused-files：从 main.ts 引用不到的文件（警告）', () => {
   const APP = {
-    'src/main.ts': "import App from './App.vue'\n\nexport const app = App\n",
-    'src/App.vue': vueComponent(
-      "import Used from '@/components/Used.vue'\nconst routes = [{ component: () => import('@/views/Home.vue') }]\nconst all = [Used, routes]\n",
-    ),
+    'src/main.ts':
+      "import App from './App.vue'\nimport { routes } from './router'\n\nexport const app = [App, routes]\n",
+    'src/App.vue': vueComponent("import Used from '@/components/Used.vue'\nconst used = Used\n"),
+    'src/router/index.ts':
+      "export const routes = [{ component: () => import('@/views/Home.vue') }]\n",
     'src/components/Used.vue': vueComponent(''),
     'src/views/Home.vue': vueComponent(''),
     'src/env.d.ts': 'declare const VERSION: string\n',
@@ -137,6 +138,41 @@ describe('no-unused-files：从 main.ts 引用不到的文件（警告）', () =
     expect(violations).toEqual([
       'src/components/Unused.vue -> src/components/Unused.vue (no-unused-files)',
     ])
+  })
+
+  describe('约定式路由：页面由插件经虚拟模块加载，页面文件也是入口', () => {
+    const FILE_BASED = {
+      'src/main.ts': "import App from './App.vue'\n\nexport const app = App\n",
+      'src/App.vue': vueComponent(''),
+      'src/pages/index.vue': vueComponent(''),
+      'src/pages/users/[id].vue': vueComponent(''),
+      'src/pages/(admin)/dashboard/index.vue': vueComponent(
+        "import Chart from './components/Chart.vue'\nconst chart = Chart\n",
+      ),
+      'src/pages/(admin)/dashboard/components/Chart.vue': vueComponent(''),
+    }
+
+    it('页面和页面引用的组件不报', () => {
+      expect(cruise(FILE_BASED)).toEqual([])
+    })
+
+    it('页面目录的 components/ 里没人用的组件照样报', () => {
+      const unused = 'src/pages/(admin)/dashboard/components/Unused.vue'
+      const violations = cruise({ ...FILE_BASED, [unused]: vueComponent('') })
+      expect(violations).toEqual([`${unused} -> ${unused} (no-unused-files)`])
+    })
+
+    it('React 预设不把页面文件当入口', () => {
+      const violations = cruise(
+        {
+          'src/main.tsx': "import { App } from './App'\n\nexport const root = App\n",
+          'src/App.tsx': 'export const App = () => null\n',
+          'src/pages/Home.tsx': 'export const Home = () => null\n',
+        },
+        { framework: 'react' },
+      )
+      expect(violations).toEqual(['src/pages/Home.tsx -> src/pages/Home.tsx (no-unused-files)'])
+    })
   })
 
   it('mocks/ 里没被入口引用的文件不报（测试用的 server 只被 test-setup 引用）', () => {

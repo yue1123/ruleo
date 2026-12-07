@@ -14,8 +14,16 @@ import {
   DECLARATION_FILES,
 } from '../patterns.ts'
 
-export function hygieneRules({ root }: RuleContext) {
+/**
+ * `extraEntries`：除入口 main.ts 外，再从这些文件出发找引用（正则）。约定式路由的页面由构建插件经虚拟模块加载，
+ * 从 main.ts 沿着 import 找不到，要把页面文件也当成入口
+ */
+export function hygieneRules(
+  { root }: RuleContext,
+  { extraEntries = [] }: { extraEntries?: readonly string[] } = {},
+) {
   const mocks = `^${root}/${MOCKS_DIRECTORY}/`
+  const entries = [`^${root}/${ENTRY_FILE}`, ...extraEntries]
   return defineRules([
     {
       name: 'no-non-package-json',
@@ -55,11 +63,16 @@ export function hygieneRules({ root }: RuleContext) {
       name: 'no-unused-files',
       severity: 'warn',
       comment:
-        "从入口 main.ts（main.tsx）出发引用不到这个文件，多半是没用的代码：确认没用就删掉。经 import.meta.glob 等方式加载的文件查不到引用，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 排除，如 { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }。",
+        "从入口出发引用不到这个文件（入口是 main.ts 或 main.tsx，Vue 预设还包括 views/、pages/ 下的页面文件），多半是没用的代码：确认没用就删掉。经 import.meta.glob 等方式加载的文件查不到引用，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 排除，如 { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }。",
       // 入口是 main.ts（Vue）或 main.tsx（React）；没有入口（如组件库）时这条规则不匹配任何文件，不会报
-      from: { path: `^${root}/${ENTRY_FILE}` },
+      from: { path: entries },
       // mocks/ 里测试用的 server 只被 test-setup 引用（测试文件的依赖不在图里），没用到的 handler 也不算没用的代码
-      to: { path: `^${root}/`, pathNot: [TEST_FILES, DECLARATION_FILES, mocks], reachable: false },
+      // 入口自己也要排除：有多个入口时，dependency-cruiser 会拿入口之间互相检查，入口会被报成引用不到
+      to: {
+        path: `^${root}/`,
+        pathNot: [TEST_FILES, DECLARATION_FILES, mocks, ...entries],
+        reachable: false,
+      },
     },
   ])
 }

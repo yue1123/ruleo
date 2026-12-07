@@ -18,6 +18,13 @@ export const handlers = [
     await delay()
     return HttpResponse.json(users.filter((user) => user.userName.includes(keyword)))
   }),
+  http.get<{ id: string }>('/api/users/:id', async ({ params }) => {
+    const user = users.find((candidate) => String(candidate.id) === params.id)
+    await delay()
+    return user
+      ? HttpResponse.json(user)
+      : HttpResponse.json({ message: '用户不存在' }, { status: 404 })
+  }),
   http.post<never, Pick<UserDto, 'userName'>>('/api/users', async ({ request }) => {
     const { userName: name } = await request.json()
     const user: UserDto = { id: users.length + 1, userName: name, role: 'member' }
