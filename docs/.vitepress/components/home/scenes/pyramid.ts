@@ -470,8 +470,9 @@ function follow(angle: Angle, target: Angle, keep: number, dt: number): void {
   angle.pitch += (target.pitch - angle.pitch) * ease
 }
 
-const twinkle = (item: Grain, now: number): number =>
-  0.72 + 0.28 * Math.sin(now * 0.0014 + item.phase)
+function twinkle(item: Grain, now: number): number {
+  return 0.72 + 0.28 * Math.sin(now * 0.0014 + item.phase)
+}
 
 // ---------------------------------------------------------------- 绘制
 
