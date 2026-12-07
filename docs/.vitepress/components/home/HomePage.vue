@@ -1,73 +1,69 @@
 <script setup lang="ts">
+import './home.css'
+
 import { withBase } from 'vitepress'
+import IconArrowDown from '~icons/tabler/arrow-down'
 
 import SceneCanvas from './SceneCanvas.vue'
+import HomeInstall from './HomeInstall.vue'
 import HomeFeatures from './HomeFeatures.vue'
-import { createStrata } from './scenes/strata'
+import { createPyramid } from './scenes/pyramid'
 
 /** 给读屏软件的动画说明 */
-const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面，一只像素螃蟹在项目之间跳来跳去'
+const SCENE_LABEL =
+  '粒子组成的金字塔外壳，里面悬浮着四层上小下大的彩色方板，可以拖动旋转，点击时外壳泛起一圈波'
 </script>
 
 <template>
-  <section class="portal">
-    <SceneCanvas class="backdrop" :factory="createStrata" :label="SCENE_LABEL" />
-    <div class="veil" aria-hidden="true" />
+  <div class="home">
+    <section class="portal">
+      <SceneCanvas class="backdrop" :factory="createPyramid" :label="SCENE_LABEL" />
+      <div class="veil" aria-hidden="true" />
 
-    <div class="content">
-      <h1 class="name">ruleo</h1>
-      <p class="lead">所有前端项目，<br />从这里开始。</p>
-      <p class="sub">一套基建标准，统一维护，跨项目复用。</p>
-      <div class="actions">
-        <a class="button brand" :href="withBase('/guide/getting-started')">开始使用</a>
-        <a class="button alt" :href="withBase('/design/decisions/')">架构决策</a>
+      <div class="content">
+        <h1 class="name">ruleo</h1>
+        <p class="lead">所有前端项目，<br />从这里开始。</p>
+        <p class="sub">一套基建标准，统一维护，跨项目复用。</p>
+        <div class="actions">
+          <a class="button brand" :href="withBase('/guide/getting-started')">开始使用</a>
+          <a class="button alt" :href="withBase('/design/decisions/')">架构决策</a>
+        </div>
       </div>
-    </div>
-  </section>
 
-  <HomeFeatures />
+      <a class="home-link cue" href="#features">
+        了解特色
+        <IconArrowDown aria-hidden="true" />
+      </a>
+    </section>
+
+    <HomeFeatures id="features" />
+    <HomeInstall />
+  </div>
 </template>
 
 <style scoped>
 .portal {
-  /* 文字和底部板块列表的左边距：与 VitePress 内容区（1280px）的左边对齐 */
-  --portal-gutter: max(24px, calc((100vw - 1280px) / 2 + 32px));
   position: relative;
   height: calc(100svh - var(--vp-nav-height));
   min-height: 560px;
-  background: var(--vp-c-bg);
+  overflow: hidden;
 }
 
-/* 宽屏时导航栏是固定定位、首页顶部透明：画面往上铺到导航栏下面。只占屏幕的 4/5，让下面的特色卡片露出一截 */
+/* 宽屏时导航栏是固定定位、首页顶部透明：画面往上铺到导航栏下面，占满整屏 */
 @media (min-width: 960px) {
   .portal {
-    height: 80svh;
+    height: 100svh;
+    min-height: 680px;
     margin-top: calc(-1 * var(--vp-nav-height));
   }
 }
 
-/*
- * 画布比首屏高出 --scene-bleed 像素（不带单位，SceneCanvas 按数字读），只伸到特色卡片上方的留白里（HomeFeatures 的上内边距是 72px）：
- * 地面网格从首屏底边上方 --fade-start 处开始淡出，在卡片之前淡完，不在首屏底边被切断，也不出现在卡片后面。
- * SceneCanvas 读 --scene-bleed，取景时不把多出来的一段算进去
- */
-/* 选择器多写一层 .portal：SceneCanvas 自己把画布设成了 height: 100%，要盖过它 */
+/* 选择器多写一层 .portal：SceneCanvas 自己把画布设成了 height: 100%，要盖过它。底部渐隐，和下面的板块接上 */
 .portal > .backdrop {
-  --scene-bleed: 56;
-  --fade-start: 180px;
   position: absolute;
-  top: 0;
-  left: 0;
-  height: calc(100% + var(--scene-bleed) * 1px);
-  /* 动画整体淡一点，不和文字抢 */
-  opacity: 0.82;
-  /* 中间加一个停靠点：前半段淡得快，淡出在首屏里就看得出来，后半段拖一条很淡的尾巴 */
-  mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - var(--scene-bleed) * 1px - var(--fade-start)),
-    rgb(0 0 0 / 30%) calc(100% - var(--scene-bleed) * 1px - var(--fade-start) / 3),
-    transparent 100%
-  );
+  inset: 0;
+  opacity: 0.9;
+  mask-image: linear-gradient(to bottom, #000 65%, rgb(0 0 0 / 35%) 85%, transparent 100%);
 }
 
 /* 文字下面垫一层渐变，保证压在动画上也看得清 */
@@ -83,10 +79,11 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
   );
 }
 
+/* 文字区域不挡画布的指针事件（拖动、点击金字塔），只有按钮和链接接指针 */
 .content {
   position: absolute;
   top: 50%;
-  left: var(--portal-gutter);
+  left: var(--home-gutter);
   max-width: 520px;
   transform: translateY(-50%);
   pointer-events: none;
@@ -161,22 +158,24 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
   border-color: var(--vp-c-text-2);
 }
 
-.no {
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+/* 底部正中提示往下看 */
+.cue {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  flex-direction: column;
+  gap: 8px;
   color: var(--vp-c-text-3);
+  transform: translateX(-50%);
 }
 
-.soon {
-  margin-left: 2px;
-  font-size: 11px;
+.cue:hover svg {
+  transform: translateY(3px);
 }
 
-/* 窄屏：动画在上半部分，文字压在下半部分 */
+/* 窄屏：动画在上半部分（见 scenes/shared.ts 的 focus），文字压在下半部分 */
 @media (max-width: 959px) {
-  /* 首屏底部已经被渐变盖成背景色，画布不用往下伸 */
   .portal > .backdrop {
-    --scene-bleed: 0;
     mask-image: none;
   }
 
@@ -194,8 +193,8 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
   .content {
     top: auto;
     right: 24px;
-    left: 24px;
     bottom: 96px;
+    left: 24px;
     max-width: none;
     transform: none;
     text-align: center;
@@ -209,16 +208,26 @@ const SCENE_LABEL = '四层粒子薄板叠成的基建，项目立在最上面�
     justify-content: center;
     margin-top: 24px;
   }
+
+  .cue {
+    bottom: 24px;
+  }
 }
 
 @media (max-width: 520px) {
   .content {
-    left: 16px;
     right: 16px;
+    left: 16px;
   }
 
   .sub {
     font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue:hover svg {
+    transform: none;
   }
 }
 </style>

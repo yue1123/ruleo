@@ -1,65 +1,86 @@
 <script setup lang="ts">
-// 图标是 Fluent Emoji 的 3D 版（https://github.com/microsoft/fluentui-emoji，MIT，许可证在 icons/LICENSE），缩到了 96px
-import memo from './icons/memo.png'
-import robot from './icons/robot.png'
-import locked from './icons/locked.png'
-import feather from './icons/feather.png'
-import lightBulb from './icons/light-bulb.png'
-import highVoltage from './icons/high-voltage.png'
+import { withBase } from 'vitepress'
+import IconChevronRight from '~icons/tabler/chevron-right'
 
-/** 项目的六点特色，排在首屏动画下面；标题来自 docs/spec.md */
-const FEATURES = [
+import type { VisualKind } from './FeatureVisual.vue'
+
+import FeatureVisual from './FeatureVisual.vue'
+
+interface Feature {
+  visual: VisualKind
+  label: string
+  title: string
+  text: string
+  link: { text: string; href: string }
+}
+
+/** 项目的六点特色，排在首屏下面；标题来自 docs/spec.md */
+const FEATURES: Feature[] = [
   {
-    icon: robot,
+    visual: 'agents',
+    label: 'Agent',
     title: 'Agent 是一等公民',
     text: '对 Agent 极度友好的原生架构，整个系统都围绕它的顺畅运行来设计。',
+    link: { text: '认识生成的项目', href: '/guide/project' },
   },
   {
-    icon: memo,
+    visual: 'layers',
+    label: '分层',
     title: '代码是 Agent 的第一提示词',
     text: '目录分层、命名和类型约定处处一致，Agent 读过现有代码，就知道新代码该写在哪、怎么写。',
+    link: { text: '分层规则', href: '/guide/depcheck/#layers' },
   },
   {
-    icon: lightBulb,
+    visual: 'error',
+    label: '报错',
     title: '报错信息友好',
     text: '每条报错的第一行都是一句完整的改法，人和 Agent 都不用猜。',
+    link: { text: '照着报错修', href: '/guide/depcheck/fixing' },
   },
   {
-    icon: feather,
+    visual: 'config',
+    label: '配置',
     title: '薄配置',
     text: '每个项目只需配短短几行，核心规则全放在共享包里集中维护，升级一下包就能同步最新能力。',
+    link: { text: '接入已有项目', href: '/guide/existing-project' },
   },
   {
-    icon: highVoltage,
+    visual: 'speed',
+    label: '工具链',
     title: '快，更快，再快',
-    text: '以缓存与 Rust 原生工具链驱动减少本地开发与流水线中的等待耗时。',
+    text: '以缓存与 Rust 原生工具链驱动，减少本地开发与流水线中的等待耗时。',
+    link: { text: '日常开发流程', href: '/guide/workflow' },
   },
   {
-    icon: locked,
+    visual: 'hooks',
+    label: 'Git hooks',
     title: '约定不靠自觉',
     text: '把代码分层、依赖规范、Commit 格式全变成工具能跑的硬规则，一违规马上报错。',
+    link: { text: 'Git hooks', href: '/guide/git-hooks/' },
   },
 ]
-
-/** 把指针在卡片里的位置写进 CSS 变量，悬停时的高光跟着指针走 */
-function track(event: PointerEvent): void {
-  const card = event.currentTarget
-  if (!(card instanceof HTMLElement)) return
-  const rect = card.getBoundingClientRect()
-  card.style.setProperty('--spot-x', `${event.clientX - rect.left}px`)
-  card.style.setProperty('--spot-y', `${event.clientY - rect.top}px`)
-}
 </script>
 
 <template>
-  <section class="features" aria-label="项目特色">
+  <section class="features" aria-labelledby="features-heading">
+    <header class="header">
+      <h2 id="features-heading" class="home-heading">为 Agent 时代准备的前端基建。</h2>
+      <p class="home-lead">
+        靠人记住的约定，换了人、换成 Agent 就守不住。ruleo 把约定写成工具能跑的规则，人和 Agent
+        读到的是同一套。
+      </p>
+    </header>
+
     <ul class="grid">
-      <li v-for="feature in FEATURES" :key="feature.title" class="card" @pointermove="track">
-        <span class="icon">
-          <img class="glyph" :src="feature.icon" alt="" width="28" height="28" />
-        </span>
-        <h2 class="title">{{ feature.title }}</h2>
+      <li v-for="feature in FEATURES" :key="feature.title" class="cell">
+        <FeatureVisual class="visual" :kind="feature.visual" />
+        <p class="home-label">{{ feature.label }}</p>
+        <h3 class="title">{{ feature.title }}</h3>
         <p class="text">{{ feature.text }}</p>
+        <a class="home-link" :href="withBase(feature.link.href)">
+          {{ feature.link.text }}
+          <IconChevronRight aria-hidden="true" />
+        </a>
       </li>
     </ul>
   </section>
@@ -67,126 +88,86 @@ function track(event: PointerEvent): void {
 
 <style scoped>
 .features {
-  /* 左右边距与首屏文字一致：和 VitePress 内容区（1280px）对齐 */
-  /* 没有自己的背景：首屏动画的画布往下伸到这里，地面网格在卡片后面淡出。叠在画布上面，卡片才接得到指针 */
-  position: relative;
-  z-index: 1;
-  padding: 72px max(24px, calc((100vw - 1280px) / 2 + 32px)) 96px;
+  padding: 96px var(--home-gutter) 0;
+  scroll-margin-top: var(--vp-nav-height);
 }
 
+.header {
+  margin-bottom: 56px;
+}
+
+/* 两列，格子之间只有细分隔线：顶上一条通栏线，每格底边一条，左列右边一条 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--home-line);
   list-style: none;
 }
 
-.card {
-  /* 悬停时的强调色：和「开始使用」按钮同一个黄色 */
-  --card-accent: var(--vp-button-brand-bg);
-  position: relative;
-  overflow: hidden;
-  padding: 24px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: var(--vp-c-bg-soft);
-  transition:
-    transform 0.25s ease,
-    border-color 0.25s ease;
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 40px 40px 44px;
+  border-bottom: 1px solid var(--home-line);
 }
 
-/* 跟着指针走的高光：位置由 track() 写进 --spot-x / --spot-y */
-.card::before {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    260px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-    color-mix(in srgb, var(--card-accent) 16%, transparent),
-    transparent 70%
-  );
-  opacity: 0;
-  pointer-events: none;
-  content: '';
-  transition: opacity 0.25s ease;
+.cell:nth-child(odd) {
+  padding-left: 0;
+  border-right: 1px solid var(--home-line);
 }
 
-.card:hover {
-  border-color: color-mix(in srgb, var(--card-accent) 60%, transparent);
-  transform: translateY(-3px);
+.cell:nth-child(even) {
+  padding-right: 0;
 }
 
-.card:hover::before {
-  opacity: 1;
-}
-
-.icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
-  background: var(--vp-c-default-soft);
-  transition: transform 0.25s ease;
-}
-
-.glyph {
-  display: block;
-  width: 28px;
-  height: 28px;
-}
-
-.card:hover .icon {
-  transform: scale(1.08) rotate(-4deg);
+.visual {
+  align-self: stretch;
+  margin-bottom: 32px;
 }
 
 .title {
-  position: relative;
-  margin: 20px 0 0;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
+  margin: 12px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.01em;
   color: var(--vp-c-text-1);
 }
 
 .text {
-  position: relative;
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 24px;
+  max-width: 28em;
+  margin: 10px 0 20px;
+  font-size: 15px;
+  line-height: 1.6;
   color: var(--vp-c-text-2);
 }
 
-@media (max-width: 959px) {
-  .features {
-    padding-top: 48px;
-    padding-bottom: 64px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* 链接放在格子底部，同一行的两格对齐 */
+.cell > .home-link {
+  margin-top: auto;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
+  .features {
+    padding-top: 72px;
+  }
+
+  .header {
+    margin-bottom: 40px;
+  }
+
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-/* 减弱动态效果：保留变色和高光，不位移、不缩放 */
-@media (prefers-reduced-motion: reduce) {
-  .card,
-  .card::before,
-  .icon {
-    transition: none;
-  }
-
-  .card:hover,
-  .card:hover .icon {
-    transform: none;
+  .cell,
+  .cell:nth-child(odd),
+  .cell:nth-child(even) {
+    padding: 32px 0 36px;
+    border-right: none;
   }
 }
 </style>

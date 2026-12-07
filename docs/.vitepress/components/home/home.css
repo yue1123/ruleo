@@ -1,0 +1,116 @@
+/*
+ * 首页各板块共用的变量和样式，由 HomePage.vue 引入，都限定在 .home 下面。
+ * 版式参考 motion.dev/ai-kit：直角、细分隔线、等宽大写的小标签和按钮，正文用无衬线粗体紧排。颜色沿用站点主题，亮暗两套都能用
+ */
+
+.home {
+  /* 左右边距：与 VitePress 内容区（1280px）的左边对齐 */
+  --home-gutter: max(24px, calc((100vw - 1280px) / 2 + 32px));
+  --home-line: var(--vp-c-divider);
+  --home-panel: var(--vp-c-bg-soft);
+
+  /* 小标签的强调色：亮色下金黄字在白底上看不清，换成深一些的琥珀色 */
+  --home-accent: #9a6700;
+
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+}
+
+.dark .home {
+  --home-accent: var(--vp-c-brand-1);
+}
+
+/* 等宽大写的小标签：板块和卡片的分类 */
+.home-label {
+  margin: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--home-accent);
+}
+
+.home-heading {
+  margin: 0;
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--vp-c-text-1);
+}
+
+.home-lead {
+  max-width: 30em;
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+
+/* 主按钮：直角、等宽大写，用站点按钮的金黄色 */
+.home-button {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--vp-button-brand-border);
+  background: var(--vp-button-brand-bg);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--vp-button-brand-text);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.home-button:hover {
+  border-color: var(--vp-button-brand-hover-border);
+  background: var(--vp-button-brand-hover-bg);
+  color: var(--vp-button-brand-hover-text);
+}
+
+/* 文字链接：等宽大写 + 箭头，悬停时箭头往右挪一点 */
+.home-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--vp-c-text-1);
+}
+
+.home-link svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s ease;
+}
+
+.home-link:hover {
+  color: var(--home-accent);
+}
+
+.home-link:hover svg {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-link svg {
+    transition: none;
+  }
+
+  .home-link:hover svg {
+    transform: none;
+  }
+}

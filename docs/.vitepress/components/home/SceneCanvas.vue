@@ -120,9 +120,22 @@ onMounted(() => {
     scene.click(local(event))
     redraw()
   }
+  // 可以拖动的效果：按下时捕获指针，拖出画布也继续跟着
+  const onDown = (event: PointerEvent): void => {
+    if (!scene.press) return
+    element.setPointerCapture(event.pointerId)
+    scene.press(local(event))
+  }
+  const onUp = (): void => {
+    scene.release?.()
+  }
+  if (scene.press) element.dataset.draggable = ''
   element.addEventListener('pointermove', onMove)
   element.addEventListener('pointerleave', onLeave)
   element.addEventListener('click', onClick)
+  element.addEventListener('pointerdown', onDown)
+  element.addEventListener('pointerup', onUp)
+  element.addEventListener('pointercancel', onUp)
 
   cleanups.push(() => {
     stop()
@@ -132,6 +145,9 @@ onMounted(() => {
     element.removeEventListener('pointermove', onMove)
     element.removeEventListener('pointerleave', onLeave)
     element.removeEventListener('click', onClick)
+    element.removeEventListener('pointerdown', onDown)
+    element.removeEventListener('pointerup', onUp)
+    element.removeEventListener('pointercancel', onUp)
   })
 })
 
@@ -152,15 +168,26 @@ onBeforeUnmount(() => {
   touch-action: pan-y;
   --sc-bg: var(--vp-c-bg);
   --sc-text: var(--vp-c-text-1);
-  /* 浅色主题的品牌色是近黑色，粒子仍用金色；暗色主题直接用品牌色 */
-  --sc-accent: #d99a0b;
+  /* 最下层方板的颜色 */
+  --sc-tint: #5b4fc4;
+  /* 金字塔外壳从文字色渐变到这个深蓝（左上白、右下蓝） */
+  --sc-deep: #2f45d0;
   --sc-react: #0e9fc4;
   --sc-vue: #2f9e6e;
   --sc-vite: #8b5cf6;
 }
 
+.canvas[data-draggable] {
+  cursor: grab;
+}
+
+.canvas[data-draggable]:active {
+  cursor: grabbing;
+}
+
 .dark .canvas {
-  --sc-accent: var(--vp-c-brand-1);
+  --sc-tint: #a89cff;
+  --sc-deep: #4f6bff;
   --sc-react: #61dafb;
   --sc-vue: #42b883;
   --sc-vite: #a78bfa;
