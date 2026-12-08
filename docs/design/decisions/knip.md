@@ -54,8 +54,8 @@ AI agent 改代码时常留下这些：重构后旧函数还导出着，换了�
 
 ## 代价与约束
 
-- Knip 读不到插件在运行时补的配置和非 `import` 形式的引用，要在配置里手写，目前有这几类：`@ruleo/vite-config` 的 `testing()` 默认加载的 `src/test-setup.ts`；`@ruleo/stylelint-config` 用 `import.meta.resolve` 定位的预设和插件；lefthook 用 `extends` 引用的共享 hooks 里调用的命令；测试里按包名找可执行文件的工具（turbo）。新增这类写法时，Knip 会报未使用，按实际情况补入口或忽略并写原因
-- 反过来，有两种写法 Knip 会误当成依赖，本仓库是改写法绕开的，没有加忽略：`new URL('../node_modules/.bin/tsc', import.meta.url)` 会被当成引用了名为 `tsc` 的包（改成 `path.join(包目录, 'node_modules/.bin/tsc')`）；注释里写出的引用类型的三斜线指令原文会被当成依赖（注释里不写原文）
+- Knip 读不到插件在运行时补的配置和非 `import` 形式的引用，要在配置里手写，目前有这几类：`@ruleo/vite-config` 的 `testing()` 默认加载的 `src/test-setup.ts`；lefthook 用 `extends` 引用的共享 hooks 里调用的命令；测试里按包名找可执行文件的工具（turbo）。新增这类写法时，Knip 会报未使用，按实际情况补入口或忽略并写原因
+- 反过来，有两种写法 Knip 会误当成依赖，本仓库是改写法绕开的，没有加忽略：`new URL('../node_modules/.bin/tsc', import.meta.url)` 会被当成引用了名为 `tsc` 的包（改成 `path.join(包目录, 'node_modules/.bin/tsc')`）；注释里写出的引用类型的三斜线指令原文会被当成依赖（注释里不写原文）；`import.meta.resolve` 的参数不是字面量时看不出引用了哪个包（`@ruleo/stylelint-config` 的 `src/modules.ts` 每处直接写包名，不包一层函数）
 - `@ruleo/eslint-config` 的 `exports` 里 `./rule-catalog`、`./rule-examples` 指向只给文档站用的测试文件，Knip 把它们当公开 API，不报其中没人用的导出；改了这两个文件后，临时对这个工作区开 `includeEntryExports` 跑一次（做法写在配置注释里）
 - 配置必须是 `knip.config.ts`（`.md` 编译器是函数，JSON 配置写不了）。仓库根目录没有 tsconfig 和 ESLint 配置，这个文件只经过 oxlint 和 Prettier 检查
 - 生成的文件（`environment.d.ts`、`i18n-images.ts`、`route-map.d.ts`、`src/generated/` 等）现在都有人引用、不会被报告，配置里没有忽略它们；哪天被报告了再加，不要改生成逻辑去迁就检查

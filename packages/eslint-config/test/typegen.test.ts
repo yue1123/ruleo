@@ -11,9 +11,9 @@ import { rmSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { TYPEGEN_PATH } from '../scripts/typegen.ts'
 
-// 不写成 new URL('../node_modules/.bin/tsc', …)：Knip 会把它当成引用了名为 tsc 的包
-const TSC_BIN = path.join(fileURLToPath(new URL('..', import.meta.url)), 'node_modules/.bin/tsc')
-const TYPEGEN_SCRIPT = fileURLToPath(new URL('../scripts/typegen.ts', import.meta.url))
+const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const TSC_BIN = path.join(PKG_ROOT, 'node_modules/.bin/tsc')
+const TYPEGEN_SCRIPT = path.join(PKG_ROOT, 'scripts/typegen.ts')
 
 describe('规则类型声明', () => {
   it('与插件一致，过期时运行 pnpm --filter @ruleo/eslint-config typegen', () => {

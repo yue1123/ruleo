@@ -25,7 +25,7 @@ const config: KnipConfig = {
   // 以后哪个生成文件被报告了，在这里加上它，不要改生成逻辑去迁就检查
   // 有了 md 编译器，所有 .md 都算项目文件；Markdown 只是文档，不按「有没有人用」检查（docs 里的页面另作为入口）
   ignoreFiles: ['**/*.md'],
-  // @ruleo/ts-config 的 vue-app.json 在 types 里写了这两个包，由使用方安装；Knip 从 ts-config 所在目录解析，找不到。
+  // @ruleo/ts-config 的应用预设（目前报出来的是 vue-app.json）在 types 里写了这两个包，由使用方安装；Knip 从 ts-config 所在目录解析，找不到。
   // 只能写在根上：写在 packages/ts-config 或 apps/* 的工作区配置里都不生效（Knip 6.53 实测）。
   // 代价是应用的 tsconfig 里这两个包解析不到时 Knip 也不报，由 typecheck 发现
   ignoreUnresolved: ['vite/client', 'vitest/globals'],
@@ -69,18 +69,9 @@ const config: KnipConfig = {
       ignoreDependencies: ['prettier', 'secretlint', 'stylelint', 'turbo'],
     },
     'packages/stylelint-config': {
-      // src/modules.ts 用 import.meta.resolve 定位预设和插件（使用方用 pnpm 时写包名找不到），Knip 不跟踪 import.meta.resolve；
-      // postcss-html / postcss-scss 是这些预设的 peer 依赖，必须装成本包的依赖
-      ignoreDependencies: [
-        'postcss-html',
-        'postcss-scss',
-        'stylelint-config-html',
-        'stylelint-config-recommended',
-        'stylelint-config-recommended-scss',
-        'stylelint-config-recommended-vue',
-        'stylelint-order',
-        'stylelint-scss',
-      ],
+      // 本包代码不直接引用：.scss 的语法由 stylelint-config-recommended-scss 指定，它自己也依赖 postcss-scss。
+      // 本包为什么直接依赖它没有记录，删掉前先跑 package.test.ts（打包后真实安装运行）
+      ignoreDependencies: ['postcss-scss'],
     },
     'packages/turbo-config': {
       // 端到端测试按包名找到 turbo 的可执行文件（test/helpers.ts），在临时仓库里真实运行

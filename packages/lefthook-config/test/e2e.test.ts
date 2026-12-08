@@ -457,18 +457,11 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
   })
 
-  it('只拦 Knip 的配置文件，名字里带 knip 的其他文件照常提交', async () => {
-    const repository = await TemporaryRepository.create()
-    await repository.write('docs/knip.md', '# Knip\n')
-    await repository.stage('docs/knip.md')
-    const result = await repository.commit('docs: knip', AGENT_ENV)
-    expect(result.status, result.output).toBe(0)
-  })
-
-  it('使用方加的关键路径生效，同一个包里不在 glob 内的文件（如测试）不受影响', async () => {
+  it('使用方加的关键路径生效，不在 glob 内的文件（同一个包里的测试、名字带 knip 的文档）不受影响', async () => {
     const repository = await TemporaryRepository.create({ config: LOCAL_PATHS })
     await repository.write('packages/hooks/test/a.test.ts', 'it("a", () => {})\n')
-    await repository.stage('packages/hooks/test/a.test.ts')
+    await repository.write('docs/knip.md', '# Knip\n')
+    await repository.stage('packages/hooks/test/a.test.ts', 'docs/knip.md')
     const passed = await repository.commit('test: a', AGENT_ENV)
     expect(passed.status, passed.output).toBe(0)
 

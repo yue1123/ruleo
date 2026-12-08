@@ -28,10 +28,7 @@ pre-commit:
         - '**/.dependency-cruiser.*'
         # Knip（未使用代码）的配置：加 ignore 就能让没人用的代码通过检查
         - '**/knip.config.*'
-        - '**/knip.json'
-        - '**/knip.jsonc'
-        - '**/.knip.json'
-        - '**/.knip.jsonc'
+        - '**/{knip,.knip}.{json,jsonc}'
         - '**/lefthook*.yml'
         - '.claude/settings*.json'
         # pnpm 的设置：依赖的供应链防护（minimumReleaseAge、strictDepBuilds、onlyBuiltDependencies）写在这里，
