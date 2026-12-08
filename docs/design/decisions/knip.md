@@ -21,6 +21,7 @@ AI agent 改代码时常留下这些：重构后旧函数还导出着，换了�
 - **不进 pre-commit**，只在 `pnpm verify` 和 CI 里跑
 - **模板新增 `knip` 层**：带 knip 依赖、`knip` 脚本和适配 Vue 应用的配置，`vue-app` 用它，模板的 `verify` 里加 `pnpm knip`
 - **暂不做共享配置包**
+- **配置算关键路径**：往配置里加忽略就能让没人用的代码通过，和改 lint 配置一样，`knip.config.*` 等加进 `@ruleo/lefthook-config` 的 `risky-paths`，agent 提交时要用户确认
 - 配置的写法：
   - 各包用到的工具（Vite、Vitest、VitePress、ESLint、tsdown 等）由 Knip 的插件按依赖自动识别，配置里只写插件识别不到的入口和忽略项，每一条都写注释说明原因
   - 要发布的包，`package.json` 的 `exports` / `bin` 指向的文件就是入口，入口的导出算公开 API，不报未使用（不开 `includeEntryExports`）

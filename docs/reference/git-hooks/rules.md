@@ -59,7 +59,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 关键配置包括：
 
 - hooks 会执行的每个工具的配置和 ignore 文件：ESLint、oxlint、stylelint、Prettier、secretlint
-- `tsconfig*.json`、`.dependency-cruiser.*`
+- `tsconfig*.json`、`.dependency-cruiser.*`、Knip 的配置（`knip.config.*`、`knip.json`、`.knip.json` 等）
 - `lefthook*.yml`、`.claude/settings*.json`
 - pnpm 的设置 `pnpm-workspace.yaml`、`.npmrc`：依赖的 [供应链防护](/design/decisions/supply-chain) 写在这里
 - 测试快照 `__snapshots__/`

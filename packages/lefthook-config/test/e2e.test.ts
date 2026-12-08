@@ -429,6 +429,8 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '.stylelintrc.json',
     '.prettierignore',
     'oxlint.config.ts',
+    'knip.config.ts',
+    'apps/web/.knip.json',
     'pnpm-workspace.yaml',
     '.npmrc',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
@@ -453,6 +455,14 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(result.output).toMatch(failedJob('risky-paths'))
     // 第一行就带上文件名：Git 客户端的弹窗只显示第一行
     expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
+  })
+
+  it('只拦 Knip 的配置文件，名字里带 knip 的其他文件照常提交', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('docs/knip.md', '# Knip\n')
+    await repository.stage('docs/knip.md')
+    const result = await repository.commit('docs: knip', AGENT_ENV)
+    expect(result.status, result.output).toBe(0)
   })
 
   it('使用方加的关键路径生效，同一个包里不在 glob 内的文件（如测试）不受影响', async () => {

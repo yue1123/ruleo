@@ -1,4 +1,4 @@
-# 标记改动了关键配置的提交：lint / 格式化 / 密钥扫描的配置和 ignore 文件、tsconfig、依赖分层、hooks、agent 设置、pnpm 设置、测试快照
+# 标记改动了关键配置的提交：lint / 格式化 / 密钥扫描的配置和 ignore 文件、tsconfig、依赖分层、未使用代码检查、hooks、agent 设置、pnpm 设置、测试快照
 # 人提交时只提示；AI agent 提交时阻断，直到人运行 approve（一次确认对所有关键路径 job 都有效）
 # 判定逻辑：src/scripts/risky-paths.sh check（传进去的文件已经被下面的 glob 筛过）
 # 仓库的第一次提交整体放行（见脚本的 is_first_commit）；新增的文件里，新的测试快照和新包里的工具配置不算关键改动，由脚本放行（见脚本的 is_exempt）
@@ -26,6 +26,12 @@ pre-commit:
         - '**/.secretlintignore'
         - '**/tsconfig*.json'
         - '**/.dependency-cruiser.*'
+        # Knip（未使用代码）的配置：加 ignore 就能让没人用的代码通过检查
+        - '**/knip.config.*'
+        - '**/knip.json'
+        - '**/knip.jsonc'
+        - '**/.knip.json'
+        - '**/.knip.jsonc'
         - '**/lefthook*.yml'
         - '.claude/settings*.json'
         # pnpm 的设置：依赖的供应链防护（minimumReleaseAge、strictDepBuilds、onlyBuiltDependencies）写在这里，
