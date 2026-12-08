@@ -75,6 +75,9 @@ import 的顺序、没写 `import type`、没用到的 import、`.vue` 里块的
 | `vue/require-v-for-key`                                 | 给 `v-for` 加上 `:key`                                |
 | `vue/define-props-declaration`                          | 改成类型写法 `defineProps<{ title: string }>()`       |
 | `vue/require-prop-comment`                              | 在 prop 上面写一行 `/** 说明 */`                      |
+| `vuejs-accessibility/alt-text`                          | `<img>` 写 `alt`：有内容的写说明，纯装饰的写 `alt=""` |
+| `vuejs-accessibility/click-events-have-key-events`      | 可点击的 `<div>`、`<span>` 换成 `<button>` 或 `<a>`   |
+| `vuejs-accessibility/form-control-has-label`            | 用 `<label>` 包住输入框，或写 `aria-label`            |
 
 `.vue` 文件报的是没有规则名的语法错误时，见 [ESLint 常见问题](./faq#vue-parsing-error)。
 

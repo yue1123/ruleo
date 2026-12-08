@@ -3023,6 +3023,66 @@
     "en": "enforce valid `v-text` directives",
     "zh": "要求 `v-text` 指令合法"
   },
+  "vuejs-accessibility/alt-text": {
+    "zh": "要求 `<img>`、`<area>`、`<input type=\"image\">`、`<object>` 有替代文本（装饰性图片写 `alt=\"\"`）"
+  },
+  "vuejs-accessibility/anchor-has-content": {
+    "zh": "要求链接有读屏软件能读出的内容（文字或 `aria-label`）"
+  },
+  "vuejs-accessibility/aria-props": {
+    "zh": "禁止使用不存在的 `aria-*` 属性"
+  },
+  "vuejs-accessibility/aria-role": {
+    "zh": "要求 `role` 是合法的、非抽象的 ARIA 角色"
+  },
+  "vuejs-accessibility/aria-unsupported-elements": {
+    "zh": "禁止在不支持 ARIA 的元素（如 `<meta>`、`<script>`、`<style>`）上写 `role` 或 `aria-*`"
+  },
+  "vuejs-accessibility/click-events-have-key-events": {
+    "zh": "有 `@click` 的非交互元素必须同时监听键盘事件（`@keydown` / `@keyup` / `@keypress`）"
+  },
+  "vuejs-accessibility/form-control-has-label": {
+    "zh": "要求表单控件有关联的标签（`<label>`、`aria-label` 或 `aria-labelledby`）"
+  },
+  "vuejs-accessibility/heading-has-content": {
+    "zh": "要求标题（`<h1>`～`<h6>`）有读屏软件能读出的内容"
+  },
+  "vuejs-accessibility/iframe-has-title": {
+    "zh": "要求 `<iframe>` 写 `title`"
+  },
+  "vuejs-accessibility/interactive-supports-focus": {
+    "zh": "带交互角色和交互事件的元素必须能获得焦点（写 `tabindex`）"
+  },
+  "vuejs-accessibility/label-has-for": {
+    "zh": "要求 `<label>` 关联一个表单控件（包住控件或写 `for`）"
+  },
+  "vuejs-accessibility/media-has-caption": {
+    "zh": "要求 `<audio>`、`<video>` 带字幕轨道（`<track kind=\"captions\">`），静音的除外"
+  },
+  "vuejs-accessibility/mouse-events-have-key-events": {
+    "zh": "`@mouseover` / `@mouseenter` 必须配 `@focus` / `@focusin`，`@mouseout` / `@mouseleave` 必须配 `@blur` / `@focusout`"
+  },
+  "vuejs-accessibility/no-access-key": {
+    "zh": "禁止使用 `accesskey` 属性"
+  },
+  "vuejs-accessibility/no-autofocus": {
+    "zh": "禁止使用 `autofocus` 属性"
+  },
+  "vuejs-accessibility/no-distracting-elements": {
+    "zh": "禁止使用会分散注意力的元素（`<marquee>`、`<blink>`）"
+  },
+  "vuejs-accessibility/no-redundant-roles": {
+    "zh": "禁止写与元素默认语义重复的 `role`（如 `<button role=\"button\">`）"
+  },
+  "vuejs-accessibility/no-static-element-interactions": {
+    "zh": "禁止给没有语义的元素（如 `<div>`、`<span>`）绑定交互事件，除非写了交互角色的 `role`"
+  },
+  "vuejs-accessibility/role-has-required-aria-props": {
+    "zh": "写了 `role` 的元素必须带上该角色要求的 `aria-*` 属性"
+  },
+  "vuejs-accessibility/tabindex-no-positive": {
+    "zh": "禁止 `tabindex` 取正数"
+  },
   "yoda": {
     "en": "Require or disallow \"Yoda\" conditions",
     "zh": "要求或禁止 Yoda 条件（把字面量写在比较运算符左边）"

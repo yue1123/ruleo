@@ -149,6 +149,27 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
       '项目统一用 TypeScript，不写 lang 时脚本按 JS 处理，类型检查和 TS 规则都不会生效。',
   },
   {
+    id: 'alt-text',
+    title: '图片要有替代文本',
+    category: '无障碍',
+    description:
+      '读屏软件读不出图片内容，没有 alt 时只能读出文件名或地址。有内容的图片写说明，纯装饰的写 alt=""，读屏软件会跳过。',
+  },
+  {
+    id: 'click-events-have-key-events',
+    title: '可点击的元素要支持键盘',
+    category: '无障碍',
+    description:
+      '给 <div> 绑定 @click，只用键盘的人聚焦不到也触发不了，读屏软件也不会告诉用户它能点。能用 <button>、<a> 就用它们，它们自带聚焦、回车触发和语义。',
+  },
+  {
+    id: 'form-control-has-label',
+    title: '表单控件要有标签',
+    category: '无障碍',
+    description:
+      '没有标签的输入框，读屏软件只能读出「编辑框」，用户不知道该填什么；placeholder 输入后就消失，不能代替标签。用 <label> 包住控件，或写 aria-label。',
+  },
+  {
     id: 'unknown-classes',
     title: '热区类名要能被 Tailwind 生成',
     category: 'Tailwind',

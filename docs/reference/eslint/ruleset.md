@@ -19,13 +19,14 @@
 | 测试           | @vitest/eslint-plugin                                 | 测试里不准留 `.only`、`.skip`                                                                                                                                     |
 | React          | eslint-plugin-react-hooks、@eslint-react              | Hooks 规则（含 React Compiler 规则）和组件写法，`react: true` 时开启                                                                                              |
 | Vue            | eslint-plugin-vue flat/recommended                    | 模板和 `<script setup>` 的写法，`vue: true` 时开启                                                                                                                |
+| 无障碍         | eslint-plugin-vuejs-accessibility recommended         | 图片的替代文本、表单控件的标签、可点击的元素支持键盘等，`vue: true` 时开启，见 [下文](#a11y)                                                                      |
 | Tailwind       | eslint-plugin-better-tailwindcss、本包的 `ruleo/` 规则 | 热区类名写错、拼接的类名、重复的类名、v3 旧类名、规范写法、热区和 `after:` 冲突，`tailwind: { entryPoint }` 时开启，见 [用 ESLint 检查类名](/guide/tailwind#lint) |
 | TanStack Query | @tanstack/eslint-plugin-query recommended             | `queryFn` 用到的变量要写进 `queryKey` 等，`tanstackQuery: true` 时开启，见 [下文](#tanstack-query)                                                                |
 | 项目约定       | `no-restricted-syntax`、`no-restricted-imports`       | 只用命名导出、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等）                                                                                          |
 
 ### 规则名保留社区前缀 {#prefix}
 
-插件都用社区通用的前缀注册（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不改成本包自己的名字：报错里的规则名能直接搜到官方文档，AI agent 也更熟悉这些名字，和 oxlint 的规则名也对得上。`import/` 实际由 eslint-plugin-import-x 提供，仍然注册成 `import/`。本包自己写的规则用 `ruleo/` 前缀（如 `ruleo/no-hit-area-after`），和 `@ruleo/stylelint-config` 的自定义规则一致。
+插件都用社区通用的前缀注册（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`、`vuejs-accessibility/`），不改成本包自己的名字：报错里的规则名能直接搜到官方文档，AI agent 也更熟悉这些名字，和 oxlint 的规则名也对得上。`import/` 实际由 eslint-plugin-import-x 提供，仍然注册成 `import/`。本包自己写的规则用 `ruleo/` 前缀（如 `ruleo/no-hit-area-after`），和 `@ruleo/stylelint-config` 的自定义规则一致。
 
 ## 比常见预设严的地方 {#strict}
 
@@ -68,6 +69,24 @@
 - 关掉了 `no-void-query-fn`：它要类型信息，本包不开类型感知的规则，开着也永远不报
 - `stable-query-client`、`no-unstable-deps` 只对 React 生效
 - 插件只看 import 的模块名，本包不依赖 TanStack Query 本身
+
+## 无障碍 {#a11y}
+
+`vue: true` 时开启 [eslint-plugin-vuejs-accessibility](https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/) 的 recommended 规则，检查模板里读屏软件和只用键盘的人用不了的写法：图片没有 `alt`、输入框没有标签、给 `<div>` 绑定 `@click`、`tabindex` 写正数等。规则只看模板，全部由 ESLint 执行。
+
+和 recommended 不同的两处：
+
+- `label-has-for`：recommended 要求 `<label>` 既包住控件、又写 `for`。HTML 里这两种写法各自都能把标签和控件关联起来，所以改成满足其一即可
+- `anchor-has-content`：`<RouterLink>` 渲染出来就是 `<a>`，也检查它有没有内容
+
+规则看不到组件内部，有两种情况要知道：
+
+- 标题、链接里只放了一个组件（如 `<h1><PackageName /></h1>`）时，规则认为它们没有内容。组件确实渲染文字的，在 `heading-has-content`、`anchor-has-content` 的 `accessibleChildren` 选项里写上组件名，写法见 [只对一部分文件调整](/guide/eslint/customize#files)；`anchor-has-content` 要连同 `components: ['RouterLink']` 一起写（选项整条替换）
+- 自定义组件上的 `@click` 不检查（`click-events-have-key-events` 只看原生元素），组件自己内部要用 `<button>` 这类能聚焦的元素
+
+`no-static-element-interactions` 把 `@mouseenter` / `@mouseleave` 也算成交互，`mouse-events-have-key-events` 要求它们配上 `@focus` / `@blur`（或 `@focusin` / `@focusout`）：只做悬停高亮的元素也会报错。悬停显示的内容键盘用户也需要时，补上 `@focusin` / `@focusout`；纯视觉效果先考虑 CSS 的 `:hover`，确实要用 JS 的写 `eslint-disable` 并说明原因。
+
+React 项目暂时没有无障碍规则：`eslint-plugin-jsx-a11y` 还不支持 ESLint 10，原因见 [架构决策](/design/decisions/lint#修订记录)。
 
 ## 不包含什么 {#excluded}
 

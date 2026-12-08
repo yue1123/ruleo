@@ -67,7 +67,7 @@ packages/eslint-config/
 2. 运行测试。快照测试会失败并显示 diff：确认变化是你想要的，再 `test -u` 更新快照
 3. 一致性测试失败时，说明改动和 oxlint 的设置冲突了（比如你改了一条 oxlint 执行的规则的选项）。按报错列出的规则，在 `oxlintrc.json` 里把它们设为 `"off"`，交给 ESLint
 4. 新增的规则如果是项目约定、或者选项有偏好，补一个样例和正反例（见 [样例和正反例](#examples)）
-5. 规则说明的中文翻译缺失或过期时，`rule-catalog.test.ts` 会报错并给出英文原文，按它补到 `test/rule-descriptions.zh.json`
+5. 规则说明的中文翻译缺失或过期时，`rule-catalog.test.ts` 会报错并给出英文原文，按它补到 `test/rule-descriptions.zh.json`。插件没写英文说明的规则（如 `vuejs-accessibility/*`），按规则文档写中文，条目里不写 `en`
 
 改完运行 `pnpm verify`。
 

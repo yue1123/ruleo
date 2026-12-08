@@ -37,6 +37,8 @@ function segmentTitle(indexes: number[]): string | undefined {
       <span class="file">{{ sample.file }}</span>
     </figcaption>
 
+    <!-- 悬停代码时高亮对应的报错只是帮眼睛对位置：报错文字在 title 和下方列表里都有，键盘用户在列表里能拿到同样的信息 -->
+    <!-- eslint-disable-next-line vuejs-accessibility/mouse-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- 纯视觉的对位高亮，信息见上一行 -->
     <div class="code" @mouseleave="active = undefined">
       <div class="code-inner">
         <div
@@ -46,6 +48,7 @@ function segmentTitle(indexes: number[]): string | undefined {
           :class="[{ error: errorLines.has(lineIndex + 1) }]"
         >
           <span class="gutter">{{ lineIndex + 1 }}</span>
+          <!-- eslint-disable-next-line vuejs-accessibility/mouse-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- 同上，纯视觉的对位高亮 -->
           <span
             v-for="(segment, segmentIndex) in line"
             :key="segmentIndex"
@@ -62,12 +65,21 @@ function segmentTitle(indexes: number[]): string | undefined {
       </div>
     </div>
 
-    <ul v-if="sample.diagnostics.length > 0" class="problems" @mouseleave="active = undefined">
+    <!-- 用 Tab 走到报错里的规则链接时，和悬停一样高亮对应的代码 -->
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- 悬停只是高亮代码，键盘上由 focusin / focusout 做同样的事 -->
+    <ul
+      v-if="sample.diagnostics.length > 0"
+      class="problems"
+      @mouseleave="active = undefined"
+      @focusout="active = undefined"
+    >
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- 同上 -->
       <li
         v-for="(d, index) in sample.diagnostics"
         :key="index"
         :class="{ active: active === index }"
         @mouseenter="active = index"
+        @focusin="active = index"
       >
         <span class="pos">{{ d.line }}:{{ d.column }}</span>
         <span class="message">{{ d.message }}</span>

@@ -36,7 +36,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 
 ## Lint：ESLint 为主，oxlint 为辅
 
-- 规则在 `packages/eslint-config/src/` 中定义（默认规则集：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue），ESLint 按它执行，**改规则只改这里**
+- 规则在 `packages/eslint-config/src/` 中定义（默认规则集：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility），ESLint 按它执行，**改规则只改这里**
 - `src/` 的结构：`configs/` 放通用规则（每组一个文件，`project.ts` / `disables.ts` 是本项目约定和按文件类型放宽，排在最后），`frameworks/` 放按开关启用的 `react.ts` / `vue.ts`；第一层是入口 `index.ts` 和各处共用的 `types.ts`、`globs.ts`、`modules.ts`、`oxlint.ts`；`generated/` 放脚本生成的文件（`rule-options.d.ts`），不要手改，本包的 ESLint 忽略整个目录
 - 外部模块（插件、预设）统一在 `src/modules.ts` 中引入并用 `@see` 注明源码地址，`src/` 其他文件从 `./modules.ts` 引用（本包 `eslint.config.ts` 的 `no-restricted-imports` 会拦下直接引用）。新增插件时在这里加一条
 - oxlint 规则写在 `packages/eslint-config/oxlintrc.json`（手写，随包发布，create-vue 模板的做法）：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则。没有生成脚本，改规则后不需要同步
@@ -62,6 +62,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
   - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
   - `defineConfigWithVueTs` 只包住 Vue 自己的配置（见 `src/frameworks/vue.ts`），不要包整份配置：它会把 `consistent-type-imports` 视为类型感知规则，对所有 `.ts` 开启 projectService，lint 变慢且不在 tsconfig 中的文件会解析失败
+  - `vue: true` 同时开启 eslint-plugin-vuejs-accessibility 的 recommended（`src/frameworks/vue.ts` 的 `a11y()`，只取规则，不用它 flat 配置里的全局变量和解析器）；调整的规则写在 `a11y()` 里并注明原因（放在 `configs/project.ts` 会在没开 `vue` 时找不到插件）。React 的无障碍规则等 eslint-plugin-jsx-a11y 支持 ESLint 10（`docs/todo.md`）
   - 注意：oxlint 配置是全仓库共用的，oxlint 侧的 React 规则作用于所有 `.tsx`、Vue 规则作用于所有 `.vue`，不受各包的 `react` / `vue` 开关影响
 - 格式化由 Prettier 负责，lint 中不含格式类规则
 - 编辑器：`.vscode/` 推荐了 oxc、ESLint、Prettier、Vue、Vitest 扩展，保存时格式化并应用自动修复，使用项目固定的 TypeScript 版本
@@ -80,7 +81,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 新增关键规则时，在 `fixtures/` 里加一个违规样例和 `// expect:` 标记；没有标记的样例文件应当零报错
 - 文档站「Lint 规则」页（`docs/reference/eslint/rules.md`）的数据在构建时由 `docs/.vitepress/loaders/rules.data.ts` 生成，没有手写的规则列表：
   - 规则列表由 `test/rule-catalog.ts` 从规则配置计算（与快照共用 `effectiveRulesForFile`）。`rule-catalog.test.ts` 为配置中每个 `files` glob 造样例路径，保证 `REPRESENTATIVE_FILES` 覆盖了每种规则设置；失败时按提示补代表文件
-  - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新
+  - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新；插件没写英文说明的规则（`vuejs-accessibility/*`）由 ESLint 执行时也要有中文说明，条目里不写 `en`
   - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
 - oxlint 与 ESLint 的规则名对应关系在 `src/oxlint.ts` 的 `toEslintRuleNames`（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`）
 

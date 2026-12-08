@@ -7,6 +7,7 @@
  * 2. 目录完整：目录中的规则 = 所有代表性文件上生效的规则，每种设置都在。
  * 3. 正反例里出现的规则都在目录中。
  * 4. 每条规则都有中文说明，且翻译时的英文原文与插件当前的说明一致。
+ *    插件没写英文说明的规则，由 ESLint 执行的也要有中文说明（只由 oxlint 执行的规则 ESLint 读不到元数据，不要求）。
  */
 
 import { it, expect, describe } from 'vitest'
@@ -92,8 +93,16 @@ describe('规则目录与配置同步', () => {
     const names = new Set(catalog.rules.map((rule) => rule.name))
     // 缺失或过期的条目：直接给出当前英文原文，补到 rule-descriptions.zh.json 里
     const outdated = catalog.rules
-      .filter((rule) => rule.description !== undefined && rule.descriptionZh === undefined)
-      .map((rule) => ({ rule: rule.name, en: rule.description, zh: translations[rule.name]?.zh }))
+      .filter(
+        (rule) =>
+          rule.descriptionZh === undefined &&
+          (rule.description !== undefined || rule.usages.some((usage) => usage.tool === 'eslint')),
+      )
+      .map((rule) => ({
+        rule: rule.name,
+        en: rule.description ?? '（插件没有英文说明，按规则文档写，条目里不写 en）',
+        zh: translations[rule.name]?.zh,
+      }))
     const extra = Object.keys(translations).filter((name) => !names.has(name))
     expect(
       outdated,

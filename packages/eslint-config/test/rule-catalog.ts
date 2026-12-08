@@ -16,10 +16,11 @@ import { ruleMeta, REPRESENTATIVE_FILES, effectiveRulesForFile } from './helpers
 /**
  * 规则说明的中文翻译。同时记下翻译时的英文原文：
  * 插件升级改了说明、或新增了规则时，测试会列出需要（重新）翻译的条目。
+ * 插件没有写英文说明的规则（`meta.docs.description` 为空，如 vuejs-accessibility），条目里不写 `en`，按规则文档写中文。
  */
 const DESCRIPTIONS_ZH_PATH = new URL('rule-descriptions.zh.json', import.meta.url)
 
-export type DescriptionTranslations = Record<string, { en: string; zh: string }>
+export type DescriptionTranslations = Record<string, { en?: string; zh: string }>
 
 export function readDescriptionTranslations(): DescriptionTranslations {
   return JSON.parse(readFileSync(DESCRIPTIONS_ZH_PATH, 'utf8')) as DescriptionTranslations

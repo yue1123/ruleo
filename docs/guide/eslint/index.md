@@ -42,7 +42,7 @@ export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
 | 写法不一致     | import 的顺序、类型导入没写 `import type`、字符串用加号拼接        | 能           |
 | 项目约定       | 只用命名导出，不用 `export default`                                | 不能         |
 | 绕过检查的写法 | `any`、没写原因的 `eslint-disable`、测试里留下的 `.only` / `.skip` | 大多不能     |
-| 框架           | Vue 模板和组件的写法；React 的 hooks 规则                          | 部分能       |
+| 框架           | Vue 模板和组件的写法、模板的无障碍；React 的 hooks 规则            | 部分能       |
 
 格式（缩进、引号、换行）不归它管，交给 Prettier。
 

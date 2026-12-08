@@ -25,6 +25,7 @@ kanban
     budget[体积与性能预算]
     mutation[变异测试]
     tokens[设计 token]
+    reacta11y[React 无障碍规则]
   blocked[等外部条件]
     source[填模板仓库地址]
     publish[删除发布前试用说明]
@@ -105,6 +106,10 @@ kanban
 ### 设计 token {#design-tokens}
 
 设计稿的变量 → token → Tailwind theme，agent 写 UI 时用 token 而不是任意值。要先有设计侧的数据源才值得做。
+
+### React 无障碍规则 {#react-a11y}
+
+Vue 已经随 `vue: true` 开启了无障碍规则（见 [架构决策](/design/decisions/lint#修订记录)），React 还没有：`eslint-plugin-jsx-a11y` 的 peer 停在 ESLint 9。等它支持 ESLint 10 后随 `react: true` 开启；或者评估交给 oxlint 内置的 jsx-a11y 规则，那样要先想清楚怎么和「规则以 ESLint 配置为准」相容。
 
 ## 等外部条件 {#blocked}
 

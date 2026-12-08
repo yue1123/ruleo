@@ -1,7 +1,7 @@
 # Lint：ESLint 为主，oxlint 为辅
 
 - 状态：已采纳
-- 日期：2026-11-04（2026-11-11 修订：不再从 ESLint 配置生成 oxlint 配置，见[修订记录](#修订记录)）
+- 日期：2026-11-04（2026-11-11 修订：不再从 ESLint 配置生成 oxlint 配置；2026-12-09 修订：Vue 开启无障碍规则，见[修订记录](#修订记录)）
 
 ## 背景
 
@@ -17,7 +17,7 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 决策
 
-- 规则在 `packages/eslint-config/src/` 中定义，默认规则集包括 js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue。ESLint 按它执行，规则以它为准
+- 规则在 `packages/eslint-config/src/` 中定义，默认规则集包括 js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility。ESLint 按它执行，规则以它为准
 - oxlint 配置 `packages/eslint-config/oxlintrc.json` 是手写的，随包发布，做法与 create-vue 模板相同：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则
 - 使用方在项目根目录的 `.oxlintrc.json` 里 `extends` 它，只补 `env` 和 `ignorePatterns`（oxlint 的 extends 不继承这两项）；本仓库根目录也这样引用
 - `defineConfig` 从 `tsconfigRootDir` 向上找到最近的 `.oxlintrc.json`，由 `eslint-plugin-oxlint` 读取并自动关闭 oxlint 已经在跑的规则，**每条规则只由一个工具执行**。读的是使用方实际运行的配置，使用方在 oxlint 里增删规则时 ESLint 跟着变
@@ -70,6 +70,15 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 - Vue：`.vue` 由 `@vue/eslint-config-typescript` 解析；`defineConfigWithVueTs` 只包住 Vue 自己的配置，否则会对所有 `.ts` 开启 projectService，变慢且容易解析失败。
 
 ## 修订记录
+
+**2026-12-09：Vue 开启无障碍规则（eslint-plugin-vuejs-accessibility），React 暂不做。**
+
+此前规则集里没有任何无障碍检查，只打算在 E2E 阶段用 axe 查。axe 查的是渲染出来的页面，要先有用例覆盖到那个页面；图片没写 `alt`、给 `<div>` 绑 `@click` 这类问题在模板里一眼就能看出来，静态检查在写代码时就能拦下，两者互补。
+
+- **Vue 选 [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility)**：Vue 社区唯一在维护的模板无障碍插件，规则移植自 React 的 eslint-plugin-jsx-a11y，peer 已声明支持 ESLint 10。随 `vue: true` 开启 recommended，只取规则，不用它 flat 配置里的全局变量和解析器（分别由本包的 JavaScript 分组和 `@vue/eslint-config-typescript` 负责）。调整了两条：`label-has-for` 改为「包住控件或写 `for`，满足其一」（默认两者都要），`anchor-has-content` 也检查 `<RouterLink>`。见 `src/frameworks/vue.ts` 的 `a11y()`
+- **React 暂不做**：对应的 eslint-plugin-jsx-a11y 的 peer 还停在 ESLint 9。也考虑过交给 oxlint 内置的 jsx-a11y 规则执行，但那样规则的选项和级别只能写在 `oxlintrc.json` 里，违背「规则以 ESLint 配置为准」，React 和 Vue 的无障碍规则也会分在两个工具里。记在 [TODO](/todo#react-a11y)，等插件支持 ESLint 10 再做
+- 插件的规则没有写英文说明（`meta.docs.description`），文档站规则页的中文说明按规则文档写，`rule-catalog.test.ts` 要求由 ESLint 执行的规则都有中文说明
+- 规则看不到组件内部：标题、链接里只放了一个组件时报「没有内容」，由使用方用 `accessibleChildren` 选项声明哪些组件渲染文字；`@mouseenter` / `@mouseleave` 也被算成交互（jsx-a11y 的 recommended 不算），只做悬停高亮的元素会报错。实际项目里这两类误报多的话，再考虑包一层规则过滤
 
 **2026-11-11：不再从 ESLint 配置生成 oxlint 配置。**
 

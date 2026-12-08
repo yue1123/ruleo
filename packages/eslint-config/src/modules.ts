@@ -85,6 +85,12 @@ export { default as pluginReactHooks } from 'eslint-plugin-react-hooks'
 export { default as pluginEslintReact } from '@eslint-react/eslint-plugin'
 
 /**
+ * Vue 模板的无障碍（a11y）规则：图片替代文本、表单控件的 label、可点击元素支持键盘等
+ * @see https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility
+ */
+export { default as pluginVueA11y } from 'eslint-plugin-vuejs-accessibility'
+
+/**
  * import / export 排序
  * @see https://github.com/azat-io/eslint-plugin-perfectionist
  */

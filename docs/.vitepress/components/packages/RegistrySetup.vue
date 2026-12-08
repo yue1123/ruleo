@@ -29,6 +29,7 @@ function onBackdrop(event: MouseEvent): void {
 <template>
   <button type="button" class="trigger" @click="open">配置 registry</button>
 
+  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- 点遮罩关闭只是鼠标的便捷操作，键盘用 Esc（<dialog> 原生支持）或「知道了」按钮关闭 -->
   <dialog ref="dialog" class="dialog" aria-labelledby="registry-setup-title" @click="onBackdrop">
     <div class="panel">
       <h2 id="registry-setup-title">配置 registry</h2>

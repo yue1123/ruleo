@@ -6953,6 +6953,99 @@ export interface RuleOptions {
    */
   'vue/valid-v-text'?: Linter.RuleEntry<[]>
   /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/alt-text.html
+   */
+  'vuejs-accessibility/alt-text'?: Linter.RuleEntry<VuejsAccessibilityAltText>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/anchor-has-content.html
+   */
+  'vuejs-accessibility/anchor-has-content'?: Linter.RuleEntry<VuejsAccessibilityAnchorHasContent>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/aria-props.html
+   */
+  'vuejs-accessibility/aria-props'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/aria-role.html
+   */
+  'vuejs-accessibility/aria-role'?: Linter.RuleEntry<VuejsAccessibilityAriaRole>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/aria-unsupported-elements.html
+   */
+  'vuejs-accessibility/aria-unsupported-elements'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/click-events-have-key-events.html
+   */
+  'vuejs-accessibility/click-events-have-key-events'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/form-control-has-label.html
+   */
+  'vuejs-accessibility/form-control-has-label'?: Linter.RuleEntry<VuejsAccessibilityFormControlHasLabel>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/heading-has-content.html
+   */
+  'vuejs-accessibility/heading-has-content'?: Linter.RuleEntry<VuejsAccessibilityHeadingHasContent>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/iframe-has-title.html
+   */
+  'vuejs-accessibility/iframe-has-title'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/interactive-supports-focus.html
+   */
+  'vuejs-accessibility/interactive-supports-focus'?: Linter.RuleEntry<VuejsAccessibilityInteractiveSupportsFocus>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/label-has-for.html
+   */
+  'vuejs-accessibility/label-has-for'?: Linter.RuleEntry<VuejsAccessibilityLabelHasFor>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/media-has-caption.html
+   */
+  'vuejs-accessibility/media-has-caption'?: Linter.RuleEntry<VuejsAccessibilityMediaHasCaption>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/mouse-events-have-key-events.html
+   */
+  'vuejs-accessibility/mouse-events-have-key-events'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-access-key.html
+   */
+  'vuejs-accessibility/no-access-key'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-aria-hidden-on-focusable.html
+   */
+  'vuejs-accessibility/no-aria-hidden-on-focusable'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-autofocus.html
+   */
+  'vuejs-accessibility/no-autofocus'?: Linter.RuleEntry<VuejsAccessibilityNoAutofocus>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-distracting-elements.html
+   */
+  'vuejs-accessibility/no-distracting-elements'?: Linter.RuleEntry<VuejsAccessibilityNoDistractingElements>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-onchange.html
+   * @deprecated
+   */
+  'vuejs-accessibility/no-onchange'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-redundant-roles.html
+   */
+  'vuejs-accessibility/no-redundant-roles'?: Linter.RuleEntry<VuejsAccessibilityNoRedundantRoles>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-role-presentation-on-focusable.html
+   */
+  'vuejs-accessibility/no-role-presentation-on-focusable'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/no-static-element-interactions.html
+   */
+  'vuejs-accessibility/no-static-element-interactions'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/role-has-required-aria-props.html
+   */
+  'vuejs-accessibility/role-has-required-aria-props'?: Linter.RuleEntry<[]>
+  /**
+   * @see https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/tabindex-no-positive.html
+   */
+  'vuejs-accessibility/tabindex-no-positive'?: Linter.RuleEntry<[]>
+  /**
    * Require or disallow "Yoda" conditions
    * @see https://eslint.org/docs/latest/rules/yoda
    */
@@ -25659,6 +25752,159 @@ type VueValidVSlot =
   | [
       {
         allowModifiers?: boolean
+      },
+    ]
+// ----- vuejs-accessibility/alt-text -----
+type VuejsAccessibilityAltText =
+  | []
+  | [
+      {
+        elements?: string[]
+        img?: string[]
+        object?: string[]
+        area?: string[]
+        'input[type="image"]'?: string[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/anchor-has-content -----
+type VuejsAccessibilityAnchorHasContent =
+  | []
+  | [
+      {
+        components?: string[]
+        accessibleChildren?: string[]
+        accessibleDirectives?: string[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/aria-role -----
+type VuejsAccessibilityAriaRole =
+  | []
+  | [
+      {
+        ignoreNonDOM?: boolean
+      },
+    ]
+// ----- vuejs-accessibility/form-control-has-label -----
+type VuejsAccessibilityFormControlHasLabel =
+  | []
+  | [
+      {
+        labelComponents?: string[]
+        controlComponents?: string[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/heading-has-content -----
+type VuejsAccessibilityHeadingHasContent =
+  | []
+  | [
+      {
+        components?: string[]
+        accessibleChildren?: string[]
+        accessibleDirectives?: string[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/interactive-supports-focus -----
+type VuejsAccessibilityInteractiveSupportsFocus =
+  | []
+  | [
+      {
+        tabbable?: (
+          | 'button'
+          | 'checkbox'
+          | 'columnheader'
+          | 'combobox'
+          | 'grid'
+          | 'gridcell'
+          | 'link'
+          | 'listbox'
+          | 'menu'
+          | 'menubar'
+          | 'menuitem'
+          | 'menuitemcheckbox'
+          | 'menuitemradio'
+          | 'option'
+          | 'progressbar'
+          | 'radio'
+          | 'radiogroup'
+          | 'row'
+          | 'rowheader'
+          | 'scrollbar'
+          | 'searchbox'
+          | 'slider'
+          | 'spinbutton'
+          | 'switch'
+          | 'tab'
+          | 'tablist'
+          | 'textbox'
+          | 'tree'
+          | 'treegrid'
+          | 'treeitem'
+          | 'doc-backlink'
+          | 'doc-biblioref'
+          | 'doc-glossref'
+          | 'doc-noteref'
+        )[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/label-has-for -----
+type VuejsAccessibilityLabelHasFor =
+  | []
+  | [
+      {
+        components?: string[]
+        controlComponents?: string[]
+        required?:
+          | ('nesting' | 'id')
+          | {
+              some: ('nesting' | 'id')[]
+              [k: string]: unknown | undefined
+            }
+          | {
+              every: ('nesting' | 'id')[]
+              [k: string]: unknown | undefined
+            }
+        allowChildren?: boolean
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/media-has-caption -----
+type VuejsAccessibilityMediaHasCaption =
+  | []
+  | [
+      {
+        audio?: string[]
+        track?: string[]
+        video?: string[]
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/no-autofocus -----
+type VuejsAccessibilityNoAutofocus =
+  | []
+  | [
+      {
+        ignoreNonDOM?: boolean
+      },
+    ]
+// ----- vuejs-accessibility/no-distracting-elements -----
+type VuejsAccessibilityNoDistractingElements =
+  | []
+  | [
+      {
+        [k: string]: unknown | undefined
+      },
+    ]
+// ----- vuejs-accessibility/no-redundant-roles -----
+type VuejsAccessibilityNoRedundantRoles =
+  | []
+  | [
+      {
+        [k: string]: string[] | undefined
       },
     ]
 // ----- yoda -----

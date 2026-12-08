@@ -1,4 +1,4 @@
-# src/Example.vue：oxlint 110 条，ESLint 566 条
+# src/Example.vue：oxlint 110 条，ESLint 586 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @tanstack/query/exhaustive-deps
 eslint  error  @tanstack/query/infinite-query-property-order
@@ -674,4 +674,24 @@ eslint  error  vue/valid-v-pre
 eslint  error  vue/valid-v-show
 eslint  error  vue/valid-v-slot
 eslint  error  vue/valid-v-text
+eslint  error  vuejs-accessibility/alt-text
+eslint  error  vuejs-accessibility/anchor-has-content  [{"components":["RouterLink"]}]
+eslint  error  vuejs-accessibility/aria-props
+eslint  error  vuejs-accessibility/aria-role
+eslint  error  vuejs-accessibility/aria-unsupported-elements
+eslint  error  vuejs-accessibility/click-events-have-key-events
+eslint  error  vuejs-accessibility/form-control-has-label
+eslint  error  vuejs-accessibility/heading-has-content
+eslint  error  vuejs-accessibility/iframe-has-title
+eslint  error  vuejs-accessibility/interactive-supports-focus
+eslint  error  vuejs-accessibility/label-has-for  [{"required":{"some":["nesting","id"]}}]
+eslint  error  vuejs-accessibility/media-has-caption
+eslint  error  vuejs-accessibility/mouse-events-have-key-events
+eslint  error  vuejs-accessibility/no-access-key
+eslint  error  vuejs-accessibility/no-autofocus
+eslint  error  vuejs-accessibility/no-distracting-elements
+eslint  error  vuejs-accessibility/no-redundant-roles
+eslint  error  vuejs-accessibility/no-static-element-interactions
+eslint  error  vuejs-accessibility/role-has-required-aria-props
+eslint  error  vuejs-accessibility/tabindex-no-positive
 eslint  error  yoda  ["never",{"exceptRange":false,"onlyEquality":true}]
