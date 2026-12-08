@@ -39,7 +39,7 @@ my-app/
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
 ├── pnpm-workspace.yaml ## pnpm 设置：Node 版本检查、依赖的供应链防护
-├── .node-version ## Node 版本，fnm 进目录时按它切换
+├── .nvmrc ## Node 版本，fnm / nvm 按它切换
 ├── .prettierrc ## Prettier（另有 .prettierignore）
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
 ├── .env ## 环境变量（另有 .env.development）

@@ -8,11 +8,11 @@
 
 ## 准备 {#requirements}
 
-| 工具 | 版本                             | 说明                                                    |
-| ---- | -------------------------------- | ------------------------------------------------------- |
-| Node | 22.22.2+、24.15+ 或 26+，推荐 24 | 项目根目录的 `.node-version` 写的是 `24`；不支持 23、25 |
-| pnpm | 由 `packageManager` 字段指定     | 用 Corepack 自动切换；没有适配其他包管理器              |
-| Git  | —                                | Git hooks 要装在 git 仓库里                             |
+| 工具 | 版本                             | 说明                                             |
+| ---- | -------------------------------- | ------------------------------------------------ |
+| Node | 22.22.2+、24.15+ 或 26+，推荐 24 | 项目根目录的 `.nvmrc` 写的是 `24`；不支持 23、25 |
+| pnpm | 由 `packageManager` 字段指定     | 用 Corepack 自动切换；没有适配其他包管理器       |
+| Git  | —                                | Git hooks 要装在 git 仓库里                      |
 
 推荐用 [fnm](https://github.com/Schniz/fnm) 管 Node，Corepack 管 pnpm：
 
@@ -22,11 +22,11 @@ fnm default 24
 corepack enable
 ```
 
-- fnm 的 shell 初始化要带上 `--use-on-cd`（如 zsh 里写 `eval "$(fnm env --use-on-cd --corepack-enabled)"`），进入项目目录时就按 `.node-version` 自动切换 Node
+- fnm 的 shell 初始化要带上 `--use-on-cd`（如 zsh 里写 `eval "$(fnm env --use-on-cd --corepack-enabled)"`），进入项目目录时就按 `.nvmrc` 自动切换 Node。用 nvm 也能读这个文件，进目录自动切换要另外配 nvm 文档里的 shell hook，或者手动 `nvm use`
 - `corepack enable` 之后，`pnpm` 命令按项目 `package.json` 的 `packageManager` 运行对应版本，第一次用时自动下载。fnm 下每个 Node 版本各自需要启用一次，`--corepack-enabled` 让 fnm 在装新版本时自动做这一步
 - Node 25 起不再自带 Corepack，用 Node 26 的话先 `npm install -g corepack`
 
-Node 版本不对时，`pnpm install` 直接失败，按最后两行换版本：
+Node 版本不对时，`pnpm install` 直接失败，按最后两行换版本。`.nvmrc` 只写了大版本 `24`，fnm 会选本机已经装了的最新 24.x，不会自动下载更新的；`Got:` 是低于 24.15 的 24.x 时，运行 `fnm install 24` 装上最新的 24：
 
 ```
  ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment (bad pnpm and/or Node.js version)

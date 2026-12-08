@@ -32,7 +32,7 @@ export default defineConfig({ framework: 'vue', tsConfig: 'tsconfig.app.json' })
 ::: details 加载配置文件时的警告和报错
 
 - **每次运行都多打一段 `MODULE_TYPELESS_PACKAGE_JSON` 警告**：检查结果不受影响。原因是 `package.json` 里没有 `"type": "module"`。加上它，或者把配置文件改名为 `.dependency-cruiser.mts`，脚本里的文件名跟着改
-- **加载配置文件失败**：Node 低于 22.18 时不能直接加载 TypeScript 写的配置。升级到 Node 24，或者把配置文件写成 `.dependency-cruiser.mjs`，内容不变，脚本里的文件名跟着改
+- **加载配置文件失败**：Node 版本太旧，不能直接加载 TypeScript 写的配置。换成上面第 1 步写的版本，装法见 [快速开始：准备](../getting-started#requirements)
 
 :::
 

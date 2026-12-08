@@ -58,7 +58,7 @@ packages/xxx-config/
 
 - `exports` 指向源码，仓库里不构建；`publishConfig.exports` 在发布时换成 tsdown 的产物。原因和发布方式见 [在仓库里开发：共享包的共性约束](/contributing/#constraints)
 - 运行时要用的包放 `dependencies`；包要检查的工具本身（如 `eslint`、`stylelint`）是 `peerDependencies`，同时在 `devDependencies` 里装一份给自己的测试用
-- `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)
+- `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)；只在浏览器里运行或只有 CSS 的包不写，免得限制使用方的 Node 版本
 - `devDependencies` 里用 `workspace:*` 引用 `@ruleo/eslint-config` 和 `@ruleo/ts-config`
 - `typecheck`、`lint`、`test` 这三个脚本名不要改：根目录的 `turbo.json` 按这些名字定义任务，`pnpm verify` 才会跑到；提交时的 Git hooks 也要求包提供 `typecheck` 脚本（见 [Git hooks 规则参考](/reference/git-hooks/rules)）
 
