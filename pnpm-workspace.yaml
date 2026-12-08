@@ -3,6 +3,10 @@ packages:
   - 'packages/*'
   - 'docs'
 
+# Node 版本不满足本项目或任一依赖的 engines.node 时，安装直接失败（默认只是警告，装完运行时才出各种奇怪的错）。
+# 根 package.json 的 engines.node 照抄依赖要求的交集（stylelint、jsdom 等）；升级依赖后可能跟着变
+engineStrict: true
+
 # 依赖的供应链防护，原因见 docs/design/decisions/supply-chain.md
 # 只安装发布满 1 天（单位：分钟）的版本：被投毒的版本通常在几小时内被发现并撤下
 minimumReleaseAge: 1440

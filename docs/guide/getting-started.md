@@ -8,11 +8,40 @@
 
 ## 准备 {#requirements}
 
-| 工具 | 版本    | 说明                                               |
-| ---- | ------- | -------------------------------------------------- |
-| Node | ≥ 22.18 | 配置文件是 TypeScript，Node 从这个版本起能直接加载 |
-| pnpm | —       | 文档按 pnpm 编写，没有适配其他包管理器             |
-| Git  | —       | Git hooks 要装在 git 仓库里                        |
+| 工具 | 版本                             | 说明                                                    |
+| ---- | -------------------------------- | ------------------------------------------------------- |
+| Node | 22.22.2+、24.15+ 或 26+，推荐 24 | 项目根目录的 `.node-version` 写的是 `24`；不支持 23、25 |
+| pnpm | 由 `packageManager` 字段指定     | 用 Corepack 自动切换；没有适配其他包管理器              |
+| Git  | —                                | Git hooks 要装在 git 仓库里                             |
+
+推荐用 [fnm](https://github.com/Schniz/fnm) 管 Node，Corepack 管 pnpm：
+
+```sh
+fnm install 24
+fnm default 24
+corepack enable
+```
+
+- fnm 的 shell 初始化要带上 `--use-on-cd`（如 zsh 里写 `eval "$(fnm env --use-on-cd --corepack-enabled)"`），进入项目目录时就按 `.node-version` 自动切换 Node
+- `corepack enable` 之后，`pnpm` 命令按项目 `package.json` 的 `packageManager` 运行对应版本，第一次用时自动下载。fnm 下每个 Node 版本各自需要启用一次，`--corepack-enabled` 让 fnm 在装新版本时自动做这一步
+- Node 25 起不再自带 Corepack，用 Node 26 的话先 `npm install -g corepack`
+
+Node 版本不对时，`pnpm install` 直接失败，按最后两行换版本：
+
+```
+ ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment (bad pnpm and/or Node.js version)
+
+Your Node version is incompatible with "/Users/me/my-app".
+
+Expected version: ^22.22.2 || ^24.15.0 || >=26
+Got: v24.8.0
+```
+
+::: info 版本范围从哪来，为什么装不上就直接失败
+范围来自依赖：stylelint、jsdom 等工具要求 22 至少是 22.22.2、24 至少是 24.15；vitest、stylelint、dependency-cruiser 都跳过了奇数版本 23、25。项目的 `engines.node` 照抄这个交集 `^22.22.2 || ^24.15.0 || >=26`。
+
+pnpm 默认只对版本不符打一条警告、照样安装，结果是装好之后某个工具在运行时才报错，很难联系到 Node 版本上。项目的 `pnpm-workspace.yaml` 开了 `engineStrict`，Node 不满足项目或任何一个依赖的 `engines` 时，安装就停下来。
+:::
 
 ## 1. 创建项目 {#create}
 
@@ -25,7 +54,7 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
 ```
 
 ```
-已创建 my-app：模板 vue-app，21 个文件
+已创建 my-app：模板 vue-app，32 个文件
 模板来源：<模板仓库地址>#main
 
 接下来：

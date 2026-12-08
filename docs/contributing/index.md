@@ -20,6 +20,12 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 
 仓库里的应用和文档站都像使用方一样引用这些共享包，区别只是包来自 workspace 链接而不是 npm。所以改了一个包，仓库里引用它的地方下一次运行检查就会用上，相当于自己先当一回使用方。
 
+## 环境准备 {#setup}
+
+和使用方一样：Node 24 + Corepack，装法和支持的版本见 [快速开始：准备](/guide/getting-started#requirements)。仓库根目录有 `.node-version`，fnm 开了 `--use-on-cd` 时进目录自动切换；`pnpm-workspace.yaml` 开了 `engineStrict`，Node 版本不对时 `pnpm install` 直接失败。
+
+`engines.node` 照抄依赖要求的交集，现在是 `^22.22.2 || ^24.15.0 || >=26`，由 stylelint、jsdom 等决定。升级依赖后如果 `pnpm install` 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE`，说明这个范围变了：根目录和每个共享包的 `engines.node` 要一起改，再同步模板仓库 base 层的 `package.json` 和文档里写的版本。
+
 ## 常用命令 {#commands}
 
 都在仓库根目录执行：

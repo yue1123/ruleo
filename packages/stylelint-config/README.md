@@ -12,7 +12,7 @@
    pnpm add -D stylelint @ruleo/stylelint-config
    ```
 
-2. 在项目根目录新建 `stylelint.config.ts`（Node ≥ 22.18，也可以用 `.mjs`）：
+2. 在项目根目录新建 `stylelint.config.ts`（需要 Node 22.22.2+、24.15+ 或 26+）：
 
    ```ts
    import { defineConfig } from '@ruleo/stylelint-config'

@@ -38,7 +38,8 @@ my-app/
 ├── .dependency-cruiser.ts ## 依赖检查
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
-├── pnpm-workspace.yaml ## pnpm 设置：依赖的供应链防护
+├── pnpm-workspace.yaml ## pnpm 设置：Node 版本检查、依赖的供应链防护
+├── .node-version ## Node 版本，fnm 进目录时按它切换
 ├── .prettierrc ## Prettier（另有 .prettierignore）
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
 ├── .env ## 环境变量（另有 .env.development）
@@ -199,6 +200,8 @@ extends:
 # 单包项目也用这个文件写 pnpm 的设置（不需要 packages 字段）
 # 依赖的供应链防护：改这里会被 Git hooks 的 risky-paths 标记，agent 提交时需要人确认
 
+# Node 版本不满足 package.json 或任一依赖的 engines.node 时，安装直接失败（默认只是警告，装完运行时才出各种奇怪的错）
+engineStrict: true
 # 只安装发布满 1 天（单位：分钟）的版本：被投毒的版本通常在几小时内被发现并撤下
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
@@ -215,7 +218,7 @@ ignoredBuiltDependencies:
 
 :::
 
-刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
+Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](./getting-started#requirements)。刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
 
 ::: info 为什么要等一天
 被投毒的版本通常几个小时内就会被发现、撤下，中招的是这段时间里安装的人。agent 加依赖很随意，包名还可能是编出来的，而抢注这类名字的包几乎都是新发布的。详见 [架构决策：依赖的供应链防护](/design/decisions/supply-chain)。

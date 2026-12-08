@@ -9,6 +9,9 @@
   "exports": {
     ".": "./src/index.css"
   },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",

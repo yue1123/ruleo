@@ -194,6 +194,7 @@ router → pages → components → hooks → api / stores → types / utils
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
+- Node 要求 `^22.22.2 || ^24.15.0 || >=26`（依赖要求的交集，stylelint、jsdom 等决定），`.node-version` 写 `24`，`pnpm-workspace.yaml` 开了 `engineStrict`（版本不符时 install 失败）。根目录和每个 `packages/*` 的 `engines.node` 保持一致；升级依赖后 install 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE` 时，一起调整范围，并同步模板 base 层和 `docs/guide/getting-started.md`
 - `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/design/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`，由各项目自己写（共享预设不预置，原因见 `docs/design/decisions/typescript.md`）
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`

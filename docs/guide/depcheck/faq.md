@@ -66,7 +66,7 @@ rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }
 
 ### 报错 `Your node version (…) is not supported` {#node}
 
-dependency-cruiser 只支持 Node 22、24 和 26 以上，在 23、25 上直接报错退出，生成的项目也一样。换成 22（≥ 22.18）或 24。
+dependency-cruiser 只支持 Node 22、24 和 26 以上，在 23、25 上直接报错退出，生成的项目也一样。换成 22（≥ 22.22.2）或 24（≥ 24.15）。
 
 ### 为什么 `import type` 也算越层 {#import-type}
 

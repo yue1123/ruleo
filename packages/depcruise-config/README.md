@@ -32,7 +32,7 @@
    }
    ```
 
-需要 Node ≥ 22.18。每一步的说明和怎么确认生效，见 [接入项目](../../docs/guide/depcheck/setup.md)。
+需要 Node 22.22.2+、24.15+ 或 26+。每一步的说明和怎么确认生效，见 [接入项目](../../docs/guide/depcheck/setup.md)。
 
 ## 预设
 
