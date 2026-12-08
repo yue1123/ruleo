@@ -42,7 +42,8 @@ export function httpClientRule(
 /**
  * 应用里只有 api 层能引用请求包（`httpPackage`）：请求的配置（地址前缀、token、解包）只在 api 层出现一次，
  * 其他层要用的（判断错误、重试判断）由 api 层导出。请求包经 workspace 的符号链接解析到包的真实目录，
- * 不在 node_modules 下，所以按目录匹配。没设置 `httpPackage` 时不生效
+ * 不在 node_modules 下，所以按目录匹配；前提是没有打开 `preserveSymlinks`（打开后解析到 node_modules/<包名>/，匹配不上）。
+ * 没设置 `httpPackage` 时不生效
  */
 export function httpPackageRule(
   { root, layers, httpPackage }: RuleContext,

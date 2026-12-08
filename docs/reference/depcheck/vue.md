@@ -187,7 +187,7 @@ export default defineConfig({ framework: 'vue', httpPackage: 'packages/http' })
 
 请求的配置（地址前缀、token、解包后端的响应格式）只在 `api/` 里出现一次：`api/http.ts` 用请求包创建本项目的实例，其他接口函数用这个实例发请求。其他层要用的请求相关的东西（判断错误的 `isRequestError`、TanStack Query 的重试判断 `shouldRetry`），由 `api/http.ts` 导出，入口 `main.ts` 也从这里拿。
 
-请求包经 workspace 的符号链接解析到包的真实目录（`packages/http/src/index.ts`），不在 `node_modules` 下，所以这条规则按 `httpPackage` 写的目录匹配。只引用类型不受限制，比如 `import type { RequestError } from '@local/http'`。
+请求包经 workspace 的符号链接解析到包的真实目录（`packages/http/src/index.ts`），不在 `node_modules` 下，所以这条规则按 `httpPackage` 写的目录匹配。前提是请求包是 workspace 包、`options` 里没有打开 `preserveSymlinks`：否则解析结果在 `node_modules/@local/http/` 下，这条规则拦不住，也不会报错。只引用类型不受限制，比如 `import type { RequestError } from '@local/http'`。
 
 **怎么改**：
 

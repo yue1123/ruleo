@@ -74,7 +74,9 @@ export interface DefineConfigOptions<
    * 请求层做成本地 workspace 包时，写这个包的目录（相对运行 depcruise 的目录），如 `'packages/http'`。
    * 写了之后：请求库（axios、ky 等）只能在这个包里用，应用代码里一律不能直接引用（`http-client-only-in-api`）；
    * 应用里只有 api 层能引用这个包（`http-package-only-in-api`）。
-   * 不写时请求库可以在 api 层和 utils/http 里用，`http-package-only-in-api` 不生效
+   * 不写时请求库可以在 api 层和 utils/http 里用，`http-package-only-in-api` 不生效。
+   * 规则按包的真实目录匹配（pnpm 的 workspace 包经符号链接解析到这里）：`options` 里打开 `preserveSymlinks`、
+   * 或请求包不是 workspace 包而是装在 node_modules 里时，解析结果在 node_modules 下，`http-package-only-in-api` 拦不住
    */
   httpPackage?: string
   /**
