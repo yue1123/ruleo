@@ -64,7 +64,7 @@ const SKIPPED_AT_RULES = new Set(['function', 'keyframes', 'mixin'])
 /** 全局重置用的选择器：`*`，可以带伪元素 / 伪类，如 `*::before` */
 const UNIVERSAL_SELECTOR = /^\*(?:::?[\w-]+)*$/
 
-export const messages = ruleMessages(ruleName, {
+const messages = ruleMessages(ruleName, {
   expected: (property: string, selector: string, kind: string) =>
     `"${selector}" 的 ${property} 在开启了「减弱动态效果」的系统里仍会播放：` +
     `在 @media ${REDUCE_MEDIA} 里为同一选择器加上 ${kind}: none，` +

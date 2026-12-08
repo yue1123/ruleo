@@ -46,7 +46,7 @@ export function hygieneRules(
       severity: 'error',
       comment:
         '业务代码引用了 devDependencies 里的包，生产环境可能装不上它。运行时要用的包请移到 dependencies；只给测试用的代码请放进测试文件。',
-      // 类型声明文件里的 `/// <reference types="vite/client" />` 不算运行时引用；测试文件的依赖不在图里（见 options.ts）；
+      // 类型声明文件里引用类型的三斜线指令（如引用 vite/client，这里不写原文：Knip 会把注释里的指令当成依赖）不算运行时引用；测试文件的依赖不在图里（见 options.ts）；
       // mocks/ 只在开发环境（入口里 `import.meta.env.DEV` 才动态加载）和测试里用，msw 本来就该是开发依赖
       from: { path: `^${root}/`, pathNot: [DECLARATION_FILES, mocks] },
       // 纯类型引用编译后就没有了，不影响运行时

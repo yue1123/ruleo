@@ -320,6 +320,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: 'Lint：ESLint 为主，oxlint 为辅', link: '/design/decisions/lint' },
       { text: '样式检查：stylelint', link: '/design/decisions/stylelint' },
       { text: '依赖检查：dependency-cruiser', link: '/design/decisions/depcheck' },
+      { text: '未使用代码：Knip', link: '/design/decisions/knip' },
       { text: 'Git hooks：lefthook', link: '/design/decisions/git-hooks' },
     ],
   },

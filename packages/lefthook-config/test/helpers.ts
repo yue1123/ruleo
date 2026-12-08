@@ -24,14 +24,7 @@ const BIN_DIR = path.join(PKG_DIR, 'node_modules/.bin')
 const LEFTHOOK_BIN = path.join(BIN_DIR, 'lefthook')
 
 export type Tool = 'eslint' | 'oxlint' | 'prettier' | 'secretlint' | 'stylelint' | 'turbo'
-export const ALL_TOOLS: Tool[] = [
-  'eslint',
-  'oxlint',
-  'prettier',
-  'secretlint',
-  'stylelint',
-  'turbo',
-]
+const ALL_TOOLS: Tool[] = ['eslint', 'oxlint', 'prettier', 'secretlint', 'stylelint', 'turbo']
 
 export interface Result {
   /** stdout + stderr，已去掉颜色码 */
@@ -574,14 +567,14 @@ export async function outputOf(pending: Promise<Result>): Promise<string> {
 }
 
 /** lefthook 合并后的配置（`lefthook dump --format json`） */
-export interface DumpedJob {
+interface DumpedJob {
   // eslint-disable-next-line @typescript-eslint/naming-convention -- 字段名来自 lefthook dump 的 JSON 输出
   fail_text?: string
   name: string
   run: string
   tags?: string[]
 }
-export interface DumpedHook {
+interface DumpedHook {
   jobs?: DumpedJob[]
   piped?: boolean
 }

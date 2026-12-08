@@ -25,7 +25,7 @@ function paxPath(body: Buffer): string | undefined {
 }
 
 /** 返回 tarball 中全部普通文件：路径（如 `package/README.md`）→ 内容 */
-export function extractTarball(tgz: Uint8Array): Map<string, Buffer> {
+function extractTarball(tgz: Uint8Array): Map<string, Buffer> {
   const tar = gunzipSync(tgz)
   const files = new Map<string, Buffer>()
   let offset = 0

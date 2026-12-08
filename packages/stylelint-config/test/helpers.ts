@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from '../src/index.ts'
 
-export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /**
  * 每类文件的代表文件（不需要真实存在，只用来匹配 overrides）。
@@ -21,8 +21,6 @@ export const REPRESENTATIVE_FILES = {
   vue: 'src/a.vue',
   html: 'src/a.html',
 } as const
-
-export type FileKind = keyof typeof REPRESENTATIVE_FILES
 
 export interface LintResult {
   /** `行号 规则名`，按行号排序 */

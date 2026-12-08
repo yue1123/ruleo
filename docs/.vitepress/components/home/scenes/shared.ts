@@ -32,7 +32,7 @@ export interface View {
   readonly isReducedMotion: boolean
 }
 
-export interface Scene {
+interface Scene {
   /** 每帧调用：now 是累计的毫秒数（页面不可见时不走），dt 是距上一帧的毫秒数 */
   frame: (now: number, dt: number) => void
   pointer: (point?: Point) => void
@@ -194,7 +194,7 @@ export function isDarkColor(context: CanvasRenderingContext2D, color: string): b
 }
 
 /** 同一种颜色的一组粒子 */
-export interface BatchGroup {
+interface BatchGroup {
   add: (x: number, y: number, size: number, alpha: number) => void
 }
 

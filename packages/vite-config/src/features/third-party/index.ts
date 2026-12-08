@@ -60,7 +60,7 @@ export function analyzePlugin(options: AnalyzeOptions, owned: OwnedPlugins): Pro
  * 约定式路由的默认值，和 @ruleo/depcruise-config、@ruleo/eslint-config 的页面约定一致：
  * 页面在 src/pages/（插件自己的默认值），页面旁边的 components/ 不生成路由
  */
-export const FILE_ROUTES_DEFAULTS = {
+const FILE_ROUTES_DEFAULTS = {
   exclude: ['**/components/**'],
   // 官方迁移指南推荐的位置：在 src/ 里，tsconfig 不用另外 include
   dts: 'src/route-map.d.ts',

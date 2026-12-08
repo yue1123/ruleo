@@ -31,7 +31,7 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 都在仓库根目录执行：
 
 ```sh
-pnpm verify                            # 改完代码必须跑：typecheck + lint + depcheck + test + turbo:check
+pnpm verify                            # 改完代码必须跑：typecheck + lint + depcheck + knip + test + turbo:check
 pnpm lint:fix                          # 自动修复 import 排序等大部分 lint 问题，先跑它再手动改
 pnpm turbo:discover                    # 新增或改了 package.json 脚本后跑，报告哪些脚本该进 turbo
 pnpm docs:dev                          # 启动文档站开发服务器

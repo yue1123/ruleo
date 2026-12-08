@@ -18,7 +18,7 @@ const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
 const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
 /** 样例项目的 Tailwind CSS 入口：引入 tailwindcss、@ruleo/tailwind-config（热区 hit-*）和多语言图片的生成样例（bg-i18n-banner） */
-export const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
+const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
 
 /** 打开所有可选的规则集（框架开关、tailwind），各处造完整配置都用它，新增开关只改这里 */
 const ALL_FEATURES = {
@@ -114,7 +114,7 @@ function oxlintEnd(lines: string[], span: OxlintSpan): { endLine: number; endCol
 }
 
 /** oxlint 输出的 `typescript(no-explicit-any)` → ESLint 规则名 `@typescript-eslint/no-explicit-any` */
-export function oxlintCodeToEslintRule(code: string): string {
+function oxlintCodeToEslintRule(code: string): string {
   const match = /^(?<plugin>[\w-]+)\((?<rule>[\w-]+)\)$/.exec(code)
   if (!match?.groups) return code
   const plugin = match.groups.plugin!.replace(/^eslint-plugin-/, '')
@@ -148,7 +148,7 @@ export function runOxlint(file: string): Diagnostic[] {
 
 type RuleEntry = Linter.RuleEntry
 
-export function isEnabled(entry: RuleEntry | undefined): boolean {
+function isEnabled(entry: RuleEntry | undefined): boolean {
   const severity = Array.isArray(entry) ? entry[0] : entry
   // `allow` 是 oxlint --print-config 输出中 off 的写法
   return ![undefined, 'off', 'allow', 0].includes(severity as string)

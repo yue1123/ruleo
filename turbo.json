@@ -32,6 +32,9 @@
     "lint:fix": {
       "cache": false
     },
+    "//#knip": {
+      "cache": false
+    },
     "//#turbo:check": {
       "cache": false
     }

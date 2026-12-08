@@ -32,7 +32,7 @@ const LANGS: BundledLanguage[] = [
   'yaml',
 ]
 
-export interface RepositoryBase {
+interface RepositoryBase {
   /** 浏览仓库文件的地址前缀（仓库根目录），以 / 结尾 */
   blob: string
   /** 原始文件（图片）的地址前缀（仓库根目录），以 / 结尾 */
@@ -60,7 +60,7 @@ export function repositoryWebUrl(repository: unknown): string | undefined {
 }
 
 /** 仓库地址 + 包所在子目录 → 相对链接的前缀；GitHub 与 GitLab 的路径格式不同 */
-export function repositoryBase(repository: unknown): RepositoryBase | undefined {
+function repositoryBase(repository: unknown): RepositoryBase | undefined {
   const web = repositoryWebUrl(repository)
   if (!web) return undefined
   const directory =
@@ -81,7 +81,7 @@ function isRelative(href: string): boolean {
 }
 
 /** 改写一个相对地址；返回 undefined 表示没有仓库信息、应当去掉 */
-export function resolveReadmeUrl(
+function resolveReadmeUrl(
   href: string,
   base: RepositoryBase | undefined,
   kind: 'link' | 'image',

@@ -55,7 +55,7 @@ export interface FileKindView {
 }
 
 /** 一组文件类型上相同的规则设置 */
-export interface RuleUsageView {
+interface RuleUsageView {
   kinds: string[]
   tool: Tool
   severity: string

@@ -8,7 +8,7 @@
 import type { Config } from 'stylelint'
 
 /** Tailwind 的 `@` 规则：v4 的指令，加上 v3 的 `@tailwind`、`@screen`、`@config` */
-export const TAILWIND_AT_RULES: readonly string[] = [
+const TAILWIND_AT_RULES: readonly string[] = [
   'tailwind',
   'apply',
   'theme',

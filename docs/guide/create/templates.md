@@ -19,7 +19,7 @@ README.md 等          模板仓库自己的文件，不会进入生成的项目
   "templates": {
     "vue-app": {
       "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw", "http"]
+      "layers": ["base", "eslint", "stylelint", "depcheck", "knip", "vitest", "msw", "http"]
     }
   }
 }
@@ -35,7 +35,7 @@ CLI 按 `layers` 的顺序依次叠加 `layers/<层>/` 下的文件，最后叠�
 flowchart TB
   subgraph layers["layers/：按 layers 的顺序叠加"]
     direction LR
-    base --> eslint --> stylelint --> depcheck --> vitest --> msw --> http
+    base --> eslint --> stylelint --> depcheck --> knip --> vitest --> msw --> http
   end
   layers --> tpl["templates/vue-app"] --> out[生成的项目]
   class tpl ghHit
@@ -79,7 +79,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`），由各模板自己提供。
 
-::: details 现有的七个层各带什么
+::: details 现有的八个层各带什么
 
 | 层          | 内容                                                                                                                                                                                                                                                           |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,6 +87,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 | `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                            |
 | `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                    |
 | `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                    |
+| `knip`      | Knip 的依赖和 `knip` 脚本、`knip.config.ts`；`verify` 里跑 `pnpm knip` 写在模板的 `package.json` 里                                                                                                                                                            |
 | `vitest`    | Vitest、jsdom、jest-dom 的依赖和 `test` 脚本；`src/test-setup.ts` 由各模板自己写                                                                                                                                                                               |
 | `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                         |
 | `http`      | 请求层：本地包 `packages/http`（`@local/http`，基于 ky，带测试）、应用对它的依赖、`src/api/http.ts`（本项目的请求实例）。用它的模板要在 `.dependency-cruiser.ts` 写 `httpPackage`、在入口接上 QueryClient，见 [架构决策：请求层](/design/decisions/http-layer) |

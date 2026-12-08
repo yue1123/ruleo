@@ -107,7 +107,7 @@ const user = await fetchUser('1')
 | ------------- | ---------- | ------------------------------------------------------ | ---------------------- |
 | 编辑器        | 当前文件   | lint、样式检查、类型检查，实时提示                     | 保存时自动修复、格式化 |
 | `git commit`  | 暂存的文件 | lint、样式检查、格式化、提交信息等；类型检查查整个项目 | 修复后直接进入这次提交 |
-| `pnpm verify` | 整个项目   | 类型检查、lint、样式检查、依赖检查、测试               | 不改，只检查           |
+| `pnpm verify` | 整个项目   | 类型检查、lint、样式检查、依赖检查、未使用代码、测试   | 不改，只检查           |
 | CI            | 整个项目   | 和 `pnpm verify` 相同                                  | 不改，只检查           |
 
 只暂存了一部分文件时，提交会要求先处理其余的改动，见 [Git hooks：日常使用](./git-hooks/daily-use#partial)。
@@ -115,7 +115,7 @@ const user = await fetchUser('1')
 模板不带 CI 配置。最后一道关卡要你在自己的流水线里加一步 `pnpm verify`。
 
 ::: info 为什么提交时只查增量
-提交时的检查要在几秒内完成，大家才愿意每次都跑。所以 lint 和格式化只看这次暂存的文件，依赖检查和测试不在提交时跑，交给 `pnpm verify` 和 CI。详见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)。
+提交时的检查要在几秒内完成，大家才愿意每次都跑。所以 lint 和格式化只看这次暂存的文件，依赖检查、未使用代码检查和测试不在提交时跑，交给 `pnpm verify` 和 CI。详见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)。
 :::
 
 ## 碰到报错怎么办 {#errors}
@@ -141,7 +141,7 @@ const user = await fetchUser('1')
 ```json
 {
   "scripts": {
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm test"
+    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm test"
   }
 }
 ```
@@ -154,13 +154,14 @@ const user = await fetchUser('1')
 ```json
 {
   "scripts": {
-    "verify": "turbo run typecheck lint lint:style depcheck test --continue --output-logs=errors-only"
+    "verify": "turbo run typecheck lint lint:style depcheck knip test --continue --output-logs=errors-only"
   }
 }
 ```
 
 - `--continue`：一项失败不中断其他项
 - `--output-logs=errors-only`：只输出失败任务的日志
+- `knip` 要看所有包之间的引用，在根目录跑一次：根目录的 `package.json` 写 `"knip": "knip"`，`turbo.json` 加 `"//#knip": { "cache": false }`，原因见 [架构决策：Knip](/design/decisions/knip)
 
 turbo 的任务配置可以用 [turbo-discover](./turbo) 检查。
 :::

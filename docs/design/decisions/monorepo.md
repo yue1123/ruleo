@@ -12,7 +12,7 @@
 - 用 pnpm workspace 管理多包：`apps/*` 放应用，`packages/*` 放共享包，`docs` 放文档站
 - 用 Turborepo 编排任务（`build` / `typecheck` / `lint` / `test` / `depcheck`），见根目录 `turbo.json`
 - 内部包之间用 `workspace:*` 引用，包名统一 `@ruleo/xxx`
-- 根目录提供 `pnpm verify`：`turbo run typecheck lint depcheck test --continue --output-logs=errors-only`
+- 根目录提供 `pnpm verify`：`turbo run typecheck lint depcheck knip test turbo:check --continue --output-logs=errors-only`（`knip`、`turbo:check` 是根目录任务，见 [Knip](./knip)、[turbo 配置](./turbo-discover)）
 
 ## 原因
 

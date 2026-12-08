@@ -21,7 +21,7 @@ const REPOSITORY_VARIABLES = [
   'GIT_PREFIX',
 ]
 
-export function gitEnvironment(): NodeJS.ProcessEnv {
+function gitEnvironment(): NodeJS.ProcessEnv {
   const environment = { ...process.env }
   for (const name of REPOSITORY_VARIABLES) delete environment[name]
   return environment

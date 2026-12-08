@@ -21,7 +21,7 @@ export interface GitLabSourceOptions {
 }
 
 /** Packages API 返回的一行（只列用到的字段） */
-export interface GitLabPackageRow {
+interface GitLabPackageRow {
   name: string
   version: string
   status: string
@@ -49,7 +49,7 @@ interface PagesResponse {
  * 没部署过 Pages 的项目也会返回 200 和一个 url，只是 deployments 为空，所以要按 deployments 判断；
  * 设置了主域名时优先用它（可能不带协议）
  */
-export function pagesUrlFrom(pages: PagesResponse): string | undefined {
+function pagesUrlFrom(pages: PagesResponse): string | undefined {
   if (!pages.deployments?.length) return undefined
   const url = pages.pages_primary_domain ?? pages.url
   if (!url) return undefined
@@ -65,7 +65,7 @@ interface Packument {
 const VISIBLE_STATUSES = new Set(['default', 'deprecated'])
 
 /** 按包名把版本行分组，新版本在前 */
-export function groupRows(rows: GitLabPackageRow[]): Map<string, GitLabPackageRow[]> {
+function groupRows(rows: GitLabPackageRow[]): Map<string, GitLabPackageRow[]> {
   const groups = new Map<string, GitLabPackageRow[]>()
   for (const row of rows) {
     if (!VISIBLE_STATUSES.has(row.status)) continue

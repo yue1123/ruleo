@@ -11,7 +11,7 @@ import { compile, optimize } from '@tailwindcss/node'
 export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /** 引入本包源码的入口 CSS；`entry` 换成包名时用于检查发布产物 */
-export function entryCss(entry = './src/index.css'): string {
+function entryCss(entry = './src/index.css'): string {
   return `@import "tailwindcss/theme";\n@import "tailwindcss/utilities";\n@import "${entry}";\n`
 }
 

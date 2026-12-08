@@ -4,7 +4,7 @@ import type { RuleContext } from '../types.ts'
 import { escapeRegExp } from '../patterns.ts'
 
 /** 请求库：只能在 api 层和封装请求客户端的文件里引用；设置了 `httpPackage` 时只能在请求包里引用 */
-export const HTTP_CLIENTS = ['axios', 'ofetch', 'ky', 'redaxios', 'wretch', 'up-fetch', 'alova']
+const HTTP_CLIENTS = ['axios', 'ofetch', 'ky', 'redaxios', 'wretch', 'up-fetch', 'alova']
 
 const HTTP_CLIENT_PATH = `(^|/)node_modules/(${HTTP_CLIENTS.map((name) => escapeRegExp(name)).join('|')})/`
 

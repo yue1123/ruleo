@@ -10,7 +10,7 @@ import path from 'node:path'
 import type { Classification } from './types.ts'
 
 /** 一段命令：工具名（去掉了路径）和它后面的参数 */
-export interface Invocation {
+interface Invocation {
   args: string[]
   tool: string
 }
@@ -38,14 +38,14 @@ export function result(
 }
 
 /** 是否带了某个参数（`--flag`、`--flag=value` 都算） */
-export function hasFlag({ args }: Invocation, ...flags: string[]): boolean {
+function hasFlag({ args }: Invocation, ...flags: string[]): boolean {
   return args.some((argument) =>
     flags.some((flag) => argument === flag || argument.startsWith(`${flag}=`)),
   )
 }
 
 /** 参数的值：`--flag value` 或 `--flag=value` */
-export function flagValue({ args }: Invocation, ...flags: string[]): string | undefined {
+function flagValue({ args }: Invocation, ...flags: string[]): string | undefined {
   for (const [index, argument] of args.entries()) {
     for (const flag of flags) {
       if (argument === flag) return args[index + 1]
@@ -56,12 +56,12 @@ export function flagValue({ args }: Invocation, ...flags: string[]): string | un
 }
 
 /** 第 n 个不以 `-` 开头的参数（子命令、目录等） */
-export function positional({ args }: Invocation, index = 0): string | undefined {
+function positional({ args }: Invocation, index = 0): string | undefined {
   return args.filter((argument) => !argument.startsWith('-'))[index]
 }
 
 /** 目录 → turbo 的 outputs glob；目录不在包内时返回 undefined */
-export function outputGlob(directory: string): string | undefined {
+function outputGlob(directory: string): string | undefined {
   const normalized = path.posix.normalize(directory.replaceAll('\\', '/')).replace(/\/+$/, '')
   if (normalized === '..' || normalized.startsWith('../') || path.posix.isAbsolute(normalized))
     return undefined

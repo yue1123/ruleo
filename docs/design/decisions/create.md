@@ -31,7 +31,7 @@ templates/<模板>/     这个模板独有的文件，最后叠加
   "templates": {
     "vue-app": {
       "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw"]
+      "layers": ["base", "eslint", "stylelint", "depcheck", "knip", "vitest", "msw"]
     }
   }
 }

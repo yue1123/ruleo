@@ -34,7 +34,7 @@ const CACHE_VERSION = 2
 const CACHE_DIR = join(DOCS_ROOT, `node_modules/.cache/registry-packages/v${CACHE_VERSION}`)
 
 /** 一个包的全部数据；README 还是 Markdown 原文，由详情页渲染 */
-export interface PackageRecord extends Omit<PackageDetail, 'readmeHtml'> {
+interface PackageRecord extends Omit<PackageDetail, 'readmeHtml'> {
   readme: string | undefined
   /** package.json 的 repository 字段，渲染 README 时改写相对链接用 */
   repository: unknown
@@ -45,12 +45,12 @@ export type LoadResult =
   | { status: 'unconfigured' }
 
 /** 去掉 scope：`@scope/name` → `name` */
-export function toSlug(name: string): string {
+function toSlug(name: string): string {
   return name.replace(/^@[^/]+\//, '')
 }
 
 /** `@scope/name` → `@scope`；没有 scope 时为 undefined */
-export function toScope(name: string): string | undefined {
+function toScope(name: string): string | undefined {
   return /^(@[^/]+)\//.exec(name)?.[1]
 }
 
@@ -84,7 +84,7 @@ function npmrcFor(name: string, source: PackageSource): string {
 }
 
 /** 把数据源给出的一个包和它最新版本的内容合成页面需要的数据 */
-export function toRecord(
+function toRecord(
   sourcePackage: SourcePackage,
   contents: PackageContents,
   version: string,
@@ -131,7 +131,7 @@ export function toRecord(
 }
 
 /** 取出全部包；按包名排序，去掉 scope 后重名时报错 */
-export async function loadFromSource(source: PackageSource): Promise<PackageRecord[]> {
+async function loadFromSource(source: PackageSource): Promise<PackageRecord[]> {
   const packages = await source.list()
   const records = await Promise.all(
     packages

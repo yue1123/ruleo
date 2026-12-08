@@ -102,7 +102,7 @@ export async function classifyScript(
 }
 
 /** 按优先级合并：只保留决定最终类别的那几段的依据，产出取并集 */
-export function combine(parts: Classification[]): Classification {
+function combine(parts: Classification[]): Classification {
   const category = parts
     .map((part) => part.category)
     .reduce((a, b) => (PRECEDENCE.indexOf(a) >= PRECEDENCE.indexOf(b) ? a : b))

@@ -7,7 +7,7 @@ import type { Fix, Verdict, ScriptReport, DeclaredTask, Classification } from '.
 export type Candidate = Omit<ScriptReport, 'problem' | 'verdict'>
 
 /** 一个类别在 turbo 里该怎么配；`unknown` / `skip` 没有答案 */
-export function desiredTask(classification: Classification): Record<string, unknown> | undefined {
+function desiredTask(classification: Classification): Record<string, unknown> | undefined {
   switch (classification.category) {
     case 'build': {
       return { outputs: classification.outputs }

@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { rmSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 
-export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-export const CLI = path.join(PKG_ROOT, 'src/cli.ts')
+const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const CLI = path.join(PKG_ROOT, 'src/cli.ts')
 
 const temporaryDirectories: string[] = []
 

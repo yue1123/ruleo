@@ -41,6 +41,7 @@ my-app/
 ├── .oxlintrc.json ## oxlint
 ├── stylelint.config.ts ## Stylelint
 ├── .dependency-cruiser.ts ## 依赖检查
+├── knip.config.ts ## 没人用的文件、导出和依赖
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
 ├── pnpm-workspace.yaml ## pnpm workspace（packages/*）、Node 版本检查、依赖的供应链防护
@@ -78,7 +79,13 @@ my-app/
 ```json [tsconfig.node.json]
 {
   "extends": "@ruleo/ts-config/node.json",
-  "include": ["vite.config.ts", "eslint.config.ts", "stylelint.config.ts", ".dependency-cruiser.ts"]
+  "include": [
+    "vite.config.ts",
+    "eslint.config.ts",
+    "stylelint.config.ts",
+    ".dependency-cruiser.ts",
+    "knip.config.ts"
+  ]
 }
 ```
 
@@ -153,6 +160,46 @@ export default defineConfig({
 :::
 
 检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)；`httpPackage` 见下面的 [请求层](#http)。详见 [依赖检查](./depcheck/)。
+
+### 未使用代码 {#knip}
+
+::: code-group
+
+```ts [knip.config.ts]
+// Knip：找出没人用的文件、导出和依赖（pnpm knip）。
+// Vite、Vitest、Vue、ESLint、dependency-cruiser 等由 Knip 的插件按依赖自动识别，约定式路由的页面、src/mocks/ 也能从入口找到，
+// 这里只写它识别不到的。每条忽略都要写原因：不要为了让检查通过而忽略，先确认是不是真的没人用，没人用就删掉。
+
+import type { KnipConfig } from 'knip'
+
+const config: KnipConfig = {
+  entry: [
+    // @ruleo/vite-config 的 testing() 默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
+    'src/test-setup.ts',
+  ],
+  // @ruleo/stylelint-config 把预设和插件解析成它自己 node_modules 里的路径，Knip 执行配置后会当成本项目引用了这些包；
+  // 只把 stylelint.config.ts 当普通入口，分析它的 import
+  stylelint: {
+    config: [],
+    entry: ['stylelint.config.ts'],
+  },
+  ignoreDependencies: [
+    // lefthook.yml 用 extends 引用 node_modules/@ruleo/lefthook-config/ 下的文件，Knip 不跟踪 extends
+    '@ruleo/lefthook-config',
+    // 共享 hooks 里的密钥检查（@ruleo/lefthook-config 的 src/scripts/secrets.sh）调用它
+    'secretlint',
+    // 模板预装的库，写业务代码时直接用，不要另装同类的库（见 AGENTS.md）。项目里用上之后 Knip 会提示删掉这两条
+    '@ruleo/frame',
+    'es-toolkit',
+  ],
+}
+
+export default config
+```
+
+:::
+
+找出没人引用的文件、没人用的导出和 `package.json` 里没人用的依赖，由 `pnpm knip` 运行。用到的工具（Vite、Vitest、Vue 等）由 Knip 自己识别，配置里只写它识别不到的。报出来的东西删掉；只在同一个文件里用到的导出，去掉 `export`。为什么用它、和依赖检查怎么分工，见 [架构决策：Knip](/design/decisions/knip)。
 
 ### Vite {#vite}
 
@@ -260,11 +307,12 @@ ignoredBuiltDependencies:
 | ----------------------------- | -------------------------- |
 | `pnpm dev`                    | 启动开发服务器             |
 | `pnpm build`                  | 构建                       |
-| `pnpm verify`                 | 完整检查：依次跑下面五项   |
+| `pnpm verify`                 | 完整检查：依次跑下面六项   |
 | `pnpm typecheck`              | 类型检查                   |
 | `pnpm lint` / `pnpm lint:fix` | lint：只检查 / 自动修复    |
 | `pnpm lint:style`             | 样式检查                   |
 | `pnpm depcheck`               | 依赖检查                   |
+| `pnpm knip`                   | 未使用的文件、导出和依赖   |
 | `pnpm test`                   | 测试                       |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 

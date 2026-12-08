@@ -89,15 +89,16 @@ pnpm dev
 pnpm verify
 ```
 
-它依次跑五项检查，有一项失败就停下：
+它依次跑六项检查，有一项失败就停下：
 
-| 检查     | 脚本              | 规则来自                             |
-| -------- | ----------------- | ------------------------------------ |
-| 类型检查 | `pnpm typecheck`  | [TypeScript 配置](./typescript)      |
-| lint     | `pnpm lint`       | [ESLint](./eslint/)                  |
-| 样式检查 | `pnpm lint:style` | [Stylelint](./stylelint/)            |
-| 依赖检查 | `pnpm depcheck`   | [依赖检查](./depcheck/)              |
-| 测试     | `pnpm test`       | [Vite](./vite/) 里的 Vitest 默认配置 |
+| 检查       | 脚本              | 规则来自                             |
+| ---------- | ----------------- | ------------------------------------ |
+| 类型检查   | `pnpm typecheck`  | [TypeScript 配置](./typescript)      |
+| lint       | `pnpm lint`       | [ESLint](./eslint/)                  |
+| 样式检查   | `pnpm lint:style` | [Stylelint](./stylelint/)            |
+| 依赖检查   | `pnpm depcheck`   | [依赖检查](./depcheck/)              |
+| 未使用代码 | `pnpm knip`       | [Knip](/design/decisions/knip)       |
+| 测试       | `pnpm test`       | [Vite](./vite/) 里的 Vitest 默认配置 |
 
 刚生成的项目应该全部通过。以后每次改完代码都跑一次。
 

@@ -22,7 +22,7 @@ export function splitVariants(className: string): string[] {
 }
 
 /** 类名里的工具类部分：去掉 variant 和 important 标记（`!hit-2`、`hit-2!`） */
-export function utilityOf(className: string): string {
+function utilityOf(className: string): string {
   return (splitVariants(className).at(-1) ?? '').replaceAll(/^!|!$/g, '')
 }
 

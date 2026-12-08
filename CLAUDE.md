@@ -4,7 +4,8 @@
 
 ## 常用命令（在仓库根目录执行）
 
-- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + test + turbo:check，失败时也会跑完所有任务，只输出错误。
+- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。
+- `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
 - `pnpm turbo:discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据）
 - `pnpm dev`：启动开发服务器（apps/web，Vite）
 - `pnpm build`：构建所有包
@@ -30,6 +31,7 @@ packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪�
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
+knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
 ```
 
 ## Lint：ESLint 为主，oxlint 为辅
@@ -81,6 +83,13 @@ docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参
   - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新
   - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
 - oxlint 与 ESLint 的规则名对应关系在 `src/oxlint.ts` 的 `toEslintRuleNames`（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`）
+
+## 未使用代码（Knip）
+
+- 根目录 `knip.config.ts` 覆盖所有工作区，turbo 根任务 `//#knip`（不缓存）进 `pnpm verify`，不进 pre-commit；模板用 `knip` 层，暂不做共享配置包。为什么见 `docs/design/decisions/knip.md`
+- 报出来的先确认真的没人用（文档站 `.md` 的 `<script setup>` 已经接进 Knip，命令行参数里的路径、动态拼出的路径它看不到），没人用就删掉；只在同一文件里用到的导出去掉 `export`，不开 `ignoreExportsUsedInFile`
+- 只有 Knip 确实识别不到的引用（插件运行时补的配置、`import.meta.resolve`、lefthook 的 `extends`、测试里按路径调用的工具）才在配置里加入口或忽略，每条写原因；多余的忽略 Knip 会在 Configuration hints 里提示删掉
+- 要发布的包，`exports` / `bin` 指向的入口的导出算公开 API，不报未使用
 
 ## 样式检查（`packages/stylelint-config/`）
 

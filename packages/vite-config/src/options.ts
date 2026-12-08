@@ -8,7 +8,7 @@ import { isPlainObject } from './shared/defaults.ts'
 import { ConventionsError } from './shared/errors.ts'
 
 /** 每个选项的默认开关，也是合法选项名的清单 */
-export const ENABLED_BY_DEFAULT = {
+const ENABLED_BY_DEFAULT = {
   paths: true,
   env: true,
   metadata: true,

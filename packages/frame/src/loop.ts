@@ -41,7 +41,7 @@ export interface FrameLoop {
   cancelFrame: (callback: FrameCallback) => void
 }
 
-export const STEPS = ['read', 'update', 'render'] as const
+const STEPS = ['read', 'update', 'render'] as const
 
 /** 循环刚启动时按 60fps 算的一帧 */
 const DEFAULT_DELTA = 1000 / 60
