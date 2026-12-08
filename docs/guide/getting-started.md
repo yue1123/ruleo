@@ -54,7 +54,7 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
 ```
 
 ```
-已创建 my-app：模板 vue-app，32 个文件
+已创建 my-app：模板 vue-app，45 个文件
 模板来源：<模板仓库地址>#main
 
 接下来：

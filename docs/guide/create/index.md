@@ -95,24 +95,31 @@ CLI 不会再 `git init`，输出里多一行：
 
 发布之前，可以这样在本机完整试一遍。
 
-**1. 把六个共享包打成 tarball：**
+`W` 指向 ruleo 仓库里检出最新 `main` 的那份代码，并且先在那里运行过 `pnpm install`（打包时要构建）。模板和共享包的版本要对得上：模板用到共享包的新选项时，旧代码打出来的包会让生成的项目通不过类型检查。
+
+**1. 直接运行仓库里的 CLI 创建项目：**
 
 ```sh
 W=<ruleo 仓库的路径>
-mkdir -p /tmp/fe-tgz && for n in eslint-config ts-config lefthook-config stylelint-config depcruise-config vite-config; do (cd $W/packages/$n && pnpm pack --pack-destination /tmp/fe-tgz); done
-```
-
-**2. 直接运行仓库里的 CLI 创建项目：**
-
-```sh
 node $W/packages/create/src/cli.ts my-app -t vue-app --source <模板仓库地址或本地目录>
+cd my-app
 ```
 
-**3. 在生成的项目里，用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
+`--source` 写本地目录时，用的是那个目录的工作区，包括还没提交的改动。
+
+**2. 把项目用到的共享包打成 tarball：**
 
 ```sh
-cd my-app
-for n in eslint-config ts-config lefthook-config stylelint-config depcruise-config vite-config; do pnpm pkg set "pnpm.overrides.@ruleo/$n=file:/tmp/fe-tgz/ruleo-$n-0.0.0.tgz"; done
+REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(6)).join(' ')")
+mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/packages/$n && pnpm pack --pack-destination /tmp/fe-tgz); done
+```
+
+列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步。
+
+**3. 用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
+
+```sh
+for n in $(echo $REPO_PKGS); do pnpm pkg set "pnpm.overrides.@ruleo/$n=file:/tmp/fe-tgz/ruleo-$n-0.0.0.tgz"; done
 pnpm install && pnpm verify && pnpm dev
 ```
 
