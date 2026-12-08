@@ -584,6 +584,20 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       expect(result.output).toContain('packages/c/src/new.ts')
     })
 
+    it('只在 devDependencies 里用 workspace:（工具型的根目录）：根目录的文件仍然不检查，改了 a 也不检查根目录', async () => {
+      const repository = await createWorkspace({
+        turbo: false,
+        rootDependencies: ['a'],
+        rootDependencyField: 'devDependencies',
+      })
+      const root = await repository.script('typecheck', ['src/main.ts'])
+      expect(root.status, root.output).toBe(0)
+      expect(root.output).toContain('暂存文件都不属于任何子包，跳过')
+      const a = await repository.script('typecheck', ['packages/a/src/index.ts'])
+      expect(a.status, a.output).toBe(0)
+      expect(await checkedPackages(repository)).toEqual(['a', 'b'])
+    })
+
     it('turbo 不适用：根目录的文件仍然不检查', async () => {
       const repository = await createWorkspace({ turbo: true, rootDependencies: ['a'] })
       const result = await repository.script('typecheck', ['src/main.ts'])

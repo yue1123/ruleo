@@ -13,7 +13,7 @@
 #   没有 packages 字段、或它是空数组时 pnpm 只认根目录，按单包项目检查
 # - 没有任何包提供 typecheck 脚本时跳过；包里没有 typecheck 脚本的由 turbo / pnpm 自己跳过
 # - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢。
-#   例外：pnpm monorepo 的根目录 package.json 用 workspace: 依赖了子包时，根目录本身就是一个包（应用放在根目录、
+#   例外：pnpm monorepo 的根目录 package.json 在 dependencies 里用 workspace: 依赖了子包时，根目录本身就是一个包（应用放在根目录、
 #   packages/ 下是它用的本地包）：根目录的文件按根目录这个包检查，子包改动时根目录也作为依赖方检查（不适用于 turbo）
 # - 有 turbo.json 却没装 turbo 时报错（见 tool.sh）
 # - tsc 读的是磁盘上的文件。lefthook 只会暂时移走「部分暂存」的文件里未暂存的部分，其他文件的未暂存改动、
@@ -106,9 +106,13 @@ if ! git grep -q -E '"typecheck"[[:space:]]*:' -- package.json '*/package.json';
   exit 0
 fi
 
-# 根目录本身是一个包（见开头的说明）：没有 turbo 的 pnpm monorepo，根目录 package.json 用 workspace: 依赖了子包
+# 根目录本身是一个包（见开头的说明）：没有 turbo 的 pnpm monorepo，根目录 package.json 的 dependencies 用 workspace: 依赖了子包。
+# 只看 dependencies：工具型的根目录也常在 devDependencies 里用 workspace: 依赖本地的配置包，它的 typecheck 一般检查全部包
+root_has_workspace_dependency() {
+  node -e 'const d = require("./package.json").dependencies ?? {}; process.exit(Object.values(d).some((v) => String(v).startsWith("workspace:")) ? 0 : 1)'
+}
 root_is_package=false
-if [ ! -f turbo.json ] && [ ! -f turbo.jsonc ] && pnpm_workspace && grep -q '"workspace:' package.json; then
+if [ ! -f turbo.json ] && [ ! -f turbo.jsonc ] && pnpm_workspace && root_has_workspace_dependency; then
   root_is_package=true
 fi
 

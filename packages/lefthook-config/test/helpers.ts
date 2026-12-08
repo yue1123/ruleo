@@ -477,9 +477,12 @@ export function createWorkspace(options: {
    * 模板生成的项目就是这样：根目录是 Vue 应用，packages/ 下是它用的本地包
    */
   rootDependencies?: string[]
+  /** rootDependencies 写在哪个字段，默认 dependencies；devDependencies 模拟只依赖本地配置包的工具型根目录 */
+  rootDependencyField?: 'dependencies' | 'devDependencies'
 }): Promise<TemporaryRepository> {
   const scripts = [
-    options.rootDependencies && `，根目录是应用、依赖 ${options.rootDependencies.join('、')}`,
+    options.rootDependencies &&
+      `，根目录的 ${options.rootDependencyField ?? 'dependencies'} 依赖 ${options.rootDependencies.join('、')}`,
     options.withScript && `，有 typecheck 脚本的包：${options.withScript.join('、') || '无'}`,
     ...Object.entries(options.scripts ?? {}).map(
       ([name, script = '']) => `，${name} 的 typecheck：${script}`,
@@ -495,7 +498,9 @@ async function buildWorkspace(
   options: Parameters<typeof createWorkspace>[0],
 ): Promise<TemporaryRepository> {
   const rootApp = options.rootDependencies && {
-    dependencies: Object.fromEntries(options.rootDependencies.map((name) => [name, 'workspace:*'])),
+    [options.rootDependencyField ?? 'dependencies']: Object.fromEntries(
+      options.rootDependencies.map((name) => [name, 'workspace:*']),
+    ),
     scripts: { typecheck: 'echo $npm_package_name >> typecheck.log && ! grep -rq TYPE_ERROR src' },
   }
   const repository = await TemporaryRepository.create({

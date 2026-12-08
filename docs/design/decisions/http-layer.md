@@ -41,7 +41,7 @@ my-app/                  根目录仍然是 Vue 应用
 
 - **依赖检查**：`.dependency-cruiser.ts` 写 `httpPackage: 'packages/http'`，`@ruleo/depcruise-config` 随之收紧两条规则：请求库（ky、axios 等）只能在请求包里用，应用代码一律不能直接引用（`http-client-only-in-api`）；应用里只有 api 层能引用请求包（`http-package-only-in-api`），其他层要用的 `isRequestError`、`shouldRetry` 由 `src/api/http.ts` 导出。见 [Vue 预设](/reference/depcheck/vue#http-package-only-in-api)
 - **根目录的脚本覆盖整个项目**：`pnpm typecheck` / `pnpm test` 末尾带 `pnpm -r --if-present …`，跑到 `packages/` 下的包；`pnpm lint` 从根目录跑，ESLint 10 按文件找最近的 `eslint.config.ts`，包里的文件用包自己的配置
-- **Git hooks**：`@ruleo/lefthook-config` 的 typecheck 认出「根目录用 `workspace:` 依赖子包」的结构，根目录的改动按根目录这个包检查，请求包改动时根目录也作为依赖方检查
+- **Git hooks**：`@ruleo/lefthook-config` 的 typecheck 认出「根目录的 `dependencies` 用 `workspace:` 依赖子包」的结构，根目录的改动按根目录这个包检查，请求包改动时根目录也作为依赖方检查
 
 ## 原因
 
