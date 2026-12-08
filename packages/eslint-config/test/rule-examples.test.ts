@@ -29,6 +29,8 @@ describe('规则正反例', () => {
     expect(source.split('\n').some((line) => EXPECT_MARKER.test(line))).toBe(true)
   })
 
+  // 逐个真实 lint 全部例子文件（每个例子两个文件、各跑一次 oxlint + ESLint）：单独跑几秒，
+  // pnpm verify 里和其他包的测试并行时会慢好几倍，超过默认的 30 秒
   it('生成的数据：反例有报错且标记已去掉，正例零报错', async () => {
     const examples = await buildRuleExamples()
     for (const example of examples) {
@@ -39,5 +41,5 @@ describe('规则正反例', () => {
         expect(example.bad.code.split('\n')[d.line - 1], `${example.id} ${d.rule}`).toBeDefined()
       }
     }
-  })
+  }, 90_000)
 })
