@@ -24,8 +24,8 @@ export interface RuleContext {
   root: string
   /** 匹配某几层下所有文件的正则，如 `^src/(views|pages)/` */
   layers: (names: readonly string[]) => string
-  /** 请求层本地包（`httpPackage` 选项）：`pattern` 匹配包里的文件（如 `^packages/http/`），`directory` 是写在报错里的目录；没设置时为 undefined */
-  httpPackage: { pattern: string; directory: string } | undefined
+  /** 请求层本地包的目录（`httpPackage` 选项，已去掉开头的 ./ 和结尾的 /，没有转义），如 `packages/http`；没设置时为 undefined */
+  httpPackage: string | undefined
 }
 
 /** 一个框架的预设：层按从上到下排列，依赖只能从上往下；再加上分层以外的规则 */

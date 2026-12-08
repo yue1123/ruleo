@@ -12,7 +12,6 @@ import type { Framework, FrameworkPreset, DefineConfigOptions } from './types.ts
 
 import { cruiseOptions } from './options.ts'
 import { FRAMEWORKS } from './frameworks/index.ts'
-import { isInactiveRule } from './rules/define.ts'
 import { circularRules } from './rules/circular.ts'
 import { applyRuleSettings } from './rule-settings.ts'
 import { layerRules, ruleContext } from './rules/layers.ts'
@@ -35,10 +34,13 @@ export { FRAMEWORKS } from './frameworks/index.ts'
 
 /** 内置规则的名字，用于在 `rules` 里关闭或调整级别、在 `forbidden` 里按名字替换 */
 export function ruleNames<F extends Framework>(framework: F): RuleName<F>[] {
-  return builtInRules(FRAMEWORKS[framework], 'src').map((rule) => rule.name as RuleName<F>)
+  // 打开所有选项，要写选项才有的规则（如 httpPackage 的 http-package-only-in-api）也列出来
+  return builtInRules(FRAMEWORKS[framework], 'src', 'packages/http').map(
+    (rule) => rule.name as RuleName<F>,
+  )
 }
 
-/** 预设的全部规则：分层 → 循环依赖 → 预设里的其他规则。要靠选项才生效的规则也在里面（见 rules/define.ts 的 inactiveRule） */
+/** 预设的规则：分层 → 循环依赖 → 预设里的其他规则。有的规则要写了对应的选项才有 */
 function builtInRules(
   preset: FrameworkPreset,
   sourceDirectory: string,
@@ -77,15 +79,16 @@ export function defineConfig<F extends Framework, const Custom extends string = 
     )
   }
   const overridden = new Set<string | undefined>(forbidden.map((rule) => rule.name))
-  const builtIn = builtInRules(preset, sourceDirectory, httpPackage).filter(
-    (rule) => !overridden.has(rule.name),
-  )
-  // 选项没写、不生效的规则：先参与 rules 的校验（写了它的名字不报错），再去掉
-  const inactive = new Set(builtIn.filter((rule) => isInactiveRule(rule)).map((rule) => rule.name))
-  return {
-    forbidden: applyRuleSettings([...builtIn, ...forbidden], rules).filter(
-      (rule) => !inactive.has(rule.name),
+  const merged = [
+    ...builtInRules(preset, sourceDirectory, httpPackage).filter(
+      (rule) => !overridden.has(rule.name),
     ),
+    ...forbidden,
+  ]
+  // 校验规则名用全部内置规则名：没写选项、因而没有的规则（如 http-package-only-in-api），rules 里写它不报错
+  const knownNames = [...ruleNames(framework), ...forbidden.map((rule) => rule.name)]
+  return {
+    forbidden: applyRuleSettings(merged, rules, knownNames),
     options: { ...cruiseOptions(tsConfig), ...overrides },
   }
 }

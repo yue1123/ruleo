@@ -54,19 +54,26 @@ export function packages({
     }),
   }
   for (const name of [...dependencies, ...devDependencies, ...installed]) {
-    files[`node_modules/${name}/package.json`] = JSON.stringify({ name, main: 'index.js' })
-    files[`node_modules/${name}/index.js`] = 'module.exports = {}\n'
-    files[`node_modules/${name}/index.d.ts`] =
-      'export declare const value: number\nexport type Value = number\n'
+    Object.assign(files, fakePackage('node_modules', name))
   }
   return files
 }
 
+/** 装在 `directory`（某个 node_modules）下的假包：值和类型各导出一个 */
+function fakePackage(directory: string, name: string): Record<string, string> {
+  return {
+    [`${directory}/${name}/package.json`]: JSON.stringify({ name, main: 'index.js' }),
+    [`${directory}/${name}/index.js`]: 'module.exports = {}\n',
+    [`${directory}/${name}/index.d.ts`]:
+      'export declare const value: number\nexport type Value = number\n',
+  }
+}
+
 /**
- * 请求层做成本地 workspace 包（packages/http，包名 @local/http，依赖 ky），配合 HTTP_PACKAGE_LINK 使用：
+ * 请求层做成本地 workspace 包（packages/http，包名 @local/http，依赖 ky）的临时项目：
  * pnpm 把 workspace 包装成 node_modules 下指向包目录的符号链接，depcruise 解析到包的真实路径 packages/http/src/index.ts
  */
-export const HTTP_PACKAGE: Record<string, string> = {
+const HTTP_PACKAGE: Record<string, string> = {
   ...packages({ dependencies: ['ky'] }),
   'packages/http/package.json': JSON.stringify({
     name: '@local/http',
@@ -74,11 +81,22 @@ export const HTTP_PACKAGE: Record<string, string> = {
     dependencies: { ky: '1.0.0' },
   }),
   'packages/http/src/index.ts': `import ky from 'ky'\n\n${MODULE}export const client = ky\n`,
-  'packages/http/node_modules/ky/package.json': JSON.stringify({ name: 'ky', main: 'index.js' }),
-  'packages/http/node_modules/ky/index.js': 'module.exports = {}\n',
+  ...fakePackage('packages/http/node_modules', 'ky'),
 }
 
-export const HTTP_PACKAGE_LINK = { 'node_modules/@local/http': 'packages/http' }
+/**
+ * 在有请求包的临时项目里运行 depcruise，默认写了 `httpPackage: 'packages/http'`（要测没写的情况，传 `httpPackage: undefined`）
+ */
+export function cruiseWithHttpPackage(
+  files: Record<string, string>,
+  options: Partial<DefineConfigOptions<Framework, string>> = {},
+): string[] {
+  return cruise(
+    { ...HTTP_PACKAGE, ...files },
+    { httpPackage: 'packages/http', ...options },
+    { 'node_modules/@local/http': 'packages/http' },
+  )
+}
 
 /** `.vue` 单文件组件，`script` 是 `<script setup lang="ts">` 的内容 */
 export function vueComponent(script: string): string {

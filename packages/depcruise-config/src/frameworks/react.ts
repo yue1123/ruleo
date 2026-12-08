@@ -59,7 +59,16 @@ function reactRules(context: RuleContext) {
       allowedFiles: [String.raw`^${root}/(utils|lib)/(http|api-client)(\.[cm]?[jt]s$|/)`],
       places: 'api/（services/）和 utils/http、lib/api-client',
     }),
-    httpPackageRule(context, { apiLayer: 'api', places: 'api/（services/）' }),
+    // 只在写了 httpPackage 时才有（规则名照样列在 ruleNames() 里，见 index.ts）
+    ...(context.httpPackage
+      ? [
+          httpPackageRule(context, {
+            directory: context.httpPackage,
+            apiLayer: 'api',
+            places: 'api/（services/）',
+          }),
+        ]
+      : []),
     queryRule('query-only-in-hooks', context, {
       logicLayer: 'hooks',
       packageName: '@tanstack/react-query',

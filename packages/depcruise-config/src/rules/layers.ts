@@ -13,7 +13,7 @@ export function ruleContext(
   const root = escapeRegExp(trimDirectory(sourceDirectory))
   return {
     root,
-    httpPackage: httpPackage === undefined ? undefined : httpPackageContext(httpPackage),
+    httpPackage: httpPackage === undefined ? undefined : httpPackageDirectory(httpPackage),
     layers(names) {
       const directories = names.flatMap((name) => {
         const layer = preset.layers.find((candidate) => candidate.name === name)
@@ -31,7 +31,7 @@ function trimDirectory(directory: string): string {
 }
 
 /** 校验 httpPackage 选项：要写目录，不是包名 */
-function httpPackageContext(value: string): NonNullable<RuleContext['httpPackage']> {
+function httpPackageDirectory(value: string): string {
   const directory = trimDirectory(value)
   if (value.startsWith('@')) {
     throw new Error(
@@ -43,7 +43,7 @@ function httpPackageContext(value: string): NonNullable<RuleContext['httpPackage
       `httpPackage 要写请求包的目录，相对运行 depcruise 的目录、用 / 分隔，如 'packages/http'：${value}`,
     )
   }
-  return { pattern: `^${escapeRegExp(directory)}/`, directory }
+  return directory
 }
 
 /** 把分层定义转成 dependency-cruiser 的 forbidden 规则，规则名为 `<from>-not-to-<to...>` */

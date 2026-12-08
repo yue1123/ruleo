@@ -47,13 +47,15 @@ function applyOne(rule: IForbiddenRuleType, setting: RuleSetting): IForbiddenRul
 
 /**
  * 按 `rules` 选项关闭规则、调整级别、追加例外。
- * 规则名写错时报错，免得以为关掉了其实没生效
+ * 规则名写错时报错，免得以为关掉了其实没生效。`knownNames` 是写了不报错的全部规则名（默认是 `rules` 里的），
+ * 包括要写选项才有的规则：没写选项时调整它不报错，也不生效
  */
 export function applyRuleSettings(
   rules: IForbiddenRuleType[],
   settings: Readonly<Partial<Record<string, RuleSetting>>>,
+  knownNames: Iterable<string | undefined> = rules.map((rule) => rule.name),
 ): IForbiddenRuleType[] {
-  const names = new Set(rules.map((rule) => rule.name))
+  const names = new Set(knownNames)
   const unknown = Object.keys(settings).filter((name) => !names.has(name))
   if (unknown.length > 0) {
     throw new Error(

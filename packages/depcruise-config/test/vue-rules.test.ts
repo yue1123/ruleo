@@ -9,9 +9,8 @@ import {
   cruise,
   packages,
   importValue,
-  HTTP_PACKAGE,
   vueComponent,
-  HTTP_PACKAGE_LINK,
+  cruiseWithHttpPackage,
 } from './helpers.ts'
 
 /** 页面相关的用例没有入口 main.ts，页面文件引用不到的组件会被 no-unused-files 报出来，与这里要测的无关 */
@@ -241,33 +240,22 @@ describe('http-client-only-in-api：请求库只在 api 层', () => {
   })
 })
 
-const WITH_HTTP_PACKAGE = { httpPackage: 'packages/http' }
-
 describe('设置 httpPackage 后：请求库只在请求包里用', () => {
   it.each([
     ['api 层', 'src/api/user.ts'],
     ['utils/http.ts', 'src/utils/http.ts'],
     ['composables', 'src/composables/useUser.ts'],
   ])('应用代码引用请求库：%s', (_, file) => {
-    const violations = cruise(
-      { ...HTTP_PACKAGE, [file]: importValue('ky') },
-      WITH_HTTP_PACKAGE,
-      HTTP_PACKAGE_LINK,
-    )
+    const violations = cruiseWithHttpPackage({ [file]: importValue('ky') })
     expect(violations).toEqual([`${file} -> node_modules/ky/index.js (http-client-only-in-api)`])
   })
 
   it('请求包自己引用请求库、应用只引用请求库的类型：都不报', () => {
-    const violations = cruise(
-      {
-        ...HTTP_PACKAGE,
-        'src/api/user.ts': importValue('@local/http'),
-        'src/composables/useError.ts':
-          "import type { Value } from 'ky'\n\nexport type Copy = Value\n",
-      },
-      WITH_HTTP_PACKAGE,
-      HTTP_PACKAGE_LINK,
-    )
+    const violations = cruiseWithHttpPackage({
+      'src/api/user.ts': importValue('@local/http'),
+      'src/composables/useError.ts':
+        "import type { Value } from 'ky'\n\nexport type Copy = Value\n",
+    })
     expect(violations).toEqual([])
   })
 })
@@ -279,25 +267,16 @@ describe('http-package-only-in-api：应用里只有 api 层引用请求包', ()
     ['src/utils/format.ts'],
     ['src/main.ts'],
   ])('%s 引用请求包', (file) => {
-    const violations = cruise(
-      { ...HTTP_PACKAGE, [file]: importValue('@local/http') },
-      WITH_HTTP_PACKAGE,
-      HTTP_PACKAGE_LINK,
-    )
+    const violations = cruiseWithHttpPackage({ [file]: importValue('@local/http') })
     expect(violations).toContain(`${file} -> packages/http/src/index.ts (http-package-only-in-api)`)
   })
 
   it('.vue 组件引用请求包', () => {
-    const violations = cruise(
-      {
-        ...HTTP_PACKAGE,
-        'src/components/User.vue': vueComponent(
-          "import { value } from '@local/http'\nconst copy = value\n",
-        ),
-      },
-      WITH_HTTP_PACKAGE,
-      HTTP_PACKAGE_LINK,
-    )
+    const violations = cruiseWithHttpPackage({
+      'src/components/User.vue': vueComponent(
+        "import { value } from '@local/http'\nconst copy = value\n",
+      ),
+    })
     expect(violations).toContain(
       'src/components/User.vue -> packages/http/src/index.ts (http-package-only-in-api)',
     )
@@ -311,16 +290,13 @@ describe('http-package-only-in-api：应用里只有 api 层引用请求包', ()
       "import type { Value } from '@local/http'\n\nexport type Copy = Value\n",
     ],
   ])('%s', (_, file, source) => {
-    expect(
-      cruise({ ...HTTP_PACKAGE, [file]: source }, WITH_HTTP_PACKAGE, HTTP_PACKAGE_LINK),
-    ).toEqual([])
+    expect(cruiseWithHttpPackage({ [file]: source })).toEqual([])
   })
 
   it('没写 httpPackage 时不检查', () => {
-    const violations = cruise(
-      { ...HTTP_PACKAGE, 'src/composables/useUser.ts': importValue('@local/http') },
-      {},
-      HTTP_PACKAGE_LINK,
+    const violations = cruiseWithHttpPackage(
+      { 'src/composables/useUser.ts': importValue('@local/http') },
+      { httpPackage: undefined },
     )
     expect(violations).toEqual([])
   })

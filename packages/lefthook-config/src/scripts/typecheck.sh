@@ -151,6 +151,9 @@ if [ -n "$dirty" ]; then
   if [ "$runner" = turbo ]; then
     require_clean $(node_modules/.bin/turbo run typecheck --dry=json "$@" 2>/dev/null |
       sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
+  elif printf '%s\n' "$dirs" | grep -qxF .; then
+    # 要检查根目录这个包：它的 typecheck 读哪些文件看不出来（经 import 还会读到子包的源码），按整个仓库算，不用再问 pnpm
+    require_clean
   else
     root=$(pwd)
     # 去掉根目录前缀，变成相对路径（根目录记为 .）。用 shell 的前缀删除按字面匹配，路径里的 [ | 等不会被当成正则
@@ -160,7 +163,7 @@ if [ -n "$dirty" ]; then
       checked="${checked}${dir}
 "
     done
-    # 根目录这个包的 typecheck 读哪些文件看不出来（可能还会检查子包），按整个仓库算
+    # 根目录作为依赖方被选中时，同上按整个仓库算
     if printf '%s\n' "$checked" | grep -qxF .; then
       require_clean
     else

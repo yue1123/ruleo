@@ -68,7 +68,16 @@ function vueRules(context: RuleContext) {
       allowedFiles: [String.raw`^${root}/utils/http(\.[cm]?[jt]s$|/)`],
       places: 'api/ 和 utils/http',
     }),
-    httpPackageRule(context, { apiLayer: 'api', places: 'api/' }),
+    // 只在写了 httpPackage 时才有（规则名照样列在 ruleNames() 里，见 index.ts）
+    ...(context.httpPackage
+      ? [
+          httpPackageRule(context, {
+            directory: context.httpPackage,
+            apiLayer: 'api',
+            places: 'api/',
+          }),
+        ]
+      : []),
     queryRule('query-only-in-composables', context, {
       logicLayer: 'composables',
       packageName: '@tanstack/vue-query',

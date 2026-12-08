@@ -40,7 +40,7 @@ my-app/                  根目录仍然是 Vue 应用
 用工具把边界固定下来：
 
 - **依赖检查**：`.dependency-cruiser.ts` 写 `httpPackage: 'packages/http'`，`@ruleo/depcruise-config` 随之收紧两条规则：请求库（ky、axios 等）只能在请求包里用，应用代码一律不能直接引用（`http-client-only-in-api`）；应用里只有 api 层能引用请求包（`http-package-only-in-api`），其他层要用的 `isRequestError`、`shouldRetry` 由 `src/api/http.ts` 导出。见 [Vue 预设](/reference/depcheck/vue#http-package-only-in-api)
-- **根目录的脚本覆盖整个项目**：`pnpm typecheck` / `pnpm test` 末尾带 `pnpm -r --if-present …`，跑到 `packages/` 下的包；`pnpm lint` 从根目录跑，ESLint 10 按文件找最近的 `eslint.config.ts`，包里的文件用包自己的配置
+- **`pnpm verify` 覆盖整个项目**：typecheck 和 test 用 `pnpm -r --include-workspace-root …` 跑根目录和 `packages/` 下各包自己的脚本（根目录的 `typecheck` / `test` 只查应用本身，这样 Git hooks 按包选的时候每个包只查一次）；`pnpm lint` 从根目录跑，ESLint 10 按文件找最近的 `eslint.config.ts`，包里的文件用包自己的配置
 - **Git hooks**：`@ruleo/lefthook-config` 的 typecheck 认出「根目录的 `dependencies` 用 `workspace:` 依赖子包」的结构，根目录的改动按根目录这个包检查，请求包改动时根目录也作为依赖方检查
 
 ## 原因
@@ -70,7 +70,7 @@ my-app/                  根目录仍然是 Vue 应用
 ## 代价与约束
 
 - **不随 ruleo 升级**：请求层的代码复制进项目后由项目自己维护。ruleo 改了模板里的请求层，已经生成的项目不会自动拿到，要手动对照
-- **根目录变成了 pnpm workspace 的根**：`pnpm-workspace.yaml` 多了 `packages` 字段；根目录的脚本要显式带上 `pnpm -r`，子包才会被检查；子包的检查工具（tsc、vitest、ESLint）和测试用的 msw 用根目录装的那一份（pnpm 把根目录的 `node_modules/.bin` 加进子包脚本的 PATH，模块也能沿目录往上找到），子包的 `package.json` 只声明运行时依赖 ky
+- **根目录变成了 pnpm workspace 的根**：`pnpm-workspace.yaml` 多了 `packages` 字段；`verify` 要显式用 `pnpm -r --include-workspace-root`，子包才会被检查；子包的检查工具（tsc、vitest、ESLint）和测试用的 msw 用根目录装的那一份（pnpm 把根目录的 `node_modules/.bin` 加进子包脚本的 PATH，模块也能沿目录往上找到），子包的 `package.json` 只声明运行时依赖 ky
 - **只有 Vue 模板**：React 预设的依赖检查同样支持 `httpPackage`，但还没有 React 模板
 - **`fetch` 还能直接调用**：依赖检查只管 import，代码里直接写 `fetch('/api/users')` 拦不住。ESLint 的 `no-restricted-globals` 能拦，但不能按 `vue: true` 开启（文档站、vue-playground 都有合法的 `fetch`），要另加选项，还没有做
 - **ky 2 刚发布不久**（`prefixUrl` 改名为 `prefix`、新增 `NetworkError`），升级时看 changelog；包里的测试覆盖了依赖 ky 行为的地方（哪些错误经过 `beforeError`、`parseJson` 在什么时候被调用）

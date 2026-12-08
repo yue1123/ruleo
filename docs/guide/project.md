@@ -268,7 +268,7 @@ ignoredBuiltDependencies:
 | `pnpm test`                   | 测试                       |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 
-这些脚本都在根目录运行，检查整个项目，包括 `packages/` 下的包：`typecheck`、`test` 末尾用 `pnpm -r` 跑各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。每项检查在什么时候运行，见 [日常开发流程](./workflow)。
+`pnpm verify` 检查整个项目，包括 `packages/` 下的包：typecheck 和 test 用 `pnpm -r --include-workspace-root` 跑根目录和各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。单独跑的 `pnpm typecheck`、`pnpm test` 只查根目录的应用。每项检查在什么时候运行，见 [日常开发流程](./workflow)。
 
 ## 业务代码放在哪 {#src}
 
