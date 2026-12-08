@@ -230,7 +230,7 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
 export type ExampleKind = 'bad' | 'good'
 
 /** 文档展示用的诊断：位置已按去掉 expect 标记后的代码换算 */
-export interface ExampleDiagnostic extends Diagnostic {
+interface ExampleDiagnostic extends Diagnostic {
   url: string | undefined
 }
 

@@ -7,11 +7,12 @@ import type { KnipConfig } from 'knip'
 
 /**
  * VitePress 的 Markdown 页面在 `<script setup>` 里引用组件和数据加载器，只把这部分交给 Knip 分析。
- * 先去掉代码块：文档里的示例代码（如 ```vue 块里的 `<script setup>`）引用的是示例项目的模块
+ * 先去掉代码块：文档里的示例代码（如 ```vue 块里的 `<script setup>`）引用的是示例项目的模块；列表项里的代码块有缩进，围栏前允许空白。
+ * 只取行首的 `<script>` 块：正文的行内代码里也会提到 `<script setup>`
  */
 function markdownScripts(source: string): string {
-  const withoutCodeBlocks = source.replaceAll(/^(`{3,}|~{3,})[\s\S]*?^\1/gm, '')
-  return [...withoutCodeBlocks.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+  const withoutCodeBlocks = source.replaceAll(/^[\t ]*(`{3,}|~{3,})[\s\S]*?^[\t ]*\1/gm, '')
+  return [...withoutCodeBlocks.matchAll(/^<script\b[^>]*>([\s\S]*?)^<\/script>/gm)]
     .map((match) => match[1])
     .join('\n')
 }
@@ -24,7 +25,9 @@ const config: KnipConfig = {
   // 以后哪个生成文件被报告了，在这里加上它，不要改生成逻辑去迁就检查
   // 有了 md 编译器，所有 .md 都算项目文件；Markdown 只是文档，不按「有没有人用」检查（docs 里的页面另作为入口）
   ignoreFiles: ['**/*.md'],
-  // @ruleo/ts-config 的 vue-app.json 在 types 里写了这两个包，由使用方安装；Knip 从 ts-config 所在目录解析，找不到
+  // @ruleo/ts-config 的 vue-app.json 在 types 里写了这两个包，由使用方安装；Knip 从 ts-config 所在目录解析，找不到。
+  // 只能写在根上：写在 packages/ts-config 或 apps/* 的工作区配置里都不生效（Knip 6.53 实测）。
+  // 代价是应用的 tsconfig 里这两个包解析不到时 Knip 也不报，由 typecheck 发现
   ignoreUnresolved: ['vite/client', 'vitest/globals'],
   workspaces: {
     '.': {
@@ -48,6 +51,9 @@ const config: KnipConfig = {
         '.vitepress/loaders/*.data.ts',
       ],
     },
+    // 盲区：package.json 的 exports 里 ./rule-catalog、./rule-examples 指向 test/ 下的文件（只给文档站用，不发布），
+    // Knip 把它们当公开 API，这两个文件没人用的导出不会报。不对本包开 includeEntryExports：它会把 src/index.ts 的公开 API 也报出来。
+    // 改了这两个文件后，临时加上 includeEntryExports: true 跑一次 pnpm knip，只看这两个文件的报告
     'packages/eslint-config': {
       entry: [
         // 根目录 lint:inspect:all 脚本经 config-inspector --config 引用

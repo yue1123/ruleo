@@ -17,7 +17,7 @@ import { ruleMeta, REPRESENTATIVE_FILES, effectiveRulesForFile } from './helpers
  * 规则说明的中文翻译。同时记下翻译时的英文原文：
  * 插件升级改了说明、或新增了规则时，测试会列出需要（重新）翻译的条目。
  */
-export const DESCRIPTIONS_ZH_PATH = new URL('rule-descriptions.zh.json', import.meta.url)
+const DESCRIPTIONS_ZH_PATH = new URL('rule-descriptions.zh.json', import.meta.url)
 
 export type DescriptionTranslations = Record<string, { en: string; zh: string }>
 
@@ -25,10 +25,10 @@ export function readDescriptionTranslations(): DescriptionTranslations {
   return JSON.parse(readFileSync(DESCRIPTIONS_ZH_PATH, 'utf8')) as DescriptionTranslations
 }
 
-export type FileKindId = keyof typeof REPRESENTATIVE_FILES
+type FileKindId = keyof typeof REPRESENTATIVE_FILES
 
 /** 每类代表性文件在页面上的名字 */
-export const FILE_KIND_LABELS: Record<FileKindId, string> = {
+const FILE_KIND_LABELS: Record<FileKindId, string> = {
   ts: 'TS',
   tsx: 'TSX',
   vue: 'Vue',
@@ -45,7 +45,7 @@ export const FILE_KIND_LABELS: Record<FileKindId, string> = {
   script: '脚本',
 }
 
-export interface FileKind {
+interface FileKind {
   id: FileKindId
   label: string
   /** 代表性文件路径，如 src/example.ts */
@@ -53,14 +53,14 @@ export interface FileKind {
 }
 
 /** 一组文件类型上相同的规则设置 */
-export interface RuleUsage {
+interface RuleUsage {
   kinds: FileKindId[]
   tool: Tool
   severity: string
   options: unknown[]
 }
 
-export interface CatalogRule {
+interface CatalogRule {
   name: string
   /** 插件前缀，核心规则为 eslint */
   plugin: string
@@ -81,7 +81,7 @@ export interface RuleCatalog {
 }
 
 /** `@typescript-eslint/no-explicit-any` → `@typescript-eslint`，`eqeqeq` → `eslint` */
-export function pluginOf(rule: string): string {
+function pluginOf(rule: string): string {
   const index = rule.lastIndexOf('/')
   return index === -1 ? 'eslint' : rule.slice(0, index)
 }

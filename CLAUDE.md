@@ -90,6 +90,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 报出来的先确认真的没人用（文档站 `.md` 的 `<script setup>` 已经接进 Knip，命令行参数里的路径、动态拼出的路径它看不到），没人用就删掉；只在同一文件里用到的导出去掉 `export`，不开 `ignoreExportsUsedInFile`
 - 只有 Knip 确实识别不到的引用（插件运行时补的配置、`import.meta.resolve`、lefthook 的 `extends`、测试里按路径调用的工具）才在配置里加入口或忽略，每条写原因；多余的忽略 Knip 会在 Configuration hints 里提示删掉
 - 要发布的包，`exports` / `bin` 指向的入口的导出算公开 API，不报未使用
+- Knip 会误当成依赖的两种写法，改写法绕开而不是加忽略：`new URL('…/node_modules/.bin/xxx', import.meta.url)`（改成 `path.join`）、注释里写出三斜线指令原文
 
 ## 样式检查（`packages/stylelint-config/`）
 
