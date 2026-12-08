@@ -34,6 +34,7 @@ const VUE = [
   'logic-not-to-vue',
   'no-vue-in-logic-layers',
   'http-client-only-in-api',
+  'http-package-only-in-api',
   'query-only-in-composables',
 ] as const
 
@@ -59,6 +60,7 @@ const REACT = [
   'logic-not-to-jsx',
   'no-jsx-in-logic-layers',
   'http-client-only-in-api',
+  'http-package-only-in-api',
   'query-only-in-hooks',
 ] as const
 

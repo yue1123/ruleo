@@ -23,7 +23,9 @@ describe('defineConfig', () => {
       framework: 'vue',
       forbidden: [{ name: 'no-lodash', severity: 'error', from: {}, to: { path: '^lodash' } }],
     })
-    expect(config.forbidden!.map((rule) => rule.name)).toEqual([...ruleNames('vue'), 'no-lodash'])
+    // 没写 httpPackage 时 http-package-only-in-api 不生效，不在配置里
+    const active = ruleNames('vue').filter((name) => name !== 'http-package-only-in-api')
+    expect(config.forbidden!.map((rule) => rule.name)).toEqual([...active, 'no-lodash'])
   })
 
   it('options 与内置选项浅合并', () => {
@@ -207,5 +209,41 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
       })
     expect(wrongExcludeKey).not.toThrow()
     expect(wrongSeverityKey).not.toThrow()
+  })
+})
+
+describe('httpPackage：请求层本地包的目录', () => {
+  const names = (options: Parameters<typeof defineConfig>[0]) =>
+    defineConfig(options).forbidden!.map((rule) => rule.name)
+
+  it('写了才有 http-package-only-in-api', () => {
+    expect(names({ framework: 'vue' })).not.toContain('http-package-only-in-api')
+    expect(names({ framework: 'vue', httpPackage: 'packages/http' })).toContain(
+      'http-package-only-in-api',
+    )
+  })
+
+  it('没写 httpPackage 时，rules 里调整 http-package-only-in-api 也不报错', () => {
+    expect(
+      names({ framework: 'vue', rules: { 'http-package-only-in-api': 'warn' } }),
+    ).not.toContain('http-package-only-in-api')
+  })
+
+  it('目录开头的 ./ 和结尾的 / 去掉，报错里写的是目录', () => {
+    const rule = defineConfig({
+      framework: 'vue',
+      httpPackage: './packages/http/',
+    }).forbidden!.find((candidate) => candidate.name === 'http-package-only-in-api')
+    expect(rule).toMatchObject({ to: { path: '^packages/http/' } })
+    expect(rule!.comment).toContain('请求包 packages/http/ 只能在 api/ 里引用')
+  })
+
+  it.each([
+    ['包名', '@local/http', '不是包名'],
+    ['绝对路径', '/repo/packages/http', '相对运行 depcruise 的目录'],
+    ['Windows 路径', String.raw`packages\http`, '用 / 分隔'],
+    ['空字符串', '', '相对运行 depcruise 的目录'],
+  ])('写成%s时报错', (_, httpPackage, message) => {
+    expect(() => defineConfig({ framework: 'vue', httpPackage })).toThrow(message)
   })
 })

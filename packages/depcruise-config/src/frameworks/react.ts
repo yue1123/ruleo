@@ -17,7 +17,7 @@ import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
-import { httpClientRule } from '../rules/http-client.ts'
+import { httpClientRule, httpPackageRule } from '../rules/http-client.ts'
 
 const PAGE_DIRECTORIES = ['pages']
 /** 只放纯 TS 逻辑的层；hooks 不在其中，见文件开头的说明 */
@@ -59,6 +59,7 @@ function reactRules(context: RuleContext) {
       allowedFiles: [String.raw`^${root}/(utils|lib)/(http|api-client)(\.[cm]?[jt]s$|/)`],
       places: 'api/（services/）和 utils/http、lib/api-client',
     }),
+    httpPackageRule(context, { apiLayer: 'api', places: 'api/（services/）' }),
     queryRule('query-only-in-hooks', context, {
       logicLayer: 'hooks',
       packageName: '@tanstack/react-query',

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { afterAll } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { rmSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { rmSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 
 import type { Framework, DefineConfigOptions } from '../src/index.ts'
 
@@ -62,6 +62,24 @@ export function packages({
   return files
 }
 
+/**
+ * 请求层做成本地 workspace 包（packages/http，包名 @local/http，依赖 ky），配合 HTTP_PACKAGE_LINK 使用：
+ * pnpm 把 workspace 包装成 node_modules 下指向包目录的符号链接，depcruise 解析到包的真实路径 packages/http/src/index.ts
+ */
+export const HTTP_PACKAGE: Record<string, string> = {
+  ...packages({ dependencies: ['ky'] }),
+  'packages/http/package.json': JSON.stringify({
+    name: '@local/http',
+    exports: { '.': './src/index.ts' },
+    dependencies: { ky: '1.0.0' },
+  }),
+  'packages/http/src/index.ts': `import ky from 'ky'\n\n${MODULE}export const client = ky\n`,
+  'packages/http/node_modules/ky/package.json': JSON.stringify({ name: 'ky', main: 'index.js' }),
+  'packages/http/node_modules/ky/index.js': 'module.exports = {}\n',
+}
+
+export const HTTP_PACKAGE_LINK = { 'node_modules/@local/http': 'packages/http' }
+
 /** `.vue` 单文件组件，`script` 是 `<script setup lang="ts">` 的内容 */
 export function vueComponent(script: string): string {
   return `<script setup lang="ts">\n${script}</script>\n\n<template>\n  <div />\n</template>\n`
@@ -70,11 +88,13 @@ export function vueComponent(script: string): string {
 /**
  * 在临时目录写入文件（键是相对路径），运行 depcruise，
  * 返回排好序的违规 `from -> to (规则名)`。
+ * `links` 是要建的目录符号链接（键是链接的位置，值是指向的目录，都相对临时目录），如 pnpm 装的 workspace 包
  */
 export function cruise(
   files: Record<string, string>,
   // 自定义规则名放宽成 string：测试里会用 forbidden 追加或替换规则
   options: Partial<DefineConfigOptions<Framework, string>> = {},
+  links: Record<string, string> = {},
 ): string[] {
   const directory = mkdtempSync(path.join(tmpdir(), 'depcruise-config-'))
   temporaryDirectories.push(directory)
@@ -93,6 +113,15 @@ export function cruise(
   for (const [file, content] of Object.entries(allFiles)) {
     mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
     writeFileSync(path.join(directory, file), content)
+  }
+  for (const [link, target] of Object.entries(links)) {
+    const location = path.join(directory, link)
+    mkdirSync(path.dirname(location), { recursive: true })
+    symlinkSync(
+      path.relative(path.dirname(location), path.join(directory, target)),
+      location,
+      'dir',
+    )
   }
   const result = spawnSync(
     DEPCRUISE,

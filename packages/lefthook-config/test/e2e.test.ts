@@ -215,6 +215,20 @@ describe('typecheck', () => {
     )
   })
 
+  it('根目录本身是应用（workspace: 依赖子包）：根目录的类型错误拦下提交，改好后放行', async () => {
+    const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+    await repository.write('src/main.ts', 'export const main = 2 // TYPE_ERROR\n')
+    await repository.stage('src/main.ts')
+    const blocked = await repository.commit('feat: main')
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(blocked.output).toMatch(failedJob('typecheck'))
+    await repository.write('src/main.ts', 'export const main = 2\n')
+    await repository.stage('src/main.ts')
+    const passed = await repository.commit('feat: main')
+    expect(passed.status, passed.output).toBe(0)
+    expect(await checkedPackages(repository)).toEqual(['consumer'])
+  })
+
   it('删除被依赖的文件也会检查依赖方', async () => {
     // 模拟「a 的文件被删后 b 报类型错误」：b 的 typecheck 发现 a 缺了 index.ts 时失败
     const repository = await createWorkspace({

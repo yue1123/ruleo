@@ -1,11 +1,11 @@
 # React 预设
 
-`defineConfig({ framework: 'react' })` 会开启下面全部 22 条规则，分成五组：
+`defineConfig({ framework: 'react' })` 会开启下面的规则，共 23 条，分成五组。其中 [`http-package-only-in-api`](#http-package-only-in-api) 要写了 `httpPackage` 选项才生效：
 
 | 分组                          | 规则数 | 管什么                                              |
 | ----------------------------- | ------ | --------------------------------------------------- |
 | [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                      |
-| [React 特有的约束](#react)    | 5      | 页面之间、JSX 文件的位置、请求库和 Query 的使用范围 |
+| [React 特有的约束](#react)    | 6      | 页面之间、JSX 文件的位置、请求库和 Query 的使用范围 |
 | [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                         |
 | [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件      |
 | [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                     |
@@ -124,6 +124,8 @@ export const useToastStore = create<ToastState>((set) => ({
 
 只引用类型不受限制，比如在 hooks 里处理错误时 `import type { AxiosError } from 'axios'`。
 
+写了 `httpPackage`（请求封装做成本地 workspace 包）时，请求库只能在请求包里使用，应用代码一律不能直接引用，同 [Vue 预设](./vue#http-client-only-in-api)。
+
 **怎么改**：在 `api/` 里写一个请求函数，在 `hooks/` 里用 TanStack Query 包一层，组件调用 hook：
 
 ```ts
@@ -148,6 +150,10 @@ export function useUser(id: string) {
   return useQuery({ queryKey: ['user', id], queryFn: () => fetchUser(id) })
 }
 ```
+
+### `http-package-only-in-api` {#http-package-only-in-api}
+
+**应用里只有 api 层（`api/`、`services/`）能引用请求包。** 只在写了 `httpPackage`（请求包的目录，如 `'packages/http'`）时生效，规则和怎么改同 [Vue 预设](./vue#http-package-only-in-api)。
 
 ### `query-only-in-hooks`
 

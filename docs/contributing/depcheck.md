@@ -38,7 +38,7 @@ packages/depcruise-config/
 │       ├── circular.ts     循环依赖
 │       ├── hygiene.ts      依赖卫生
 │       ├── pages.ts        页面之间不互相引用（传入页面目录和报错文字）
-│       └── http-client.ts  请求库只在 api 层（传入 api 层和允许的封装文件）
+│       └── http-client.ts  请求库只在 api 层（传入 api 层和允许的封装文件）；写了 httpPackage 时请求库只在请求包里、请求包只在 api 层
 └── test/                   都会真实运行 depcruise，见下文
 ```
 

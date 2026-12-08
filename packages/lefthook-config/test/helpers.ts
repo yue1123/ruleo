@@ -472,8 +472,14 @@ export function createWorkspace(options: {
   withScript?: string[]
   /** 替换某个包的 typecheck 脚本（仍会先记录包名） */
   scripts?: Partial<Record<string, string>>
+  /**
+   * 根目录本身是应用：用 workspace:* 依赖这些子包，有自己的 typecheck 脚本（记录 consumer，src/ 里出现 TYPE_ERROR 时失败）。
+   * 模板生成的项目就是这样：根目录是 Vue 应用，packages/ 下是它用的本地包
+   */
+  rootDependencies?: string[]
 }): Promise<TemporaryRepository> {
   const scripts = [
+    options.rootDependencies && `，根目录是应用、依赖 ${options.rootDependencies.join('、')}`,
     options.withScript && `，有 typecheck 脚本的包：${options.withScript.join('、') || '无'}`,
     ...Object.entries(options.scripts ?? {}).map(
       ([name, script = '']) => `，${name} 的 typecheck：${script}`,
@@ -488,10 +494,19 @@ export function createWorkspace(options: {
 async function buildWorkspace(
   options: Parameters<typeof createWorkspace>[0],
 ): Promise<TemporaryRepository> {
+  const rootApp = options.rootDependencies && {
+    dependencies: Object.fromEntries(options.rootDependencies.map((name) => [name, 'workspace:*'])),
+    scripts: { typecheck: 'echo $npm_package_name >> typecheck.log && ! grep -rq TYPE_ERROR src' },
+  }
   const repository = await TemporaryRepository.create({
-    packageJson: { name: 'consumer', packageManager: `pnpm@${await localPnpmVersion()}` },
+    packageJson: {
+      name: 'consumer',
+      packageManager: `pnpm@${await localPnpmVersion()}`,
+      ...rootApp,
+    },
   })
   await repository.write('.gitignore', 'node_modules\n.home\n.turbo\ntypecheck.log\n')
+  if (rootApp) await repository.write('src/main.ts', 'export const main = 1\n')
   await repository.write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n")
   // 与下面的包对应的 lockfile（pnpm install --lockfile-only 生成）。没有它 turbo 会打印一段按终端宽度折行的警告，
   // 里面还带着临时目录的完整路径，快照就随机器和终端宽度而变

@@ -106,7 +106,7 @@ flowchart LR
 
 - 删除文件也算改动，删掉一个被别的包引用的文件同样会破坏类型。lefthook 的文件列表不含删除的文件，所以这条规则自己从 git 取暂存的改动
 - `tsconfig*.json`、`package.json` 也算改动，它们会改变类型检查的结果
-- monorepo 根目录的文件不检查：根目录的 `typecheck` 一般会检查全部包，太慢
+- monorepo 根目录的文件不检查：根目录的 `typecheck` 一般会检查全部包，太慢。例外是根目录本身就是应用、`packages/` 下是它用的本地包（`create-ruleo` 生成的项目就是这样）：见 [typecheck 规则的细节](/reference/git-hooks/rules#typecheck)
 
 ### 为什么要求包里没有未暂存的改动 {#unstaged}
 

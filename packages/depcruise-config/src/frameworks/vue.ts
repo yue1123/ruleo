@@ -17,7 +17,7 @@ import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
-import { httpClientRule } from '../rules/http-client.ts'
+import { httpClientRule, httpPackageRule } from '../rules/http-client.ts'
 import { pageEntryRule, pageFilePattern, pageIsolationRule } from '../rules/pages.ts'
 
 const PAGE_DIRECTORIES = ['views', 'pages']
@@ -68,6 +68,7 @@ function vueRules(context: RuleContext) {
       allowedFiles: [String.raw`^${root}/utils/http(\.[cm]?[jt]s$|/)`],
       places: 'api/ 和 utils/http',
     }),
+    httpPackageRule(context, { apiLayer: 'api', places: 'api/' }),
     queryRule('query-only-in-composables', context, {
       logicLayer: 'composables',
       packageName: '@tanstack/vue-query',

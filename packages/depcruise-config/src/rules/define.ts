@@ -10,3 +10,18 @@ export type NamedRule = IForbiddenRuleType & { name: string }
 export function defineRules<const T extends NamedRule[]>(rules: T): T {
   return rules
 }
+
+const inactiveRules = new WeakSet<IForbiddenRuleType>()
+
+/**
+ * 标记一条要靠选项才生效的规则（如要写 `httpPackage` 的 `http-package-only-in-api`）：选项没写时 defineConfig 去掉它。
+ * 规则名照样存在：`ruleNames()` 列得出来，`rules` 里写它也不报错
+ */
+export function inactiveRule<T extends NamedRule>(rule: T): T {
+  inactiveRules.add(rule)
+  return rule
+}
+
+export function isInactiveRule(rule: IForbiddenRuleType): boolean {
+  return inactiveRules.has(rule)
+}

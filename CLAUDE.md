@@ -121,6 +121,7 @@ router → pages → components → hooks → api / stores → types / utils
 - Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束；页面目录按约定式路由（vue-router 5 内置，原 unplugin-vue-router）组织：不在 `components/` 里的 `.vue` 都是页面，只能被路由表引用（`views-only-in-router`），`no-unused-files` 也把它们当入口
 - React 预设（面向 Vite + React Router + TanStack Query + zustand 的单页应用）：分层 `router → pages → components → hooks → api / stores → types / utils`（`services/`、`store/`、`lib/` 分别算 api、stores、utils 层；zustand store 不能调 api）+ 依赖卫生 + React 特有约束（页面之间不互相引用、api / stores / types / utils 不碰 JSX 文件但 hooks 可以是 .tsx、请求库只在 api 层）
 - 两个预设都有、只是参数不同的规则写成 `src/rules/` 下的构造函数（`pages.ts`、`http-client.ts`、`query.ts`），由各预设传入目录名和报错文字
+- `httpPackage` 选项（请求层是本地 workspace 包时写它的目录，模板写 `'packages/http'`）：请求库只能在包里用、应用里只有 api 层能引用包（`http-package-only-in-api`）。workspace 包经符号链接解析到包的真实目录，不在 `node_modules` 下，规则按目录匹配。没写选项时这条规则不生效但名字照样存在（`src/rules/define.ts` 的 `inactiveRule`，`defineConfig` 应用完 `rules` 再去掉它）。为什么见 `docs/design/decisions/http-layer.md`
 - `src/mocks/`（MSW）不属于任何一层，规则在 `src/rules/mocks.ts`（两个预设都有）：业务代码不能引用它（入口文件和测试除外）、msw 只在这里和测试里用、它只能引用 api / types / utils；`not-to-dev-dep` 和 `no-unused-files` 内置放过它
 - 解析条件（`src/options.ts` 的 `conditionNames`）带 `types`：msw 的 `msw/browser` 写了 `"node": null`，去掉 `types` 会解析不到
 - 测试文件不是被排除，而是 `doNotFollow`：留在依赖图里（`not-to-test` 才能发现业务代码引用测试文件），但不看它们自己的依赖
@@ -207,6 +208,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI
 - 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `packages/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
 - pre-commit 依次是：只读检查（禁止文件、密钥、关键路径、lockfile）→ oxlint / ESLint / stylelint / Prettier（自动修复并重新暂存，跳过压缩产物）→ typecheck（只查暂存改动所在的包和依赖它们的包，经 turbo 执行各包的 `typecheck` 脚本，新包要提供这个脚本；这些包里有未暂存的改动或未跟踪的文件时会报错，先 `git add` 或 stash）
+- typecheck 默认不查 monorepo 根目录的文件；没有 turbo 的 pnpm monorepo 里根目录 `package.json` 用 `workspace:` 依赖了子包时（模板生成的项目：根目录是应用，`packages/http` 是请求层），根目录本身算一个包，加 `--include-workspace-root` 检查
 - 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明
 - 规则自动识别 agent（Claude Code 会设置 `AI_AGENT`、`CLAUDECODE`）：`risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**
 - 有判定逻辑的规则写成 `src/scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联

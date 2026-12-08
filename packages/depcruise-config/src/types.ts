@@ -24,6 +24,8 @@ export interface RuleContext {
   root: string
   /** 匹配某几层下所有文件的正则，如 `^src/(views|pages)/` */
   layers: (names: readonly string[]) => string
+  /** 请求层本地包（`httpPackage` 选项）：`pattern` 匹配包里的文件（如 `^packages/http/`），`directory` 是写在报错里的目录；没设置时为 undefined */
+  httpPackage: { pattern: string; directory: string } | undefined
 }
 
 /** 一个框架的预设：层按从上到下排列，依赖只能从上往下；再加上分层以外的规则 */
@@ -68,6 +70,13 @@ export interface DefineConfigOptions<
   sourceDirectory?: string
   /** 用来解析路径别名（如 `@/`）的 tsconfig，相对运行 depcruise 的目录，默认 `tsconfig.json` */
   tsConfig?: string
+  /**
+   * 请求层做成本地 workspace 包时，写这个包的目录（相对运行 depcruise 的目录），如 `'packages/http'`。
+   * 写了之后：请求库（axios、ky 等）只能在这个包里用，应用代码里一律不能直接引用（`http-client-only-in-api`）；
+   * 应用里只有 api 层能引用这个包（`http-package-only-in-api`）。
+   * 不写时请求库可以在 api 层和 utils/http 里用，`http-package-only-in-api` 不生效
+   */
+  httpPackage?: string
   /**
    * 按规则名关闭、调整级别或追加例外，规则的其余内容沿用包里的定义：
    * `{ 'views-not-to-other-views': 'off', 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }`。

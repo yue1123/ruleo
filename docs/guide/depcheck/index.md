@@ -1,6 +1,6 @@
 # 依赖检查
 
-`@ruleo/depcruise-config` 检查文件之间谁引用了谁：代码按层放，依赖只能从上往下。它还会查出循环依赖、没声明的包和没人用的文件。Vue 预设的 23 条规则都在包里，项目里只有一个文件。
+`@ruleo/depcruise-config` 检查文件之间谁引用了谁：代码按层放，依赖只能从上往下。它还会查出循环依赖、没声明的包和没人用的文件。Vue 预设的 24 条规则都在包里，项目里只有一个文件。
 
 ## 项目里的配置 {#config}
 
@@ -12,7 +12,11 @@
 
 import { defineConfig } from '@ruleo/depcruise-config'
 
-export default defineConfig({ framework: 'vue' })
+export default defineConfig({
+  framework: 'vue',
+  // 请求层是本地包 packages/http：请求库（ky 等）只能在包里用，应用里只有 api 层能引用这个包
+  httpPackage: 'packages/http',
+})
 ```
 
 :::
@@ -20,6 +24,7 @@ export default defineConfig({ framework: 'vue' })
 `create-ruleo` 生成的项目已经带上这个文件和 `depcheck` 脚本。已有的项目见 [接入依赖检查](./setup)。
 
 - `framework: 'vue'`：唯一必填的选项。React 项目写 `'react'`，分层略有不同，见 [React 预设](/reference/depcheck/react)
+- `httpPackage`：请求层是项目里的本地包 `packages/http`（见 [认识生成的项目：请求层](../project#http)），写上它的目录，请求只能经过它发出。请求封装放在 `src/` 里的项目不写
 - 没写的选项都用默认值：检查 `src/`，`@/` 别名按 `tsconfig.json` 的 `paths` 解析
 - `pnpm depcheck` 背后的工具是 [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)，命令叫 `depcruise`
 

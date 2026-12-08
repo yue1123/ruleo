@@ -24,12 +24,17 @@ my-app/
 ├── src/ ## 业务代码，按层组织
 │   ├── router/ ## 创建路由，路由表按 pages/ 自动生成
 │   ├── pages/ ## 页面，目录结构就是访问路径；现在只有起始页
+│   ├── api/
+│   │   └── http.ts ## 本项目的请求实例：地址前缀、token、解包
 │   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
 │   ├── App.vue
-│   ├── main.ts ## 入口：安装插件，开发环境启动 mock
+│   ├── main.ts ## 入口：安装插件、请求的全局错误提示和重试，开发环境启动 mock
 │   ├── environment.d.ts ## 环境变量的类型，按 .env 生成
 │   ├── route-map.d.ts ## 路由名和参数的类型，按 pages/ 生成
+│   ├── vue-query.d.ts ## TanStack Query 的 meta 类型（meta.silent）
 │   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、启动 mock
+├── packages/
+│   └── http/ ## 请求层（@local/http）：基于 ky，只放机制，有自己的测试
 ├── tsconfig.json ## TypeScript：src/ 下的代码
 ├── tsconfig.node.json ## TypeScript：配置文件
 ├── eslint.config.ts ## ESLint
@@ -38,7 +43,7 @@ my-app/
 ├── .dependency-cruiser.ts ## 依赖检查
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
-├── pnpm-workspace.yaml ## pnpm 设置：Node 版本检查、依赖的供应链防护
+├── pnpm-workspace.yaml ## pnpm workspace（packages/*）、Node 版本检查、依赖的供应链防护
 ├── .nvmrc ## Node 版本，fnm / nvm 按它切换
 ├── .prettierrc ## Prettier（另有 .prettierignore）
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
@@ -138,12 +143,16 @@ export default defineConfig()
 
 import { defineConfig } from '@ruleo/depcruise-config'
 
-export default defineConfig({ framework: 'vue' })
+export default defineConfig({
+  framework: 'vue',
+  // 请求层是本地包 packages/http：请求库（ky 等）只能在包里用，应用里只有 api 层能引用这个包
+  httpPackage: 'packages/http',
+})
 ```
 
 :::
 
-检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)。详见 [依赖检查](./depcheck/)。
+检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)；`httpPackage` 见下面的 [请求层](#http)。详见 [依赖检查](./depcheck/)。
 
 ### Vite {#vite}
 
@@ -197,7 +206,10 @@ extends:
 ::: code-group
 
 ```yaml [pnpm-workspace.yaml]
-# 单包项目也用这个文件写 pnpm 的设置（不需要 packages 字段）
+# 根目录是应用本身；packages/ 下是项目自己的本地包（如请求层 packages/http），应用用 workspace:* 引用它们
+packages:
+  - 'packages/*'
+
 # 依赖的供应链防护：改这里会被 Git hooks 的 risky-paths 标记，agent 提交时需要人确认
 
 # Node 版本不满足 package.json 或任一依赖的 engines.node 时，安装直接失败（默认只是警告，装完运行时才出各种奇怪的错）
@@ -218,7 +230,7 @@ ignoredBuiltDependencies:
 
 :::
 
-Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](./getting-started#requirements)。刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
+根目录是应用，`packages/` 下是它用的本地包（现在只有请求层），应用在 `package.json` 里用 `"@local/http": "workspace:*"` 引用。Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](./getting-started#requirements)。刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
 
 ::: info 为什么要等一天
 被投毒的版本通常几个小时内就会被发现、撤下，中招的是这段时间里安装的人。agent 加依赖很随意，包名还可能是编出来的，而抢注这类名字的包几乎都是新发布的。详见 [架构决策：依赖的供应链防护](/design/decisions/supply-chain)。
@@ -256,7 +268,7 @@ Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](.
 | `pnpm test`                   | 测试                       |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 
-每项检查在什么时候运行，见 [日常开发流程](./workflow)。
+这些脚本都在根目录运行，检查整个项目，包括 `packages/` 下的包：`typecheck`、`test` 末尾用 `pnpm -r` 跑各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。每项检查在什么时候运行，见 [日常开发流程](./workflow)。
 
 ## 业务代码放在哪 {#src}
 
@@ -269,7 +281,7 @@ flowchart LR
 
 比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
 
-生成的项目里只有 `router/` 和 `pages/`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+生成的项目里只有 `router/`、`pages/` 和放请求实例的 `api/http.ts`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
 
 ## 页面和路由 {#pages}
 
@@ -294,12 +306,13 @@ src/pages/
 
 模板固定用这几个库，同一件事不引入第二个：
 
-| 库                                                     | 做什么                                                     | 放在哪                                                                   |
-| ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [TanStack Query](https://tanstack.com/query)（Vue 版） | 服务端数据的请求、缓存、失效                               | `composables/` 里封装成 `useXxx`                                         |
-| [MSW](https://mswjs.io/)                               | 拦截请求返回 mock 数据，开发时在浏览器里，测试时在 Node 里 | `src/mocks/`，业务代码不能引用它                                         |
-| [`@ruleo/frame`](/reference/frame)                      | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
-| [es-toolkit](https://es-toolkit.dev/)                  | 原生 API 没有的工具函数（`debounce`、`isEqual` 等）        | 哪一层都能用；lodash 等同类库会被 `pnpm lint` 拦下                       |
+| 库                                                                    | 做什么                                                     | 放在哪                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [TanStack Query](https://tanstack.com/query)（Vue 版）                | 服务端数据的请求、缓存、失效                               | `composables/` 里封装成 `useXxx`                                         |
+| 请求层 `@local/http`（基于 [ky](https://github.com/sindresorhus/ky)） | 发请求：超时、统一的错误、token、401、解包                 | `api/` 里用 `api/http.ts` 的 `http` 实例，见下面的 [请求层](#http)       |
+| [MSW](https://mswjs.io/)                                              | 拦截请求返回 mock 数据，开发时在浏览器里，测试时在 Node 里 | `src/mocks/`，业务代码不能引用它                                         |
+| [`@ruleo/frame`](/reference/frame)                                     | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
+| [es-toolkit](https://es-toolkit.dev/)                                 | 原生 API 没有的工具函数（`debounce`、`isEqual` 等）        | 哪一层都能用；lodash 等同类库会被 `pnpm lint` 拦下                       |
 
 加一个接口的顺序：`api/` 写 DTO 类型和请求函数 → `mocks/handlers.ts` 按 DTO 写 mock → `composables/` 用 `useQuery` 封装 → 页面调用。
 
@@ -307,7 +320,29 @@ src/pages/
 - 测试里没写 mock 的请求直接失败；某个测试要换一种返回时，用 `server.use(...)` 覆盖
 - 开发时页面右下角有 TanStack Query 开发工具的按钮，能看到每个查询的缓存和状态
 
-用法写在项目的 `AGENTS.md` 里，agent 照着写。为什么选这三个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
+用法写在项目的 `AGENTS.md` 里，agent 照着写。为什么选这几个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
+
+### 请求层 {#http}
+
+请求层是项目里的本地包 `packages/http`，接口函数的写法和 ky 一样：
+
+```ts
+// src/api/users.ts
+import { http } from '@/api/http'
+
+export async function fetchUsers(signal?: AbortSignal): Promise<User[]> {
+  const users = await http.get('users', { signal }).json<UserDto[]>()
+  return users.map(toUser)
+}
+```
+
+- 包里只放机制：默认 15 秒超时，失败时统一抛 `RequestError`，用 `kind` 区分 `network` / `timeout` / `aborted` / `http` / `business` / `parse`
+- 项目相关的配置写在 `src/api/http.ts`：接口地址前缀（默认 `/api`）、后端统一返回 `{ code, message, data }` 时的解包函数、错误上报；token 和 401 之后做什么要用 store、router，由 `main.ts` 注入
+- 重试只由 TanStack Query 负责：查询只重试连不上服务器和 5xx，最多 2 次，修改不重试。查询和修改失败时 `main.ts` 统一提示，不想要提示的写 `meta: { silent: true }`
+- 应用里只有 `api/` 能引用 `@local/http`，请求库 ky 只能在包里用，由 `pnpm depcheck` 检查（[`http-package-only-in-api`](/reference/depcheck/vue#http-package-only-in-api)）
+- 包可以改：缺少的机制（比如上传进度）加到包里，并在包里补测试；项目相关的内容不要写进包
+
+为什么做成本地包、为什么重试只在 TanStack Query，见 [架构决策：请求层](/design/decisions/http-layer)。
 
 ## 起始页 {#welcome-page}
 

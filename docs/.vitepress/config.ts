@@ -332,6 +332,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
         text: '数据请求和工具库：Query、MSW、es-toolkit',
         link: '/design/decisions/data-libraries',
       },
+      { text: '请求层：项目内的本地包', link: '/design/decisions/http-layer' },
       { text: '逐帧执行：自己实现 @ruleo/frame', link: '/design/decisions/frame' },
     ],
   },

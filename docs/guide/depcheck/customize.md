@@ -27,11 +27,11 @@ export default defineConfig({
 
 ::: details 更多例子：虚拟模块、请求封装在别的目录、个别历史文件
 
-| 规则                      | 什么时候用               | 写法                                                        |
-| ------------------------- | ------------------------ | ----------------------------------------------------------- |
-| `not-to-unresolvable`     | 其他构建插件的虚拟模块   | `exclude: { to: ['^#imports$'] }`                           |
-| `http-client-only-in-api` | 请求封装放在别的目录     | `exclude: { from: ['^src/services/'] }`                     |
-| 分层规则                  | 暂时改不了的个别历史文件 | `exclude: { from: ['^src/components/LegacyTable\\.vue$'] }` |
+| 规则                      | 什么时候用               | 写法                                                                                        |
+| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `not-to-unresolvable`     | 其他构建插件的虚拟模块   | `exclude: { to: ['^#imports$'] }`                                                           |
+| `http-client-only-in-api` | 请求封装放在别的目录     | `exclude: { from: ['^src/services/'] }`（封装做成了本地包时改用 [`httpPackage`](#options)） |
+| 分层规则                  | 暂时改不了的个别历史文件 | `exclude: { from: ['^src/components/LegacyTable\\.vue$'] }`                                 |
 
 :::
 
@@ -150,14 +150,15 @@ node -e "import('@ruleo/depcruise-config').then(({ defineConfig }) => console.lo
 
 ## 全部选项 {#options}
 
-| 选项              | 默认值            | 说明                                        |
-| ----------------- | ----------------- | ------------------------------------------- |
-| `framework`       | 必填              | `'vue'` 或 `'react'`                        |
-| `sourceDirectory` | `'src'`           | 源码目录，和 depcheck 脚本里的目录保持一致  |
-| `tsConfig`        | `'tsconfig.json'` | 用来解析路径别名的 tsconfig                 |
-| `rules`           | `{}`              | 按规则名关闭、改级别、加例外                |
-| `forbidden`       | `[]`              | 追加规则，或整条替换某条内置规则            |
-| `options`         | `{}`              | dependency-cruiser 自己的选项，一般不需要改 |
+| 选项              | 默认值            | 说明                                                                                                                                                                                                    |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framework`       | 必填              | `'vue'` 或 `'react'`                                                                                                                                                                                    |
+| `sourceDirectory` | `'src'`           | 源码目录，和 depcheck 脚本里的目录保持一致                                                                                                                                                              |
+| `tsConfig`        | `'tsconfig.json'` | 用来解析路径别名的 tsconfig                                                                                                                                                                             |
+| `httpPackage`     | 不写              | 请求层做成本地 workspace 包时，写包的目录（如 `'packages/http'`）：请求库只能在包里用，应用里只有 api 层能引用这个包，见 [`http-package-only-in-api`](/reference/depcheck/vue#http-package-only-in-api) |
+| `rules`           | `{}`              | 按规则名关闭、改级别、加例外                                                                                                                                                                            |
+| `forbidden`       | `[]`              | 追加规则，或整条替换某条内置规则                                                                                                                                                                        |
+| `options`         | `{}`              | dependency-cruiser 自己的选项，一般不需要改                                                                                                                                                             |
 
 ::: details `options` 怎么和内置的选项合并
 `options` 和包里内置的选项**浅合并**：写了哪个字段，就整个替换掉内置的那个字段。内置的有：

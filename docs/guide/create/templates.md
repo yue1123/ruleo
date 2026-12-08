@@ -19,7 +19,7 @@ README.md 等          模板仓库自己的文件，不会进入生成的项目
   "templates": {
     "vue-app": {
       "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw"]
+      "layers": ["base", "eslint", "stylelint", "depcheck", "vitest", "msw", "http"]
     }
   }
 }
@@ -35,7 +35,7 @@ CLI 按 `layers` 的顺序依次叠加 `layers/<层>/` 下的文件，最后叠�
 flowchart TB
   subgraph layers["layers/：按 layers 的顺序叠加"]
     direction LR
-    base --> eslint --> stylelint --> depcheck --> vitest --> msw
+    base --> eslint --> stylelint --> depcheck --> vitest --> msw --> http
   end
   layers --> tpl["templates/vue-app"] --> out[生成的项目]
   class tpl ghHit
@@ -66,7 +66,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 ::: details 几条边角规则
 
 - 合并 `package.json` 时，对象逐个键合并，数组合并去重
-- 子目录里的 `package.json`（比如 monorepo 模板的 `packages/ui/package.json`）按路径分别合并
+- 子目录里的 `package.json`（比如 `http` 层的 `packages/http/package.json`）按路径分别合并
 - `.DS_Store`、`Thumbs.db`、`node_modules`、`.git` 不会被复制
 - 模板里不能有符号链接，遇到时报错，要换成普通文件
 
@@ -79,16 +79,17 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`），由各模板自己提供。
 
-::: details 现有的六个层各带什么
+::: details 现有的七个层各带什么
 
-| 层          | 内容                                                                                                                                    |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本 |
-| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                     |
-| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                             |
-| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                             |
-| `vitest`    | Vitest、jsdom、jest-dom 的依赖和 `test` 脚本；`src/test-setup.ts` 由各模板自己写                                                        |
-| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`  |
+| 层          | 内容                                                                                                                                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）                                                              |
+| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                            |
+| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                    |
+| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                    |
+| `vitest`    | Vitest、jsdom、jest-dom 的依赖和 `test` 脚本（末尾用 `pnpm -r` 跑 `packages/` 下各包的测试）；`src/test-setup.ts` 由各模板自己写                                                                                                                               |
+| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                         |
+| `http`      | 请求层：本地包 `packages/http`（`@local/http`，基于 ky，带测试）、应用对它的依赖、`src/api/http.ts`（本项目的请求实例）。用它的模板要在 `.dependency-cruiser.ts` 写 `httpPackage`、在入口接上 QueryClient，见 [架构决策：请求层](/design/decisions/http-layer) |
 
 :::
 

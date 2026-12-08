@@ -33,7 +33,7 @@ flowchart LR
 | TypeScript | `tsconfig.json`          | `"extends": "@ruleo/ts-config/vue-app.json"`  | [`@ruleo/ts-config`](./typescript)        |
 | ESLint     | `eslint.config.ts`       | `defineConfig({ …, vue: true })`             | [`@ruleo/eslint-config`](./eslint/)       |
 | Stylelint  | `stylelint.config.ts`    | `defineConfig()`                             | [`@ruleo/stylelint-config`](./stylelint/) |
-| 依赖检查   | `.dependency-cruiser.ts` | `defineConfig({ framework: 'vue' })`         | [`@ruleo/depcruise-config`](./depcheck/)  |
+| 依赖检查   | `.dependency-cruiser.ts` | `defineConfig({ framework: 'vue', … })`      | [`@ruleo/depcruise-config`](./depcheck/)  |
 | Vite       | `vite.config.ts`         | `plugins: [vue(), conventions(), testing()]` | [`@ruleo/vite-config`](./vite/)           |
 | Git hooks  | `lefthook.yml`           | `extends` 一行                               | [`@ruleo/lefthook-config`](./git-hooks/)  |
 

@@ -1,11 +1,11 @@
 # Vue 预设
 
-`defineConfig({ framework: 'vue' })` 会开启下面全部 23 条规则，分成五组：
+`defineConfig({ framework: 'vue' })` 会开启下面的规则，共 24 条，分成五组。其中 [`http-package-only-in-api`](#http-package-only-in-api) 要写了 `httpPackage` 选项才生效：
 
 | 分组                          | 规则数 | 管什么                                                 |
 | ----------------------------- | ------ | ------------------------------------------------------ |
 | [分层](#layers)               | 8      | 各个目录之间，依赖只能从上往下                         |
-| [Vue 特有的约束](#vue)        | 6      | 页面目录、`.vue` 文件的位置、请求库和 Query 的使用范围 |
+| [Vue 特有的约束](#vue)        | 7      | 页面目录、`.vue` 文件的位置、请求库和 Query 的使用范围 |
 | [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                            |
 | [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件         |
 | [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                        |
@@ -155,6 +155,8 @@ export function useConfirm() {
 
 请求封装放在别的目录（比如 `src/services/`）时，加一个例外：`'http-client-only-in-api': { exclude: { from: ['^src/services/'] } }`。
 
+请求封装做成了本地 workspace 包、写了 [`httpPackage`](#http-package-only-in-api) 时，这条规则改为：**请求库只能在请求包里使用**，应用代码（源码目录下的所有文件，包括 `api/` 和 `utils/http`）一律不能直接引用。请求包缺少的机制（比如上传进度）加到包里，不要在应用里绕过它。
+
 **怎么改**：在 `api/` 里写一个请求函数，原来的地方改为调用它：
 
 ```ts
@@ -173,6 +175,29 @@ export async function fetchUser(id: string): Promise<User> {
   return { id: data.user_id, name: data.nick_name }
 }
 ```
+
+### `http-package-only-in-api` {#http-package-only-in-api}
+
+**应用里只有 `api/` 能引用请求包。** 只在写了 `httpPackage`（请求包的目录）时生效，`create-ruleo` 生成的项目就是这样（请求层是 `packages/http`，见 [架构决策：请求层](/design/decisions/http-layer)）：
+
+```ts
+// .dependency-cruiser.ts
+export default defineConfig({ framework: 'vue', httpPackage: 'packages/http' })
+```
+
+请求的配置（地址前缀、token、解包后端的响应格式）只在 `api/` 里出现一次：`api/http.ts` 用请求包创建本项目的实例，其他接口函数用这个实例发请求。其他层要用的请求相关的东西（判断错误的 `isRequestError`、TanStack Query 的重试判断 `shouldRetry`），由 `api/http.ts` 导出，入口 `main.ts` 也从这里拿。
+
+请求包经 workspace 的符号链接解析到包的真实目录（`packages/http/src/index.ts`），不在 `node_modules` 下，所以这条规则按 `httpPackage` 写的目录匹配。只引用类型不受限制，比如 `import type { RequestError } from '@local/http'`。
+
+**怎么改**：
+
+```ts
+// composables/useUser.ts
+import { isRequestError } from '@local/http' // [!code --]
+import { isRequestError } from '@/api/http' // [!code ++]
+```
+
+`httpPackage` 写的是目录（相对运行 depcruise 的目录），不是包名；写成 `'@local/http'` 会直接报错。
 
 ### `query-only-in-composables`
 

@@ -4,7 +4,14 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { MODULE, cruise, packages, importValue } from './helpers.ts'
+import {
+  MODULE,
+  cruise,
+  packages,
+  importValue,
+  HTTP_PACKAGE,
+  HTTP_PACKAGE_LINK,
+} from './helpers.ts'
 
 const react = { framework: 'react' } as const
 
@@ -194,5 +201,37 @@ describe('query-only-in-hooks：react-query 只在 hooks 里用', () => {
     ],
   ])('%s', (_, file, source) => {
     expect(cruise({ ...PACKAGES, [file]: source }, react)).toEqual([])
+  })
+})
+
+describe('设置 httpPackage 后（与 Vue 预设相同，这里只验证 api 层的目录别名）', () => {
+  const options = { ...react, httpPackage: 'packages/http' }
+
+  it('请求库只在请求包里用：api 层也不能直接引用', () => {
+    const violations = cruise(
+      { ...HTTP_PACKAGE, 'src/services/user.ts': importValue('ky') },
+      options,
+      HTTP_PACKAGE_LINK,
+    )
+    expect(violations).toEqual([
+      'src/services/user.ts -> node_modules/ky/index.js (http-client-only-in-api)',
+    ])
+  })
+
+  it('http-package-only-in-api：hooks 引用请求包', () => {
+    const violations = cruise(
+      { ...HTTP_PACKAGE, 'src/hooks/useUser.ts': importValue('@local/http') },
+      options,
+      HTTP_PACKAGE_LINK,
+    )
+    expect(violations).toEqual([
+      'src/hooks/useUser.ts -> packages/http/src/index.ts (http-package-only-in-api)',
+    ])
+  })
+
+  it.each([['src/api/http.ts'], ['src/services/http.ts']])('api 层引用请求包：%s', (file) => {
+    expect(
+      cruise({ ...HTTP_PACKAGE, [file]: importValue('@local/http') }, options, HTTP_PACKAGE_LINK),
+    ).toEqual([])
   })
 })

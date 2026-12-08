@@ -38,8 +38,8 @@
 
 | `framework` | 内容                                                                    |
 | ----------- | ----------------------------------------------------------------------- |
-| `'vue'`     | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + Vue 特有的约束，共 22 条规则   |
-| `'react'`   | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + React 特有的约束，共 22 条规则 |
+| `'vue'`     | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + Vue 特有的约束，共 24 条规则   |
+| `'react'`   | 分层 + 循环依赖 + 依赖卫生 + 接口 mock + React 特有的约束，共 23 条规则 |
 
 Vue 的分层：
 
@@ -52,6 +52,8 @@ React 的分层（`services/`、`store/`、`lib/` 分别算 api、stores、utils
 ```
 router → pages → components → hooks → api / stores → types / utils
 ```
+
+其中 `http-package-only-in-api` 只在写了 `httpPackage`（请求层本地包的目录，如 `'packages/http'`）时生效。
 
 每条规则管什么、为什么、怎么改，见 [Vue 预设](../../docs/reference/depcheck/vue.md)、[React 预设](../../docs/reference/depcheck/react.md) 和 [通用规则](../../docs/reference/depcheck/common.md)。
 

@@ -12,7 +12,9 @@
 # - pnpm-workspace.yaml 也是 pnpm 10 放设置的地方（pnpm approve-builds 会在单包项目里生成它）：
 #   没有 packages 字段、或它是空数组时 pnpm 只认根目录，按单包项目检查
 # - 没有任何包提供 typecheck 脚本时跳过；包里没有 typecheck 脚本的由 turbo / pnpm 自己跳过
-# - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢
+# - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢。
+#   例外：pnpm monorepo 的根目录 package.json 用 workspace: 依赖了子包时，根目录本身就是一个包（应用放在根目录、
+#   packages/ 下是它用的本地包）：根目录的文件按根目录这个包检查，子包改动时根目录也作为依赖方检查（不适用于 turbo）
 # - 有 turbo.json 却没装 turbo 时报错（见 tool.sh）
 # - tsc 读的是磁盘上的文件。lefthook 只会暂时移走「部分暂存」的文件里未暂存的部分，其他文件的未暂存改动、
 #   未跟踪的文件都还在，结果就不代表这次提交。所以要检查的包里有这样的文件时直接报错，让提交者先处理
@@ -104,8 +106,17 @@ if ! git grep -q -E '"typecheck"[[:space:]]*:' -- package.json '*/package.json';
   exit 0
 fi
 
-# 去重后的子包目录，每行一个
-dirs=$(for f do package_dir "$f"; done | grep -vxF . | sort -u || true)
+# 根目录本身是一个包（见开头的说明）：没有 turbo 的 pnpm monorepo，根目录 package.json 用 workspace: 依赖了子包
+root_is_package=false
+if [ ! -f turbo.json ] && [ ! -f turbo.jsonc ] && pnpm_workspace && grep -q '"workspace:' package.json; then
+  root_is_package=true
+fi
+
+# 去重后的包目录，每行一个；根目录（.）只在它本身是一个包时保留
+dirs=$(for f do package_dir "$f"; done | sort -u)
+if [ "$root_is_package" = false ]; then
+  dirs=$(printf '%s\n' "$dirs" | grep -vxF . || true)
+fi
 if [ -z "$dirs" ]; then
   echo '暂存文件都不属于任何子包，跳过'
   exit 0
@@ -120,8 +131,9 @@ else
   run_root_typecheck '根目录 package.json 中没有 typecheck 脚本（npm / yarn workspaces 需要 turbo 才能只检查部分包），跳过'
 fi
 
-# 把目录换成 filter 参数
+# 把目录换成 filter 参数；根目录是一个包时，pnpm 要加 --include-workspace-root 才会选中它（包括作为依赖方）
 set --
+[ "$root_is_package" = true ] && set -- --include-workspace-root
 for d in $dirs; do
   if [ "$runner" = turbo ]; then
     set -- "$@" "--filter=...{./${d}}"
@@ -137,7 +149,13 @@ if [ -n "$dirty" ]; then
       sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
   else
     root=$(pwd)
-    require_clean $(pnpm -r "$@" exec pwd 2>/dev/null | sed "s|^$root/||")
+    checked=$(pnpm -r "$@" exec pwd 2>/dev/null | sed "s|^$root$|.|; s|^$root/||")
+    # 根目录这个包的 typecheck 读哪些文件看不出来（可能还会检查子包），按整个仓库算
+    if printf '%s\n' "$checked" | grep -qxF .; then
+      require_clean
+    else
+      require_clean $checked
+    fi
   fi
 fi
 

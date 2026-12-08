@@ -144,6 +144,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 - 没有 `typecheck` 脚本的包由 turbo / pnpm 自己跳过
 - 建议在 tsconfig 里开启 `incremental`：Turborepo 缓存失效后，tsc 也只重新检查变化的部分。`@ruleo/ts-config` 已经开启
 - 这条规则自己从 git 取暂存的改动（为了包含删除的文件），所以使用方 hook 级别的 `exclude` 对它不生效：只要还暂存了没被排除的文件，被排除的文件照样参与类型检查。暂存的文件全部被排除时，这条规则不运行
+- monorepo 根目录（不属于任何子包）的文件不检查，根目录的 `typecheck` 一般会检查全部包。例外：没有 `turbo.json` 的 pnpm monorepo，根目录 `package.json` 用 `workspace:` 依赖了子包时，根目录本身就是一个包（应用放在根目录、`packages/` 下是它用的本地包，`create-ruleo` 生成的项目就是这样）。这时加上 `--include-workspace-root`：根目录的文件按根目录这个包检查；子包改动时，依赖它的根目录也一起检查。检查根目录时，仓库里任何未暂存的改动、未跟踪的文件都会拦下（根目录的 `typecheck` 读哪些文件看不出来）
 - 「单包项目」指 `pnpm-workspace.yaml` 没有声明子包、`package.json` 里也没有 `workspaces`。pnpm 10 的设置也写在 `pnpm-workspace.yaml` 里（比如 `pnpm approve-builds` 生成的）：没有这个文件、文件里没有顶层的 `packages` 字段、或 `packages` 是空数组，都按单包项目运行根目录的 `typecheck`
 
 ## commit-msg {#commit-msg}
