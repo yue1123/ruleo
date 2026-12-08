@@ -153,7 +153,13 @@ if [ -n "$dirty" ]; then
       sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
   else
     root=$(pwd)
-    checked=$(pnpm -r "$@" exec pwd 2>/dev/null | sed "s|^$root$|.|; s|^$root/||")
+    # 去掉根目录前缀，变成相对路径（根目录记为 .）。用 shell 的前缀删除按字面匹配，路径里的 [ | 等不会被当成正则
+    checked=''
+    for dir in $(pnpm -r "$@" exec pwd 2>/dev/null); do
+      if [ "$dir" = "$root" ]; then dir=.; else dir=${dir#"$root"/}; fi
+      checked="${checked}${dir}
+"
+    done
     # 根目录这个包的 typecheck 读哪些文件看不出来（可能还会检查子包），按整个仓库算
     if printf '%s\n' "$checked" | grep -qxF .; then
       require_clean
