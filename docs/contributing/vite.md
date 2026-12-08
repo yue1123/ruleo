@@ -17,6 +17,7 @@ packages/vite-config/
 │       ├── environment/   # 环境变量：解析值 + 生成类型文件
 │       ├── metadata/      # __APP_METADATA__
 │       ├── i18n-images/   # 多语言图片：扫描 + 生成 CSS / TS + dev 时监听
+│       ├── chunk-reload/  # 旧 chunk 加载失败时刷新：往 index.html 注入内联脚本
 │       ├── third-party/   # legacy / compression / analyze 的动态加载
 │       ├── checks/        # 重复插件、重复 conventions() 的检查
 │       └── testing/       # testing()：Vitest 默认值

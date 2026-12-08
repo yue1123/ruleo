@@ -41,6 +41,14 @@ export interface ConventionsOptions {
    */
   i18nImages?: Feature<I18nImagesOptions>
   /**
+   * 旧 chunk 加载失败时自动刷新页面：发版后旧文件被删，还开着旧页面的用户切换路由会白屏。
+   * 构建时往 index.html 注入一段内联脚本，监听 `vite:preloadError`，刷新出来的页面加载完 10 秒内再失败就不再刷新，只在 build 时生效。
+   * 部署时 index.html 要配 `Cache-Control: no-cache`；不允许内联脚本的 CSP 下要放行（用 nonce 时配 `html.cspNonce`）或关掉。
+   * @see https://cn.vite.dev/guide/build#load-error-handling
+   * @default true
+   */
+  chunkReload?: boolean
+  /**
    * @vitejs/plugin-legacy，只在 build 时生效。是否需要兼容旧浏览器取决于项目，所以默认关闭。
    * @default false
    */

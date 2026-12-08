@@ -1,6 +1,6 @@
 # Vite
 
-`@ruleo/vite-config` 管 Vite 和 Vitest 里每个项目都要重复写一遍的配置：路径别名、环境变量的类型、版本信息、测试环境。项目的 `vite.config.ts` 里只多了两个插件。
+`@ruleo/vite-config` 管 Vite 和 Vitest 里每个项目都要重复写一遍的配置：路径别名、环境变量的类型、版本信息、发版后旧页面白屏、测试环境。项目的 `vite.config.ts` 里只多了两个插件。
 
 ## 项目里的配置 {#config}
 
@@ -32,7 +32,7 @@ import '@testing-library/jest-dom/vitest'
 `create-ruleo` 生成的项目已经带上这两个文件和 `dev`、`build`、`test` 脚本。已有的项目见 [接入 Vite](./setup)。
 
 - `vue()`：框架插件自己写。React 项目写 `react()`
-- `conventions()`：路径别名、环境变量、构建元数据这几项约定
+- `conventions()`：路径别名、环境变量、构建元数据、发版后自动刷新这几项约定
 - `testing()`：Vitest 的默认值。测试配置也读这个文件，没有单独的 `vitest.config.ts`
 
 配合它们的 `tsconfig.json` 见 [认识生成的项目](../project#typescript)。
@@ -113,6 +113,16 @@ const { version, buildTime, commit } = __APP_METADATA__
 - `setupFiles`：每个测试文件之前先运行 `src/test-setup.ts`，引入 DOM 断言
 
 `*.spec.ts` 和 `tests/` 目录下的测试默认不会运行，怎么改见 [testing() 默认值](/reference/vite/testing)。
+
+### 发版后旧页面不白屏 {#chunk-reload}
+
+页面按路由拆成多个文件，发新版时旧文件会被删掉。还开着旧页面的用户切换路由，加载的是已经不存在的旧文件，页面白屏。`pnpm build` 时往 `index.html` 里注入了一段小脚本：这类加载失败时自动刷新一次页面，换成新版；刷新出来的页面又失败就不再刷新，让错误照常报出来，不会循环刷新。问题和做法来自 Vite 官方文档的 [Load Error Handling](https://cn.vite.dev/guide/build#load-error-handling)。
+
+::: warning 部署时 `index.html` 要配 `Cache-Control: no-cache`
+否则刷新后浏览器用的还是缓存里的旧 `index.html`，旧文件照样找不到。这一步在服务器或 CDN 上配置，工具管不到。
+:::
+
+开了 `legacy` 时 IE 11 不会自动刷新，项目的 CSP 不允许内联脚本时要给它放行（用 nonce 的项目配上 Vite 的 `html.cspNonce` 即可），详见 [conventions() 选项：chunkReload](/reference/vite/conventions#chunk-reload)。
 
 ### 多语言图片 {#i18n-images}
 

@@ -1,7 +1,7 @@
 # Vite 共享配置：做成插件 `conventions()`，不包装 `defineConfig`
 
 - 状态：已采纳
-- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer）
+- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本）
 
 ## 背景
 
@@ -35,6 +35,7 @@ export default defineConfig({ plugins: [react(), conventions(), testing()] })
 - 默认开启的约定：`paths`（打开 Vite 8 原生的 `resolve.tsconfigPaths`，别名只在 tsconfig 写）、`env`（环境变量解析成布尔值 / 数字 / JSON，并生成类型）、`metadata`（注入 `__APP_METADATA__`：版本号、构建时间、git commit）
 - 默认关闭、按项目开启：`legacy`、`compression`、`analyze`。插件放在本包的 `dependencies` 里锁定版本，按需动态 import，没开启时不加载
 - **2026-12-08 修订**：新增 `fileRoutes`（vue-router 5 的约定式路由，默认关闭），补上 `exclude: components/`、`dts: src/route-map.d.ts`、`caseSensitive: true` 三个默认值，让这些约定只在一处定义，和依赖检查、ESLint 的页面规则一致。和上一条不同，vue-router **不放 `dependencies`，而是可选的 peer**：生成路由的插件和运行时的路由库必须是同一份 vue-router，放进本包的 `dependencies` 可能和项目装的版本不一致；peer 由 pnpm 解析到项目自己装的那一份（试用项目里实测只有一份 vue-router）
+- **2026-12-08 修订**：新增 `chunkReload`（默认开启，只在 build 时生效），往 `index.html` 注入一段内联脚本，旧 chunk 加载失败时自动刷新，做法来自 [Vite 官方文档](https://cn.vite.dev/guide/build#load-error-handling)。这和下文「运行时脚本不放进来」不矛盾：那几段是业务代码，可以作为普通的包在入口里引入；这一段只处理 Vite 自己的构建产物带来的问题（`vite:preloadError` 是 Vite 的事件），没有业务逻辑。监听其实也可以放进打包后的代码（由插件往入口里加一个模块），选内联是因为它不依赖入口的写法和框架、不多一个请求；代价是严格的 CSP 要放行它（用 nonce 的项目配 `html.cspNonce` 即可）、脚本要手写成 ES5。脚本保持 ES5、约 420 字节，行为在 `test/chunk-reload.test.ts` 里单独测试
 - **违反约定直接报错**，第一行写明怎么改：`resolve.alias` 与 tsconfig `paths` 重复、选项已开启又手写了同一个插件、`conventions()` 写了两次、选项名写错、跑测试时缺少 setup 文件
 - `testing()` 不接受选项：默认值（jsdom、globals、`src/**/*.test.{ts,tsx}`、`./src/test-setup.ts`）都可以用原生的 `test` 字段改
 

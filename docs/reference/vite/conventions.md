@@ -1,17 +1,18 @@
 # 约定详解
 
-`conventions()` 有八个选项，前四个默认开启，后四个默认关闭：
+`conventions()` 有九个选项，前五个默认开启，后四个默认关闭：
 
-| 选项                          | 默认 | 一句话                                                        |
-| ----------------------------- | ---- | ------------------------------------------------------------- |
-| [`paths`](#paths)             | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                         |
-| [`env`](#env)                 | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型              |
-| [`metadata`](#metadata)       | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit |
-| [`i18nImages`](#i18n-images)  | 开启 | 按语言目录生成多语言图片的 `bg-i18n-*` 和 `i18nImage()`       |
-| [`legacy`](#legacy)           | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
-| [`compression`](#compression) | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
-| [`analyze`](#analyze)         | 关闭 | 构建时生成产物体积分析报告                                    |
-| [`fileRoutes`](#file-routes)  | 关闭 | Vue 的约定式路由：按 `src/pages/` 的目录结构生成路由          |
+| 选项                           | 默认 | 一句话                                                        |
+| ------------------------------ | ---- | ------------------------------------------------------------- |
+| [`paths`](#paths)              | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                         |
+| [`env`](#env)                  | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型              |
+| [`metadata`](#metadata)        | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit |
+| [`i18nImages`](#i18n-images)   | 开启 | 按语言目录生成多语言图片的 `bg-i18n-*` 和 `i18nImage()`       |
+| [`chunkReload`](#chunk-reload) | 开启 | 发版后旧 chunk 加载失败时自动刷新页面，只在 build 时生效      |
+| [`legacy`](#legacy)            | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
+| [`compression`](#compression)  | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
+| [`analyze`](#analyze)          | 关闭 | 构建时生成产物体积分析报告                                    |
+| [`fileRoutes`](#file-routes)   | 关闭 | Vue 的约定式路由：按 `src/pages/` 的目录结构生成路由          |
 
 每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`i18nImages`、`legacy`、`compression`、`analyze`、`fileRoutes` 还可以写对象，同时开启并传入选项：
 
@@ -23,7 +24,7 @@ conventions({
 })
 ```
 
-选项名写错、或者给只接受开关的选项传了对象，会直接报错，不会被忽略。
+选项名写错、或者给只接受开关的选项（`paths`、`metadata`、`chunkReload`）传了对象，会直接报错，不会被忽略。
 
 ## `paths`：路径别名只写在 tsconfig 里 {#paths}
 
@@ -327,6 +328,56 @@ conventions({ i18nImages: { defaultLang: 'en' } }) // 主语言是英文的项�
 ```
 
 选项名写错（如 `defaultLocale`）会报错。生成文件到图片的相对路径里不能有空白、引号、括号、`#`、`?`、`%`、反斜杠（写进 CSS 的 `url()` 和 `import.meta.glob` 不安全），也不能跨盘符（Windows），遇到时报错。不需要时写 `i18nImages: false`。
+
+## `chunkReload`：旧 chunk 加载失败时刷新 {#chunk-reload}
+
+问题和做法都来自 Vite 官方文档的 [Load Error Handling](https://cn.vite.dev/guide/build#load-error-handling)。
+
+**为什么**：构建产物按路由拆成多个 chunk，文件名带 hash。发了新版、旧文件被删掉之后，还开着旧页面的用户切换路由时，页面去请求旧版本的 chunk，得到 404，动态 import 失败，页面白屏。刷新一次拿到新的 `index.html` 就好了，但用户不知道要刷新。
+
+**做了什么**：`pnpm build` 时往 `index.html` 的 `<head>` 里注入一段内联脚本，位置在你写的 `<head>` 内容（包括 `<meta charset>` 和 CSP 的 `<meta http-equiv>`）之后、Vite 注入的样式表和入口脚本之前。`vite:preloadError` 只由打包后的模块代码派发，而模块脚本都是延迟执行的，所以这段脚本总是先注册好监听。动态 import（或它预加载的依赖）失败时 Vite 在 `window` 上派发 `vite:preloadError` 事件，脚本监听它：
+
+| 情况                                                                          | 脚本做什么                                                                                                                 |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 普通页面第一次失败                                                            | 在 sessionStorage 留下标记，`event.preventDefault()`（不再抛出这个错误），刷新页面                                         |
+| 已经在刷新，同一页面又失败（一个 chunk 的 JS 和 CSS 都 404 时会连续失败几次） | 同样 `preventDefault()`，不重复刷新                                                                                        |
+| 页面是自动刷新打开的，还没加载完、或加载完不到 10 秒又失败                    | 什么都不做，错误照常抛出：刷新后马上又失败，多半不是版本偏差（或 `index.html` 被缓存了），交给页面自己的错误处理和错误上报 |
+| 页面是自动刷新打开的，加载完超过 10 秒后又失败（期间又发了一版）              | 再刷新一次                                                                                                                 |
+| sessionStorage 不可用（隐私模式、被禁用、读写时抛错）                         | 什么都不做，错误照常抛出：留不下标记就无法防止无限刷新，宁可报错                                                           |
+
+10 秒从刷新打开的页面**加载完**（`load` 事件）开始算，不从刷新那一刻算：网络再慢，刷新出来的页面在加载过程中又失败也不会再刷新，不会循环。标记只作用于紧接着的那一次页面加载，新页面一开始就把它删掉，之后用户自己刷新的页面照常处理。
+
+构建产物里是这样的（实际运行得到，`build.minify` 默认开启时）：
+
+<!-- prettier-ignore -->
+```html
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <title>app</title>
+    <script>(function(){var k="repo-vite-config:chunk-reload",r=0,l=0,p=0;try{p=sessionStorage.getItem(k)==="1";if(p)sessionStorage.removeItem(k)}catch(x){}window.addEventListener('load',function(){l=Date.now()});window.addEventListener('vite:preloadError',function(e){if(r){e.preventDefault();return}if(p&&(!l||Date.now()-l<10000))return;try{sessionStorage.setItem(k,"1")}catch(x){return}r=1;e.preventDefault();location.reload()})})()</script>
+    <script type="module" crossorigin src="/assets/index-Beivqo3Z.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
+```
+
+脚本约 420 字节，写成 ES5 语法；sessionStorage 的 key 是 `repo-vite-config:chunk-reload`。`pnpm dev` 时不注入：dev 里文件随取随有，不存在旧 chunk。
+
+**前提和局限**：
+
+- **`index.html` 必须配 `Cache-Control: no-cache`**：刷新后浏览器要重新向服务器确认 `index.html`，才拿得到新版引用的 chunk。否则刷新后还是缓存里的旧页面，旧 chunk 照样 404。这是部署（Nginx、CDN）的配置，本包管不到。带 hash 的 `assets/` 下的文件反过来可以长期缓存
+- **开启 `legacy` 时，IE 11 这类浏览器不会自动刷新**：plugin-legacy 给旧浏览器产出的 SystemJS 版本也经过 Vite 的预加载包装，失败时同样派发 `vite:preloadError`，脚本照常生效；但派发事件用的是 `new Event()`，不支持它的浏览器（IE 11）在派发时就出错，错误照常抛出，不会刷新
+- **严格的 CSP 要放行这段内联脚本**：CSP 不允许内联脚本时（`script-src` 里没有 `'unsafe-inline'`、hash 或 nonce），浏览器会拦下它，等于没开。CSP 写在 `<meta http-equiv>` 里也一样，脚本在它后面、受它约束。放行的办法：
+  - 用 nonce 的项目：配 Vite 原生的 [`html.cspNonce`](https://cn.vite.dev/config/shared-options#html-cspnonce)，Vite 给 HTML 里的脚本加 nonce 时这段也会带上，不用另外处理
+  - 用 hash 的项目：把这段脚本的 sha256 加进 `script-src`。脚本内容随本包版本变化，升级后要重新计算
+  - 都不想要：写 `chunkReload: false` 关掉，在自己的入口代码里处理 `vite:preloadError`
+- **自动刷新那一次，错误上报仍会收到一个错误**：`preventDefault()` 后 Vite 不再抛出原来的加载错误，但这次动态 import 会以 `undefined` 完成，等着它的代码在页面刷新前就会报另一个错误，比如 React.lazy 的 `lazy: Expected the result of a dynamic import() call`、路由解析组件失败、解构 `undefined`。这是 Vite 的行为，脚本改变不了。错误上报想区分这类错误时，可以在 `vite:preloadError` 之后的短时间内忽略它们
+
+**怎么调整**：只接受 `true` / `false`。要自己处理（比如先弹提示再刷新）时写 `chunkReload: false`，在入口里照官方文档监听 `vite:preloadError`。
 
 ## `legacy`：兼容旧浏览器 {#legacy}
 

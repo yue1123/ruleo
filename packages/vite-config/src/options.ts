@@ -13,6 +13,7 @@ export const ENABLED_BY_DEFAULT = {
   env: true,
   metadata: true,
   i18nImages: true,
+  chunkReload: true,
   legacy: false,
   compression: false,
   analyze: false,
@@ -20,7 +21,7 @@ export const ENABLED_BY_DEFAULT = {
 } as const satisfies Record<ConventionName, boolean>
 
 /** 只接受布尔值的选项 */
-const BOOLEAN_ONLY: ReadonlySet<ConventionName> = new Set(['paths', 'metadata'])
+const BOOLEAN_ONLY: ReadonlySet<ConventionName> = new Set(['paths', 'metadata', 'chunkReload'])
 
 function isConventionName(name: string): name is ConventionName {
   return Object.hasOwn(ENABLED_BY_DEFAULT, name)

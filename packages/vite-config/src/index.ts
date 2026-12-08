@@ -16,6 +16,7 @@ import { metadataPlugin } from './features/metadata/index.ts'
 import { resolveFeature, validateOptions } from './options.ts'
 import { i18nImagesPlugin } from './features/i18n-images/index.ts'
 import { environmentPlugin } from './features/environment/index.ts'
+import { chunkReloadPlugin } from './features/chunk-reload/index.ts'
 import {
   legacyPlugin,
   analyzePlugin,
@@ -50,6 +51,8 @@ export function conventions(options: ConventionsOptions = {}): PluginOption[] {
 
   const i18nImages = resolveFeature('i18nImages', options.i18nImages)
   if (i18nImages) plugins.push(i18nImagesPlugin(i18nImages))
+
+  if (resolveFeature('chunkReload', options.chunkReload)) plugins.push(chunkReloadPlugin())
 
   // 第三方插件按需动态 import，没开启时不加载
   const legacy = resolveFeature('legacy', options.legacy)

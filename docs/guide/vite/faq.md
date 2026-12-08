@@ -55,6 +55,16 @@
 
 引用了 `__APP_METADATA__` 的文件里有 `buildTime`，它每次构建都不一样。把引用集中到入口或一两个文件里，其他文件的 hash 就不受影响。完全不需要时写 `conventions({ metadata: false })`。
 
+## 发版后自动刷新 {#chunk-reload}
+
+### 发版后，用户还是遇到白屏 {#chunk-reload-blank}
+
+先确认部署时 `index.html` 配了 `Cache-Control: no-cache`。没配时刷新拿到的还是缓存里的旧 `index.html`，旧文件照样找不到；刷新出来的页面再失败时脚本不再刷新，错误照常抛出。其他原因（开了 `legacy` 时的 IE 11、严格的 CSP）见 [conventions() 选项：chunkReload](/reference/vite/conventions#chunk-reload)。
+
+### 页面自己刷新了一次 {#chunk-reload-refresh}
+
+是 `chunkReload` 在起作用：加载旧版本的 chunk 失败了（通常是刚发了新版），刷新一次换成新版。不想要时写 `conventions({ chunkReload: false })`。
+
 ## 测试 {#testing}
 
 ### 新加的测试没有运行 {#not-run}

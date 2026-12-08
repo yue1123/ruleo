@@ -14,7 +14,13 @@ import { resolveIn, pluginNames, createProject } from './helpers.ts'
 const CASES: Record<string, (root: string) => ConventionsOptions> = {
   默认: () => ({}),
   全部开启: (root) => ({ legacy: true, compression: true, analyze: true, fileRoutes: { root } }),
-  全部关闭: () => ({ paths: false, env: false, metadata: false, i18nImages: false }),
+  全部关闭: () => ({
+    paths: false,
+    env: false,
+    metadata: false,
+    i18nImages: false,
+    chunkReload: false,
+  }),
 }
 
 describe.each(Object.entries(CASES))('%s', (_, options) => {
