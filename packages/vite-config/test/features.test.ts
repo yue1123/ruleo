@@ -3,7 +3,7 @@
  */
 
 import path from 'node:path'
-import { it, expect, describe } from 'vitest'
+import { vi, it, expect, describe } from 'vitest'
 import { rmSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { conventions } from '../src/index.ts'
@@ -167,6 +167,46 @@ describe('env', () => {
     expect(readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')).toContain(
       'readonly VITE_X: number | string',
     )
+  })
+
+  it('和 loadEnv 一样展开 .env 里的引用：按展开后的值推断类型', async () => {
+    const root = createProject({
+      '.env':
+        // eslint-disable-next-line no-template-curly-in-string -- .env 里的 ${VAR} 引用，不是模板字符串
+        'PORT=3000\nVITE_PORT=${PORT}\nVITE_URL=http://localhost:${PORT}/api\nVITE_ESCAPED=\\${PORT}\n',
+    })
+    await resolveIn(root, conventions(), 'serve')
+    const dts = readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')
+    expect(dts).toContain('readonly VITE_PORT: number')
+    expect(dts).toContain('readonly VITE_URL: string')
+    expect(dts).toContain('readonly VITE_ESCAPED: string')
+    expect(dts).not.toContain('readonly PORT')
+  })
+
+  it('按模式合并后再展开：.env.<mode> 覆盖 .env，没有自己文件的模式只用 .env', async () => {
+    const root = createProject({
+      // eslint-disable-next-line no-template-curly-in-string -- .env 里的 ${VAR} 引用，不是模板字符串
+      '.env': 'DEBUG=\nVITE_DEBUG=${DEBUG}\n',
+      '.env.development': 'DEBUG=true\n',
+    })
+    await resolveIn(root, conventions(), 'serve')
+    expect(readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')).toContain(
+      'readonly VITE_DEBUG: boolean | string',
+    )
+  })
+
+  it('展开时不读 process.env：生成的类型不随本机的 shell 环境变化', async () => {
+    vi.stubEnv('REPO_TEST_COUNT', '5')
+    try {
+      // eslint-disable-next-line no-template-curly-in-string -- .env 里的 ${VAR} 引用，不是模板字符串
+      const root = createProject({ '.env': 'VITE_COUNT=${REPO_TEST_COUNT}\n' })
+      await resolveIn(root, conventions(), 'serve')
+      expect(readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')).toContain(
+        'readonly VITE_COUNT: string',
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('嵌套对象、混合数组和不同文件里的不同类型生成联合类型', async () => {

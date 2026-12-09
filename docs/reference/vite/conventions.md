@@ -163,7 +163,7 @@ interface ImportMetaEnv {
 - 只包含带前缀（默认 `VITE_`，跟随 Vite 的 `envPrefix`）的变量，代码里拿不到的变量不会出现
 - 内容没变时不写文件，不会触发多余的热更新；写入失败（比如没有权限）会直接报错
 - 变量全部删掉后，旧的类型文件还在时报错，不自动删除：它声明的变量运行时已经是 `undefined`，类型检查却照样通过（见 [处理报错](/guide/vite/fixing#environment-stale)）。不是本插件生成的同名文件不管
-- 类型按 `.env` 文件里写的原文推断，不展开 `${VAR}` 引用：`VITE_PORT=${PORT}` 的类型是 `string`，而运行时 Vite 展开后得到的可能是数字。用到引用的变量，必要时在代码里自己转换
+- **`${VAR}` 引用展开后再推断类型**，和 Vite 的 `loadEnv` 一样：每个模式先合并 `.env` 和 `.env.<mode>`（后者覆盖前者），再展开。`.env` 里写 `PORT=3000` 和 `VITE_PORT=${PORT}`，`VITE_PORT` 的类型是 `number`。不同之处是只用要提交的文件、不读 shell 里的环境变量：引用了只在 shell 或 `*.local` 里的变量时，按展开成空字符串推断（类型是 `string`），这样生成的文件在每台机器上都一样
 
 **这个文件要提交。** 类型检查和 AI agent 都靠它知道项目有哪些环境变量、是什么类型。CI 里 build 时会重新生成，`.env` 没改就和提交的内容一样。文件带 `// prettier-ignore`，不论项目的 Prettier 怎么配置都不会改写它，也能直接通过 lint 和依赖检查。
 

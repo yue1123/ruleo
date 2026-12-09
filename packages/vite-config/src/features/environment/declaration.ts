@@ -1,10 +1,11 @@
 /**
- * 根据要提交的 `.env*` 文件（不读 `*.local`）生成 `ImportMetaEnv` 的类型声明。
+ * 根据要提交的 `.env*` 文件（不读 `*.local`）生成 `ImportMetaEnv` 的类型声明，按模式合并并展开 `${VAR}`。
  * 生成的声明要能直接通过使用方的 lint 和依赖检查；带 `// prettier-ignore`，不用模仿 Prettier 的排版。
  */
 
 import path from 'node:path'
 import { parseEnv } from 'node:util'
+import { expand } from 'dotenv-expand'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { EnvironmentValue } from './parse.ts'
@@ -72,21 +73,62 @@ export function committedEnvironmentFiles(directory: string): string[] {
     .map((file) => path.join(directory, file))
 }
 
+interface EnvironmentFile {
+  name: string
+  values: Record<string, string>
+  comments: Map<string, string[]>
+}
+
+function readEnvironmentFile(file: string, prefixes: string[]): EnvironmentFile {
+  const name = path.basename(file)
+  const content = readFileSync(file, 'utf8')
+  const entries = Object.entries(parseEnv(content))
+  const values: Record<string, string> = {}
+  for (const [key, raw] of entries) {
+    if (raw === undefined) continue
+    if (prefixes.some((prefix) => key.startsWith(prefix))) assertVariableName(key, name)
+    values[key] = raw
+  }
+  return { name, values, comments: commentsOf(content) }
+}
+
+/**
+ * 每个模式最后得到的变量，和 Vite 的 `loadEnv` 一样：`.env` 在前、`.env.<mode>` 在后，后面的覆盖前面的，
+ * 合并后展开 `${VAR}`（同一个 dotenv-expand）。只用要提交的文件、不读 `process.env`：
+ * 生成的类型要提交，不能随本机的 `*.local` 和 shell 环境变化。
+ * 只有 `.env` 时也算一个模式（没有自己文件的模式，如 development）
+ */
+function modeEnvironments(files: EnvironmentFile[]): Record<string, string>[] {
+  const base = files.find(({ name }) => name === '.env')
+  const modes = files.filter((file) => file !== base)
+  const combinations = base
+    ? [[base], ...modes.map((mode) => [base, mode])]
+    : modes.map((mode) => [mode])
+  return combinations.map((combination) => {
+    const parsed: Record<string, string> = Object.assign(
+      {},
+      ...combination.map(({ values }) => values),
+    )
+    expand({ parsed, processEnv: {} })
+    return parsed
+  })
+}
+
 /** 生成类型文件的内容；没有带前缀的变量时返回 `undefined` */
 export function renderDeclaration(files: string[], prefixes: string[]): string | undefined {
+  const loaded = files.map((file) => readEnvironmentFile(file, prefixes))
   const variables = new Map<string, Variable>()
-  for (const file of files) {
-    const content = readFileSync(file, 'utf8')
-    const comments = commentsOf(content)
-    const parsed = Object.entries(parseEnv(content))
-    for (const [key, raw] of parsed) {
-      if (raw === undefined || prefixes.every((prefix) => !key.startsWith(prefix))) continue
-      assertVariableName(key, path.basename(file))
+  for (const environment of modeEnvironments(loaded)) {
+    for (const [key, value] of Object.entries(environment)) {
+      if (prefixes.every((prefix) => !key.startsWith(prefix))) continue
       const variable = variables.get(key) ?? { types: [] }
       variables.set(key, variable)
-      variable.types.push(typeOf(parseValue(raw), '  '))
-      variable.comment ??= comments.get(key)
+      variable.types.push(typeOf(parseValue(value), '  '))
     }
+  }
+  // 注释取第一个写了这个变量的文件里的
+  for (const [key, variable] of variables) {
+    variable.comment = loaded.find(({ comments }) => comments.has(key))?.comments.get(key)
   }
   if (variables.size === 0) return undefined
   const members = [...variables]
