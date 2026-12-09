@@ -13,9 +13,7 @@ export function useUserSearch() {
   const update = debounce((value: string) => {
     debouncedKeyword.value = value
   }, 300)
-  watch(keyword, (value) => {
-    update(value)
-  })
+  watch(keyword, update)
   onScopeDispose(() => {
     update.cancel()
   })

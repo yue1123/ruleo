@@ -2,7 +2,7 @@
 
 import { http, delay, HttpResponse } from 'msw'
 
-import type { UserDto } from '@/api/user'
+import type { UserDto, CreateUserDto } from '@/api/user'
 
 const users: UserDto[] = [
   { id: 1, userName: '张三', role: 'admin' },
@@ -25,7 +25,7 @@ export const handlers = [
       ? HttpResponse.json(user)
       : HttpResponse.json({ message: '用户不存在' }, { status: 404 })
   }),
-  http.post<never, Pick<UserDto, 'userName'>>('/api/users', async ({ request }) => {
+  http.post<never, CreateUserDto>('/api/users', async ({ request }) => {
     const { userName: name } = await request.json()
     const user: UserDto = { id: users.length + 1, userName: name, role: 'member' }
     users.push(user)

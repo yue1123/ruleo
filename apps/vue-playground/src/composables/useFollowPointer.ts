@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 
+import { lerp } from 'es-toolkit'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 
 import type { FrameData } from '@ruleo/frame'
@@ -44,10 +45,7 @@ export function useFollowPointer(
     // 按两帧间隔算缓动的比例，帧率不同时速度一样
     const progress = 1 - REMAINING_PER_SECOND ** (delta / 1000)
     const target = { x: pointer.x - origin.x, y: pointer.y - origin.y }
-    position = {
-      x: position.x + (target.x - position.x) * progress,
-      y: position.y + (target.y - position.y) * progress,
-    }
+    position = { x: lerp(position.x, target.x, progress), y: lerp(position.y, target.y, progress) }
   }
 
   function render(): void {

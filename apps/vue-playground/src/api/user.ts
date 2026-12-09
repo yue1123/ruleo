@@ -9,6 +9,9 @@ export interface UserDto {
   role: 'admin' | 'member'
 }
 
+/** 新增用户的请求体，mocks/ 按它解析 */
+export type CreateUserDto = Pick<UserDto, 'userName'>
+
 function toUser(dto: UserDto): User {
   return { id: dto.id, name: dto.userName, isAdmin: dto.role === 'admin' }
 }
@@ -26,7 +29,7 @@ export async function createUser(name: string): Promise<User> {
   const dto = await request<UserDto>('/api/users', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ userName: name } satisfies Pick<UserDto, 'userName'>),
+    body: JSON.stringify({ userName: name } satisfies CreateUserDto),
   })
   return toUser(dto)
 }

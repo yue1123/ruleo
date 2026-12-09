@@ -1,4 +1,4 @@
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
@@ -36,7 +36,6 @@ describe('用户详情页', () => {
       expect(wrapper.get('h1').text()).toContain('张三')
     })
     await router.push('/users/2')
-    await flushPromises()
     await vi.waitFor(() => {
       expect(wrapper.get('h1').text()).toContain('李四')
     })
