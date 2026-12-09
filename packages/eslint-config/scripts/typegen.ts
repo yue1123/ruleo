@@ -5,6 +5,7 @@
  * 类型来自本包实际加载的插件（各规则 meta.schema），所以升级插件或新增插件后要重新生成：
  * `pnpm --filter @ruleo/eslint-config typegen`。typegen.test.ts 会检查生成结果是否过期、能否通过类型检查。
  */
+
 import type { Rule, ESLint } from 'eslint'
 
 import { writeFileSync } from 'node:fs'

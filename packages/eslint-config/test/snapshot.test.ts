@@ -4,6 +4,7 @@
  * 记录每类代表性文件最终生效的每条规则：由谁执行、严重级别、选项。
  * 升级插件或修改规则后，快照 diff 会列出具体变化，评审确认后用 `pnpm test -u` 更新。
  */
+
 import { it, expect, describe } from 'vitest'
 
 import { REPRESENTATIVE_FILES, effectiveRulesForFile } from './helpers.ts'
