@@ -2,6 +2,8 @@
  * 把脚本的分类和 turbo 实际生效的配置对照，得出结论（Verdict）和改法（Fix）。
  */
 
+import path from 'node:path'
+
 import type { Fix, Verdict, ScriptReport, DeclaredTask, Classification } from './types.ts'
 
 export type Candidate = Omit<ScriptReport, 'problem' | 'verdict'>
@@ -71,12 +73,11 @@ export function judge(candidate: Candidate): Pick<ScriptReport, 'problem' | 'ver
     }
     case 'persistent': {
       if (!declared || (!declared.cache && declared.persistent)) return { verdict: 'ok' }
-      const wrong = [
-        declared.cache ? '开了缓存' : '',
-        declared.persistent ? '' : '没写 persistent: true',
-      ]
+      const wrong: string[] = []
+      if (declared.cache) wrong.push('开了缓存')
+      if (!declared.persistent) wrong.push('没写 persistent: true')
       return {
-        problem: `会一直运行，但${wrong.filter(Boolean).join('、')}：turbo 会把它当成会结束的任务`,
+        problem: `会一直运行，但${wrong.join('、')}：turbo 会把它当成会结束的任务`,
         verdict: 'suspicious',
       }
     }
@@ -103,6 +104,9 @@ export function judge(candidate: Candidate): Pick<ScriptReport, 'problem' | 'ver
   }
 }
 
+/** 某个目录里 turbo 的配置文件（相对仓库根目录），以及它是否已经存在 */
+export type TurboConfigLookup = (directory: string) => { exists: boolean; file: string }
+
 /** 按文件和结论收集改法 */
 class Fixes {
   readonly #fixes = new Map<string, Fix>()
@@ -110,31 +114,38 @@ class Fixes {
   /** 按创建顺序排列 */
   readonly #list: Fix[] = []
 
-  readonly #isExisting: (file: string) => boolean
+  readonly #turboConfigs = new Map<string, ReturnType<TurboConfigLookup>>()
 
-  constructor(isExisting: (file: string) => boolean) {
-    this.#isExisting = isExisting
+  readonly #lookup: TurboConfigLookup
+
+  constructor(lookup: TurboConfigLookup) {
+    this.#lookup = lookup
   }
 
-  /** turbo 的配置文件传 `turbo.json`，目录里实际是 turbo.jsonc 时换成它 */
-  get(kind: Fix['kind'], requested: string, verdict: Verdict): Fix {
-    const jsonc = requested.replace(/turbo\.json$/, 'turbo.jsonc')
-    const file = kind === 'turbo-json' && this.#isExisting(jsonc) ? jsonc : requested
+  #get(kind: Fix['kind'], file: string, isMissing: boolean, verdict: Verdict): Fix {
     const key = `${verdict}\0${file}`
     let fix = this.#fixes.get(key)
     if (!fix) {
-      fix = {
-        create: kind === 'turbo-json' && !this.#isExisting(file),
-        entries: {},
-        file,
-        for: verdict,
-        kind,
-        notes: [],
-      }
+      fix = { create: isMissing, entries: {}, file, for: verdict, kind, notes: [] }
       this.#fixes.set(key, fix)
       this.#list.push(fix)
     }
     return fix
+  }
+
+  /** 某个目录的 turbo.json（或已有的 turbo.jsonc） */
+  turboJson(directory: string, verdict: Verdict): Fix {
+    let config = this.#turboConfigs.get(directory)
+    if (!config) {
+      config = this.#lookup(directory)
+      this.#turboConfigs.set(directory, config)
+    }
+    return this.#get('turbo-json', config.file, !config.exists, verdict)
+  }
+
+  /** 某个目录的 package.json */
+  packageJson(directory: string, verdict: Verdict): Fix {
+    return this.#get('package-json', path.posix.join(directory, 'package.json'), false, verdict)
   }
 
   list(): Fix[] {
@@ -142,20 +153,19 @@ class Fixes {
   }
 }
 
-function joinPath(directory: string, file: string): string {
-  return directory === '' ? file : `${directory}/${file}`
-}
-
 /** 出现次数最多的配置（并列时取先出现的） */
 function majority(configs: Record<string, unknown>[]): Record<string, unknown> {
-  const counts = new Map<string, number>()
-  for (const config of configs)
-    counts.set(JSON.stringify(config), (counts.get(JSON.stringify(config)) ?? 0) + 1)
-  const [best] = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))
-  return JSON.parse(best) as Record<string, unknown>
+  const counts = new Map<string, { config: Record<string, unknown>; count: number }>()
+  for (const config of configs) {
+    const key = JSON.stringify(config)
+    const entry = counts.get(key) ?? { config, count: 0 }
+    entry.count += 1
+    counts.set(key, entry)
+  }
+  let best: { config: Record<string, unknown>; count: number } | undefined
+  for (const entry of counts.values()) if (!best || entry.count > best.count) best = entry
+  return best!.config
 }
-
-const CONFIGURABLE = new Set(['build', 'check', 'persistent', 'side-effect'])
 
 /**
  * 生成改法。turbo 的任务配置按任务名对所有包生效，所以：
@@ -163,21 +173,20 @@ const CONFIGURABLE = new Set(['build', 'check', 'persistent', 'side-effect'])
  * - 配错的任务：同名的已声明脚本都错得一样时改根目录，否则在各自包的 turbo.json 里覆盖
  * - 根目录自己的脚本：在根目录 turbo.json 里写 `//#脚本名`
  */
-export function buildFixes(reports: ScriptReport[], isExisting: (file: string) => boolean): Fix[] {
-  const fixes = new Fixes(isExisting)
+export function buildFixes(reports: ScriptReport[], turboConfig: TurboConfigLookup): Fix[] {
+  const fixes = new Fixes(turboConfig)
   const byName = new Map<string, ScriptReport[]>()
   for (const report of reports) {
     if (report.verdict === 'unknown') {
-      fixes.get('package-json', joinPath(report.directory, 'package.json'), 'unknown').entries[
-        report.script
-      ] = '<选一种>'
+      fixes.packageJson(report.directory, 'unknown').entries[report.script] = '<选一种>'
     }
     if (report.package !== '//') {
-      byName.set(report.script, [...(byName.get(report.script) ?? []), report])
+      const group = byName.get(report.script)
+      if (group) group.push(report)
+      else byName.set(report.script, [report])
     } else if (report.verdict === 'suggest' || report.verdict === 'suspicious') {
-      const entry =
-        report.verdict === 'suggest' ? desiredTask(report.classification) : patchFor(report)
-      fixes.get('turbo-json', 'turbo.json', report.verdict).entries[`//#${report.script}`] = entry
+      // 没声明（suggest）时 patchFor 给出的就是该怎么配
+      fixes.turboJson('', report.verdict).entries[`//#${report.script}`] = patchFor(report)
     }
   }
   for (const [name, group] of byName) {
@@ -192,14 +201,14 @@ function addSuggestions(fixes: Fixes, name: string, group: ScriptReport[]): void
   const suggested = group.filter((report) => report.verdict === 'suggest')
   if (suggested.length === 0) return
   const rootConfig = majority(suggested.map((report) => desiredTask(report.classification)!))
-  const fix = fixes.get('turbo-json', 'turbo.json', 'suggest')
+  const rootKey = JSON.stringify(rootConfig)
+  const fix = fixes.turboJson('', 'suggest')
   fix.entries[name] = rootConfig
   for (const report of group) {
     if (report.declared) continue
     const desired = desiredTask(report.classification)
-    if (desired && JSON.stringify(desired) !== JSON.stringify(rootConfig)) {
-      fixes.get('turbo-json', joinPath(report.directory, 'turbo.json'), 'suggest').entries[name] =
-        desired
+    if (desired && JSON.stringify(desired) !== rootKey) {
+      fixes.turboJson(report.directory, 'suggest').entries[name] = desired
     }
     if (report.classification.category === 'unknown') {
       fix.notes.push(
@@ -213,18 +222,19 @@ function addSuggestions(fixes: Fixes, name: string, group: ScriptReport[]): void
 function addCorrections(fixes: Fixes, name: string, group: ScriptReport[]): void {
   const suspicious = group.filter((report) => report.verdict === 'suspicious')
   if (suspicious.length === 0) return
+  // 已声明、且 turbo 里能配（desiredTask 有答案）的同名脚本
   const declared = group.filter(
-    (report) => report.declared && CONFIGURABLE.has(report.classification.category),
+    (report) => report.declared && desiredTask(report.classification) !== undefined,
   )
-  const patches = new Set(suspicious.map((report) => JSON.stringify(patchFor(report))))
-  if (suspicious.length === declared.length && patches.size === 1) {
-    const fix = fixes.get('turbo-json', 'turbo.json', 'suspicious')
-    fix.entries[name] = patchFor(suspicious[0]!)
+  const patches = suspicious.map((report) => patchFor(report))
+  const isSamePatch = new Set(patches.map((patch) => JSON.stringify(patch))).size === 1
+  if (isSamePatch && suspicious.length === declared.length) {
+    const fix = fixes.turboJson('', 'suspicious')
+    fix.entries[name] = patches[0]
     fix.notes.push(`${name} 如果写在包自己的 turbo.json 里，改那里`)
     return
   }
-  for (const report of suspicious) {
-    fixes.get('turbo-json', joinPath(report.directory, 'turbo.json'), 'suspicious').entries[name] =
-      patchFor(report)
+  for (const [index, report] of suspicious.entries()) {
+    fixes.turboJson(report.directory, 'suspicious').entries[name] = patches[index]
   }
 }

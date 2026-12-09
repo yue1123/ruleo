@@ -24,7 +24,7 @@ export interface ToolContext {
   inspectTsconfig: (tool: string, project: string) => Promise<TsconfigInspection>
 }
 
-export type ToolRule = (
+type ToolRule = (
   invocation: Invocation,
   context: ToolContext,
 ) => Classification | Promise<Classification>
@@ -82,8 +82,8 @@ const VALUE_FLAGS = new Set([
 /** 常见的不带值的参数：后面的参数是子命令 */
 const BOOLEAN_FLAGS = new Set(['--force', '--run', '--strictPort', '--watch', '-w'])
 
-/** 看不出参数后面跟着的是它的值还是子命令；由 `classify.ts` 接住，整段命令归为「看不出来」 */
-export class AmbiguousArguments extends Error {
+/** 看不出参数后面跟着的是它的值还是子命令；由 `classifyTool` 接住，整段命令归为「看不出来」 */
+class AmbiguousArguments extends Error {
   override name = 'AmbiguousArguments'
 }
 
@@ -141,6 +141,17 @@ function fixOrCheck(...fixFlags: string[]): ToolRule {
     hasFlag(invocation, ...fixFlags) ? sideEffect('自动修复会改源码') : check()
 }
 
+/** 带子命令的开发工具：`preview` 一类是本地预览服务，其余是开发服务器 */
+function developmentServer(
+  command: string | undefined,
+  previewCommands = ['preview'],
+): Classification {
+  return persistent(previewCommands.includes(command ?? '') ? '本地预览服务' : '开发服务器')
+}
+
+/** 只做检查的工具 */
+const checkOnly: ToolRule = () => check()
+
 /** 运行自定义脚本的工具：看不出脚本会做什么 */
 const customScript: ToolRule = ({ tool }) =>
   result('unknown', `用 ${tool} 运行自定义脚本，看不出它会不会产出文件或修改源码`)
@@ -192,7 +203,7 @@ const jest: ToolRule = (invocation) => {
 /** 删除、移动、复制文件 */
 const fileOperation: ToolRule = ({ tool }) => sideEffect(`${tool} 会删除或改动文件`)
 
-export const TOOLS: Record<string, ToolRule> = {
+const TOOLS: Record<string, ToolRule> = {
   // ── 构建 ──
   vite: (invocation) => {
     const command = positional(invocation)
@@ -204,14 +215,11 @@ export const TOOLS: Record<string, ToolRule> = {
       )
     }
     if (command === 'optimize') return sideEffect('预构建依赖，写入 node_modules')
-    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+    return developmentServer(command)
   },
   vitepress: (invocation) => {
     const command = positional(invocation)
-    if (command !== 'build')
-      return persistent(
-        command === 'preview' || command === 'serve' ? '本地预览服务' : '开发服务器',
-      )
+    if (command !== 'build') return developmentServer(command, ['preview', 'serve'])
     const root = positional(invocation, 1) ?? '.'
     const outDirectory =
       flagValue(invocation, '--outDir') ?? path.posix.join(root, '.vitepress/dist')
@@ -261,13 +269,13 @@ export const TOOLS: Record<string, ToolRule> = {
     if (command === 'build' || command === 'generate') return buildTo('.output', '构建')
     if (command === 'prepare') return sideEffect('生成 .nuxt 下的类型文件')
     if (command === 'typecheck') return check()
-    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+    return developmentServer(command)
   },
   astro: (invocation) => {
     const command = positional(invocation)
     if (command === 'build') return buildTo('dist', '构建（按 astro 默认的 dist 推断）')
     if (command === 'check') return check()
-    return persistent(command === 'preview' ? '本地预览服务' : '开发服务器')
+    return developmentServer(command)
   },
   storybook: (invocation) => {
     const command = positional(invocation)
@@ -309,11 +317,11 @@ export const TOOLS: Record<string, ToolRule> = {
     if (command === 'install') return sideEffect('下载浏览器')
     return persistent('交互式工具')
   },
-  'svelte-check': () => check(),
-  publint: () => check(),
-  attw: () => check(),
-  secretlint: () => check(),
-  'size-limit': () => check(),
+  'svelte-check': checkOnly,
+  publint: checkOnly,
+  attw: checkOnly,
+  secretlint: checkOnly,
+  'size-limit': checkOnly,
   'turbo-discover': () => result('skip', '检查整个仓库的 turbo 配置，不按包缓存'),
   lefthook: (invocation) => {
     const command = positional(invocation)
@@ -333,7 +341,8 @@ export const TOOLS: Record<string, ToolRule> = {
   mkdir: fileOperation,
   changeset: () => sideEffect('改动版本号和变更记录'),
 
-  // ── 只打印 ──
+  // ── 不归 turbo 管 ──
+  turbo: () => result('skip', '由 turbo 调度其他任务，那些任务各自判断'),
   echo: () => result('skip', '只打印文字'),
 
   // ── 运行自定义脚本 ──
@@ -347,4 +356,20 @@ export const TOOLS: Record<string, ToolRule> = {
   zsh: customScript,
   python: customScript,
   python3: customScript,
+}
+
+/** 按工具识别表判断一段命令；不认识的工具、分不清子命令时归为「看不出来」 */
+export async function classifyTool(
+  tool: string,
+  parameters: string[],
+  context: ToolContext,
+): Promise<Classification> {
+  const rule = TOOLS[tool]
+  if (!rule) return result('unknown', `不认识 ${tool}，看不出它会不会产出文件或修改源码`)
+  try {
+    return await rule({ args: parameters, tool }, context)
+  } catch (error) {
+    if (error instanceof AmbiguousArguments) return result('unknown', error.message)
+    throw error
+  }
 }

@@ -25,15 +25,24 @@ const HELP = `用法：turbo-discover [--check] [--json] [--verbose]
   --json     输出 JSON
   --verbose  列出每个脚本的判断依据`
 
+/** 命令行参数；写错时转成 DiscoverError，只输出说明 */
+function readArguments() {
+  try {
+    return parseArgs({
+      options: {
+        check: { type: 'boolean' },
+        help: { short: 'h', type: 'boolean' },
+        json: { type: 'boolean' },
+        verbose: { type: 'boolean' },
+      },
+    }).values
+  } catch (error) {
+    throw new DiscoverError((error as Error).message, { cause: error })
+  }
+}
+
 async function main(): Promise<number> {
-  const { values } = parseArgs({
-    options: {
-      check: { type: 'boolean' },
-      help: { short: 'h', type: 'boolean' },
-      json: { type: 'boolean' },
-      verbose: { type: 'boolean' },
-    },
-  })
+  const values = readArguments()
   if (values.help) {
     process.stdout.write(`${HELP}\n`)
     return 0
@@ -50,7 +59,7 @@ async function main(): Promise<number> {
 try {
   process.exitCode = await main()
 } catch (error) {
-  if (error instanceof DiscoverError || (error instanceof TypeError && 'code' in error)) {
+  if (error instanceof DiscoverError) {
     process.stderr.write(`${error.message}\n`)
     process.exitCode = 2
   } else {

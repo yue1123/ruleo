@@ -16,9 +16,10 @@ export class DiscoverError extends Error {
   override name = 'DiscoverError'
 }
 
+const SIMPLE_VALUES = ['check', 'persistent', 'side-effect', 'ignore'] as const
+
 /** 人工判断的取值；`build` 必须写成对象并给出 outputs */
-export type Override =
-  'check' | 'ignore' | 'persistent' | 'side-effect' | { category: 'build'; outputs: string[] }
+export type Override = (typeof SIMPLE_VALUES)[number] | { category: 'build'; outputs: string[] }
 
 export interface Settings {
   scripts: Record<string, Override>
@@ -26,8 +27,6 @@ export interface Settings {
 }
 
 export const SETTINGS_KEY = 'turboDiscover'
-
-const SIMPLE_VALUES = ['check', 'persistent', 'side-effect', 'ignore'] as const
 
 export const OVERRIDE_HELP =
   '可选值：check（只检查，不产出文件）、persistent（一直运行）、side-effect（改源码或有副作用）、' +
@@ -63,9 +62,8 @@ function readOverrides(raw: unknown, where: string): Record<string, Override> {
 }
 
 function readOverride(value: unknown, where: string): Override {
-  if (typeof value === 'string' && (SIMPLE_VALUES as readonly string[]).includes(value)) {
-    return value as Override
-  }
+  const simple = SIMPLE_VALUES.find((candidate) => candidate === value)
+  if (simple) return simple
   if (value === 'build') {
     throw new DiscoverError(
       `${where} 写成 { "category": "build", "outputs": [...] }：构建任务必须给出产出目录，否则命中缓存时文件不会恢复。`,

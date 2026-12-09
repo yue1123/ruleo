@@ -172,10 +172,9 @@ describe('discover', () => {
         { turboDiscover: { scripts: { gen: 'build' } } },
       ),
     })
-    await expect(discover({ cwd: root })).rejects.toThrow(DiscoverError)
-    await expect(discover({ cwd: root })).rejects.toThrow(
-      'packages/a/package.json 的 turboDiscover.scripts.gen',
-    )
+    const result = discover({ cwd: root })
+    await expect(result).rejects.toThrow(DiscoverError)
+    await expect(result).rejects.toThrow('packages/a/package.json 的 turboDiscover.scripts.gen')
   })
 
   it('报告：第一行是结论，每节附改法', async () => {

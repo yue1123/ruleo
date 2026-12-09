@@ -64,8 +64,9 @@ describe('发布产物', () => {
     expect(cli.stderr).toBe('')
     const entry = pathToFileURL(packed('dist/index.mjs')).href
     const built = (await import(entry)) as typeof source
-    expect(JSON.parse(cli.stdout)).toEqual(await built.discover({ cwd: root }))
+    const result = await built.discover({ cwd: root })
+    expect(JSON.parse(cli.stdout)).toEqual(result)
     const { discover } = await import('../src/index.ts')
-    expect(await built.discover({ cwd: root })).toEqual(await discover({ cwd: root }))
+    expect(result).toEqual(await discover({ cwd: root }))
   })
 })

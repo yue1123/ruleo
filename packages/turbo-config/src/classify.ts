@@ -5,13 +5,13 @@
 import path from 'node:path'
 
 import type { Segment } from './shell.ts'
+import type { ToolContext } from './tools.ts'
 import type { Override } from './settings.ts'
-import type { ToolRule, ToolContext } from './tools.ts'
 import type { Category, Classification } from './types.ts'
 
 import { parseScript } from './shell.ts'
+import { result, classifyTool } from './tools.ts'
 import { SETTINGS_KEY, fromOverride } from './settings.ts'
-import { TOOLS, result, AmbiguousArguments } from './tools.ts'
 
 export interface ScriptContext extends ToolContext {
   /** 本包 package.json 的 turboDiscover.scripts */
@@ -152,26 +152,10 @@ function classifyInvocation(
   const override = context.toolOverrides[tool]
   if (override)
     return fromOverride(override, `package.json 的 ${SETTINGS_KEY}.tools 里写了 ${tool}`)
-  if (tool === 'turbo') return result('skip', '由 turbo 调度其他任务，那些任务各自判断')
   if (PACKAGE_MANAGERS.has(tool)) {
     return classifyPackageManager(tool, parameters, context, stack)
   }
-  const rule = TOOLS[tool]
-  if (!rule) return result('unknown', `不认识 ${tool}，看不出它会不会产出文件或修改源码`)
-  return applyRule(rule, { args: parameters, tool }, context)
-}
-
-async function applyRule(
-  rule: ToolRule,
-  invocation: Parameters<ToolRule>[0],
-  context: ToolContext,
-): Promise<Classification> {
-  try {
-    return await rule(invocation, context)
-  } catch (error) {
-    if (error instanceof AmbiguousArguments) return result('unknown', error.message)
-    throw error
-  }
+  return classifyTool(tool, parameters, context)
 }
 
 async function classifyPackageManager(

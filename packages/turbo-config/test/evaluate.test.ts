@@ -2,6 +2,7 @@
  * 分类和 turbo 实际配置对照：结论和改法。端到端的同类场景见 discover.test.ts。
  */
 
+import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 
 import type { Candidate } from '../src/evaluate.ts'
@@ -78,7 +79,11 @@ describe('judge', () => {
 })
 
 describe('buildFixes', () => {
-  const isExisting = (file: string) => file === 'turbo.json'
+  /** 只有根目录有 turbo.json */
+  const turboConfig = (directory: string) => ({
+    exists: directory === '',
+    file: path.posix.join(directory, 'turbo.json'),
+  })
 
   it('新任务：根目录写多数包需要的配置，其余同名脚本在各自包里覆盖', () => {
     const fixes = buildFixes(
@@ -89,7 +94,7 @@ describe('buildFixes', () => {
         report('side-effect', { package: 'd', script: 'gen' }),
         report('unknown', { package: 'e', script: 'gen' }),
       ],
-      isExisting,
+      turboConfig,
     )
     expect(fixes.filter((fix) => fix.for === 'suggest')).toEqual([
       {
@@ -126,7 +131,7 @@ describe('buildFixes', () => {
         report('side-effect', { declared: {}, package: 'a', script: 'fix' }),
         report('side-effect', { declared: {}, package: 'b', script: 'fix' }),
       ],
-      isExisting,
+      turboConfig,
     )
     expect(fixes).toEqual([
       expect.objectContaining({ entries: { fix: { cache: false } }, file: 'turbo.json' }),
@@ -149,7 +154,7 @@ describe('buildFixes', () => {
           script: 'build',
         }),
       ],
-      isExisting,
+      turboConfig,
     )
     expect(fixes).toEqual([
       expect.objectContaining({
@@ -161,7 +166,7 @@ describe('buildFixes', () => {
   })
 
   it('根目录的脚本写成 //#脚本名', () => {
-    const fixes = buildFixes([report('check', { package: '//', script: 'lint:root' })], isExisting)
+    const fixes = buildFixes([report('check', { package: '//', script: 'lint:root' })], turboConfig)
     expect(fixes).toEqual([
       expect.objectContaining({
         entries: { '//#lint:root': { outputs: [] } },

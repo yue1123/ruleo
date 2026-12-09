@@ -3,7 +3,6 @@
  */
 
 import path from 'node:path'
-import { existsSync, readFileSync } from 'node:fs'
 
 import type { Override } from './settings.ts'
 import type { Candidate } from './evaluate.ts'
@@ -13,7 +12,7 @@ import { readSettings } from './settings.ts'
 import { classifyScript } from './classify.ts'
 import { inspectTsconfig } from './tsconfig.ts'
 import { judge, buildFixes } from './evaluate.ts'
-import { findRoot, listPackages, resolveTasks } from './turbo.ts'
+import { findRoot, listPackages, resolveTasks, turboConfigFile } from './turbo.ts'
 
 export interface DiscoverOptions {
   /** 从哪个目录开始找仓库根目录，默认 `process.cwd()` */
@@ -26,16 +25,12 @@ export async function discover(options: DiscoverOptions = {}): Promise<DiscoverR
   const settings = new Map(
     packages.map((workspacePackage) => {
       const file = path.join(workspacePackage.directory, 'package.json')
-      const packageJson = JSON.parse(readFileSync(path.join(root, file), 'utf8')) as Record<
-        string,
-        unknown
-      >
-      return [workspacePackage.name, readSettings(packageJson, file)] as const
+      return [workspacePackage.name, readSettings(workspacePackage.packageJson, file)] as const
     }),
   )
   const rootTools: Record<string, Override> = settings.get('//')?.tools ?? {}
 
-  const candidates = await Promise.all(
+  const classified = Promise.all(
     packages.flatMap((workspacePackage) => {
       const packageDirectory = path.join(root, workspacePackage.directory)
       const own = settings.get(workspacePackage.name)!
@@ -63,10 +58,14 @@ export async function discover(options: DiscoverOptions = {}): Promise<DiscoverR
     }),
   )
 
-  const declared = await resolveTasks(
-    root,
-    candidates.map((candidate) => candidate.script),
-  )
+  // dry run 只要脚本名，和逐个脚本的判断（会运行 tsc --showConfig）同时进行
+  const [candidates, declared] = await Promise.all([
+    classified,
+    resolveTasks(
+      root,
+      packages.flatMap((workspacePackage) => Object.keys(workspacePackage.scripts)),
+    ),
+  ])
   const scripts: ScriptReport[] = candidates.map((candidate) => {
     const withDeclared: Candidate = { ...candidate }
     const task = declared.get(`${candidate.package}#${candidate.script}`)
@@ -75,7 +74,7 @@ export async function discover(options: DiscoverOptions = {}): Promise<DiscoverR
   })
 
   return {
-    fixes: buildFixes(scripts, (file) => existsSync(path.join(root, file))),
+    fixes: buildFixes(scripts, (directory) => turboConfigFile(root, directory)),
     packageCount: packages.length,
     root,
     scripts,

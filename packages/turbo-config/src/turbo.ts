@@ -19,11 +19,18 @@ export interface WorkspacePackage {
   directory: string
   /** 包名，根目录是 `//` */
   name: string
+  /** 解析后的 package.json */
+  packageJson: Record<string, unknown>
   scripts: Record<string, string>
 }
 
 /** turbo 认的配置文件名（同一个目录只能有其中一个） */
 const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc'] as const
+
+/** 目录里 turbo 的配置文件名；都没有时返回 undefined */
+function turboConfigName(directory: string): string | undefined {
+  return TURBO_CONFIG_FILES.find((name) => existsSync(path.join(directory, name)))
+}
 
 /**
  * 仓库根目录：从 cwd 往上最近的、没有 `extends` 的 turbo.json / turbo.jsonc 所在目录。
@@ -31,15 +38,23 @@ const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc'] as const
  */
 export function findRoot(cwd: string): string {
   for (let directory = realpathSync(cwd); ; directory = path.dirname(directory)) {
-    for (const name of TURBO_CONFIG_FILES) {
-      const file = path.join(directory, name)
-      if (existsSync(file) && !/"extends"\s*:/.test(readFileSync(file, 'utf8'))) return directory
-    }
+    const name = turboConfigName(directory)
+    if (name && !/"extends"\s*:/.test(readFileSync(path.join(directory, name), 'utf8')))
+      return directory
     if (path.dirname(directory) === directory) break
   }
   throw new DiscoverError(
     '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 turbo-discover。',
   )
+}
+
+/** 包目录（相对 root）里 turbo 的配置文件：已有的那个，没有时是要新建的 turbo.json */
+export function turboConfigFile(
+  root: string,
+  directory: string,
+): { exists: boolean; file: string } {
+  const name = turboConfigName(path.join(root, directory))
+  return { exists: name !== undefined, file: path.posix.join(directory, name ?? 'turbo.json') }
 }
 
 /** 优先用仓库自己安装的 turbo，没有时用 PATH 里的 */
@@ -99,20 +114,21 @@ interface QueryResult {
 export async function listPackages(root: string): Promise<WorkspacePackage[]> {
   const { stdout } = await turbo(root, ['query', PACKAGES_QUERY])
   const { data } = JSON.parse(stdout) as QueryResult
-  return data.packages.items.map((item) => ({
-    directory: item.path,
-    name: item.name,
-    scripts: readScripts(path.join(root, item.path, 'package.json')),
-  }))
+  return data.packages.items.map((item) => {
+    const packageJson = JSON.parse(
+      readFileSync(path.join(root, item.path, 'package.json'), 'utf8'),
+    ) as Record<string, unknown>
+    return { directory: item.path, name: item.name, packageJson, scripts: readScripts(packageJson) }
+  })
 }
 
 /** 脚本以 package.json 为准（turbo query 的 tasks 还会列出只在 turbo.json 里声明、包里没有脚本的任务） */
-function readScripts(file: string): Record<string, string> {
-  const { scripts = {} } = JSON.parse(readFileSync(file, 'utf8')) as {
-    scripts?: Record<string, string>
-  }
+function readScripts({ scripts }: Record<string, unknown>): Record<string, string> {
+  if (typeof scripts !== 'object' || scripts === null) return {}
   return Object.fromEntries(
-    Object.entries(scripts).filter(([, script]) => typeof script === 'string'),
+    Object.entries(scripts).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
   )
 }
 
