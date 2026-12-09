@@ -28,15 +28,16 @@ export default defineConfig(
 
 ## 选项 {#options}
 
-| 选项              | 默认值  | 说明                                                                       |
-| ----------------- | ------- | -------------------------------------------------------------------------- |
-| `tsconfigRootDir` | 必填    | 固定写 `import.meta.dirname`                                               |
-| `vue`             | `false` | 对 `.vue` 开启 Vue 规则                                                    |
-| `react`           | `false` | 对 `.jsx` / `.tsx` 开启 React 规则                                         |
-| `tailwind`        | 不开启  | 传 `{ entryPoint }` 开启 [类名检查](../tailwind#lint)                      |
-| `tanstackQuery`   | `false` | 开启 [TanStack Query 的用法检查](/reference/eslint/ruleset#tanstack-query) |
-| `ignores`         | `[]`    | 额外忽略的 glob，见 [忽略一些文件](#ignores)                               |
-| `oxlint`          | `true`  | 传 `false` 时 [不使用 oxlint](./oxlint#without-oxlint)                     |
+| 选项                      | 默认值  | 说明                                                                                                                             |
+| ------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `tsconfigRootDir`         | 必填    | 固定写 `import.meta.dirname`                                                                                                     |
+| `vue`                     | `false` | 对 `.vue` 开启 Vue 规则                                                                                                          |
+| `react`                   | `false` | 对 `.jsx` / `.tsx` 开启 React 规则                                                                                               |
+| `tailwind`                | 不开启  | 传 `{ entryPoint }` 开启 [类名检查](../tailwind#lint)                                                                            |
+| `tanstackQuery`           | `false` | 开启 [TanStack Query 的用法检查](/reference/eslint/ruleset#tanstack-query)                                                       |
+| `ignores`                 | `[]`    | 额外忽略的 glob，见 [忽略一些文件](#ignores)                                                                                     |
+| `requireImportExtensions` | `[]`    | 由 Node 直接运行的其他文件（glob），要求相对导入写明后缀，见 [规则集：按文件类型调整](/reference/eslint/ruleset#node-extensions) |
+| `oxlint`                  | `true`  | 传 `false` 时 [不使用 oxlint](./oxlint#without-oxlint)                                                                           |
 
 ## 只对一部分文件调整 {#files}
 

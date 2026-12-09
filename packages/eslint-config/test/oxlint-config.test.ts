@@ -89,6 +89,32 @@ describe('oxlint 配置', () => {
     expect(rules['no-debugger']).not.toBe('off')
   })
 
+  it('oxlint 执行 react 规则时，ESLint 关掉 @eslint-react 里查同一个问题的规则', async () => {
+    writeFileSync(
+      path.join(directory, '.oxlintrc.json'),
+      JSON.stringify({ extends: [OXLINT_CONFIG_PATH] }),
+    )
+    const severity = async (isOxlintSplit: boolean): Promise<unknown> => {
+      const eslint = new ESLint({
+        cwd: directory,
+        overrideConfigFile: true,
+        overrideConfig: defineConfig({
+          tsconfigRootDir: directory,
+          react: true,
+          oxlint: isOxlintSplit,
+        }),
+      })
+      const config = (await eslint.calculateConfigForFile(path.join(directory, 'src/App.tsx'))) as {
+        rules: Record<string, unknown[]>
+      }
+      return config.rules['@eslint-react/no-missing-key']?.[0]
+    }
+    // 由 oxlint 的 react/jsx-key 执行
+    expect(await severity(true)).toBe(0)
+    // 不用 oxlint 时仍由 ESLint 执行
+    expect(await severity(false)).toBe(2)
+  })
+
   it('找不到 .oxlintrc.json 时报错并提示如何创建', () => {
     expect(() => defineConfig({ tsconfigRootDir: directory })).toThrow(/extends/)
     expect(() => defineConfig({ tsconfigRootDir: directory, oxlint: false })).not.toThrow()

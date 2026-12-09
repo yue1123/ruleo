@@ -50,7 +50,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - vitest 插件没有交给 oxlint：它的 correctness 规则比我们选用的多得多，测试相关规则全部由 ESLint 执行
 - 升级 `oxlint` / `eslint-plugin-oxlint` 可能改变 correctness 包含的规则，两者要一起升级，升级后看规则快照的 diff
 - 每个包的 `lint` = `oxlint`（快，先跑）`&&` `eslint`（跑其余全部规则）
-  - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则的配置（开关、级别、选项）变化时缓存会自动失效；**只改了规则的实现**（如 `src/rules/` 里自定义规则的报错文字、判断逻辑）时缓存不会失效，会继续给出旧结果，要删掉各包的 `node_modules/.cache/eslint/` 再跑
+  - ESLint 开了缓存（`node_modules/.cache/eslint/`，按文件内容判断），规则的配置（开关、级别、选项）变化时缓存会自动失效；**只改了规则的实现**（如 `src/rules/` 里自定义规则的报错文字、判断逻辑）时缓存不会失效，会继续给出旧结果，要删掉各包的 `node_modules/.cache/eslint/` 再跑。规则读到的其他文件（`ruleo/router-view-in-parent-route` 看的页面目录结构、Tailwind 入口和它引入的 CSS）由 `defineConfig` 算成摘要写进 `settings`（`src/cache-digest.ts`），这些文件一变配置 hash 跟着变、缓存失效；新写要读其他文件的规则时照这个做法
   - `lint` 只检查不修改文件，修复用 `lint:fix`（`pnpm verify` 不能改动代码）
 - 插件保留社区通用前缀（`@typescript-eslint/`、`unicorn/`、`import/`、`react-hooks/`、`vue/`），不做重命名；`import/` 实际由 eslint-plugin-import-x 提供
 - 每个包的 `eslint.config.ts` 必须传 `tsconfigRootDir: import.meta.dirname`（必填）：编辑器的 ESLint 扩展在同一进程加载多个包的配置，不传时 typescript-eslint 会推断出多个候选目录而报 `No tsconfigRootDir was set` 解析错误（CLI 每个包单独一个进程，复现不了）

@@ -16,11 +16,13 @@
  * C 中不属于 A 的规则是 oxlint 额外带来的（如 `oxc/*`），允许存在，记录在规则快照里。
  *
  * 一条 oxlint 规则可能对应多个 ESLint 规则名（如 `no-unused-vars` 也覆盖 `@typescript-eslint/no-unused-vars`），
- * 见 src/oxlint.ts 的 toEslintRuleNames。
+ * 见 src/oxlint.ts 的 toEslintRuleNames。oxlint 的 react 规则在 @eslint-react 里另有同类规则（名字不同），
+ * 对应关系登记在 src/oxlint.ts 的 ESLINT_REACT_EQUIVALENTS，算作同一条规则。
  */
 
 import { it, expect, describe } from 'vitest'
 
+import { ESLINT_REACT_EQUIVALENTS } from '../src/oxlint.ts'
 import {
   isSameValue,
   normalizeEntry,
@@ -37,7 +39,9 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
     const full = await eslintRulesForFile(file, false)
     const eslint = await eslintRulesForFile(file, true)
     const oxlint = oxlintRulesForFile(file)
-    const coveredByOxlint = new Set(oxlint.flatMap((rule) => rule.eslintNames))
+    const coveredByOxlint = new Set(
+      oxlint.flatMap((rule) => [...rule.eslintNames, ...rule.equivalents]),
+    )
 
     const duplicated = Object.keys(eslint).filter((rule) => coveredByOxlint.has(rule))
     const missing = Object.keys(full).filter(
@@ -46,6 +50,17 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
 
     expect(duplicated, '两个工具重复执行的规则').toEqual([])
     expect(missing, '分工后丢失的规则（两个工具都没执行）').toEqual([])
+  })
+
+  it('oxlint 执行的 react 规则都核对过 @eslint-react 里有没有重复', () => {
+    const unchecked = oxlintRulesForFile(file)
+      .filter((rule) => rule.eslintNames[0]?.startsWith('react/'))
+      .filter((rule) => !Object.hasOwn(ESLINT_REACT_EQUIVALENTS, rule.name))
+      .map((rule) => rule.name)
+    expect(
+      unchecked,
+      '在 src/oxlint.ts 的 ESLINT_REACT_EQUIVALENTS 里登记：@eslint-react 里查同一个问题的规则，没有就写空数组',
+    ).toEqual([])
   })
 
   it('oxlint 执行的规则与 ESLint 配置不冲突', async () => {

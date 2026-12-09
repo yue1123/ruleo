@@ -1,5 +1,6 @@
 import type { Rules, Config } from '../types.ts'
 
+import { pagesDigest } from '../cache-digest.ts'
 import { pluginCustomRules } from '../rules/index.ts'
 import { GLOB_VUE, GLOB_VUE_PAGES, GLOB_COMPONENTS } from '../globs.ts'
 import { pluginVue, vueTsConfigs, pluginVueA11y, defineConfigWithVueTs } from '../modules.ts'
@@ -12,7 +13,7 @@ import { pluginVue, vueTsConfigs, pluginVueA11y, defineConfigWithVueTs } from '.
  * - `<script>` 层面的部分 vue 规则 oxlint 原生支持，会被 oxlint 接管；模板规则只能由 ESLint 执行
  * - 无障碍规则来自 eslint-plugin-vuejs-accessibility，见 a11y()
  */
-export function vue(): Config[] {
+export function vue(tsconfigRootDir: string): Config[] {
   return withVueTs([
     {
       // 标记位：defineConfigWithVueTs 会在这里插入 Vue + TS 的解析设置。
@@ -125,6 +126,8 @@ export function vue(): Config[] {
       files: [GLOB_VUE_PAGES],
       ignores: [GLOB_COMPONENTS],
       plugins: { ruleo: pluginCustomRules },
+      // 规则要看页面目录的结构：目录变了，配置的 hash 跟着变，ESLint 的缓存才会失效（见 cache-digest.ts）
+      settings: { 'ruleo/pages-digest': pagesDigest(tsconfigRootDir) },
       rules: {
         'ruleo/router-view-in-parent-route': 'error',
       },

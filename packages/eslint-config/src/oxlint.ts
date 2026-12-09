@@ -121,6 +121,67 @@ export function toEslintRuleNames(name: string): string[] {
   return [name]
 }
 
+/**
+ * oxlint 的 react 规则 → @eslint-react 里查同一个问题的规则。两边名字和实现都不同，`toEslintRuleNames` 换算不出来，
+ * eslint-plugin-oxlint 也不知道它们重复，所以在这里登记，oxlint 执行前者时由 `equivalentRulesOff` 在 ESLint 里关掉后者。
+ *
+ * 逐条在同一份代码上真实运行两个工具核对过：报的是同一处问题。级别以 oxlint 为准（correctness 都是 error）。
+ * 差别只有一处：oxlint 的 `no-render-return-value` 只认 `ReactDOM.render(...)`，不认具名导入的 `render(...)`；
+ * 后者仍然会被 @eslint-react 的 `dom-no-render`（React 19 删除了 render）报出来。
+ *
+ * 值是空数组：核对过，@eslint-react 没有对应的规则。oxlint 执行的每条 react 规则都要在这里登记，
+ * 升级 oxlint 多出新规则时 coverage.test.ts 会列出来，核对后补上。
+ */
+export const ESLINT_REACT_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = {
+  'react/forward-ref-uses-ref': [],
+  'react/jsx-key': ['@eslint-react/no-missing-key'],
+  'react/jsx-no-duplicate-props': [],
+  'react/jsx-no-undef': [],
+  'react/jsx-props-no-spread-multi': [],
+  'react/no-children-prop': ['@eslint-react/jsx-no-children-prop'],
+  'react/no-danger-with-children': ['@eslint-react/dom-no-dangerously-set-innerhtml-with-children'],
+  'react/no-did-mount-set-state': ['@eslint-react/no-set-state-in-component-did-mount'],
+  'react/no-did-update-set-state': ['@eslint-react/no-set-state-in-component-did-update'],
+  'react/no-direct-mutation-state': ['@eslint-react/no-direct-mutation-state'],
+  'react/no-find-dom-node': ['@eslint-react/dom-no-find-dom-node'],
+  'react/no-is-mounted': [],
+  'react/no-render-return-value': ['@eslint-react/dom-no-render-return-value'],
+  'react/no-string-refs': [],
+  'react/no-this-in-sfc': [],
+  // 只查 UNSAFE_ 开头的生命周期（没开 checkAliases），对应 @eslint-react 的三条 no-unsafe-*
+  'react/no-unsafe': [
+    '@eslint-react/no-unsafe-component-will-mount',
+    '@eslint-react/no-unsafe-component-will-receive-props',
+    '@eslint-react/no-unsafe-component-will-update',
+  ],
+  'react/no-will-update-set-state': ['@eslint-react/no-set-state-in-component-will-update'],
+  'react/void-dom-elements-no-children': ['@eslint-react/dom-no-void-elements-with-children'],
+}
+
+/**
+ * 对 eslint-plugin-oxlint 生成的每段配置，把其中 oxlint 执行的规则在 @eslint-react 里的对应规则也关掉（见 ESLINT_REACT_EQUIVALENTS）。
+ * 跟着使用方的 .oxlintrc.json 走：在 oxlint 里关掉某条 react 规则，ESLint 就继续执行对应的 @eslint-react 规则；
+ * 不用 oxlint 时（`oxlint: false`）这些规则也都由 ESLint 执行。
+ *
+ * 单独成段、不并进原来的配置：oxlintDirectives 只把原来那些规则当作 oxlint 执行的，
+ * 点名这些 @eslint-react 规则的 eslint-disable 注释照常检查是否用上。
+ */
+export function equivalentRulesOff(oxlintConfigs: Config[]): Config[] {
+  return oxlintConfigs.flatMap((config) => {
+    const equivalents = Object.keys(config.rules ?? {}).flatMap(
+      (rule) => ESLINT_REACT_EQUIVALENTS[rule] ?? [],
+    )
+    if (equivalents.length === 0) return []
+    const { name, files, basePath } = config
+    return {
+      name: `ruleo/oxlint/equivalents${name ? `/${name}` : ''}`,
+      ...(files && { files }),
+      ...(basePath && { basePath }),
+      rules: Object.fromEntries(equivalents.map((rule) => [rule, 'off'])),
+    }
+  })
+}
+
 /** ESLint 报告未使用的 eslint-disable 注释时的文字，括号里是点名的规则：`'a'`、`'a' or 'b'`、`'a', 'b', or 'c'` */
 const UNUSED_DISABLE_DIRECTIVE =
   /^Unused eslint-disable directive \(no problems were reported from (?<rules>.+)\)\.$/

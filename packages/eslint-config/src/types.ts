@@ -36,6 +36,11 @@ export interface Options {
    * - `false`：不使用 oxlint，所有规则由 ESLint 执行
    */
   oxlint?: boolean | string
+  /**
+   * 由 Node 直接运行的其他文件（glob，相对 eslint.config 所在目录），如 Node 类型擦除直接运行的包的 `['src/**', 'test/**']`。
+   * 和内置的配置文件、`scripts/`、`.cjs` 一样，要求相对导入写明后缀（`import/extensions`）。
+   */
+  requireImportExtensions?: string[]
   /** 额外忽略的 glob */
   ignores?: string[]
 }

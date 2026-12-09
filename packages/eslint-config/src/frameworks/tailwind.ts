@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 
 import type { Config, TailwindOptions } from '../types.ts'
 
+import { stylesheetDigest } from '../cache-digest.ts'
 import { pluginCustomRules } from '../rules/index.ts'
 import { NOT_CHECKED } from '../rules/class-names.ts'
 import { pluginBetterTailwindcss } from '../modules.ts'
@@ -62,6 +63,9 @@ export function tailwind(options: TailwindOptions, tsconfigRootDir: string): Con
           // 从仓库根目录运行（如提交时的 Git hooks）会找不到，所有规则只打一条警告就关掉了
           cwd: tsconfigRootDir,
         },
+        // 类名对不对由 CSS 入口和它引入的文件决定（含生成的多语言图片 CSS）：它们变了，配置的 hash 跟着变，
+        // ESLint 的缓存才会失效（见 cache-digest.ts）
+        'ruleo/stylesheet-digest': stylesheetDigest(entryPoint),
       },
       rules: {
         'better-tailwindcss/no-unknown-classes': ['error', { ignore: [NOT_CHECKED] }],

@@ -7,14 +7,6 @@
     "en": "Disallows DOM elements from using 'dangerouslySetInnerHTML'.",
     "zh": "禁止 DOM 元素使用 `dangerouslySetInnerHTML`"
   },
-  "@eslint-react/dom-no-dangerously-set-innerhtml-with-children": {
-    "en": "Disallows DOM elements from using 'dangerouslySetInnerHTML' and 'children' at the same time.",
-    "zh": "禁止 DOM 元素同时使用 `dangerouslySetInnerHTML` 和 `children`"
-  },
-  "@eslint-react/dom-no-find-dom-node": {
-    "en": "Disallows 'findDOMNode'.",
-    "zh": "禁止使用 `findDOMNode`"
-  },
   "@eslint-react/dom-no-flush-sync": {
     "en": "Disallows 'flushSync'.",
     "zh": "禁止使用 `flushSync`"
@@ -27,10 +19,6 @@
     "en": "Replaces usage of 'ReactDOM.render()' with 'createRoot(node).render()'.",
     "zh": "用 `createRoot(node).render()` 替换 `ReactDOM.render()`"
   },
-  "@eslint-react/dom-no-render-return-value": {
-    "en": "Disallows the return value of 'ReactDOM.render'.",
-    "zh": "禁止使用 `ReactDOM.render` 的返回值"
-  },
   "@eslint-react/dom-no-script-url": {
     "en": "Disallows 'javascript:' URLs as attribute values.",
     "zh": "禁止将 `javascript:` URL 用作属性值"
@@ -42,14 +30,6 @@
   "@eslint-react/dom-no-use-form-state": {
     "en": "Replaces usage of 'useFormState' with 'useActionState'.",
     "zh": "用 `useActionState` 替换 `useFormState`"
-  },
-  "@eslint-react/dom-no-void-elements-with-children": {
-    "en": "Disallows 'children' in void DOM elements.",
-    "zh": "禁止空元素（如 `<img>`、`<br>`）带有 `children`"
-  },
-  "@eslint-react/jsx-no-children-prop": {
-    "en": "Disallows passing 'children' as a prop.",
-    "zh": "禁止通过 props 传递 `children`"
   },
   "@eslint-react/jsx-no-children-prop-with-children": {
     "en": "Disallows passing 'children' as a prop when children are also passed as nested content.",
@@ -139,17 +119,9 @@
     "en": "Disallows 'createRef' in function components and Hooks.",
     "zh": "禁止在函数组件和 Hook 中使用 `createRef`"
   },
-  "@eslint-react/no-direct-mutation-state": {
-    "en": "Disallows direct mutation of 'this.state'.",
-    "zh": "禁止直接修改 `this.state`"
-  },
   "@eslint-react/no-forward-ref": {
     "en": "Replaces usage of 'forwardRef' with passing 'ref' as a prop.",
     "zh": "用把 `ref` 作为 props 传递替换 `forwardRef`"
-  },
-  "@eslint-react/no-missing-key": {
-    "en": "Disallows missing 'key' on items in list rendering.",
-    "zh": "禁止列表渲染时缺少 `key`"
   },
   "@eslint-react/no-nested-component-definitions": {
     "en": "Disallows nesting component definitions inside other components.",
@@ -159,33 +131,9 @@
     "en": "Disallows declaring lazy components that wrap dynamic imports inside other components or hooks.",
     "zh": "禁止在组件或 Hook 内部用动态导入声明 lazy 组件"
   },
-  "@eslint-react/no-set-state-in-component-did-mount": {
-    "en": "Disallows calling 'this.setState' in 'componentDidMount' outside functions such as callbacks.",
-    "zh": "禁止在 `componentDidMount` 中直接调用 `this.setState`（回调等函数内除外）"
-  },
-  "@eslint-react/no-set-state-in-component-did-update": {
-    "en": "Disallows calling 'this.setState' in 'componentDidUpdate' outside functions such as callbacks.",
-    "zh": "禁止在 `componentDidUpdate` 中直接调用 `this.setState`（回调等函数内除外）"
-  },
-  "@eslint-react/no-set-state-in-component-will-update": {
-    "en": "Disallows calling 'this.setState' in 'componentWillUpdate' outside functions such as callbacks.",
-    "zh": "禁止在 `componentWillUpdate` 中直接调用 `this.setState`（回调等函数内除外）"
-  },
   "@eslint-react/no-unnecessary-use-prefix": {
     "en": "Enforces that a function with the 'use' prefix uses at least one Hook inside it.",
     "zh": "要求以 `use` 开头的函数内部至少调用一个 Hook"
-  },
-  "@eslint-react/no-unsafe-component-will-mount": {
-    "en": "Warns about the use of 'UNSAFE_componentWillMount' in class components.",
-    "zh": "警告类组件中使用 `UNSAFE_componentWillMount`"
-  },
-  "@eslint-react/no-unsafe-component-will-receive-props": {
-    "en": "Warns about the use of 'UNSAFE_componentWillReceiveProps' in class components.",
-    "zh": "警告类组件中使用 `UNSAFE_componentWillReceiveProps`"
-  },
-  "@eslint-react/no-unsafe-component-will-update": {
-    "en": "Warns about the use of 'UNSAFE_componentWillUpdate' in class components.",
-    "zh": "警告类组件中使用 `UNSAFE_componentWillUpdate`"
   },
   "@eslint-react/no-unused-class-component-members": {
     "en": "Warns about unused class component methods and properties.",
@@ -454,6 +402,10 @@
   "import/export": {
     "en": "Forbid any invalid exports, i.e. re-export of the same name.",
     "zh": "禁止无效的导出，如重复导出同一个名称"
+  },
+  "import/extensions": {
+    "en": "Ensure consistent use of file extension within the import path.",
+    "zh": "统一导入路径里是否写文件后缀"
   },
   "import/first": {
     "en": "Ensure all imports appear before other statements.",

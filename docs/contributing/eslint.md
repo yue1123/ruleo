@@ -43,7 +43,8 @@ packages/eslint-config/
 │   ├── index.ts ## 入口 defineConfig：按顺序组合各组规则
 │   ├── modules.ts ## 所有外部插件、预设都在这里引入
 │   ├── globs.ts ## 各类文件的 glob
-│   ├── oxlint.ts ## 查找 .oxlintrc.json、对齐 glob 的基准目录、规则名换算
+│   ├── oxlint.ts ## 查找 .oxlintrc.json、对齐 glob 的基准目录、规则名换算、和 @eslint-react 重复的规则
+│   ├── cache-digest.ts ## 规则读到的其他文件算成摘要，让 ESLint 缓存跟着失效
 │   ├── types.ts
 │   ├── configs/ ## 通用规则，每组一个文件
 │   ├── frameworks/ ## react.ts、vue.ts、tailwind.ts，按开关启用
@@ -97,16 +98,17 @@ eslint-plugin-vue 会经 `NODE_PATH` 找到 `@stylistic`，生成的类型随之
 - `oxlint` 和 `eslint-plugin-oxlint` 一起升级：后者负责在 ESLint 里关掉 oxlint 的规则，两边的规则列表要对得上
 - 升级后看规则快照的 diff，确认哪些规则换了执行者
 - 多出的规则有误报，或者和 ESLint 配置冲突时，在 `oxlintrc.json` 里设为 `"off"`，并写注释说明原因
+- 多出 react 规则时，一致性测试会要求在 `src/oxlint.ts` 的 `ESLINT_REACT_EQUIVALENTS` 里登记它在 @eslint-react 里对应哪条（没有就写空数组）。核对方法：写一段违规代码，两个工具都真实跑一次，看是不是报在同一处
 
 ## 测试 {#tests}
 
 两个工具、十几个插件拼在一起，很多问题只有真实运行才看得到。测试在 `test/` 下，随 `pnpm verify` 运行。核心是三层：
 
-| 层     | 文件                                  | 检查什么                                                                                    |
-| ------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 样例   | `expectations.test.ts` + `fixtures/`  | 真实运行 oxlint + ESLint，每个 `// expect: 规则名` 标记恰好报一次，且没有多余的报错         |
-| 一致性 | `coverage.test.ts`                    | 每类文件：规则不重复、不丢失，oxlint 执行的规则与 ESLint 配置不冲突（级别、选项、是否关闭） |
-| 快照   | `snapshot.test.ts` + `__snapshots__/` | 每类文件每条规则由谁执行、级别、选项                                                        |
+| 层     | 文件                                  | 检查什么                                                                                                                 |
+| ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 样例   | `expectations.test.ts` + `fixtures/`  | 真实运行 oxlint + ESLint，每个 `// expect: 规则名` 标记恰好报一次，且没有多余的报错                                      |
+| 一致性 | `coverage.test.ts`                    | 每类文件：规则不重复（含和 @eslint-react 重复的）、不丢失，oxlint 执行的规则与 ESLint 配置不冲突（级别、选项、是否关闭） |
+| 快照   | `snapshot.test.ts` + `__snapshots__/` | 每类文件每条规则由谁执行、级别、选项                                                                                     |
 
 另外几个测试守住周边的东西：
 
@@ -116,6 +118,7 @@ eslint-plugin-vue 会经 `NODE_PATH` 找到 `@stylistic`，生成的类型随之
 | `rule-catalog.test.ts`  | 文档站的规则列表没有漏掉规则，每条规则都有中文说明                                                                       |
 | `rule-examples.test.ts` | 正反例的登记和目录对得上，反例真实报错、正例零报错                                                                       |
 | `oxlint-config.test.ts` | 查找 `.oxlintrc.json`，使用方 `extends` 后 ESLint 正确关掉 oxlint 的规则；配置在上层目录时两个工具的 glob 命中同样的文件 |
+| `cache-digest.test.ts`  | 开着缓存真实跑两次：页面目录、Tailwind 入口引入的文件变了，缓存跟着失效                                                  |
 | `package.test.ts`       | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据）                                            |
 
 ### 样例和正反例 {#examples}

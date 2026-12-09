@@ -1,4 +1,4 @@
-# scripts/example.ts：oxlint 80 条，ESLint 457 条
+# scripts/example.ts：oxlint 80 条，ESLint 458 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @tanstack/query/exhaustive-deps
 eslint  error  @tanstack/query/infinite-query-property-order
@@ -55,6 +55,7 @@ eslint  error  grouped-accessor-pairs  ["anyOrder",{"enforceForTSTypes":false}]
 eslint  error  import/consistent-type-specifier-style  ["prefer-top-level"]
 oxlint  error  import/default
 eslint  error  import/export
+eslint  error  import/extensions  ["always",{"ignorePackages":true}]
 eslint  error  import/first
 oxlint  error  import/namespace
 eslint  error  import/newline-after-import  [{"count":1}]

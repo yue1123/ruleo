@@ -7,6 +7,8 @@ export default defineConfig(
     tsconfigRootDir: import.meta.dirname,
     ignores: ['test/fixtures/**', 'src/generated/**'],
     vue: true,
+    // 仓库里不构建，src/ 由 Node 类型擦除直接运行；test/ 里的 full-config.ts 也被 scripts/ 引用
+    requireImportExtensions: ['src/**', 'test/**'],
   },
   {
     // 外部模块（插件、预设）统一在 src/modules.ts 中引入并注明来源，其他文件从那里引用

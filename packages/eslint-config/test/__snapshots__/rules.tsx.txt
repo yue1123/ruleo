@@ -1,17 +1,12 @@
-# src/Example.tsx：oxlint 109 条，ESLint 518 条
+# src/Example.tsx：oxlint 109 条，ESLint 505 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  warn   @eslint-react/dom-no-dangerously-set-innerhtml
-eslint  error  @eslint-react/dom-no-dangerously-set-innerhtml-with-children
-eslint  error  @eslint-react/dom-no-find-dom-node
 eslint  error  @eslint-react/dom-no-flush-sync
 eslint  error  @eslint-react/dom-no-hydrate
 eslint  error  @eslint-react/dom-no-render
-eslint  error  @eslint-react/dom-no-render-return-value
 eslint  warn   @eslint-react/dom-no-script-url
 eslint  warn   @eslint-react/dom-no-unsafe-iframe-sandbox
 eslint  error  @eslint-react/dom-no-use-form-state
-eslint  error  @eslint-react/dom-no-void-elements-with-children
-eslint  warn   @eslint-react/jsx-no-children-prop
 eslint  error  @eslint-react/jsx-no-children-prop-with-children
 eslint  warn   @eslint-react/jsx-no-comment-textnodes
 eslint  error  @eslint-react/jsx-no-key-after-spread
@@ -34,18 +29,10 @@ eslint  error  @eslint-react/no-component-will-receive-props
 eslint  error  @eslint-react/no-component-will-update
 eslint  warn   @eslint-react/no-context-provider
 eslint  error  @eslint-react/no-create-ref
-eslint  error  @eslint-react/no-direct-mutation-state
 eslint  warn   @eslint-react/no-forward-ref
-eslint  error  @eslint-react/no-missing-key
 eslint  error  @eslint-react/no-nested-component-definitions
 eslint  error  @eslint-react/no-nested-lazy-component-declarations
-eslint  warn   @eslint-react/no-set-state-in-component-did-mount
-eslint  warn   @eslint-react/no-set-state-in-component-did-update
-eslint  warn   @eslint-react/no-set-state-in-component-will-update
 eslint  warn   @eslint-react/no-unnecessary-use-prefix
-eslint  warn   @eslint-react/no-unsafe-component-will-mount
-eslint  warn   @eslint-react/no-unsafe-component-will-receive-props
-eslint  warn   @eslint-react/no-unsafe-component-will-update
 eslint  warn   @eslint-react/no-unused-class-component-members
 eslint  warn   @eslint-react/no-use-context
 eslint  error  @eslint-react/rsc-function-definition

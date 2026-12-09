@@ -17,7 +17,12 @@ import { tailwind } from './frameworks/tailwind.ts'
 import { javascript } from './configs/javascript.ts'
 import { typescript } from './configs/typescript.ts'
 import { pluginVue, pluginOxlint } from './modules.ts'
-import { oxlintDirectives, anchorOxlintGlobs, resolveOxlintConfig } from './oxlint.ts'
+import {
+  oxlintDirectives,
+  anchorOxlintGlobs,
+  equivalentRulesOff,
+  resolveOxlintConfig,
+} from './oxlint.ts'
 
 export type { Config, Options, TailwindOptions } from './types.ts'
 export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
@@ -39,6 +44,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     tailwind: tailwindOptions,
     tanstackQuery: enableQuery = false,
     oxlint: withOxlint = true,
+    requireImportExtensions = [],
     ignores = [],
   } = options
 
@@ -60,13 +66,13 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ...comments(),
     ...typescript(),
     ...unicorn(),
-    ...imports(),
+    ...imports(requireImportExtensions),
     ...jsdoc(),
     ...sorting(),
     ...antfu(),
     ...tests(),
     ...(enableReact ? react() : []),
-    ...(enableVue ? vue() : []),
+    ...(enableVue ? vue(tsconfigRootDir) : []),
     ...(tailwindOptions ? tailwind(tailwindOptions, tsconfigRootDir) : []),
     ...(enableQuery ? query() : []),
     ...project(),
@@ -78,5 +84,6 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     }),
     ...userConfigs,
     ...oxlintConfigs,
+    ...equivalentRulesOff(oxlintConfigs),
   ]
 }
