@@ -41,11 +41,16 @@ describe('用户列表页', () => {
       expect(wrapper.text()).toContain('李四')
     })
     await wrapper.find('input').setValue('张')
-    await vi.waitFor(() => {
-      expect(wrapper.text()).not.toContain('李四')
-      expect(wrapper.text()).toContain('张小明')
-    })
-  })
+    // 要等真实的 300ms debounce 再加一次请求：单独跑很快，pnpm verify 里和其他包的测试并行时会慢好几倍，
+    // waitFor 默认的 1 秒容易偶发超时；整个测试的超时也跟着放宽（默认 5 秒）
+    await vi.waitFor(
+      () => {
+        expect(wrapper.text()).not.toContain('李四')
+        expect(wrapper.text()).toContain('张小明')
+      },
+      { timeout: 3000 },
+    )
+  }, 10_000)
 
   it('接口出错时显示错误', async () => {
     server.use(

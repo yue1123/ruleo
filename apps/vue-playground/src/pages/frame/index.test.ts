@@ -7,8 +7,10 @@ function useFakeFrames(): void {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
 }
 
+// 放在 afterEach 里：写在测试最后的话，前面的断言一失败就不会执行，假计时器和替换的全局变量会带到后面的测试
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('逐帧调度页', () => {
@@ -40,6 +42,5 @@ describe('逐帧调度页', () => {
     expect(reportError).toHaveBeenCalledOnce()
     expect(wrapper.get('[data-testid="frame-count"]').text()).toBe('已执行 2 帧')
     wrapper.unmount()
-    vi.unstubAllGlobals()
   })
 })
