@@ -36,6 +36,6 @@
     "prettier": "^3.9.10",
     "secretlint": "^14.1.0",
     "turbo": "^2.11.11",
-    "typescript": "^6.0.3"
+    "typescript": "~6.0.3"
   }
 }
