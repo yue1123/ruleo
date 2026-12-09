@@ -25,8 +25,11 @@
     "depcheck": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/depcruise-config/src/**"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/vite-config/src/**"],
+      "dependsOn": ["transit"],
       "outputs": []
     },
     "lint:fix": {

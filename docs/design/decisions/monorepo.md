@@ -17,7 +17,7 @@
 ## 原因
 
 - **pnpm**：严格的 `node_modules` 结构，包里没声明的依赖用不了，能尽早暴露幽灵依赖；workspace 协议原生支持内部包互相引用。
-- **Turborepo**：配置量小，按 `inputs` 计算缓存，没改动的包直接命中缓存。lint 任务额外把 `.oxlintrc.json`、`packages/eslint-config/oxlintrc.json` 和 `packages/eslint-config/src/**` 列为输入，规则一改，所有包的 lint 缓存自动失效。
+- **Turborepo**：配置量小，按 `inputs` 计算缓存，没改动的包直接命中缓存。lint 任务额外把 `.oxlintrc.json`、`packages/eslint-config/oxlintrc.json` 和 `packages/eslint-config/src/**` 列为输入，规则一改，所有包的 lint 缓存自动失效。test 任务 `dependsOn: ["transit"]`（`transit` 是不对应脚本的空任务，自己依赖 `^transit`）：应用直接引用 workspace 包的源码，依赖包的文件一改，依赖它的包的测试缓存随之失效。
 - **`pnpm verify` 作为唯一验收入口**：人和 AI 改完代码都跑同一条命令。`--continue` 让所有任务都跑完，一次看到全部错误；`errors-only` 只输出失败信息，减少噪音（对 AI 的上下文尤其重要）。
 - 内部包（如 `@ruleo/eslint-config`）直接以源码导出（`exports` 指向 `src/index.ts`），不需要预先构建，改了就能用。
 

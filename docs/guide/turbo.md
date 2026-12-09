@@ -120,17 +120,20 @@ pnpm add -Dw @ruleo/turbo-config
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "dev": { "cache": false, "persistent": true },
-    "typecheck": { "outputs": [] },
-    "lint": { "outputs": [] },
+    "transit": { "dependsOn": ["^transit"] },
+    "typecheck": { "dependsOn": ["transit"], "outputs": [] },
+    "lint": { "dependsOn": ["transit"], "outputs": [] },
     "lint:style": { "outputs": [] },
-    "depcheck": { "outputs": [] },
-    "test": { "outputs": [] },
+    "depcheck": { "dependsOn": ["transit"], "outputs": [] },
+    "test": { "dependsOn": ["transit"], "outputs": [] },
     "//#turbo:check": { "cache": false }
   }
 }
 ```
 
 对应 `create-ruleo` 生成的项目里的脚本。之后新增脚本，跑 `pnpm turbo:discover` 看要不要加。
+
+`transit` 不对应任何脚本，只是让任务的缓存跟着依赖的包变：应用直接引用 workspace 包的源码（`exports` 指向 `src/`，不预先构建）时，turbo 默认只看应用自己的文件，改了包里的源码，应用的类型检查、lint、测试照样命中缓存，给出旧的结果。`dependsOn: ["transit"]`（`transit` 自己又依赖 `^transit`）把每个依赖包的文件算进缓存的 key，包一改就重新跑。做法来自 turbo 文档的 [Dependent tasks that can be run in parallel](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks#dependent-tasks-that-can-be-run-in-parallel)。
 
 :::
 
