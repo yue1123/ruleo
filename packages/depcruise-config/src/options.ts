@@ -1,6 +1,6 @@
 import type { ICruiseOptions } from 'dependency-cruiser'
 
-import { testFiles, escapeRegExp, trimDirectory } from './patterns.ts'
+import { testFiles, sourceRoot } from './patterns.ts'
 
 /**
  * 内置的解析和遍历选项，与具体框架无关。`defineConfig` 的 `options` 与它浅合并：写了哪个字段就整个替换内置的那个字段。
@@ -23,7 +23,7 @@ export function builtInOptions({
       path: [
         'node_modules',
         // 测试文件留在依赖图里（not-to-test 要看到「谁引用了测试文件」），但不看它们自己的依赖：测试不受分层等规则约束
-        testFiles(escapeRegExp(trimDirectory(sourceDirectory))),
+        testFiles(sourceRoot(sourceDirectory)),
         // 包外的文件（monorepo 里经 workspace 引用的其他包）由各包自己检查
         String.raw`^\.\./`,
       ],

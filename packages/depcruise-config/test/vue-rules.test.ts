@@ -8,6 +8,7 @@ import {
   MODULE,
   cruise,
   packages,
+  importType,
   importValue,
   vueComponent,
   cruiseWithHttpPackage,
@@ -124,11 +125,7 @@ describe('views-not-to-other-views：页面目录之间不互相引用', () => {
     const USER_TYPES = { 'src/views/user/types.ts': MODULE }
 
     it.each([
-      [
-        '.ts',
-        'src/views/order/filters.ts',
-        "import type { Value } from '@/views/user/types'\n\nexport type Copy = Value\n",
-      ],
+      ['.ts', 'src/views/order/filters.ts', importType('@/views/user/types')],
       [
         '.vue',
         'src/views/order/List.vue',
@@ -230,11 +227,7 @@ describe('http-client-only-in-api：请求库只在 api 层', () => {
     ['api 层', 'src/api/user.ts', importValue('axios')],
     ['utils/http.ts', 'src/utils/http.ts', importValue('axios')],
     ['utils/http/ 目录', 'src/utils/http/client.ts', importValue('axios')],
-    [
-      '只引用类型',
-      'src/composables/useError.ts',
-      "import type { Value } from 'axios'\n\nexport type Copy = Value\n",
-    ],
+    ['只引用类型', 'src/composables/useError.ts', importType('axios')],
   ])('%s', (_, file, source) => {
     expect(cruise({ ...PACKAGES, 'src/api/index.ts': MODULE, [file]: source })).toEqual([])
   })
@@ -253,8 +246,7 @@ describe('设置 httpPackage 后：请求库只在请求包里用', () => {
   it('请求包自己引用请求库、应用只引用请求库的类型：都不报', () => {
     const violations = cruiseWithHttpPackage({
       'src/api/user.ts': importValue('@local/http'),
-      'src/composables/useError.ts':
-        "import type { Value } from 'ky'\n\nexport type Copy = Value\n",
+      'src/composables/useError.ts': importType('ky'),
     })
     expect(violations).toEqual([])
   })
@@ -284,11 +276,7 @@ describe('http-package-only-in-api：应用里只有 api 层引用请求包', ()
 
   it.each([
     ['api 层', 'src/api/http.ts', importValue('@local/http')],
-    [
-      '只引用类型',
-      'src/composables/useError.ts',
-      "import type { Value } from '@local/http'\n\nexport type Copy = Value\n",
-    ],
+    ['只引用类型', 'src/composables/useError.ts', importType('@local/http')],
   ])('%s', (_, file, source) => {
     expect(cruiseWithHttpPackage({ [file]: source })).toEqual([])
   })

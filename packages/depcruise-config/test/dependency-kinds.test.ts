@@ -4,14 +4,14 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { MODULE, cruise, importValue, vueComponent } from './helpers.ts'
+import { MODULE, cruise, importType, importValue, vueComponent } from './helpers.ts'
 
 const API = { 'src/api/index.ts': MODULE }
 
 describe('引用写法', () => {
   it.each([
     ['值引用', "import { value } from '../api/index'\n\nexport const copy = value\n"],
-    ['import type', "import type { Value } from '../api/index'\n\nexport type Copy = Value\n"],
+    ['import type', importType('../api/index')],
     ['行内 type', "import { type Value } from '../api/index'\n\nexport type Copy = Value\n"],
     ['export from', "export { value } from '../api/index'\n"],
     ['只为副作用的 import', "import '../api/index'\n"],

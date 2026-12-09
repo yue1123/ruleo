@@ -4,7 +4,7 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { MODULE, cruise, packages, importValue, vueComponent } from './helpers.ts'
+import { MODULE, cruise, packages, importType, importValue, vueComponent } from './helpers.ts'
 
 describe('no-non-package-json：引用的包要在 package.json 里声明', () => {
   it('装了但没声明的包', () => {
@@ -85,11 +85,7 @@ describe('not-to-dev-dep：业务代码不引用 devDependencies', () => {
   })
 
   it.each([
-    [
-      '只引用类型',
-      'src/utils/a.ts',
-      "import type { Value } from 'vitest'\n\nexport type Copy = Value\n",
-    ],
+    ['只引用类型', 'src/utils/a.ts', importType('vitest')],
     ['测试文件', 'src/utils/a.test.ts', importValue('vitest')],
     ['测试初始化文件', 'src/test-setup.ts', "import 'vitest'\n"],
     ['Testing Library 惯例的 test-utils', 'src/utils/test-utils.tsx', importValue('vitest')],

@@ -8,8 +8,8 @@ import type { RuleContext } from '../types.ts'
 import { defineRules } from './define.ts'
 import {
   testFiles,
-  ENTRY_FILE,
-  MOCKS_DIRECTORY,
+  entryFile,
+  mocksDirectory,
   VIRTUAL_MODULES,
   DECLARATION_FILES,
 } from '../patterns.ts'
@@ -22,9 +22,9 @@ export function hygieneRules(
   { root }: RuleContext,
   { extraEntries = [] }: { extraEntries?: readonly string[] } = {},
 ) {
-  const mocks = `^${root}/${MOCKS_DIRECTORY}/`
+  const mocks = mocksDirectory(root)
   const tests = testFiles(root)
-  const entries = [`^${root}/${ENTRY_FILE}`, ...extraEntries]
+  const entries = [entryFile(root), ...extraEntries]
   return defineRules([
     {
       name: 'no-non-package-json',

@@ -9,6 +9,15 @@ import type { Framework } from '../src/index.ts'
 import { MODULE, cruise, packages, importValue } from './helpers.ts'
 import { ruleNames, defineConfig, builtInOptions } from '../src/index.ts'
 
+type Config = ReturnType<typeof defineConfig>
+
+/** 配置里生效的规则名 */
+const namesOf = (config: Config) => config.forbidden!.map((rule) => rule.name)
+
+function ruleOf(config: Config, name: string) {
+  return config.forbidden!.find((rule) => rule.name === name)!
+}
+
 describe('defineConfig', () => {
   it('forbidden 里同名的规则整条替换内置规则', () => {
     const violations = cruise(
@@ -25,7 +34,7 @@ describe('defineConfig', () => {
     })
     // 没写 httpPackage 时 http-package-only-in-api 不生效，不在配置里
     const active = ruleNames('vue').filter((name) => name !== 'http-package-only-in-api')
-    expect(config.forbidden!.map((rule) => rule.name)).toEqual([...active, 'no-lodash'])
+    expect(namesOf(config)).toEqual([...active, 'no-lodash'])
   })
 
   it('options 与内置选项浅合并', () => {
@@ -75,7 +84,7 @@ describe('rules：按规则名关闭或调整级别', () => {
 
   it("'off' 关闭规则：配置里不再有它，也不再报", () => {
     const config = defineConfig({ framework: 'vue', rules: { 'components-not-to-api': 'off' } })
-    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('components-not-to-api')
+    expect(namesOf(config)).not.toContain('components-not-to-api')
     expect(cruise(FILES, { rules: { 'components-not-to-api': 'off' } })).toEqual([])
   })
 
@@ -93,8 +102,7 @@ describe('rules：按规则名关闭或调整级别', () => {
 
   it('降为警告后照样报出来，级别是 warn', () => {
     const config = defineConfig({ framework: 'vue', rules: { 'components-not-to-api': 'warn' } })
-    const rule = config.forbidden!.find((candidate) => candidate.name === 'components-not-to-api')
-    expect(rule?.severity).toBe('warn')
+    expect(ruleOf(config, 'components-not-to-api').severity).toBe('warn')
     expect(cruise(FILES, { rules: { 'components-not-to-api': 'warn' } })).toEqual([
       'src/components/Button.ts -> src/api/index.ts (components-not-to-api)',
     ])
@@ -106,7 +114,7 @@ describe('rules：按规则名关闭或调整级别', () => {
       forbidden: [{ name: 'no-lodash', severity: 'error', from: {}, to: { path: '^lodash' } }],
       rules: { 'no-lodash': 'off' },
     })
-    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('no-lodash')
+    expect(namesOf(config)).not.toContain('no-lodash')
   })
 
   it('写了不存在的规则名直接报错，并列出可用的规则（给没有类型检查的 .mjs 配置兜底）', () => {
@@ -118,8 +126,6 @@ describe('rules：按规则名关闭或调整级别', () => {
 })
 
 describe('rules 的对象写法：调整级别、追加例外', () => {
-  const ruleOf = (config: ReturnType<typeof defineConfig>, name: string) =>
-    config.forbidden!.find((rule) => rule.name === name)!
   // 内置规则都有 to；dependency-cruiser 的规则类型里有一种用 module 代替 to，所以要先断言
   const pathNotOf = (rule: unknown) => (rule as { to: { pathNot?: string[] } }).to.pathNot
 
@@ -198,7 +204,7 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
 
   it("severity: 'off' 和字符串 'off' 一样关闭规则", () => {
     const config = defineConfig({ framework: 'vue', rules: { 'no-circular': { severity: 'off' } } })
-    expect(config.forbidden!.map((rule) => rule.name)).not.toContain('no-circular')
+    expect(namesOf(config)).not.toContain('no-circular')
   })
 
   it('例外的正则写错时直接报错，指出是哪条规则的哪一侧', () => {
@@ -260,8 +266,7 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
 })
 
 describe('httpPackage：请求层本地包的目录', () => {
-  const names = (options: Parameters<typeof defineConfig>[0]) =>
-    defineConfig(options).forbidden!.map((rule) => rule.name)
+  const names = (options: Parameters<typeof defineConfig>[0]) => namesOf(defineConfig(options))
 
   it('写了才有 http-package-only-in-api', () => {
     expect(names({ framework: 'vue' })).not.toContain('http-package-only-in-api')
@@ -277,12 +282,10 @@ describe('httpPackage：请求层本地包的目录', () => {
   })
 
   it('目录开头的 ./ 和结尾的 / 去掉，报错里写的是目录', () => {
-    const rule = defineConfig({
-      framework: 'vue',
-      httpPackage: './packages/http/',
-    }).forbidden!.find((candidate) => candidate.name === 'http-package-only-in-api')
+    const config = defineConfig({ framework: 'vue', httpPackage: './packages/http/' })
+    const rule = ruleOf(config, 'http-package-only-in-api')
     expect(rule).toMatchObject({ to: { path: '^packages/http/' } })
-    expect(rule!.comment).toContain('请求包 packages/http/ 只能在 api/ 里引用')
+    expect(rule.comment).toContain('请求包 packages/http/ 只能在 api/ 里引用')
   })
 
   it.each([

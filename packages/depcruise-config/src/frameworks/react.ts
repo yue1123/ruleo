@@ -17,9 +17,8 @@ import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
-import { httpClientRule, httpPackageRule } from '../rules/http-client.ts'
+import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 
-const PAGE_DIRECTORIES = ['pages']
 /** 只放纯 TS 逻辑的层；hooks 不在其中，见文件开头的说明 */
 const LOGIC_LAYERS = ['api', 'stores', 'types', 'utils']
 
@@ -28,7 +27,7 @@ function reactRules(context: RuleContext) {
   const logic = layers(LOGIC_LAYERS)
   return defineRules([
     pageIsolationRule('pages-not-to-other-pages', context, {
-      directories: PAGE_DIRECTORIES,
+      pageLayer: 'pages',
       comment:
         '页面之间不能互相引用，页面只应出现在路由表里。按情况选一种改法：同一业务的页面放进同一个目录（如 pages/order/List.tsx 和 pages/order/Detail.tsx）就可以互相引用；页面要当弹窗、抽屉复用时，把内容抽到 components/，页面和弹窗都引用它；多个业务共用的部分抽到 components/、hooks/ 或 utils/。只引用类型（import type）不受限制。',
     }),
@@ -54,21 +53,11 @@ function reactRules(context: RuleContext) {
       to: { path: String.raw`${logic}.*\.[jt]sx$` },
     },
     httpClientRule(context, {
-      apiLayer: 'api',
       // 封装请求客户端的地方：utils/http（本项目的约定）、lib/api-client（Bulletproof React 的写法）
       allowedFiles: [String.raw`^${root}/(utils|lib)/(http|api-client)(\.[cm]?[jt]s$|/)`],
       places: 'api/（services/）和 utils/http、lib/api-client',
     }),
-    // 只在写了 httpPackage 时才有（规则名照样列在 ruleNames() 里，见 index.ts）
-    ...(context.httpPackage
-      ? [
-          httpPackageRule(context, {
-            directory: context.httpPackage,
-            apiLayer: 'api',
-            places: 'api/（services/）',
-          }),
-        ]
-      : []),
+    ...httpPackageRules(context, { places: 'api/（services/）' }),
     queryRule('query-only-in-hooks', context, {
       logicLayer: 'hooks',
       packageName: '@tanstack/react-query',
@@ -82,7 +71,7 @@ function reactRules(context: RuleContext) {
 export const react = {
   layers: [
     { name: 'router', directories: ['router'] },
-    { name: 'pages', directories: PAGE_DIRECTORIES },
+    { name: 'pages', directories: ['pages'] },
     { name: 'components', directories: ['components'] },
     { name: 'hooks', directories: ['hooks'] },
     { name: 'api', directories: ['api', 'services'] },

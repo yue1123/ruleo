@@ -10,9 +10,7 @@ interface Restriction {
 /** 把例外追加到已有的 pathNot 后面：内置的例外保留，新的跟在后面 */
 function withPathNot<T extends Restriction>(restriction: T, extra: readonly string[] = []): T {
   if (extra.length === 0) return restriction
-  const existing = restriction.pathNot
-  const base = existing === undefined ? [] : [existing].flat()
-  return { ...restriction, pathNot: [...base, ...extra] }
+  return { ...restriction, pathNot: [...[restriction.pathNot ?? []].flat(), ...extra] }
 }
 
 /** 正则写错时在这里报出来，而不是等 depcruise 运行时报一个看不出是哪条规则的错 */
@@ -69,12 +67,9 @@ export function applyRuleSettings(
       `rules 里有不存在的规则：${unknown.join('、')}。可用的规则：${[...names].join('、')}`,
     )
   }
-  const settingOf = (rule: IForbiddenRuleType) =>
-    rule.name === undefined ? undefined : settings[rule.name]
-  return rules
-    .filter((rule) => levelOf(settingOf(rule)) !== 'off')
-    .map((rule) => {
-      const setting = settingOf(rule)
-      return setting === undefined ? rule : applyOne(rule, setting)
-    })
+  return rules.flatMap((rule) => {
+    const setting = rule.name === undefined ? undefined : settings[rule.name]
+    if (setting === undefined) return [rule]
+    return levelOf(setting) === 'off' ? [] : [applyOne(rule, setting)]
+  })
 }

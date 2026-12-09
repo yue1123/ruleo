@@ -52,10 +52,7 @@ describe('msw-only-in-mocks：msw 只在 mocks/ 和测试里用', () => {
 })
 
 describe('mocks-only-to-api-types-utils：mocks/ 只引用 api、types、utils', () => {
-  it.each([
-    ['src/composables/useUser.ts', 'composables'],
-    ['src/stores/user.ts', 'stores'],
-  ])('mocks/ 引用 %s', (target) => {
+  it.each(['src/composables/useUser.ts', 'src/stores/user.ts'])('mocks/ 引用 %s', (target) => {
     const violations = cruise({
       [target]: MODULE,
       'src/mocks/handlers.ts': importValue(

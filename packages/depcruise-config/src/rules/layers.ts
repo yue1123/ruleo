@@ -2,7 +2,7 @@ import type { IForbiddenRuleType } from 'dependency-cruiser'
 
 import type { RuleContext, FrameworkPreset } from '../types.ts'
 
-import { escapeRegExp, trimDirectory } from '../patterns.ts'
+import { sourceRoot, escapeRegExp, trimDirectory } from '../patterns.ts'
 
 /** 按源码目录和分层定义，生成规则里用到的路径正则 */
 export function ruleContext(
@@ -10,7 +10,7 @@ export function ruleContext(
   sourceDirectory: string,
   httpPackage?: string,
 ): RuleContext {
-  const root = escapeRegExp(trimDirectory(sourceDirectory))
+  const root = sourceRoot(sourceDirectory)
   return {
     root,
     httpPackage: httpPackage === undefined ? undefined : httpPackageDirectory(httpPackage),

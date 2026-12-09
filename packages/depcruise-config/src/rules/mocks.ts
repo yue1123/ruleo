@@ -6,10 +6,10 @@
 import type { RuleContext } from '../types.ts'
 
 import { defineRules } from './define.ts'
-import { testFiles, ENTRY_FILE, MOCKS_DIRECTORY } from '../patterns.ts'
+import { testFiles, entryFile, mocksDirectory } from '../patterns.ts'
 
 export function mockRules({ root, layers }: RuleContext) {
-  const mocks = `^${root}/${MOCKS_DIRECTORY}/`
+  const mocks = mocksDirectory(root)
   const tests = testFiles(root)
   return defineRules([
     {
@@ -17,7 +17,7 @@ export function mockRules({ root, layers }: RuleContext) {
       severity: 'error',
       comment:
         "业务代码不能引用 mocks/：mock 数据一旦被业务代码用上，生产环境就会带着假数据。mocks/ 只由入口文件在开发环境动态加载（if (import.meta.env.DEV) { await import('./mocks/browser') }），测试由 test-setup 启动。业务代码需要的数据请从 api/ 请求。",
-      from: { path: `^${root}/`, pathNot: [mocks, `^${root}/${ENTRY_FILE}`, tests] },
+      from: { path: `^${root}/`, pathNot: [mocks, entryFile(root), tests] },
       to: { path: mocks },
     },
     {

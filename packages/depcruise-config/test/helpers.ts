@@ -29,6 +29,11 @@ export function importValue(specifier: string): string {
   return `import { value } from '${specifier}'\n\nexport const copy = value\n`
 }
 
+/** 只引用类型：`import type { Value } from '<specifier>'` */
+export function importType(specifier: string): string {
+  return `import type { Value } from '${specifier}'\n\nexport type Copy = Value\n`
+}
+
 /** 被引用的模块：同时导出值和类型 */
 export const MODULE = 'export const value = 1\nexport type Value = number\n'
 

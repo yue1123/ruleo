@@ -17,12 +17,11 @@ import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
-import { httpClientRule, httpPackageRule } from '../rules/http-client.ts'
+import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 import { pageEntryRule, pageFilePattern, pageIsolationRule } from '../rules/pages.ts'
 
-const PAGE_DIRECTORIES = ['views', 'pages']
 const LOGIC_LAYERS = ['composables', 'stores', 'api', 'types', 'utils']
-const PAGE_FILES = { directories: PAGE_DIRECTORIES, extension: 'vue' }
+const PAGE_FILES = { pageLayer: 'views', extension: 'vue' }
 
 function vueRules(context: RuleContext) {
   const { root, layers } = context
@@ -36,7 +35,7 @@ function vueRules(context: RuleContext) {
         '页面文件（views/、pages/ 下不在 components/ 目录里的 .vue）只能出现在路由表里，不能被其他文件 import：约定式路由会把它们都生成为页面。按情况选一种改法：它是某个页面拆出来的一部分，就挪进那个页面旁边的 components/ 目录（如 pages/user/index.vue 用的 Header.vue 放到 pages/user/components/Header.vue）；页面要当弹窗、抽屉复用时，把内容抽到 components/，页面和弹窗都引用它。只引用类型（import type）不受限制。',
     }),
     pageIsolationRule('views-not-to-other-views', context, {
-      directories: PAGE_DIRECTORIES,
+      pageLayer: 'views',
       // 引用页面文件已经由 views-only-in-router 报错，这里只管其他页面目录里的 components/ 和 .ts
       exceptTargets: pageFilePattern(context, PAGE_FILES),
       comment:
@@ -64,20 +63,10 @@ function vueRules(context: RuleContext) {
       to: { path: String.raw`${logic}.*\.vue$` },
     },
     httpClientRule(context, {
-      apiLayer: 'api',
       allowedFiles: [String.raw`^${root}/utils/http(\.[cm]?[jt]s$|/)`],
       places: 'api/ 和 utils/http',
     }),
-    // 只在写了 httpPackage 时才有（规则名照样列在 ruleNames() 里，见 index.ts）
-    ...(context.httpPackage
-      ? [
-          httpPackageRule(context, {
-            directory: context.httpPackage,
-            apiLayer: 'api',
-            places: 'api/',
-          }),
-        ]
-      : []),
+    ...httpPackageRules(context, { places: 'api/' }),
     queryRule('query-only-in-composables', context, {
       logicLayer: 'composables',
       packageName: '@tanstack/vue-query',
@@ -91,7 +80,7 @@ function vueRules(context: RuleContext) {
 export const vue = {
   layers: [
     { name: 'router', directories: ['router'] },
-    { name: 'views', directories: PAGE_DIRECTORIES },
+    { name: 'views', directories: ['views', 'pages'] },
     { name: 'components', directories: ['components'] },
     { name: 'composables', directories: ['composables', 'hooks'] },
     { name: 'stores', directories: ['stores'] },

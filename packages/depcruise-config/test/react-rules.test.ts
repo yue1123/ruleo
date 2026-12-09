@@ -4,7 +4,14 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { MODULE, cruise, packages, importValue, cruiseWithHttpPackage } from './helpers.ts'
+import {
+  MODULE,
+  cruise,
+  packages,
+  importType,
+  importValue,
+  cruiseWithHttpPackage,
+} from './helpers.ts'
 
 const react = { framework: 'react' } as const
 
@@ -43,8 +50,7 @@ describe('pages-not-to-other-pages：页面之间不互相引用', () => {
     const violations = cruise(
       {
         'src/pages/user/types.ts': MODULE,
-        'src/pages/order/filters.ts':
-          "import type { Value } from '@/pages/user/types'\n\nexport type Copy = Value\n",
+        'src/pages/order/filters.ts': importType('@/pages/user/types'),
       },
       react,
     )
@@ -161,7 +167,7 @@ describe('http-client-only-in-api：请求库只在 api 层', () => {
     const violations = cruise(
       {
         ...PACKAGES,
-        'src/hooks/useError.ts': "import type { Value } from 'axios'\n\nexport type Copy = Value\n",
+        'src/hooks/useError.ts': importType('axios'),
       },
       react,
     )
@@ -187,11 +193,7 @@ describe('query-only-in-hooks：react-query 只在 hooks 里用', () => {
     ['hooks/', 'src/hooks/useUser.ts', importValue('@tanstack/react-query')],
     ['入口 main.tsx', 'src/main.tsx', component('@tanstack/react-query')],
     ['App.tsx 写 QueryClientProvider', 'src/App.tsx', component('@tanstack/react-query')],
-    [
-      '只引用类型',
-      'src/components/UserCard.tsx',
-      "import type { Value } from '@tanstack/react-query'\n\nexport type Copy = Value\n",
-    ],
+    ['只引用类型', 'src/components/UserCard.tsx', importType('@tanstack/react-query')],
   ])('%s', (_, file, source) => {
     expect(cruise({ ...PACKAGES, [file]: source }, react)).toEqual([])
   })
@@ -215,7 +217,7 @@ describe('设置 httpPackage 后（与 Vue 预设相同，这里只验证 api �
     ])
   })
 
-  it.each([['src/api/http.ts'], ['src/services/http.ts']])('api 层引用请求包：%s', (file) => {
+  it.each(['src/api/http.ts', 'src/services/http.ts'])('api 层引用请求包：%s', (file) => {
     expect(cruiseWithHttpPackage({ [file]: importValue('@local/http') }, react)).toEqual([])
   })
 })
