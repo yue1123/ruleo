@@ -100,6 +100,13 @@ ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths
 ConventionsError: conventions({ paths }) 只接受 true / false
 ```
 
+子选项也一样，写错名字或类型时报的是对应选项的名字：
+
+```
+ConventionsError: conventions({ env }) 没有选项 "dtsFile"：可用的选项是 dts
+ConventionsError: conventions({ env: { dts } }) 要写成非空字符串（类型文件的位置），不生成时写 false
+```
+
 **怎么改**：照报错列出的名字改。每个选项能写什么，见 [conventions() 选项](/reference/vite/conventions)。
 
 ### 类型文件写不进去 {#environment-dts}
@@ -112,6 +119,27 @@ Error: EEXIST: file already exists, mkdir '<项目>/blocked'
 生成 `src/environment.d.ts` 时写入失败，第二行是系统给出的具体原因：这个例子里 `dts` 指向的目录 `blocked` 其实是一个已有的文件，另一个常见原因是没有写权限。
 
 **怎么改**：按第二行的原因修复，或者用 `env.dts` 换个位置。
+
+### 环境变量名不合法 {#environment-name}
+
+```
+ConventionsError: 环境变量名 VITE_A-B 不能写成 import.meta.env.VITE_A-B：改成只含字母、数字、下划线的名字，如 VITE_A_B
+Vite 构建时会拒绝这种名字的 define，生成的类型声明也会有语法错误
+```
+
+`.env` 里带前缀的变量名含有 `-`、`.` 这类字符。代码里没法写成 `import.meta.env.X`，Vite 构建时也会报 `INVALID_DEFINE_CONFIG`。生成类型时发现的，报错里还会带上变量所在的文件，如 `VITE_A.B（.env.staging）`。
+
+**怎么改**：按报错给的名字改，代码里引用它的地方一起改。
+
+### 环境变量删光后，旧的类型文件还在 {#environment-stale}
+
+```
+ConventionsError: .env 文件里已经没有要生成类型的变量，删掉旧的生成文件 src/environment.d.ts；还要用的话把变量加回 .env
+```
+
+`.env` 文件里带前缀的变量都删掉了（或者 `.env` 文件都删了），但之前生成的类型文件还在。它声明的变量运行时已经是 `undefined`，类型检查却照样通过，所以报错而不是留着它。
+
+**怎么改**：删掉报错里的文件。只把变量挪进了 `.env.local` 的，在 `.env.example` 里写一行示例值，类型就会重新生成。
 
 ### 多语言图片目录写错 {#i18n-images}
 

@@ -111,16 +111,28 @@ console.log(false, 20, {
 
 解析规则：
 
-| `.env` 里写                            | 代码里得到                                                    |
-| -------------------------------------- | ------------------------------------------------------------- |
-| `true` / `false`                       | 布尔值                                                        |
-| `20`、`-1`、`0.5`                      | 数字                                                          |
-| `1.10`、`0123`、超出安全整数范围的数字 | **字符串**：转成数字会丢信息（`1.10` 会变成 `1.1`），所以不转 |
-| `{"a":1}`、`[1,2]`（合法 JSON）        | 对象 / 数组                                                   |
-| `{ a: 1 }`（不是合法 JSON）            | 字符串，不会被当作 JS 代码执行                                |
-| 其他                                   | 字符串，和 Vite 默认一样                                      |
+| `.env` 里写                            | 代码里得到                                                       |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `true` / `false`                       | 布尔值                                                           |
+| `20`、`-1`、`0.5`                      | 数字                                                             |
+| `1.10`、`0123`、超出安全整数范围的数字 | **字符串**：转成数字会丢信息（`1.10` 会变成 `1.1`），所以不转    |
+| `Infinity`、`NaN`                      | **字符串**：JSON 里没有这两个值，转成数字后写进产物会变成 `null` |
+| `{"a":1}`、`[1,2]`（合法 JSON）        | 对象 / 数组                                                      |
+| `{ a: 1 }`（不是合法 JSON）            | 字符串，不会被当作 JS 代码执行                                   |
+| 其他                                   | 字符串，和 Vite 默认一样                                         |
 
-dev、build、Vitest 里都是同样的值，`import.meta.env.X` 和整个 `import.meta.env` 对象也一致。
+dev、build 里 `import.meta.env.X` 和整个 `import.meta.env` 对象都是解析后的值。
+
+Vitest 里 `import.meta.env.X` 的值和构建结果一致，但有两点不同：
+
+- **整个 `import.meta.env` 对象、方括号取值（`import.meta.env['VITE_X']`）仍是字符串**：Vitest 从 `process.env` 取这些值，`process.env` 只能存字符串（`false` 是 `"false"`，对象是 `"[object Object]"`）。测试里要用解析后的值时写成 `import.meta.env.VITE_X`
+- **非字符串的变量在转换代码时就换成了字面量**，和构建时一样，所以 `vi.stubEnv('VITE_X', ...)` 改不了它们。要在测试里换值，把读取环境变量的地方包成函数再 `vi.mock`
+
+::: info 为什么 Vitest 里要单独处理
+Vitest 不按 `define` 替换 `import.meta.env.*`，而是把这些 `define` 挪进 `process.env`，值随之变成字符串：`VITE_FLAG=false` 读出来是 `"false"`，判断为真。所以 Vitest 里由 `env` 自己把 `import.meta.env.X` 换成字面量，测试和产物里拿到的是同一个值。
+:::
+
+变量名要能写成 `import.meta.env.X`（字母、数字、下划线），`VITE_A-B` 这种名字 Vite 构建时就会拒绝，这里提前报错并给出改法（见 [处理报错](/guide/vite/fixing#environment-name)）。
 
 ### 类型自动生成
 
@@ -150,6 +162,8 @@ interface ImportMetaEnv {
 - **同一个变量在不同文件里类型不同**时生成联合类型，比如 `.env` 里是数字、`.env.staging` 里是字符串，得到 `number | string`
 - 只包含带前缀（默认 `VITE_`，跟随 Vite 的 `envPrefix`）的变量，代码里拿不到的变量不会出现
 - 内容没变时不写文件，不会触发多余的热更新；写入失败（比如没有权限）会直接报错
+- 变量全部删掉后，旧的类型文件还在时报错，不自动删除：它声明的变量运行时已经是 `undefined`，类型检查却照样通过（见 [处理报错](/guide/vite/fixing#environment-stale)）。不是本插件生成的同名文件不管
+- 类型按 `.env` 文件里写的原文推断，不展开 `${VAR}` 引用：`VITE_PORT=${PORT}` 的类型是 `string`，而运行时 Vite 展开后得到的可能是数字。用到引用的变量，必要时在代码里自己转换
 
 **这个文件要提交。** 类型检查和 AI agent 都靠它知道项目有哪些环境变量、是什么类型。CI 里 build 时会重新生成，`.env` 没改就和提交的内容一样。文件带 `// prettier-ignore`，不论项目的 Prettier 怎么配置都不会改写它，也能直接通过 lint 和依赖检查。
 
@@ -161,6 +175,8 @@ interface ImportMetaEnv {
 | 不生成类型文件，只解析值 | `conventions({ env: { dts: false } })`                                                                       |
 | 某个变量用自己的值       | 在 `define` 里写 `'import.meta.env.VITE_X': JSON.stringify(...)`，你写的优先                                 |
 | 完全用 Vite 的默认行为   | `conventions({ env: false })`：值全是字符串，也不生成类型                                                    |
+
+`env` 只有 `dts` 一个子选项，写错名字或写成别的类型（如 `dts: true`）会直接报错。
 
 ## `metadata`：构建元数据 {#metadata}
 

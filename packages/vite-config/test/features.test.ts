@@ -5,10 +5,11 @@
 import path from 'node:path'
 import { createServer } from 'vite'
 import { it, expect, describe } from 'vitest'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { rmSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { conventions } from '../src/index.ts'
-import { buildIn, resolveIn, createProject } from './helpers.ts'
+import { replaceEnvironmentDefines } from '../src/features/environment/vitest.ts'
+import { buildIn, PKG_ROOT, resolveIn, runVitest, createProject } from './helpers.ts'
 
 function readJs(root: string): string {
   const directory = path.join(root, 'dist/assets')
@@ -83,6 +84,56 @@ describe('env', () => {
     }
   })
 
+  it('默认：Vitest 里 import.meta.env.X 也是解析后的值，和构建结果一致', () => {
+    const root = createProject({
+      '.env': 'VITE_FLAG=false\nVITE_COUNT=3\nVITE_API={"base":"/api"}\nVITE_NAME=app\n',
+      'vite.config.ts': [
+        "import { defineConfig } from 'vite'",
+        `import { conventions } from '${path.join(PKG_ROOT, 'src/index.ts')}'`,
+        '',
+        'export default defineConfig({ plugins: [conventions()] })',
+        '',
+      ].join('\n'),
+      'src/environment.test.ts': [
+        "import { it, expect } from 'vitest'",
+        '',
+        "it('解析后的值', () => {",
+        '  expect(import.meta.env.VITE_FLAG).toBe(false)',
+        '  expect(import.meta.env?.VITE_COUNT).toBe(3)',
+        "  expect(import.meta.env.VITE_API).toEqual({ base: '/api' })",
+        "  expect(import.meta.env.VITE_API.base).toBe('/api')",
+        "  expect(import.meta.env.VITE_NAME).toBe('app')",
+        "  expect('import.meta.env.VITE_FLAG').toBe('import.meta.env.VITE_FLAG')",
+        '})',
+        '',
+        "it('整个 import.meta.env 和方括号取值仍是字符串（文档里写明的限制）', () => {",
+        "  expect(import.meta.env['VITE_FLAG']).toBe('false')",
+        '})',
+        '',
+      ].join('\n'),
+    })
+    const { status, output } = runVitest(root)
+    expect(output).toContain('2 passed')
+    expect(status).toBe(0)
+  })
+
+  it('Vitest 里的替换：只换读取，赋值、自增、delete 的目标和字符串不动', () => {
+    const defines = { 'import.meta.env.VITE_FLAG': 'false' }
+    const code = [
+      'import.meta.env.VITE_FLAG = true',
+      'import.meta.env.VITE_FLAG++',
+      'delete import.meta.env.VITE_FLAG',
+      "console.log('import.meta.env.VITE_FLAG', import.meta.env.VITE_FLAG, import.meta.env.OTHER)",
+    ].join('\n')
+    expect(replaceEnvironmentDefines(code, '/src/a.ts', defines)).toEqual({
+      code: code.replace(', import.meta.env.VITE_FLAG,', ', (false),'),
+      // eslint-disable-next-line unicorn/no-null -- 断言的就是 Rollup 约定的 null
+      map: null,
+    })
+    expect(replaceEnvironmentDefines('import.meta.env.OTHER', '/src/a.ts', defines)).toBeUndefined()
+    expect(replaceEnvironmentDefines(code, '/src/a.css', defines)).toBeUndefined()
+  })
+
   it('默认：生成 src/environment.d.ts，读所有要提交的 .env*，不读 *.local', async () => {
     const root = createProject(environmentFiles)
     await resolveIn(root, conventions(), 'build')
@@ -144,6 +195,57 @@ describe('env', () => {
     })
     await buildIn(root, conventions())
     expect(readJs(root)).toContain('console.log("{ a: 1 }")')
+  })
+
+  it('Infinity、NaN 保持字符串（JSON 里没有它们）', async () => {
+    const root = createProject({
+      '.env': 'VITE_INF=Infinity\nVITE_NAN=NaN\nVITE_NEG=-2.5\n',
+      'src/main.ts':
+        'console.log(import.meta.env.VITE_INF, import.meta.env.VITE_NAN, import.meta.env.VITE_NEG)\n',
+    })
+    await buildIn(root, conventions())
+    expect(readJs(root)).toContain('console.log("Infinity", "NaN", -2.5)')
+    const dts = readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')
+    expect(dts).toContain('readonly VITE_INF: string')
+    expect(dts).toContain('readonly VITE_NAN: string')
+  })
+
+  it('拦下：变量名不是合法标识符时报错（Vite 构建也不认这种名字）', async () => {
+    const root = createProject({ '.env': 'VITE_A-B=hello\n' })
+    await expect(resolveIn(root, conventions(), 'build')).rejects.toThrow(
+      '环境变量名 VITE_A-B 不能写成 import.meta.env.VITE_A-B：改成只含字母、数字、下划线的名字，如 VITE_A_B',
+    )
+  })
+
+  it('拦下：生成类型时报出变量所在的文件', async () => {
+    const root = createProject({ '.env.staging': 'VITE_A.B=1\n' })
+    await expect(resolveIn(root, conventions(), 'build')).rejects.toThrow(
+      '环境变量名 VITE_A.B（.env.staging）不能写成 import.meta.env.VITE_A.B',
+    )
+  })
+
+  it('拦下：变量删光后旧的类型文件还在时报错，不是生成的同名文件不管', async () => {
+    const root = createProject(environmentFiles)
+    await resolveIn(root, conventions(), 'build')
+    for (const file of ['.env', '.env.production']) rmSync(path.join(root, file))
+    await expect(resolveIn(root, conventions(), 'build')).rejects.toThrow(
+      '.env 文件里已经没有要生成类型的变量，删掉旧的生成文件 src/environment.d.ts；还要用的话把变量加回 .env',
+    )
+    writeFileSync(path.join(root, 'src/environment.d.ts'), 'interface ImportMetaEnv {}\n')
+    await expect(resolveIn(root, conventions(), 'build')).resolves.toBeDefined()
+  })
+
+  it('拦下：子选项名写错、值的类型不对时报错', () => {
+    // @ts-expect-error 故意写错的子选项名
+    expect(() => conventions({ env: { dtsFile: 'a.d.ts' } })).toThrow(
+      'conventions({ env }) 没有选项 "dtsFile"：可用的选项是 dts',
+    )
+    for (const dts of [true, '', 1]) {
+      // @ts-expect-error 故意传错类型
+      expect(() => conventions({ env: { dts } })).toThrow(
+        'conventions({ env: { dts } }) 要写成非空字符串（类型文件的位置），不生成时写 false',
+      )
+    }
   })
 
   it('自定义：dts 改写生成位置，目录不存在时自动创建', async () => {

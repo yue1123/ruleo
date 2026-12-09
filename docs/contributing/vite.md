@@ -14,7 +14,7 @@ packages/vite-config/
 │   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具
 │   └── features/          # 每个插件一个目录，index.ts 是插件本体
 │       ├── paths/         # 别名：打开 tsconfigPaths + 检查重复的 alias + .vue 的 include
-│       ├── environment/   # 环境变量：解析值 + 生成类型文件
+│       ├── environment/   # 环境变量：解析值 + 生成类型文件 + Vitest 里替换
 │       ├── metadata/      # __APP_METADATA__
 │       ├── i18n-images/   # 多语言图片：扫描 + 生成 CSS / TS + dev 时监听
 │       ├── chunk-reload/  # 旧 chunk 加载失败时刷新：往 index.html 注入内联脚本
@@ -69,6 +69,8 @@ pnpm --filter @ruleo/vite-config test
 - 声明前有 `// prettier-ignore`，所以不需要模仿 Prettier 的格式，但要保证人读起来清楚
 
 改完后，除了跑测试，还要在 `apps/web` 里放几个 `.env` 文件（包括 JSON 对象、混合数组、`.env.local`），运行 `pnpm build` 生成一次，再跑 `pnpm verify` 确认生成的文件能通过检查。检查完删掉这些文件。
+
+Vitest 里的值由 `src/features/environment/vitest.ts` 自己替换：Vitest 把 `import.meta.env.*` 的 `define` 挪进 `process.env`（值变成字符串），还把代码里的 `import.meta.env` 改写成 `Object.assign(globalThis.__vitest_worker__?.metaEnv ?? import.meta.env)`。替换认的是这个改写后的形状，升级 Vitest 后 `features.test.ts` 里在临时项目真实运行 Vitest 的用例失败，多半是形状变了。
 
 ## 一个容易踩的坑
 

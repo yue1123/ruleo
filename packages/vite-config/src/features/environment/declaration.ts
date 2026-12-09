@@ -9,10 +9,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { EnvironmentValue } from './parse.ts'
 
-import { parseValue } from './parse.ts'
-import { compareStrings } from '../../shared/files.ts'
+import { ConventionsError } from '../../shared/errors.ts'
+import { toPosix, compareStrings } from '../../shared/files.ts'
+import { IDENTIFIER, parseValue, assertVariableName } from './parse.ts'
 
-const IDENTIFIER = /^[A-Z_a-z$][\w$]*$/
+/** 生成文件的第一行，也用来认出旧的生成文件 */
+const HEADER =
+  '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新'
 
 function unionOf(types: string[]): string {
   return types
@@ -81,6 +84,7 @@ export function renderDeclaration(files: string[], prefixes: string[]): string |
     const parsed = Object.entries(parseEnv(content))
     for (const [key, raw] of parsed) {
       if (raw === undefined || prefixes.every((prefix) => !key.startsWith(prefix))) continue
+      assertVariableName(key, path.basename(file))
       const variable = (variables[key] ??= { types: [] })
       variable.types.push(typeOf(parseValue(raw), '  '))
       variable.comment ??= comments.get(key)
@@ -98,13 +102,19 @@ export function renderDeclaration(files: string[], prefixes: string[]): string |
         : ''
       return `${documentation}  readonly ${key}: ${unionOf(types)}`
     })
-  return [
-    '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新',
-    '',
-    '// prettier-ignore',
-    'interface ImportMetaEnv {',
-    ...members,
-    '}',
-    '',
-  ].join('\n')
+  return [HEADER, '', '// prettier-ignore', 'interface ImportMetaEnv {', ...members, '}', ''].join(
+    '\n',
+  )
+}
+
+/**
+ * 没有带前缀的变量了，但旧的生成文件还在时报错，不自动删除（和多语言图片的做法一致）：
+ * 它声明的变量运行时已经是 `undefined`，类型检查却照样通过。不是本插件生成的同名文件不管
+ */
+export function assertNotStale(file: string, root: string): void {
+  if (!existsSync(file) || !readFileSync(file, 'utf8').startsWith(HEADER)) return
+  const relative = toPosix(path.relative(root, file))
+  throw new ConventionsError(
+    `.env 文件里已经没有要生成类型的变量，删掉旧的生成文件 ${relative}；还要用的话把变量加回 .env`,
+  )
 }

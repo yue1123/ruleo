@@ -23,6 +23,12 @@
 
 `*.local` 不提交，所以它的变量不写进要提交的类型文件。需要类型时，在 `.env.example`（或 `.env`）里写一行示例值，比如 `VITE_DEBUG_TOKEN=`。
 
+### 测试里 `import.meta.env` 的值是字符串，或者 `vi.stubEnv` 不生效 {#env-vitest}
+
+Vitest 里只有 `import.meta.env.VITE_X` 这种写法拿到的是解析后的值。整个 `import.meta.env` 对象、`import.meta.env['VITE_X']` 从 `process.env` 取值，仍是字符串。
+
+解析后不是字符串的变量（布尔值、数字、JSON）在转换代码时就换成了字面量，和构建时一样，所以 `vi.stubEnv` 改不了它们。要在测试里换值，把读取环境变量的地方包成函数，在测试里 `vi.mock` 这个函数。原因见 [conventions() 选项：env](/reference/vite/conventions#env)。
+
 ### 想把类型文件放到别处 {#env-dts}
 
 写 `conventions({ env: { dts: 'types/environment.d.ts' } })`，并确认新位置在 tsconfig 的 `include` 里，否则类型不生效。
