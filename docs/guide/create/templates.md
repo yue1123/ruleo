@@ -79,13 +79,13 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 - **放在层里**：和框架无关、几个模板都一样的文件，以及某个工具的依赖和脚本
 - **放在模板里**：按框架不同的配置（`eslint.config.ts`、`.dependency-cruiser.ts`、`vite.config.ts`、`tsconfig.json`）和业务代码（`src/`、`index.html`）
 
-好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`），由各模板自己提供。
+好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`，Vue 模板推荐 Vue 扩展），由各模板自己提供。能写成通用的就放进层：`.vscode/settings.json` 把 Vue、React 的文件类型都列上，放在 `base` 层，所有模板共用一份。
 
 ::: details 现有的八个层各带什么
 
 | 层          | 内容                                                                                                                                                                                                                                                           |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）                                                              |
+| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）；`.vscode/settings.json`（保存时修复、格式化）               |
 | `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                            |
 | `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                    |
 | `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                    |

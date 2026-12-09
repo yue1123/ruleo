@@ -47,9 +47,11 @@ React 项目去掉 `Vue.volar`。
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.codeActionsOnSave": {
-    "source.fixAll": "explicit"
+    "source.fixAll.oxc": "explicit",
+    "source.fixAll.eslint": "explicit",
+    "source.fixAll.stylelint": "explicit"
   },
-  "eslint.validate": ["javascript", "typescript", "vue"],
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "vue"],
   "stylelint.validate": ["css", "scss", "vue"],
   "typescript.tsdk": "node_modules/typescript/lib",
   "js/ts.tsdk.path": "node_modules/typescript/lib",
@@ -60,14 +62,19 @@ React 项目去掉 `Vue.volar`。
 :::
 
 - 前两项：保存时用 Prettier 格式化，和 `pnpm format` 一样
-- `source.fixAll`：保存时应用 oxlint、ESLint、Stylelint 的自动修复，相当于对当前文件跑 `pnpm lint:fix` 和 `pnpm lint:style --fix`
-- `eslint.validate`、`stylelint.validate`：扩展只检查列出的文件类型。Stylelint 扩展默认不查 `.vue` 和 `.scss`，所以要写上
+- `source.fixAll.*`：保存时应用 oxlint、ESLint、Stylelint 的自动修复，相当于对当前文件跑 `pnpm lint:fix` 和 `pnpm lint:style --fix`。修复全部做完后才轮到格式化
+- `eslint.validate`、`stylelint.validate`：扩展只检查列出的文件类型。Stylelint 扩展默认不查 `.vue` 和 `.scss`，所以要写上。这份设置所有模板共用，Vue 和 React 的文件类型都列上了，项目里没有的类型不影响
 - 最后三项：让编辑器用项目里装的 TypeScript（`~6.0`），和 `pnpm typecheck` 一致。VS Code 询问是否使用项目里的版本时，同意即可。`typescript.tsdk` 是 `js/ts.tsdk.path` 的旧名字，留给旧版 VS Code
 
-::: details monorepo 或 React 项目要补的设置
+::: info 为什么不写成一项 `"source.fixAll"`
+
+笼统的 `source.fixAll` 会把所有扩展提供的修复都带上，其中包括 Prettier 扩展的 `source.fixAll.prettier`（"Format with Prettier"）。这些修复都在保存前的同一份文本上计算，再依次应用：Prettier 先改了换行和缩进，ESLint 的修改还按原来的位置插入，就会插到错的地方，留下乱码。逐个写出 kind，格式化只由 `editor.formatOnSave` 执行，它在所有修复之后运行。
+
+:::
+
+::: details monorepo 等情况要补的设置
 
 - monorepo：加一项 `"eslint.workingDirectories": [{ "mode": "auto" }]`，让扩展按包运行 ESLint，才能找到每个包自己的 `eslint.config.ts`
-- React 项目，或 Vue 项目里写了 `.tsx`：`eslint.validate` 里加上 `"javascriptreact"` 和 `"typescriptreact"`。没列出的文件类型，ESLint 扩展不检查
 - 要检查 `.html` 里的样式：`stylelint.validate` 里加上 `"html"`
 
 :::
