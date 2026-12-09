@@ -9,7 +9,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import type { ResolvedI18nImagesOptions } from './options.ts'
 
 import { collectImages } from './scan.ts'
-import { DEFAULT_LANG } from './options.ts'
 import { formatMissingImages } from './warning.ts'
 import { ConventionsError } from '../../shared/errors.ts'
 import { toPosix, writeGeneratedFile } from '../../shared/files.ts'
@@ -22,6 +21,7 @@ export interface GenerateResult {
   warning: string | undefined
 }
 
+/** 旧的生成文件还在（只认带生成标记的，使用方自己的同名文件不算） */
 function isGenerated(file: string): boolean {
   return existsSync(file) && readFileSync(file, 'utf8').includes(GENERATED_MARK)
 }
@@ -38,11 +38,11 @@ export function generateI18nImages(
   if (set === undefined) {
     // 图片删光了但旧的生成文件还在：它们引用着已删除的图片，构建会报一个看不出原因的「找不到文件」
     const stale = [
-      [css, cssFile],
-      [ts, tsFile],
+      { name: css, file: cssFile },
+      { name: ts, file: tsFile },
     ]
-      .filter(([, file]) => isGenerated(file!))
-      .map(([name]) => name)
+      .filter(({ file }) => isGenerated(file))
+      .map(({ name }) => name)
     if (stale.length > 0) {
       throw new ConventionsError(
         `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,
@@ -65,7 +65,7 @@ export function generateI18nImages(
     )
     .map(([name]) => name)
   return {
-    warning: formatMissingImages(set.missing, relativeDirectory, defaultLang ?? DEFAULT_LANG),
+    warning: formatMissingImages(set.missing, relativeDirectory, set.defaultLangLabel),
     written,
   }
 }

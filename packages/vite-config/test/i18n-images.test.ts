@@ -24,9 +24,9 @@ import {
 } from 'node:fs'
 
 import { conventions } from '../src/index.ts'
-import { buildIn, resolveIn, createProject } from './helpers.ts'
 import { relativeUrl } from '../src/features/i18n-images/url.ts'
 import { collectImages } from '../src/features/i18n-images/scan.ts'
+import { buildIn, resolveIn, createProject, createServerIn } from './helpers.ts'
 
 /** 图片内容随便写：Vite 不检查图片格式，内容不同 hash 才不同 */
 const IMAGES = {
@@ -104,13 +104,9 @@ describe('生成', () => {
   it('i18nImage 按 :lang() 的规则匹配：先完整的语言，再逐级去掉后缀，最后回退到默认语言（在 SSR 里运行）', async () => {
     const root = createProject(IMAGES)
     // SSR 加载生成的模块：new URL(…, import.meta.url) 在这里会得到 file:// 地址，glob 的 ?url 得到可以放进 src 的地址
-    const server = await createServer({
-      root,
-      configFile: false,
-      logLevel: 'silent',
+    const server = await createServerIn(root, conventions({ i18nImages: ZH }), {
       appType: 'custom',
-      server: { middlewareMode: true, ws: false },
-      plugins: conventions({ i18nImages: ZH }),
+      server: { middlewareMode: true },
     })
     try {
       const { i18nImage } = (await server.ssrLoadModule('/src/i18n-images.ts')) as {

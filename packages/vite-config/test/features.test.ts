@@ -3,13 +3,19 @@
  */
 
 import path from 'node:path'
-import { createServer } from 'vite'
 import { it, expect, describe } from 'vitest'
 import { rmSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { conventions } from '../src/index.ts'
 import { replaceEnvironmentDefines } from '../src/features/environment/vitest.ts'
-import { buildIn, PKG_ROOT, resolveIn, runVitest, createProject } from './helpers.ts'
+import {
+  buildIn,
+  PKG_ROOT,
+  resolveIn,
+  runVitest,
+  createProject,
+  createServerIn,
+} from './helpers.ts'
 
 function readJs(root: string): string {
   const directory = path.join(root, 'dist/assets')
@@ -68,13 +74,7 @@ describe('env', () => {
 
   it('默认：dev 时也解析成布尔值和数字', async () => {
     const root = createProject(environmentFiles)
-    const server = await createServer({
-      root,
-      configFile: false,
-      logLevel: 'silent',
-      plugins: conventions(),
-      server: { ws: false },
-    })
+    const server = await createServerIn(root, conventions())
     try {
       const result = await server.transformRequest('/src/main.ts')
       expect(result?.code).toMatch(/"VITE_FLAG":\s*true/)

@@ -34,6 +34,8 @@ interface LangDirectory {
 export interface I18nImageSet {
   /** 小写的默认语言 */
   defaultLang: string
+  /** 默认语言按使用方写的大小写（没写时是 `DEFAULT_LANG`），用在给人看的提示里 */
+  defaultLangLabel: string
   /** 所有语言里出现过的图片名，按码点排序 */
   names: string[]
   /** 小写的语言 → 语言目录 */
@@ -179,8 +181,7 @@ export function collectImages(
   if (defaultImages === undefined) {
     const fallback =
       defaultLang === undefined ? `（没写 defaultLang 时默认是 ${DEFAULT_LANG}）` : ''
-    const directories: string[] = []
-    for (const { directory: name } of langs.values()) directories.push(name)
+    const directories = Array.from(langs.values(), ({ directory: name }) => name)
     throw new ConventionsError(
       `默认语言 ${lang} 没有图片目录${fallback}：新建 ${relativeDirectory}/${lang}/，或用 conventions({ i18nImages: { defaultLang: '${directories[0] ?? DEFAULT_LANG}' } }) 改成已有的语言（${directories.join('、')}）`,
     )
@@ -202,5 +203,5 @@ export function collectImages(
       .map(([, file]) => toPosix(path.relative(defaultDirectory, file)))
     if (files.length > 0) missing.push({ files, lang: name })
   }
-  return { defaultLang: defaultKey, langs, missing, names }
+  return { defaultLang: defaultKey, defaultLangLabel: lang, langs, missing, names }
 }

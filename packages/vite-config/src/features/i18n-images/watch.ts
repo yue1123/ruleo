@@ -9,12 +9,13 @@ import { existsSync, realpathSync } from 'node:fs'
 
 import type { ResolvedI18nImagesOptions } from './options.ts'
 
+import { PLUGIN_NAME } from './options.ts'
 import { generateI18nImages } from './generate.ts'
 
 /** 连续的文件事件（一次拖进多张图、移动整个目录）合成一次生成 */
 export const WATCH_DELAY = 50
 
-const LOG_PREFIX = '[ruleo:i18n-images]'
+const LOG_PREFIX = `[${PLUGIN_NAME}]`
 
 /** 真实路径（解析符号链接）；路径还不存在时解析最近的已存在的上级目录，再接上剩下的部分 */
 function realpathOf(file: string): string {
@@ -63,7 +64,7 @@ export function createRegenerate(
       hasFailed = true
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`${LOG_PREFIX} ${message}`, { timestamp: true })
-      hot.send({ type: 'error', err: { message, stack: '', plugin: 'ruleo:i18n-images' } })
+      hot.send({ type: 'error', err: { message, stack: '', plugin: PLUGIN_NAME } })
     }
   }
 }

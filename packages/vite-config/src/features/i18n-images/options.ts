@@ -3,6 +3,7 @@
  */
 
 import { ConventionsError } from '../../shared/errors.ts'
+import { assertKnownOptions } from '../../shared/options.ts'
 
 export interface I18nImagesOptions {
   /**
@@ -39,16 +40,13 @@ export interface ResolvedI18nImagesOptions {
 /** 没写 defaultLang 时的默认语言 */
 export const DEFAULT_LANG = 'zh'
 
-const OPTION_NAMES = ['defaultLang', 'dir', 'css', 'ts']
+/** 插件名，也是终端日志和浏览器错误浮层里的前缀 */
+export const PLUGIN_NAME = 'ruleo:i18n-images'
 
 /** 子选项名写错（如 `defaultLocale`）、值不是字符串时直接报错，不静默忽略；通过后补上默认值 */
 export function resolveI18nImagesOptions(options: I18nImagesOptions): ResolvedI18nImagesOptions {
+  assertKnownOptions('conventions({ i18nImages })', options, ['defaultLang', 'dir', 'css', 'ts'])
   for (const [key, value] of Object.entries(options)) {
-    if (!OPTION_NAMES.includes(key)) {
-      throw new ConventionsError(
-        `conventions({ i18nImages }) 没有选项 "${key}"：可用的选项是 ${OPTION_NAMES.join('、')}`,
-      )
-    }
     if (value !== undefined && (typeof value !== 'string' || value === '')) {
       throw new ConventionsError(`conventions({ i18nImages: { ${key} } }) 要写成非空字符串`)
     }

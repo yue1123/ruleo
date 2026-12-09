@@ -3,7 +3,7 @@
  * node_modules 软链到本包的 node_modules，临时项目里能解析到 vite、vitest、jsdom。
  */
 
-import type { InlineConfig, PluginOption, ResolvedConfig } from 'vite'
+import type { InlineConfig, PluginOption, ViteDevServer, ResolvedConfig } from 'vite'
 
 import path from 'node:path'
 import { tmpdir } from 'node:os'
@@ -71,9 +71,20 @@ export async function buildIn(
   await build(inlineConfig(root, plugins, { ...extra, build: { minify: false, ...extra.build } }))
 }
 
-/** 创建开发服务器（会执行 configureServer 钩子）后立即关闭，不监听端口 */
+/** 创建开发服务器（会执行 configureServer 钩子），不开 WebSocket；用完要自己 `close()` */
+export function createServerIn(
+  root: string,
+  plugins: PluginOption[],
+  extra: InlineConfig = {},
+): Promise<ViteDevServer> {
+  return createServer(
+    inlineConfig(root, plugins, { ...extra, server: { ws: false, ...extra.server } }),
+  )
+}
+
+/** 创建开发服务器后立即关闭，不监听端口 */
 export async function serveIn(root: string, plugins: PluginOption[]): Promise<void> {
-  const server = await createServer(inlineConfig(root, plugins, { server: { ws: false } }))
+  const server = await createServerIn(root, plugins)
   await server.close()
 }
 

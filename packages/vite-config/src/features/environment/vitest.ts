@@ -43,7 +43,10 @@ export function replaceEnvironmentDefines(
   id: string,
   defines: Record<string, string>,
 ): Rolldown.TransformResult {
-  if (Object.keys(defines).length === 0 || isCSSRequest(id)) return undefined
+  if (isCSSRequest(id)) return undefined
+  // 先按变量名粗筛，没有用到要换的变量时不解析整个模块
+  const names = Object.keys(defines).map((key) => key.slice('import.meta.env.'.length))
+  if (names.every((name) => !code.includes(name))) return undefined
   const { program, errors } = parseSync(id, code, { lang: 'js', sourceType: 'module' })
   if (errors.length > 0) return undefined
 

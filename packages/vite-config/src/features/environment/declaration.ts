@@ -18,10 +18,7 @@ const HEADER =
   '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新'
 
 function unionOf(types: string[]): string {
-  return types
-    .filter((type, index) => types.indexOf(type) === index)
-    .toSorted(compareStrings)
-    .join(' | ')
+  return [...new Set(types)].toSorted(compareStrings).join(' | ')
 }
 
 /** 值的 TypeScript 类型；对象逐层展开成多行，`indent` 是当前行的缩进 */
@@ -77,7 +74,7 @@ export function committedEnvironmentFiles(directory: string): string[] {
 
 /** 生成类型文件的内容；没有带前缀的变量时返回 `undefined` */
 export function renderDeclaration(files: string[], prefixes: string[]): string | undefined {
-  const variables: Record<string, Variable> = {}
+  const variables = new Map<string, Variable>()
   for (const file of files) {
     const content = readFileSync(file, 'utf8')
     const comments = commentsOf(content)
@@ -85,16 +82,16 @@ export function renderDeclaration(files: string[], prefixes: string[]): string |
     for (const [key, raw] of parsed) {
       if (raw === undefined || prefixes.every((prefix) => !key.startsWith(prefix))) continue
       assertVariableName(key, path.basename(file))
-      const variable = (variables[key] ??= { types: [] })
+      const variable = variables.get(key) ?? { types: [] }
+      variables.set(key, variable)
       variable.types.push(typeOf(parseValue(raw), '  '))
       variable.comment ??= comments.get(key)
     }
   }
-  if (Object.keys(variables).length === 0) return undefined
-  const members = Object.keys(variables)
-    .toSorted(compareStrings)
-    .map((key) => {
-      const { types, comment } = variables[key] as Variable
+  if (variables.size === 0) return undefined
+  const members = [...variables]
+    .toSorted(([a], [b]) => compareStrings(a, b))
+    .map(([key, { types, comment }]) => {
       const documentation = comment
         ? comment.length === 1
           ? `  /** ${comment[0]} */\n`

@@ -8,6 +8,7 @@
 
 import pc from 'picocolors'
 
+import { PLUGIN_NAME } from './options.ts'
 import { compareStrings } from '../../shared/files.ts'
 
 /** 一个语言缺的图 */
@@ -94,5 +95,5 @@ export function formatMissingImages(
   const summary = missing
     .map(({ files, lang }) => `${colors.bold(lang)} 缺 ${files.length} 张`)
     .join('，')
-  return `[ruleo:i18n-images] ${summary}，这些语言下显示默认语言 ${defaultLang} 的图：\n${lines.join('\n')}`
+  return `[${PLUGIN_NAME}] ${summary}，这些语言下显示默认语言 ${defaultLang} 的图：\n${lines.join('\n')}`
 }

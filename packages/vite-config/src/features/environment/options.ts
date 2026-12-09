@@ -3,6 +3,7 @@
  */
 
 import { ConventionsError } from '../../shared/errors.ts'
+import { assertKnownOptions } from '../../shared/options.ts'
 
 export interface EnvironmentOptions {
   /**
@@ -12,25 +13,16 @@ export interface EnvironmentOptions {
   dts?: false | string
 }
 
-export interface ResolvedEnvironmentOptions {
-  dts: false | string
-}
-
-const OPTION_NAMES = ['dts']
-
 /** 子选项名写错（如 `dtsFile`）、值的类型不对时直接报错，不静默忽略；通过后补上默认值 */
-export function resolveEnvironmentOptions(options: EnvironmentOptions): ResolvedEnvironmentOptions {
-  for (const [key, value] of Object.entries(options)) {
-    if (!OPTION_NAMES.includes(key)) {
-      throw new ConventionsError(
-        `conventions({ env }) 没有选项 "${key}"：可用的选项是 ${OPTION_NAMES.join('、')}`,
-      )
-    }
-    if (value !== undefined && value !== false && (typeof value !== 'string' || value === '')) {
-      throw new ConventionsError(
-        `conventions({ env: { ${key} } }) 要写成非空字符串（类型文件的位置），不生成时写 false`,
-      )
-    }
+export function resolveEnvironmentOptions(
+  options: EnvironmentOptions,
+): Required<EnvironmentOptions> {
+  assertKnownOptions('conventions({ env })', options, ['dts'])
+  const { dts } = options
+  if (dts !== undefined && dts !== false && (typeof dts !== 'string' || dts === '')) {
+    throw new ConventionsError(
+      'conventions({ env: { dts } }) 要写成非空字符串（类型文件的位置），不生成时写 false',
+    )
   }
-  return { dts: options.dts ?? 'src/environment.d.ts' }
+  return { dts: dts ?? 'src/environment.d.ts' }
 }

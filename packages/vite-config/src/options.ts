@@ -6,6 +6,7 @@ import type { Feature, ConventionName, ConventionsOptions } from './types.ts'
 
 import { isPlainObject } from './shared/defaults.ts'
 import { ConventionsError } from './shared/errors.ts'
+import { assertKnownOptions } from './shared/options.ts'
 
 /** 每个选项的默认开关，也是合法选项名的清单 */
 const ENABLED_BY_DEFAULT = {
@@ -21,21 +22,18 @@ const ENABLED_BY_DEFAULT = {
 } as const satisfies Record<ConventionName, boolean>
 
 /** 只接受布尔值的选项 */
-const BOOLEAN_ONLY: ReadonlySet<ConventionName> = new Set(['paths', 'metadata', 'chunkReload'])
-
-function isConventionName(name: string): name is ConventionName {
-  return Object.hasOwn(ENABLED_BY_DEFAULT, name)
-}
+const BOOLEAN_ONLY: ReadonlySet<string> = new Set<ConventionName>([
+  'paths',
+  'metadata',
+  'chunkReload',
+])
 
 export function validateOptions(options: unknown): asserts options is ConventionsOptions {
   if (!isPlainObject(options)) {
     throw new ConventionsError('conventions() 的参数必须是对象，例如 conventions({ legacy: true })')
   }
-  const valid = Object.keys(ENABLED_BY_DEFAULT).join('、')
+  assertKnownOptions('conventions()', options, Object.keys(ENABLED_BY_DEFAULT))
   for (const [name, value] of Object.entries(options)) {
-    if (!isConventionName(name)) {
-      throw new ConventionsError(`conventions() 没有选项 "${name}"：可用的选项是 ${valid}`)
-    }
     if (value === undefined || typeof value === 'boolean') continue
     if (BOOLEAN_ONLY.has(name)) {
       throw new ConventionsError(`conventions({ ${name} }) 只接受 true / false`)

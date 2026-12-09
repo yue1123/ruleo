@@ -17,7 +17,7 @@ import path from 'node:path'
 import type { I18nImagesOptions } from './options.ts'
 
 import { generateI18nImages } from './generate.ts'
-import { resolveI18nImagesOptions } from './options.ts'
+import { PLUGIN_NAME, resolveI18nImagesOptions } from './options.ts'
 import { WATCH_DELAY, insideDirectory, createRegenerate } from './watch.ts'
 
 export type { I18nImagesOptions } from './options.ts'
@@ -25,7 +25,7 @@ export type { I18nImagesOptions } from './options.ts'
 export function i18nImagesPlugin(options: I18nImagesOptions): Plugin {
   const resolved = resolveI18nImagesOptions(options)
   return {
-    name: 'ruleo:i18n-images',
+    name: PLUGIN_NAME,
     configResolved(config) {
       const { warning } = generateI18nImages(config.root, resolved)
       if (warning !== undefined) config.logger.warn(warning)
