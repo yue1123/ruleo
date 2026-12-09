@@ -1,6 +1,7 @@
 import type { Config, Options } from './types.ts'
 
 import { vue } from './frameworks/vue.ts'
+import { GLOB_IGNORES } from './globs.ts'
 import { antfu } from './configs/antfu.ts'
 import { jsdoc } from './configs/jsdoc.ts'
 import { tests } from './configs/tests.ts'
@@ -17,7 +18,6 @@ import { javascript } from './configs/javascript.ts'
 import { typescript } from './configs/typescript.ts'
 import { pluginVue, pluginOxlint } from './modules.ts'
 import { oxlintDirectives, anchorOxlintGlobs, resolveOxlintConfig } from './oxlint.ts'
-import { GLOB_JS, GLOB_TS, GLOB_JSX, GLOB_TSX, GLOB_VUE, GLOB_IGNORES } from './globs.ts'
 
 export type { Config, Options, TailwindOptions } from './types.ts'
 export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
@@ -52,7 +52,7 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
       )
     : []
 
-  const configs: Config[] = [
+  return [
     { name: 'ruleo/ignores', ignores: [...GLOB_IGNORES, ...ignores] },
     // 显式指定 tsconfigRootDir，避免 typescript-eslint 在多包同进程时推断失败（见 Options.tsconfigRootDir）
     { name: 'ruleo/tsconfig-root-dir', languageOptions: { parserOptions: { tsconfigRootDir } } },
@@ -74,12 +74,9 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     // 排在使用方配置之前：使用方给同类文件设置自己的 processor 时，以使用方的为准
     ...oxlintDirectives(oxlintConfigs, {
       tsconfigRootDir,
-      files: [GLOB_JS, GLOB_JSX, GLOB_TS, GLOB_TSX],
-      vueFiles: [GLOB_VUE],
       vueProcessor: enableVue ? pluginVue.processors.vue : undefined,
     }),
     ...userConfigs,
     ...oxlintConfigs,
   ]
-  return configs
 }

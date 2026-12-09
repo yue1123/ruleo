@@ -3,7 +3,7 @@ import type { ESLint } from 'eslint'
 import type { Config } from '../types.ts'
 
 import { pluginTanstackQuery } from '../modules.ts'
-import { GLOB_JS, GLOB_TS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../globs.ts'
+import { GLOB_VUE, GLOB_SOURCES } from '../globs.ts'
 
 /**
  * TanStack Query（`@tanstack/vue-query`、`@tanstack/react-query`）的官方规则，用 flat/recommended：
@@ -20,7 +20,7 @@ export function query(): Config[] {
   return [
     {
       name: 'ruleo/query',
-      files: [GLOB_JS, GLOB_JSX, GLOB_TS, GLOB_TSX, GLOB_VUE],
+      files: [...GLOB_SOURCES, GLOB_VUE],
       // 插件自带的类型与 ESLint.Plugin 不完全一致（插件自身的类型问题）
       plugins: { '@tanstack/query': pluginTanstackQuery as unknown as ESLint.Plugin },
       rules: {

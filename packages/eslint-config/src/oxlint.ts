@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url'
 
 import type { Config } from './types.ts'
 
-import { tseslint, minimatch, pluginReactHooks } from './modules.ts'
+import { GLOB_VUE, GLOB_SOURCES } from './globs.ts'
+import { tseslint, Minimatch, pluginReactHooks } from './modules.ts'
 
 /**
  * 本包随包发布的 oxlint 配置（手写），路径相对本包自身，安装到任何项目里都存在。
@@ -91,12 +92,6 @@ export function anchorOxlintGlobs(
   )
 }
 
-/** oxlint 插件前缀 → ESLint 插件前缀 */
-const PREFIX_MAP: Record<string, string> = {
-  eslint: '',
-  typescript: '@typescript-eslint',
-}
-
 /** oxlint 把 react-hooks 的规则放在 `react` 插件下（如 `react/rules-of-hooks`） */
 const REACT_HOOKS_RULES = new Set(Object.keys(pluginReactHooks.rules))
 
@@ -118,12 +113,12 @@ export function toEslintRuleNames(name: string): string[] {
   const prefix = index === -1 ? 'eslint' : name.slice(0, index)
   const rule = index === -1 ? name : name.slice(index + 1)
 
-  if (prefix === 'react' && REACT_HOOKS_RULES.has(rule)) return [`react-hooks/${rule}`]
-  const mapped = PREFIX_MAP[prefix] ?? prefix
-  if (mapped === '') {
+  if (prefix === 'eslint') {
     return TS_EXTENSION_RULES.has(rule) ? [rule, `@typescript-eslint/${rule}`] : [rule]
   }
-  return [`${mapped}/${rule}`]
+  if (prefix === 'typescript') return [`@typescript-eslint/${rule}`]
+  if (prefix === 'react' && REACT_HOOKS_RULES.has(rule)) return [`react-hooks/${rule}`]
+  return [name]
 }
 
 /** ESLint 报告未使用的 eslint-disable 注释时的文字，括号里是点名的规则：`'a'`、`'a' or 'b'`、`'a', 'b', or 'c'` */
@@ -145,40 +140,38 @@ const UNUSED_DISABLE_DIRECTIVE =
  */
 export function oxlintDirectives(
   oxlintConfigs: Config[],
-  options: {
-    tsconfigRootDir: string
-    files: string[]
-    vueFiles: string[]
-    vueProcessor?: Linter.Processor
-  },
+  options: { tsconfigRootDir: string; vueProcessor?: Linter.Processor },
 ): Config[] {
   if (oxlintConfigs.length === 0) return []
-  const { tsconfigRootDir, files, vueFiles, vueProcessor } = options
+  const { tsconfigRootDir, vueProcessor } = options
+
+  /** 每段配置的 glob 先编译好（每个文件都要匹配）；没写 files 的段对所有文件生效 */
+  const scopes = oxlintConfigs.map((config) => ({
+    base: config.basePath ?? tsconfigRootDir,
+    matchers: config.files
+      ?.flat()
+      .flatMap((glob) => (typeof glob === 'string' ? [new Minimatch(glob, { dot: true })] : [])),
+    rules: Object.keys(config.rules ?? {}),
+  }))
 
   /** 在这个文件上由 oxlint 执行（ESLint 里关掉）的规则；glob 按 ESLint 的方式相对 basePath（没写时是配置目录）匹配 */
   const oxlintRulesFor = (filename: string): Set<string> => {
     const absolute = path.resolve(tsconfigRootDir, filename)
-    const rules = new Set<string>()
-    for (const config of oxlintConfigs) {
-      const relative = path.relative(config.basePath ?? tsconfigRootDir, absolute)
-      const globs = config.files?.flat()
-      const matches =
-        !globs ||
-        globs.some((glob) => typeof glob === 'string' && minimatch(relative, glob, { dot: true }))
-      if (!matches) continue
-      const offRules = Object.keys(config.rules ?? {})
-      for (const rule of offRules) rules.add(rule)
-    }
-    return rules
+    const matched = scopes.filter(({ base, matchers }) => {
+      const relative = path.relative(base, absolute)
+      return !matchers || matchers.some((matcher) => matcher.match(relative))
+    })
+    return new Set(matched.flatMap((scope) => scope.rules))
   }
 
   /**
    * 去掉报告里由 oxlint 执行的规则：全部是就整条去掉；只有一部分是时只报其余的规则，
-   * 并去掉自动修复（ESLint 的修复会把点名的规则一起从注释里删掉）
+   * 并去掉自动修复（ESLint 的修复会把点名的规则一起从注释里删掉）。
+   * 这类报告很少，`oxlintRules` 用到时才计算
    */
   const withoutOxlintRules = (
     message: Linter.LintMessage,
-    oxlintRules: Set<string>,
+    oxlintRules: () => Set<string>,
   ): Linter.LintMessage[] => {
     const description =
       message.ruleId === null
@@ -189,7 +182,8 @@ export function oxlintDirectives(
       description.matchAll(/'(?<rule>[^']+)'/g),
       (match) => match.groups?.rule ?? '',
     )
-    const eslintRules = named.filter((rule) => !oxlintRules.has(rule))
+    const offRules = oxlintRules()
+    const eslintRules = named.filter((rule) => !offRules.has(rule))
     if (eslintRules.length === named.length) return [message]
     if (eslintRules.length === 0) return []
     const { fix: _fix, ...rest } = message
@@ -211,18 +205,22 @@ export function oxlintDirectives(
     preprocess: (text, filename) => (inner?.preprocess ? inner.preprocess(text, filename) : [text]),
     postprocess: (messages, filename) => {
       const merged = inner?.postprocess ? inner.postprocess(messages, filename) : messages.flat()
-      const oxlintRules = oxlintRulesFor(filename)
-      return merged.flatMap((message) => withoutOxlintRules(message, oxlintRules))
+      let oxlintRules: Set<string> | undefined
+      const getOxlintRules = (): Set<string> => {
+        oxlintRules ??= oxlintRulesFor(filename)
+        return oxlintRules
+      }
+      return merged.flatMap((message) => withoutOxlintRules(message, getOxlintRules))
     },
   })
 
   return [
-    { name: 'ruleo/oxlint/directives', files, processor: processor() },
+    { name: 'ruleo/oxlint/directives', files: GLOB_SOURCES, processor: processor() },
     ...(vueProcessor
       ? [
           {
             name: 'ruleo/oxlint/directives-vue',
-            files: vueFiles,
+            files: [GLOB_VUE],
             processor: processor(vueProcessor),
           },
         ]

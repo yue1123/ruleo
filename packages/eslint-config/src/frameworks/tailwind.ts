@@ -6,17 +6,17 @@ import type { Config, TailwindOptions } from '../types.ts'
 import { pluginCustomRules } from '../rules/index.ts'
 import { NOT_CHECKED } from '../rules/class-names.ts'
 import { pluginBetterTailwindcss } from '../modules.ts'
+import { GLOB_DTS, GLOB_VUE, GLOB_SOURCES } from '../globs.ts'
 import { withClassMessages } from '../rules/unknown-class-message.ts'
-import { GLOB_JS, GLOB_TS, GLOB_DTS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../globs.ts'
 
-/**
- * no-unknown-classes 只检查本仓库提供的类名：热区（`hit-*`）和多语言图片（`bg-i18n-*`，由 @ruleo/vite-config 生成），
- * 判断见 rules/class-names.ts，其余类名一律放过。
- *
- * 检查所有类名时，Vue 组件 `<style>` 里自己定义的类、React 引入的普通 CSS 里的类都会被误报：
- * 插件只认 CSS 入口里的类（上游 issue #273，作者倾向于不支持）。要支持就得自己解析 `<style>`（含 SCSS 嵌套），
- * 复杂度和收益不成比例，所以只查自己提供的类名：热区的数值写错、多语言图片的名字写错。
- */
+/** better-tailwindcss 的副本：no-unknown-classes 换成热区报错更具体的版本，原插件对象不动 */
+const pluginTailwind = {
+  ...pluginBetterTailwindcss,
+  rules: {
+    ...pluginBetterTailwindcss.rules,
+    'no-unknown-classes': withClassMessages(pluginBetterTailwindcss.rules['no-unknown-classes']),
+  },
+}
 
 /**
  * Tailwind CSS 类名检查（换行等格式规则不开，格式交给 Prettier）：
@@ -33,16 +33,14 @@ import { GLOB_JS, GLOB_TS, GLOB_DTS, GLOB_JSX, GLOB_TSX, GLOB_VUE } from '../glo
  *
  * 不开 no-conflicting-classes：实测它把 `hit-x-2 hit-y-2`（都设置了 isolation）误报成冲突，
  * 而真正冲突的热区 + `after:` 又发现不了。
+ *
+ * no-unknown-classes 只检查本仓库提供的类名：热区（`hit-*`）和多语言图片（`bg-i18n-*`，由 @ruleo/vite-config 生成），
+ * 判断见 rules/class-names.ts，其余类名一律放过。
+ *
+ * 检查所有类名时，Vue 组件 `<style>` 里自己定义的类、React 引入的普通 CSS 里的类都会被误报：
+ * 插件只认 CSS 入口里的类（上游 issue #273，作者倾向于不支持）。要支持就得自己解析 `<style>`（含 SCSS 嵌套），
+ * 复杂度和收益不成比例，所以只查自己提供的类名：热区的数值写错、多语言图片的名字写错。
  */
-/** better-tailwindcss 的副本：no-unknown-classes 换成热区报错更具体的版本，原插件对象不动 */
-const pluginTailwind = {
-  ...pluginBetterTailwindcss,
-  rules: {
-    ...pluginBetterTailwindcss.rules,
-    'no-unknown-classes': withClassMessages(pluginBetterTailwindcss.rules['no-unknown-classes']),
-  },
-}
-
 export function tailwind(options: TailwindOptions, tsconfigRootDir: string): Config[] {
   const entryPoint = path.resolve(tsconfigRootDir, options.entryPoint)
   if (!existsSync(entryPoint)) {
@@ -53,7 +51,7 @@ export function tailwind(options: TailwindOptions, tsconfigRootDir: string): Con
   return [
     {
       name: 'ruleo/tailwind',
-      files: [GLOB_JS, GLOB_JSX, GLOB_TS, GLOB_TSX, GLOB_VUE],
+      files: [...GLOB_SOURCES, GLOB_VUE],
       // 类型声明里没有类名
       ignores: [GLOB_DTS],
       plugins: { 'better-tailwindcss': pluginTailwind, ruleo: pluginCustomRules },

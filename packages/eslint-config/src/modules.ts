@@ -10,7 +10,7 @@
  * glob 匹配，与 ESLint 匹配 flat config 的 `files` 用的是同一个库
  * @see https://github.com/isaacs/minimatch
  */
-export { minimatch } from 'minimatch'
+export { Minimatch } from 'minimatch'
 
 /**
  * 各运行环境的全局变量（browser、node、es2026 等）

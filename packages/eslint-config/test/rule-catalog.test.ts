@@ -75,6 +75,7 @@ describe('规则目录与配置同步', () => {
     expect(fromCatalog.toSorted(byText)).toEqual(expected.toSorted(byText))
   })
 
+  // 和 rule-examples.test.ts 一样逐个真实 lint 全部例子文件：pnpm verify 里和其他包的测试并行时会超过默认的 30 秒
   it('正反例中出现的规则都在目录中', async () => {
     const catalog = await buildRuleCatalog()
     const names = new Set(catalog.rules.map((rule) => rule.name))
@@ -85,7 +86,7 @@ describe('规则目录与配置同步', () => {
         .map((d) => `${example.id}: ${d.rule}`),
     )
     expect(unknown).toEqual([])
-  })
+  }, 90_000)
 
   it('每条规则都有中文说明，且没有多余或过期的翻译', async () => {
     const catalog = await buildRuleCatalog()

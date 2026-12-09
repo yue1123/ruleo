@@ -8,26 +8,15 @@ import path from 'node:path'
 import { ESLint } from 'eslint'
 import picomatch from 'picomatch'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 
+import { PKG_ROOT, fullConfig, FIXTURES_DIR, ALL_FEATURES } from './full-config.ts'
 import { defineConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from '../src/index.ts'
 
-export const FIXTURES_DIR = fileURLToPath(new URL('fixtures', import.meta.url))
-const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
+export { PKG_ROOT, FIXTURES_DIR } from './full-config.ts'
+export const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
 const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
-/** 样例项目的 Tailwind CSS 入口：引入 tailwindcss、@ruleo/tailwind-config（热区 hit-*）和多语言图片的生成样例（bg-i18n-banner） */
-const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
-
-/** 打开所有可选的规则集（框架开关、tailwind、TanStack Query），各处造完整配置（含 scripts/full.config.ts）都用它，新增开关只改这里 */
-export const ALL_FEATURES = {
-  react: true,
-  vue: true,
-  tailwind: { entryPoint: TAILWIND_ENTRY },
-  tanstackQuery: true,
-} as const
 
 export type Tool = 'eslint' | 'oxlint'
 
@@ -50,21 +39,30 @@ export const EXPECT_MARKER = /(?:\/\/|<!--)\s*expect:\s*(?<rules>.+?)\s*(?:-->)?
 
 // ---------- 真实运行 ----------
 
+/** 同样参数的 ESLint 实例只建一次：每次新建都要重新生成配置，也用不上 ESLint 实例内部的配置缓存 */
+const eslintInstances = new Map<string, ESLint>()
+
 /**
  * @param isOxlintSplit 是否与 oxlint 分工（关闭 oxlint 负责的规则）
  * @param cwd ESLint 的运行目录，默认样例目录
  */
 export function createEslint(isOxlintSplit: boolean, cwd = FIXTURES_DIR): ESLint {
-  return new ESLint({
-    cwd,
-    overrideConfigFile: true,
-    overrideConfig: defineConfig({
-      tsconfigRootDir: FIXTURES_DIR,
-      ...ALL_FEATURES,
-      oxlint: isOxlintSplit,
-    }),
-    ignore: false,
-  })
+  const key = `${isOxlintSplit}:${cwd}`
+  let eslint = eslintInstances.get(key)
+  if (!eslint) {
+    eslint = new ESLint({
+      cwd,
+      overrideConfigFile: true,
+      overrideConfig: defineConfig({
+        tsconfigRootDir: FIXTURES_DIR,
+        ...ALL_FEATURES,
+        oxlint: isOxlintSplit,
+      }),
+      ignore: false,
+    })
+    eslintInstances.set(key, eslint)
+  }
+  return eslint
 }
 
 /** 用分工后的 ESLint 配置（oxlint 负责的规则已关闭）检查文件 */
@@ -155,8 +153,7 @@ function isEnabled(entry: RuleEntry | undefined): boolean {
   return ![undefined, 'off', 'allow', 0].includes(severity as string)
 }
 
-/** ESLint 对某个文件解析出的全部规则，包括显式关闭的（文件不需要真实存在） */
-async function eslintConfigRulesForFile(
+async function calculateConfigRules(
   file: string,
   isOxlintSplit: boolean,
 ): Promise<Record<string, RuleEntry | undefined>> {
@@ -164,6 +161,23 @@ async function eslintConfigRulesForFile(
     path.join(FIXTURES_DIR, file),
   )) as Linter.Config | undefined
   return config?.rules ?? {}
+}
+
+/** eslintConfigRulesForFile 的结果：一致性、快照、规则目录对同一批文件反复计算 */
+const configRulesCache = new Map<string, Promise<Record<string, RuleEntry | undefined>>>()
+
+/** ESLint 对某个文件解析出的全部规则，包括显式关闭的（文件不需要真实存在）；结果只读 */
+function eslintConfigRulesForFile(
+  file: string,
+  isOxlintSplit: boolean,
+): Promise<Record<string, RuleEntry | undefined>> {
+  const key = `${isOxlintSplit}:${file}`
+  let rules = configRulesCache.get(key)
+  if (!rules) {
+    rules = calculateConfigRules(file, isOxlintSplit)
+    configRulesCache.set(key, rules)
+  }
+  return rules
 }
 
 /** 源配置（不分工）中对某个文件显式关闭的规则 */
@@ -365,8 +379,7 @@ function expandBraces(glob: string): string[] {
  */
 export function sampleFilesForConfigGlobs(): string[] {
   const globs = new Set<string>()
-  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, ...ALL_FEATURES, oxlint: false })
-  for (const config of configs) {
+  for (const config of fullConfig()) {
     const files = (config.files ?? []).flat()
     for (const glob of files) {
       if (typeof glob === 'string') globs.add(glob)
@@ -403,13 +416,12 @@ interface RuleDefinition {
   }
 }
 
-/** 所有规则定义（核心规则 + 配置中注册的插件规则），用于读取 meta.defaultOptions */
+/** 所有规则定义（核心规则 + 配置中注册的插件规则），用于读取 meta */
 const RULE_INDEX = buildRuleIndex()
 
 function buildRuleIndex(): Map<string, RuleDefinition> {
   const index = new Map<string, RuleDefinition>(builtinRules)
-  const configs = defineConfig({ tsconfigRootDir: PKG_ROOT, ...ALL_FEATURES, oxlint: false })
-  for (const config of configs) {
+  for (const config of fullConfig()) {
     const plugins = Object.entries(config.plugins ?? {})
     for (const [prefix, plugin] of plugins) {
       const rules = Object.entries(plugin.rules ?? {})
@@ -417,11 +429,6 @@ function buildRuleIndex(): Map<string, RuleDefinition> {
     }
   }
   return index
-}
-
-/** 规则的官方文档链接（来自规则的 meta.docs.url） */
-export function ruleDocumentationUrl(rule: string): string | undefined {
-  return RULE_INDEX.get(rule)?.meta?.docs?.url
 }
 
 export interface RuleMeta {

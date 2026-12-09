@@ -10,14 +10,12 @@
 
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { it, expect, afterAll, describe, beforeAll } from 'vitest'
 import { rmSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 
+import { PKG_ROOT } from './full-config.ts'
 import packageJson from '../package.json' with { type: 'json' }
-
-const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /** 临时的使用方项目，在 beforeAll 里创建 */
 const project = { directory: '' }

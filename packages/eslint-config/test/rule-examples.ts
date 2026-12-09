@@ -14,13 +14,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 import type { Diagnostic } from './helpers.ts'
 
-import {
-  runEslint,
-  runOxlint,
-  FIXTURES_DIR,
-  EXPECT_MARKER,
-  ruleDocumentationUrl,
-} from './helpers.ts'
+import { ruleMeta, runEslint, runOxlint, FIXTURES_DIR, EXPECT_MARKER } from './helpers.ts'
 
 export const EXAMPLES_DIR = path.join(FIXTURES_DIR, 'examples')
 
@@ -300,7 +294,7 @@ async function buildSample(id: string, kind: ExampleKind): Promise<ExampleSample
       ...d,
       line: mapLine(d.line),
       endLine: mapLine(d.endLine),
-      url: ruleDocumentationUrl(d.rule),
+      url: ruleMeta(d.rule).url,
     }))
     .toSorted((a, b) => a.line - b.line || a.column - b.column)
   return { file: path.join(id, fileName), lang: path.extname(fileName).slice(1), code, diagnostics }

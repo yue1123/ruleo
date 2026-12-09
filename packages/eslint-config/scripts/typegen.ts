@@ -14,7 +14,7 @@ import { format, resolveConfig } from 'prettier'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { pluginsToRulesDTS, flatConfigsToPlugins } from 'eslint-typegen/core'
 
-import { defineConfig } from '../src/index.ts'
+import { fullConfig } from '../test/full-config.ts'
 
 export const TYPEGEN_PATH = fileURLToPath(
   new URL('../src/generated/rule-options.d.ts', import.meta.url),
@@ -61,14 +61,7 @@ export async function generateRuleTypes(): Promise<string> {
     // ESLint 核心规则不属于任何插件，用空前缀的插件把它们带上
     { plugins: { '': { rules: Object.fromEntries(builtinRules) } as ESLint.Plugin } },
     // 打开所有可选的规则集，类型才完整；oxlint 分工与类型无关
-    ...defineConfig({
-      tsconfigRootDir: fileURLToPath(new URL('..', import.meta.url)),
-      react: true,
-      vue: true,
-      tailwind: { entryPoint: 'test/fixtures/tailwind.css' },
-      tanstackQuery: true,
-      oxlint: false,
-    }),
+    ...fullConfig(),
   ]
   const plugins = await flatConfigsToPlugins(configs)
   const relaxed = Object.fromEntries(

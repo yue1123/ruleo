@@ -119,17 +119,17 @@ interface VueParserServices {
 }
 
 /** Vue 模板里 class 属性的字符串节点：静态的 `class="..."` 或 `:class` / `v-bind:class` 里的字符串 */
-function vueClassStringNodes(attribute: AnyNode): AnyNode[] | undefined {
+function vueClassStringNodes(attribute: AnyNode): AnyNode[] {
   const key = attribute.key as AnyNode
   if (attribute.directive !== true) {
-    if ((key.name as string) !== 'class') return undefined
+    if ((key.name as string) !== 'class') return []
     const value = attribute.value as AnyNode | null
     return value ? [value] : []
   }
   const directiveName = (key.name as AnyNode).name
   const argument = key.argument as AnyNode | null
   if (directiveName !== 'bind' || argument?.type !== 'VIdentifier' || argument.name !== 'class') {
-    return undefined
+    return []
   }
   return collectStringNodes((attribute.value as AnyNode | null)?.expression)
 }
@@ -190,7 +190,7 @@ export const noHitAreaAfter: Rule.RuleModule = {
       {
         VStartTag(node: AnyNode) {
           const attributes = node.attributes as AnyNode[]
-          check(attributes.flatMap((attribute) => vueClassStringNodes(attribute) ?? []))
+          check(attributes.flatMap((attribute) => vueClassStringNodes(attribute)))
         },
       },
       scriptVisitor,

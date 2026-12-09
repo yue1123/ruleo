@@ -4,14 +4,13 @@
 
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { it, expect, describe } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { rmSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 
+import { PKG_ROOT } from './full-config.ts'
 import { TYPEGEN_PATH } from '../scripts/typegen.ts'
 
-const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const TSC_BIN = path.join(PKG_ROOT, 'node_modules/.bin/tsc')
 const TYPEGEN_SCRIPT = path.join(PKG_ROOT, 'scripts/typegen.ts')
 

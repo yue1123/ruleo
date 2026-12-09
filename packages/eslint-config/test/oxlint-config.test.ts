@@ -5,15 +5,12 @@
 import path from 'node:path'
 import { ESLint } from 'eslint'
 import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 import { rmSync, mkdirSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 
+import { PKG_ROOT, OXLINT_BIN } from './helpers.ts'
 import { defineConfig, findOxlintConfig, OXLINT_CONFIG_PATH } from '../src/index.ts'
-
-const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
 
 /** 用了 eqeqeq，又有一条没用上的 `eslint-disable eqeqeq` 注释 */
 const EQEQEQ_SAMPLE = [
