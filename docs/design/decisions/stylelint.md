@@ -43,6 +43,7 @@ ESLint / oxlint 只管脚本，样式文件（`.css`、`.scss`、`.vue` 的 `<st
 
 - 与旧版共享配置的差异（2026-11-24 逐条确认）：除了 Tailwind 比旧版放行得更多，其余都按官方的来，没有改回旧版行为。`.css` 不再按 SCSS 解析，在 `.css` 里写了 SCSS 语法的存量项目要把文件改成 `.scss`；官方新增的合法性检查（尤其是 `declaration-property-value-no-unknown`）会查出存量代码里拼错和非标准的值。逐条差异见 [规则集：与旧版的差异](/reference/stylelint/ruleset#legacy)，原先的对照记录和测试已删除
 - 属性顺序的自动修复会把写在简写前面的单边属性挪到后面（`margin-top: 0; margin: 10px;` → `margin: 10px; margin-top: 0;`），改变生效的值；原本能报出它的 `declaration-block-no-shorthand-property-overrides` 在修复之后就看不到了（stylelint 先执行插件规则）。考虑过包一层顺序规则、遇到简写覆盖时不排序，决定接受：写法本身就容易出错，文档里提醒
+- 作用于同一处的成对属性（物理 / 逻辑属性，如 `width` / `inline-size`；旧名 / 标准名，如 `grid-gap` / `gap`）按「物理属性、旧名在前」排列（2026-12-09 修订，原先逻辑属性排在物理属性前面），保住「先写兼容写法、再用新写法覆盖」的效果；反过来写（新写法在前）时修复仍会改变生效的值，固定的顺序只能保住一种先后
 - 减弱动态效果改成警告后，提交时仍会被自动补上 `@media` 块：hooks 带 `--fix --max-warnings=0` 运行，能修的直接修掉。补上的代码只影响开启了减弱动态效果的用户，是规则想要的结果
 - 默认开启的减弱动态效果规则在存量项目里会报很多警告，嫌干扰可以 `rules: { 'ruleo/media-prefers-reduced-motion': null }` 关掉
 - 暂不支持 Less（lefthook 会把 `.less` 交给 stylelint，按标准 CSS 解析会报语法错误）

@@ -63,9 +63,15 @@ flowchart LR
 
 读样式时先看清元素在哪、多大，再看长什么样，最后看怎么动。
 
-::: warning 单边属性写在简写前面时，自动修复会改变样式
+作用于同一处的两种写法排在一起时，**物理属性、旧名、带前缀的写法在前，逻辑属性、标准名在后**：`width` → `inline-size`，`margin-left` → `margin-inline-start`，`top` → `inset-block`，`grid-gap` → `gap`，`word-wrap` → `overflow-wrap`，`-ms-overflow-x` → `overflow-x`。两条都写时后写的生效，先写兼容写法、再用新写法覆盖是常见的写法，按这个顺序排，`--fix` 不会改变它的效果。
+
+::: warning 单边属性写在简写前面、新写法写在兼容写法前面时，自动修复会改变样式
 `margin-top: 0; margin: 10px;` 会被排成 `margin: 10px; margin-top: 0;`，`margin-top` 生效的值从 10px 变成 0。不带 `--fix` 时 `declaration-block-no-shorthand-property-overrides` 会报出这种写法，但自动修复先把顺序排好了，这条检查就看不到了，提交时的自动修复也一样。这是已知并接受的行为：写简写覆盖单边属性本身就容易出错，按顺序先写简写再写单边属性即可。
-:::没列出的属性（包括拼错的属性名）不检查位置，`--fix` 会把它们排到最后。
+
+同样的情况也出现在反过来写的成对属性上：`inline-size: 50px; width: 100px;`（新写法在前、兼容写法在后）会被排成 `width: 100px; inline-size: 50px;`，生效的值从 100px 变成 50px。任何固定的顺序都只能保住其中一种先后，这里保住的是「先兼容、后新写法」；同一处只写一种写法就不会碰到。
+:::
+
+没列出的属性（包括拼错的属性名）不检查位置，`--fix` 会把它们排到最后。
 
 分组沿用旧版共享配置，来源是 [stylelint-config-recess-order](https://github.com/stormwarning/stylelint-config-recess-order) 的分组。完整列表见 `packages/stylelint-config/src/configs/order.ts`。
 

@@ -83,6 +83,43 @@ describe('拦下', () => {
       '@media (min-width: 600px) {\n  .a {\n    transition: color 1s;\n  }\n}\n',
       [3],
     ],
+    [
+      'reduce 写在前面，按层叠规则后写的动画生效',
+      `${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n.a {\n  transition: color 1s;\n}\n`,
+      [7],
+    ],
+    [
+      '规则里嵌套的 reduce 写在动画前面',
+      `.a {\n  ${REDUCE} {\n    transition: none;\n  }\n\n  transition: color 1s;\n}\n`,
+      [6],
+    ],
+    [
+      '原声明带 !important，reduce 里关掉的不带',
+      `.a {\n  transition: color 1s !important;\n}\n${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n`,
+      [2],
+    ],
+    [
+      '全局重置不带 !important，压不过类选择器',
+      `${REDUCE} {\n  * {\n    transition: none;\n  }\n}\n.a {\n  transition: color 1s;\n}\n`,
+      [7],
+    ],
+    [
+      '全局重置带 !important，原声明也带：类选择器优先级更高',
+      `${REDUCE} {\n  * {\n    transition: none !important;\n  }\n}\n.a {\n  transition: color 1s !important;\n}\n`,
+      [7],
+    ],
+    [
+      '简写里多项中有一项的时长超过 10ms',
+      '.a {\n  transition: visibility 0s 1s, opacity 0.3s;\n}\n',
+      [2],
+    ],
+    ['-webkit-transition', '.a {\n  -webkit-transition: color 1s;\n}\n', [2]],
+    ['-webkit-animation', '.a {\n  -webkit-animation: spin 1s;\n}\n', [2]],
+    [
+      '-webkit- 前缀和无前缀的同一类只报一次',
+      '.a {\n  -webkit-transition: color 1s;\n  transition: color 1s;\n}\n',
+      [2],
+    ],
   ])('%s', async (_, code, lines) => {
     expect(await reported(code)).toEqual(lines)
   })
@@ -177,8 +214,20 @@ describe('放行', () => {
       `.a {\n  transition: color 1s;\n}\n${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n`,
     ],
     [
-      'reduce 写在前面',
-      `${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n.a {\n  transition: color 1s;\n}\n`,
+      'reduce 写在前面，但关掉的声明带 !important',
+      `${REDUCE} {\n  .a {\n    transition: none !important;\n  }\n}\n.a {\n  transition: color 1s;\n}\n`,
+    ],
+    [
+      '原声明带 !important，reduce 里关掉的也带',
+      `.a {\n  transition: color 1s !important;\n}\n${REDUCE} {\n  .a {\n    transition: none !important;\n  }\n}\n`,
+    ],
+    [
+      '简写里第二个时间是延迟，不是时长',
+      '.a {\n  transition: visibility 0s 1s, opacity 0s;\n  animation: spin 0s 2s;\n}\n',
+    ],
+    [
+      '-webkit- 前缀的写法，reduce 里用无前缀的关掉',
+      `.a {\n  -webkit-transition: color 1s;\n}\n${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n`,
     ],
     [
       '不带值的 (prefers-reduced-motion)',
@@ -311,8 +360,45 @@ describe('自动修复', () => {
     `)
   })
 
-  it('修复后再检查没有报错', async () => {
-    const output = await fixed('.a {\n  transition: color 1s;\n}\n.b {\n  animation: spin 1s;\n}\n')
-    expect(await reported(output)).toEqual([])
+  it('原声明带 !important 时补的 none 也带（同一类里有一条带就带）', async () => {
+    expect(await fixed('.a {\n  transition: color 1s;\n  transition-duration: 2s !important;\n}\n'))
+      .toMatchInlineSnapshot(`
+        ".a {
+          transition: color 1s;
+          transition-duration: 2s !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .a {
+            transition: none !important;
+          }
+        }
+        "
+      `)
+  })
+
+  // 补上的那条和原来的重复，declaration-block-no-duplicate-properties 的修复去掉了前面不生效的那条
+  it('后面紧跟的 reduce 里只有不带 !important 的 none，压不过原声明，补一条带的', async () => {
+    const code = `.a {\n  transition: color 1s !important;\n}\n${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n`
+    expect(await fixed(code)).toMatchInlineSnapshot(`
+      ".a {
+        transition: color 1s !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .a {
+          transition: none !important;
+        }
+      }
+      "
+    `)
+  })
+
+  it.each([
+    ['.a {\n  transition: color 1s;\n}\n.b {\n  animation: spin 1s;\n}\n'],
+    ['.a {\n  transition: color 1s !important;\n}\n'],
+    [`${REDUCE} {\n  .a {\n    transition: none;\n  }\n}\n.a {\n  transition: color 1s;\n}\n`],
+    ['.a {\n  -webkit-animation: spin 1s;\n}\n'],
+  ])('修复后再检查没有报错：%j', async (code) => {
+    expect(await reported(await fixed(code))).toEqual([])
   })
 })

@@ -43,9 +43,9 @@
 
 所有文件另外检查：
 
-- `order/properties-order`：属性按「定位 → 显示 → 盒模型 → 文字 → 外观 → 动画」分组排列，可自动修复
-- `ruleo/media-prefers-reduced-motion`：用了过渡或动画（`transition*` / `animation*`，简写和分开写的属性都算，时长不超过 10ms 的不算）的选择器，要在 `@media (prefers-reduced-motion: reduce)` 里关掉：设为 `none` 或把时长设为不超过 10ms；也可以把动画写进 `@media (prefers-reduced-motion: no-preference)`。级别是警告，可自动修复
-  - 同一文件里有全局重置（reduce 里的 `*, *::before, *::after { transition-duration: 0.01ms !important; … }`）时，整个文件都算已关掉
+- `order/properties-order`：属性按「定位 → 显示 → 盒模型 → 文字 → 外观 → 动画」分组排列，可自动修复；作用于同一处的两种写法，物理属性 / 旧名在前、逻辑属性 / 标准名在后（`width` → `inline-size`），先写兼容写法再覆盖的写法修复后效果不变
+- `ruleo/media-prefers-reduced-motion`：用了过渡或动画（`transition*` / `animation*`，简写和分开写的属性、`-webkit-` 前缀的写法都算，时长不超过 10ms 的不算，简写里第二个时间是延迟）的选择器，要在 `@media (prefers-reduced-motion: reduce)` 里关掉：设为 `none` 或把时长设为不超过 10ms，并且盖得过原声明（写在它后面；原声明带 `!important` 时也要带）；也可以把动画写进 `@media (prefers-reduced-motion: no-preference)`。级别是警告，可自动修复
+  - 同一文件里有全局重置（reduce 里的 `*, *::before, *::after { transition-duration: 0.01ms !important; … }`）时，整个文件都算已关掉；重置必须带 `!important`，带 `!important` 的原声明不算在内
   - 规则只能看到当前文件：全局重置写在另一个文件（如 `base.css`）里时，所有元素都已覆盖，直接关闭这条规则：`rules: { 'ruleo/media-prefers-reduced-motion': null }`
   - 写在 reduce 媒体查询里的动画也会报错：那是在给要求减弱动态效果的用户加动画
 

@@ -17,7 +17,9 @@ macOS、iOS、Windows、Android 都有「减弱动态效果」的系统设置。
 | 过渡 | `transition`、`transition-duration`                 |
 | 动画 | `animation`、`animation-name`、`animation-duration` |
 
-只要一条规则里写了会动起来的值，就要为减弱动态效果的用户关掉。值是 `none`，或者时长都不超过 10ms（如 `transition: color 0s`）的，本身就不会动，不报错。
+带 `-webkit-` 前缀的写法（`-webkit-transition`、`-webkit-animation` 等）也算，和无前缀的属于同一类：现代浏览器里它们是同一个属性，reduce 里写哪一种都能关掉。
+
+只要一条规则里写了会动起来的值，就要为减弱动态效果的用户关掉。值是 `none`，或者时长都不超过 10ms（如 `transition: color 0s`）的，本身就不会动，不报错。简写里每一项的第一个时间是时长、第二个是延迟：`transition: visibility 0s 1s` 是等 1 秒后瞬间切换，不算动画。
 
 同一条规则里，同一类只报一次：写了 `animation-name` 又写了 `animation-duration`，只报第一个。
 
@@ -46,6 +48,11 @@ motion/nested.scss
 ```
 
 `animation: none`、`animation-name: none`、`animation-duration: 0.01ms` 都能关掉动画；`transition: none`、`transition-duration: 0.01ms` 都能关掉过渡。
+
+关掉的声明要按层叠规则真的盖得过原来的动画，选择器相同时看两点：
+
+- **写在后面**：reduce 写在动画规则前面时，后写的动画照样生效，仍然报错。把 reduce 挪到后面，或者让 `--fix` 补
+- **`!important`**：原声明带 `!important` 时，reduce 里关掉的声明也要带（`transition: none !important`），不带的压不过它。`--fix` 补的会照着带上。反过来，reduce 里带 `!important` 的不管写在前面还是后面都算
 
 选择器先把嵌套展开成平铺写法再比较（展开方式和 Sass 一样）：嵌套在 `.card` 下的 `&__icon` 就是 `.card__icon`，`.a { &:hover {} }` 就是 `.a:hover`。所以 reduce 里写嵌套还是平铺都可以，组合符两边的空格、选择器里的注释也不影响。`--fix` 会把媒体查询直接嵌进原来的位置，下面是对上面 `nested.scss` 运行 `--fix` 的结果：
 
@@ -100,7 +107,9 @@ motion/nested.scss
 }
 ```
 
-reduce 里顶层的 `*`（可以带 `::before` 等伪元素）关掉了哪类动效，**同一个文件**里的这类动效就都不再报错。
+reduce 里顶层的 `*`（可以带 `::before` 等伪元素）**带着 `!important`** 关掉了哪类动效，**同一个文件**里的这类动效就都不再报错。
+
+`!important` 不能省：`*` 的优先级最低，不带 `!important` 的重置压不过任何类选择器，`.card { transition: … }` 照样会动，所以不带的不算全局重置。原声明自己带 `!important` 时，全局重置也压不过它（优先级更高的 `!important` 生效），要单独在 reduce 里关掉。
 
 stylelint 一次只看一个文件，看不到别的文件里写了什么。全局重置写在另一个文件（如 `base.css`、`global.scss`）里时，所有元素其实都已经覆盖，这条规则就没有意义了，直接关掉它：
 
@@ -143,3 +152,4 @@ motion/inside.css
 - 只看当前文件，见上面的 [全局重置](#global-reset)
 - 选择器展开后要一致才算：`.a .b` 和 `.b` 不同；`:is(.a, .b)` 不会拆成 `.a`、`.b` 两项，`.x:is(.a)` 也不会被当成 `.x.a`。写 reduce 覆盖时照抄原规则的选择器最稳
 - 选择器列表要每一项都关掉：`.a, .b` 只在 reduce 里关掉了 `.a` 时，仍然报错
+- 只比较同一选择器的声明，不计算优先级：reduce 里用更具体的选择器（如 `body .a`）关掉 `.a` 的动画，实际能生效，规则仍然报错。照抄原规则的选择器即可
