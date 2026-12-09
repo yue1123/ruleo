@@ -1,8 +1,9 @@
-# 改了 package.json 时，确认 pnpm-lock.yaml 已同步更新（不会修改任何文件）
+# 改了 package.json 时，确认 pnpm-lock.yaml 已同步更新并已暂存（不会修改任何文件）
+# 判定逻辑：src/scripts/lockfile.sh
 pre-commit:
   jobs:
     - name: lockfile
       tags: [lockfile]
       glob: '**/package.json'
-      run: pnpm install --frozen-lockfile --ignore-scripts
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/lockfile.sh
       fail_text: 'pnpm-lock.yaml 与 package.json 不一致：运行 pnpm install 后 git add pnpm-lock.yaml'

@@ -639,6 +639,37 @@ describe('lockfile', () => {
     expect(result.status, result.output).toBe(0)
   })
 
+  /** 加一个本地依赖（link: 不用联网），pnpm install 更新磁盘上的 lockfile，只暂存 package.json */
+  async function addLocalDependency(repository: TemporaryRepository): Promise<void> {
+    await repository.write('local/package.json', '{ "name": "local" }\n')
+    await repository.write(
+      'package.json',
+      `${JSON.stringify({ dependencies: { local: 'link:./local' }, name: 'consumer' }, undefined, 2)}\n`,
+    )
+    await repository.run('pnpm', ['install', '--lockfile-only'])
+    await repository.stage('package.json', 'local/package.json')
+  }
+
+  it('更新了 lockfile 但没有 git add：拦下，第一行是说明', async () => {
+    const repository = await lockfileRepository()
+    await addLocalDependency(repository)
+    const result = await repository.commit('chore: 加依赖')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('lockfile'))
+    expect(firstLine(result), result.raw).toBe(
+      'pnpm-lock.yaml 有未暂存的改动，提交进去的是旧版本：git add pnpm-lock.yaml 后再提交',
+    )
+  })
+
+  it('lockfile 和 package.json 一起暂存：通过', async () => {
+    const repository = await lockfileRepository()
+    await addLocalDependency(repository)
+    await repository.stage('pnpm-lock.yaml')
+    const result = await repository.commit('chore: 加依赖')
+    expect(result.status, result.output).toBe(0)
+    expect(await repository.committed('pnpm-lock.yaml')).toContain('link:local')
+  })
+
   it('加了依赖但没更新 lockfile：拦下', async () => {
     const repository = await lockfileRepository()
     await repository.write(
@@ -649,5 +680,8 @@ describe('lockfile', () => {
     const result = await repository.commit('chore: 加依赖')
     expect(result.status).not.toBe(0)
     expect(result.output).toMatch(failedJob('lockfile'))
+    expect(firstLine(result), result.raw).toBe(
+      'pnpm-lock.yaml 与 package.json 不一致：运行 pnpm install 后 git add pnpm-lock.yaml',
+    )
   })
 })

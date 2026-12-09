@@ -81,7 +81,10 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 ### lockfile
 
-改了任何 `package.json` 时，运行 `pnpm install --frozen-lockfile --ignore-scripts`，确认 `pnpm-lock.yaml` 已经同步更新。不修改任何文件。
+改了任何 `package.json` 时，确认 `pnpm-lock.yaml` 已经同步更新、并且更新已经暂存。不修改任何文件。
+
+1. `pnpm-lock.yaml` 有未暂存的改动（或还没 `git add` 过）时拦下：下一步读的是磁盘上的 lockfile，不先查这一步，运行了 `pnpm install` 却忘了 `git add` 的提交会通过，提交进去的还是旧的 lockfile
+2. 运行 `pnpm install --frozen-lockfile --ignore-scripts`，lockfile 与 `package.json` 不一致时拦下
 
 - 为什么：手改 `package.json` 加依赖、忘了重新 install，是 agent 常见的失误。lockfile 不同步时，别人 install 的结果就和你的不一样
 - 被拦下时：运行 `pnpm install`，然后 `git add pnpm-lock.yaml`

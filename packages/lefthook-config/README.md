@@ -32,7 +32,7 @@
 | `forbidden-files`          | pre-commit | 禁止提交 `.env.local`、`.env.*.local` 和 `dist/`（`.env`、`.env.<环境>` 可以提交） | glob（内联命令）                      | 否       |
 | `secrets`                  | pre-commit | secretlint 扫描密钥、令牌（规则集 `src/config/secretlint.json`）                   | `src/scripts/secrets.sh`              | 否       |
 | `risky-paths`              | pre-commit | 改动了关键配置（lint、tsconfig、hooks 等，按 glob 匹配），agent 提交时需人工确认   | `src/scripts/risky-paths.sh`          | 否       |
-| `lockfile`                 | pre-commit | 改了 `package.json` 时确认 `pnpm-lock.yaml` 已更新                                 | 内联命令                              | 否       |
+| `lockfile`                 | pre-commit | 改了 `package.json` 时确认 `pnpm-lock.yaml` 已更新并已暂存                         | `src/scripts/lockfile.sh`             | 否       |
 | `oxlint`                   | pre-commit | `oxlint --fix` 检查并修复暂存的脚本文件，结果重新暂存                              | `src/scripts/oxlint.sh`               | 是       |
 | `eslint`                   | pre-commit | `eslint --fix` 检查并修复暂存的脚本文件，结果重新暂存                              | `src/scripts/eslint.sh`               | 是       |
 | `stylelint`                | pre-commit | `stylelint --fix` 检查并修复暂存的样式文件（含 `.vue`），结果重新暂存              | `src/scripts/stylelint.sh`            | 是       |
