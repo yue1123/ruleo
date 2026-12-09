@@ -100,7 +100,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 外部模块统一在 `src/modules.ts` 里从本包位置解析成绝对路径（使用方用 pnpm 时写包名找不到），新增预设或插件时在这里加
 - `defineConfig` 只接受一个选项对象，字段沿用 stylelint 原生的 `rules` / `overrides` / `ignoreFiles` / `extends` / `plugins`：`defineConfig({ ignoreFiles: [...], rules: { 'xxx': null } })`。**与 ESLint 的 `defineConfig(options, ...userConfigs)` 不同是有意的**，不要对齐，原因见 `docs/design/decisions/stylelint.md`
 - 自定义规则 `ruleo/media-prefers-reduced-motion` 在 `src/rules/`，默认开启、级别是警告；改行为时先在 `test/media-prefers-reduced-motion.test.ts` 加用例
-- 对官方规则的调整写在 `src/configs/project.ts`。**自动修复不能改变样式的行为**（提交时 hooks 带 `--fix` 运行，结果不经过人看）：修复会改变兼容性或表现的规则加 `disableFix`，并在 `test/autofix.test.ts` 加用例。已知例外（用户确认接受）：属性顺序的修复会把写在简写前面的单边属性挪到后面；减弱动态效果的修复会补上 `@media` 块
+- 对官方规则的调整写在 `src/configs/project.ts`。**自动修复不能改变样式的行为**（提交时 hooks 带 `--fix` 运行，结果不经过人看）：修复会改变兼容性或表现的规则加 `disableFix`，并在 `test/autofix.test.ts` 加用例。已知例外（用户确认接受）：属性顺序的修复会把写在简写前面的单边属性挪到后面；成对属性（物理 / 逻辑、旧名 / 新名）的新写法写在兼容写法前面时，排序修复会改变生效的值；减弱动态效果的修复会补上 `@media` 块
 - Tailwind 的 `@` 规则和函数在 `src/configs/tailwind.ts` 里放行，不设开关；它把几条核心规则写在顶层，再在 `.scss` / `.vue` 的 `overrides` 里关回去（SCSS 预设本来关着它们）。改列表后在 `test/fixtures/tailwind.css` / `tailwind.scss` 补写法
 - 测试：`fixtures/` 样例（`expect: 规则名` 标记下一行）、`__snapshots__/rules.*.txt` 规则快照（看过 diff 再 `-u`）、`package.test.ts` 打包后真实安装运行；新增按文件类型区分的设置时在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 加代表文件
 - 文档在文档站的「样式检查」（指南 `docs/guide/stylelint/`、参考 `docs/reference/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `docs/reference/stylelint/reduced-motion.md`）
@@ -153,7 +153,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - 生成文件共用的工具在 `src/shared/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们
-- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查
+- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
 - `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
 - `testing()` 的实现 `src/features/testing/index.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失。这条 import 进不了打包后的类型声明（签名里用不到，会被摇掉），发布产物靠同一文件开头的 `/// <reference types="vitest/config" preserve="true" />` 带上扩充，不要删（`package.test.ts` 对产物跑 tsc 守着）
@@ -203,14 +203,14 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`packages/eslint-config/**/*.ts`）：
   - 每个包有两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型）；`tsconfig.node.json` 管配置文件（Node）
-  - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀，只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）
+  - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `create`、`depcruise-config`、`stylelint-config`、`turbo-config`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
 - Node 要求 `^22.22.2 || ^24.15.0 || >=26`（依赖要求的交集，stylelint、jsdom 等决定），`.nvmrc` 写 `24`，`pnpm-workspace.yaml` 开了 `engineStrict`（版本不符时 install 失败）。根目录和每个在 Node 里运行的 `packages/*` 的 `engines.node` 保持一致（只在浏览器里用的 `frame`、纯 CSS 的 `tailwind-config` 不写，免得限制使用方）；升级依赖后 install 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE` 时，一起调整范围，并同步模板 base 层和 `docs/guide/getting-started.md`
 - `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/design/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`，由各项目自己写（共享预设不预置，原因见 `docs/design/decisions/typescript.md`）
-- 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（`base.json` / `node.json` 文件名不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
+- 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（每个预设的文件名都不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
 - `pnpm-workspace.yaml` 开了依赖的供应链防护（原因见 `docs/design/decisions/supply-chain.md`）：只安装发布满 1 天的版本（`@ruleo/*` 除外），新依赖带安装脚本时 `pnpm install` 直接失败。遇到时停下来告诉用户是哪个包、脚本做什么，不要自己改这个文件（它在 `risky-paths` 里）
 - `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
 
