@@ -18,7 +18,7 @@
 - 每个包两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型），`tsconfig.node.json` 管配置文件（Node）
 - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行（`erasableSyntaxOnly` + `allowImportingTsExtensions`）；发布到 npm 时用 tsdown 构建，产物通过 `publishConfig.exports` 替换源码入口（2026-11-12 修订）
 - TypeScript 固定为 `~6.0`
-- 开启 `incremental`：`base.json` 的 `tsBuildInfoFile` 是 `${configDir}/node_modules/.cache/tsc/tsconfig.tsbuildinfo`，`node.json` 的是 `tsconfig.node.tsbuildinfo`
+- 开启 `incremental`：`base.json` 的 `tsBuildInfoFile` 是 `${configDir}/node_modules/.cache/tsc/tsconfig.tsbuildinfo`，其他预设各用自己的文件名（`tsconfig.node.tsbuildinfo`、`tsconfig.vue-app.tsbuildinfo` 等）
 
 ## 原因
 

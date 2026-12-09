@@ -90,9 +90,9 @@ pnpm typecheck   # vue-tsc 查 src/，tsc 查配置文件
 :::
 
 ::: details 增量检查的缓存 {#incremental}
-预设开启了 `incremental`，再次检查时只重新检查改过的部分。上次的结果写在 `node_modules/.cache/tsc/` 下，两个 tsconfig 各一个文件（`tsconfig.tsbuildinfo`、`tsconfig.node.tsbuildinfo`），跟着 `node_modules` 一起被 gitignore，不用另外处理。
+预设开启了 `incremental`，再次检查时只重新检查改过的部分。上次的结果写在 `node_modules/.cache/tsc/` 下，每个预设一个文件名（如 `tsconfig.vue-app.tsbuildinfo`、`tsconfig.node.tsbuildinfo`），跟着 `node_modules` 一起被 gitignore，不用另外处理。
 
-两个 tsconfig 要一个继承 `node.json`、另一个继承别的预设，否则会写同一个文件、互相覆盖。
+同一个包里的两个 tsconfig 要继承不同的预设（一个继承 `node.json`、另一个继承 `vue-app.json` 之类），否则会写同一个文件、互相覆盖。
 :::
 
 ## 在已有项目里接入 {#setup}

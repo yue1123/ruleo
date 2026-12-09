@@ -2,16 +2,16 @@
 
 `@ruleo/ts-config` 的 6 个预设。所有预设都继承 `base.json`，只在 `jsx`、`types`、`lib` 等少数选项上不同。怎么选、怎么写项目里的 tsconfig，见 [TypeScript 配置](/guide/typescript)。
 
-| 预设                 | 继承        | `jsx`                               | `types`                         | `tsBuildInfoFile`           |
-| -------------------- | ----------- | ----------------------------------- | ------------------------------- | --------------------------- |
-| `base.json`          | —           | 不设                                | 不设                            | `tsconfig.tsbuildinfo`      |
-| `react-app.json`     | `base.json` | `react-jsx`                         | `vite/client`、`vitest/globals` | 同 base                     |
-| `react-library.json` | `base.json` | `react-jsx`                         | `vitest/globals`                | 同 base                     |
-| `vue-app.json`       | `base.json` | `preserve` + `jsxImportSource: vue` | `vite/client`、`vitest/globals` | 同 base                     |
-| `vue-library.json`   | `base.json` | `preserve` + `jsxImportSource: vue` | `vitest/globals`                | 同 base                     |
-| `node.json`          | `base.json` | 不设                                | `node`                          | `tsconfig.node.tsbuildinfo` |
+| 预设                 | 继承        | `jsx`                               | `types`                         | `tsBuildInfoFile`                    |
+| -------------------- | ----------- | ----------------------------------- | ------------------------------- | ------------------------------------ |
+| `base.json`          | —           | 不设                                | 不设                            | `tsconfig.tsbuildinfo`               |
+| `react-app.json`     | `base.json` | `react-jsx`                         | `vite/client`、`vitest/globals` | `tsconfig.react-app.tsbuildinfo`     |
+| `react-library.json` | `base.json` | `react-jsx`                         | `vitest/globals`                | `tsconfig.react-library.tsbuildinfo` |
+| `vue-app.json`       | `base.json` | `preserve` + `jsxImportSource: vue` | `vite/client`、`vitest/globals` | `tsconfig.vue-app.tsbuildinfo`       |
+| `vue-library.json`   | `base.json` | `preserve` + `jsxImportSource: vue` | `vitest/globals`                | `tsconfig.vue-library.tsbuildinfo`   |
+| `node.json`          | `base.json` | 不设                                | `node`                          | `tsconfig.node.tsbuildinfo`          |
 
-`tsBuildInfoFile` 都在 `${configDir}/node_modules/.cache/tsc/` 下，`${configDir}` 是使用方 tsconfig 所在的目录。
+`tsBuildInfoFile` 都在 `${configDir}/node_modules/.cache/tsc/` 下，`${configDir}` 是使用方 tsconfig 所在的目录。每个预设的文件名都不同：同一个包里继承不同预设的 tsconfig 不会写同一个文件、互相覆盖。
 
 ## base.json {#base}
 
@@ -38,13 +38,14 @@
 {
   "extends": "./base.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "${configDir}/node_modules/.cache/tsc/tsconfig.react-app.tsbuildinfo",
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals"]
   }
 }
 ```
 
-`react-library.json` 相同，只是 `types` 只有 `vitest/globals`。
+`react-library.json` 相同，只是 `types` 只有 `vitest/globals`，`tsBuildInfoFile` 是 `tsconfig.react-library.tsbuildinfo`。
 
 ## vue-app.json / vue-library.json {#vue}
 
@@ -52,6 +53,7 @@
 {
   "extends": "./base.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "${configDir}/node_modules/.cache/tsc/tsconfig.vue-app.tsbuildinfo",
     "jsx": "preserve",
     "jsxImportSource": "vue",
     "types": ["vite/client", "vitest/globals"]
@@ -59,7 +61,7 @@
 }
 ```
 
-`vue-library.json` 相同，只是 `types` 只有 `vitest/globals`。类型检查用 `vue-tsc`。
+`vue-library.json` 相同，只是 `types` 只有 `vitest/globals`，`tsBuildInfoFile` 是 `tsconfig.vue-library.tsbuildinfo`。类型检查用 `vue-tsc`。
 
 ## node.json {#node}
 
