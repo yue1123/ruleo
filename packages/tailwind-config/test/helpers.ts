@@ -10,27 +10,23 @@ import { compile, optimize } from '@tailwindcss/node'
 
 export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
-/** 引入本包源码的入口 CSS；`entry` 换成包名时用于检查发布产物 */
-function entryCss(entry = './src/index.css'): string {
-  return `@import "tailwindcss/theme";\n@import "tailwindcss/utilities";\n@import "${entry}";\n`
-}
-
+/**
+ * `entry` 默认是本包源码的入口 CSS，换成包名时用于检查发布产物。
+ * theme 用 reference 引入：工具类能读到主题变量，输出里却不带 `:root` 上的变量定义，只留工具类生成的规则
+ */
 export async function build(
   candidates: string[],
-  options: { base?: string; entry?: string } = {},
+  { base = PKG_ROOT, entry = './src/index.css' }: { base?: string; entry?: string } = {},
 ): Promise<string> {
-  const compiler = await compile(entryCss(options.entry), {
-    base: options.base ?? PKG_ROOT,
-    onDependency: () => {},
-  })
-  return utilitiesOnly(optimize(compiler.build(candidates)).code)
+  const css = `@import "tailwindcss/theme" theme(reference);\n@import "tailwindcss/utilities";\n@import "${entry}";\n`
+  const compiler = await compile(css, { base, onDependency: () => {} })
+  return withoutLicense(optimize(compiler.build(candidates)).code)
 }
 
-/** 去掉版权注释和 :root 里的主题变量（没用到主题变量时没有这一块），只留工具类生成的规则 */
-function utilitiesOnly(css: string): string {
+/** 去掉版权注释和空行 */
+function withoutLicense(css: string): string {
   return css
     .replace(/^\/\*![^*]*\*\/\n/, '')
-    .replace(/^:root, :host \{[^}]*\}\n/, '')
     .replaceAll(/\n{2,}/g, '\n')
     .trim()
 }

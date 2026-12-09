@@ -4,73 +4,49 @@ import { block, build } from './helpers.ts'
 
 const INSET = 'inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);'
 
+/** 类名对应的选择器：转义规则和 Tailwind 生成的一致（`.`、`[`、`(`、`:`、`!` 等前面加 `\`） */
+function selectorOf(candidate: string): string {
+  return `.${candidate.replaceAll(/[^\w-]/g, String.raw`\$&`)}`
+}
+
 describe('热区 hit-*', () => {
-  it('hit-x-* 只设置左右扩展量，数值沿用 spacing 刻度', async () => {
-    const declarations = block(await build(['hit-x-2']), '.hit-x-2:after')
-    expect(declarations).toContain('--hit-x: calc(var(--spacing) * 2);')
-    expect(declarations).not.toContain('--hit-y:')
-    expect(declarations).toContain('position: absolute;')
-    expect(declarations).toContain('content: "";')
-    expect(declarations).toContain(INSET)
-  })
-
-  it('hit-y-* 只设置上下扩展量，支持小数刻度', async () => {
-    const declarations = block(await build(['hit-y-1.5']), String.raw`.hit-y-1\.5:after`)
-    expect(declarations).toContain('--hit-y: calc(var(--spacing) * 1.5);')
-    expect(declarations).not.toContain('--hit-x:')
-  })
-
-  it('hit-* 同时设置四周', async () => {
-    const declarations = block(await build(['hit-4']), '.hit-4:after')
-    expect(declarations).toContain('--hit-x: calc(var(--spacing) * 4);')
-    expect(declarations).toContain('--hit-y: calc(var(--spacing) * 4);')
-  })
-
-  it('支持任意长度', async () => {
-    const css = await build(['hit-x-[10px]', 'hit-y-[2rem]', 'hit-[3px]'])
-    expect(block(css, String.raw`.hit-x-\[10px\]:after`)).toContain('--hit-x: 10px;')
-    expect(block(css, String.raw`.hit-y-\[2rem\]:after`)).toContain('--hit-y: 2rem;')
-    const both = block(css, String.raw`.hit-\[3px\]:after`)
-    expect(both).toContain('--hit-x: 3px;')
-    expect(both).toContain('--hit-y: 3px;')
-  })
-
-  it('CSS 变量标明是长度时可以用', async () => {
-    const css = await build(['hit-x-(length:--gap)', 'hit-y-[length:var(--gap)]'])
-    expect(block(css, String.raw`.hit-x-\(length\:--gap\):after`)).toContain('--hit-x: var(--gap);')
-    expect(block(css, String.raw`.hit-y-\[length\:var\(--gap\)\]:after`)).toContain(
-      '--hit-y: var(--gap);',
-    )
-  })
-
-  it('扩展量写在 :after 上而不是元素上，子元素不会继承父元素的热区', async () => {
-    const css = await build(['hit-x-2', 'hit-y-3', 'hit-4'])
-    for (const selector of ['.hit-x-2', '.hit-y-3', '.hit-4']) {
-      expect(block(css, selector)).not.toContain('--hit-')
-      expect(block(css, `${selector}:after`)).toContain('--hit-')
-    }
-  })
-
-  it.each(['hit-x-2', 'hit-y-2', 'hit-2'])(
-    '%s 给元素补上 relative，但写在 :where() 里、优先级为 0，元素原本的定位类能覆盖它',
-    async (candidate) => {
-      const css = await build([candidate])
-      expect(block(css, `:where(.${candidate})`)).toBe('position: relative;')
-      // 元素自身的规则里不能有 position：那样优先级是 0,1,0，会和 absolute 等类按生成顺序抢
-      expect(block(css, `.${candidate}`)).not.toContain('position')
+  it.each([
+    // 数值沿用 spacing 刻度，支持小数刻度
+    ['hit-x-2', { x: 'calc(var(--spacing) * 2)' }],
+    ['hit-y-1.5', { y: 'calc(var(--spacing) * 1.5)' }],
+    ['hit-4', { x: 'calc(var(--spacing) * 4)', y: 'calc(var(--spacing) * 4)' }],
+    // 任意长度
+    ['hit-x-[10px]', { x: '10px' }],
+    ['hit-y-[2rem]', { y: '2rem' }],
+    ['hit-[3px]', { x: '3px', y: '3px' }],
+    // CSS 变量标明是长度时可以用
+    ['hit-x-(length:--gap)', { x: 'var(--gap)' }],
+    ['hit-y-[length:var(--gap)]', { y: 'var(--gap)' }],
+  ] as const)(
+    '%s 只设置自己方向的扩展量',
+    async (candidate, expected: { x?: string; y?: string }) => {
+      const declarations = block(await build([candidate]), `${selectorOf(candidate)}:after`)
+      for (const axis of ['x', 'y'] as const) {
+        const value = expected[axis]
+        if (value === undefined) expect(declarations).not.toContain(`--hit-${axis}:`)
+        else expect(declarations).toContain(`--hit-${axis}: ${value};`)
+      }
     },
   )
 
-  it('元素自成层叠上下文、热区放在 z-index: -1：在元素的子元素下面，嵌套的按钮仍能点到', async () => {
-    const css = await build(['hit-x-2'])
-    expect(block(css, '.hit-x-2')).toBe('isolation: isolate;')
-    expect(block(css, '.hit-x-2:after')).toContain('z-index: -1;')
-  })
-
-  it('hit-x-* 和 hit-y-* 可以组合：各自只写自己的变量，inset 两个变量都读', async () => {
-    const css = await build(['hit-x-2', 'hit-y-3'])
-    expect(block(css, '.hit-x-2:after')).toContain(INSET)
-    expect(block(css, '.hit-y-3:after')).toContain(INSET)
+  // 三个 @utility 除了扩展量完全相同、要一起改：每一个都检查一遍
+  it.each(['hit-x-2', 'hit-y-2', 'hit-2'])('%s 的元素和 :after 规则', async (candidate) => {
+    const css = await build([candidate])
+    // 元素上只有 isolation：自成层叠上下文，:after 放在 z-index: -1，在元素的子元素下面，嵌套的按钮仍能点到。
+    // 扩展量不写在元素上（子元素不会继承父元素的热区）；position 也不写在这里（优先级 0,1,0 会和 absolute 等类按生成顺序抢）
+    expect(block(css, `.${candidate}`)).toBe('isolation: isolate;')
+    // relative 写在 :where() 里、优先级为 0，元素原本的定位类能覆盖它
+    expect(block(css, `:where(.${candidate})`)).toBe('position: relative;')
+    const after = block(css, `.${candidate}:after`)
+    // inset 两个变量都读：hit-x-* 和 hit-y-* 可以组合，各自只写自己的变量
+    for (const declaration of [INSET, 'z-index: -1;', 'content: "";', 'position: absolute;']) {
+      expect(after).toContain(declaration)
+    }
   })
 
   describe.each(['hit-', 'hit-x-', 'hit-y-'])('%s* 认不出的写法不生成任何 CSS', (prefix) => {
@@ -93,7 +69,7 @@ describe('热区 hit-*', () => {
 
   it('文档里写明的限制：hit-*! 连补上的 position: relative 也带 !important，会压过元素原本的定位', async () => {
     const css = await build(['hit-x-2!'])
-    expect(block(css, String.raw`:where(.hit-x-2\!)`)).toBe('position: relative !important;')
+    expect(block(css, `:where(${selectorOf('hit-x-2!')})`)).toBe('position: relative !important;')
   })
 
   it('debug-hit 只给热区加描边和底色，不改变热区范围', async () => {
