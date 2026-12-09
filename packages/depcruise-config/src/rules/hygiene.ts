@@ -7,8 +7,8 @@ import type { RuleContext } from '../types.ts'
 
 import { defineRules } from './define.ts'
 import {
+  testFiles,
   ENTRY_FILE,
-  TEST_FILES,
   MOCKS_DIRECTORY,
   VIRTUAL_MODULES,
   DECLARATION_FILES,
@@ -23,6 +23,7 @@ export function hygieneRules(
   { extraEntries = [] }: { extraEntries?: readonly string[] } = {},
 ) {
   const mocks = `^${root}/${MOCKS_DIRECTORY}/`
+  const tests = testFiles(root)
   const entries = [`^${root}/${ENTRY_FILE}`, ...extraEntries]
   return defineRules([
     {
@@ -56,8 +57,8 @@ export function hygieneRules(
       name: 'not-to-test',
       severity: 'error',
       comment: '业务代码不能引用测试文件。测试和业务共用的代码请放在业务目录里，由测试去引用它。',
-      from: { pathNot: TEST_FILES },
-      to: { path: TEST_FILES },
+      from: { pathNot: tests },
+      to: { path: tests },
     },
     {
       name: 'no-unused-files',
@@ -70,7 +71,7 @@ export function hygieneRules(
       // 入口自己也要排除：有多个入口时，dependency-cruiser 会拿入口之间互相检查，入口会被报成引用不到
       to: {
         path: `^${root}/`,
-        pathNot: [TEST_FILES, DECLARATION_FILES, mocks, ...entries],
+        pathNot: [tests, DECLARATION_FILES, mocks, ...entries],
         reachable: false,
       },
     },

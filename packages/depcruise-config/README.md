@@ -69,6 +69,7 @@ defineConfig({
     'not-to-dev-dep': { severity: 'warn', exclude: { from: ['^src/debug/'] } }, // 改级别 + 加例外
   },
   forbidden: [], // 追加规则，或整条替换某条内置规则
+  options: {}, // dependency-cruiser 的选项，同名字段整个替换内置的；要在内置值上追加，用 builtInOptions() 取内置值
 })
 ```
 

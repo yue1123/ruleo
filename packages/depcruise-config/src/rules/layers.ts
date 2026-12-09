@@ -2,7 +2,7 @@ import type { IForbiddenRuleType } from 'dependency-cruiser'
 
 import type { RuleContext, FrameworkPreset } from '../types.ts'
 
-import { escapeRegExp } from '../patterns.ts'
+import { escapeRegExp, trimDirectory } from '../patterns.ts'
 
 /** 按源码目录和分层定义，生成规则里用到的路径正则 */
 export function ruleContext(
@@ -23,11 +23,6 @@ export function ruleContext(
       return `^${root}/(${directories.join('|')})/`
     },
   }
-}
-
-/** `./src/` → `src` */
-function trimDirectory(directory: string): string {
-  return directory.replace(/^\.\//, '').replace(/\/+$/, '')
 }
 
 /** 校验 httpPackage 选项：要写目录，不是包名 */

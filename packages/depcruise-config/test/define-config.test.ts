@@ -6,8 +6,8 @@ import { it, expect, describe } from 'vitest'
 
 import type { Framework } from '../src/index.ts'
 
-import { ruleNames, defineConfig } from '../src/index.ts'
 import { MODULE, cruise, packages, importValue } from './helpers.ts'
+import { ruleNames, defineConfig, builtInOptions } from '../src/index.ts'
 
 describe('defineConfig', () => {
   it('forbidden 里同名的规则整条替换内置规则', () => {
@@ -32,6 +32,22 @@ describe('defineConfig', () => {
     const config = defineConfig({ framework: 'vue', options: { exclude: { path: 'generated' } } })
     expect(config.options!.exclude).toEqual({ path: 'generated' })
     expect(config.options!.tsPreCompilationDeps).toBe(true)
+  })
+
+  it('builtInOptions 就是内置的选项，可以取出来在某个字段上追加', () => {
+    const builtIn = builtInOptions({ sourceDirectory: 'app', tsConfig: 'tsconfig.app.json' })
+    expect(
+      defineConfig({ framework: 'vue', sourceDirectory: 'app', tsConfig: 'tsconfig.app.json' })
+        .options,
+    ).toEqual(builtIn)
+    const config = defineConfig({
+      framework: 'vue',
+      sourceDirectory: 'app',
+      options: { doNotFollow: { path: [...builtIn.doNotFollow.path, '^app/generated/'] } },
+    })
+    expect(config.options!.doNotFollow).toEqual({
+      path: [...builtIn.doNotFollow.path, '^app/generated/'],
+    })
   })
 
   it('tsConfig 可以指定其他文件', () => {
@@ -192,6 +208,37 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
         rules: { 'no-unused-files': { exclude: { to: ['^src/(modules/'] } } },
       }),
     ).toThrow("rules['no-unused-files'].exclude.to 里的正则写错了：^src/(modules/")
+  })
+
+  describe('没有 to 的规则（forbidden 里追加的 dependents 规则）', () => {
+    const DEPENDENTS_RULE = {
+      name: 'single-user',
+      severity: 'error' as const,
+      module: { path: '^src/utils/', numberOfDependentsLessThan: 2 },
+      from: {},
+    }
+
+    it('写 exclude.to 直接报错，第一句说怎么改', () => {
+      expect(() =>
+        defineConfig({
+          framework: 'vue',
+          forbidden: [DEPENDENTS_RULE],
+          rules: { 'single-user': { exclude: { to: ['^src/utils/shared/'] } } },
+        }),
+      ).toThrow(/^请删掉 rules\['single-user'\]\.exclude\.to：这条规则没有 to/)
+    })
+
+    it('exclude.from 照常追加', () => {
+      const config = defineConfig({
+        framework: 'vue',
+        forbidden: [DEPENDENTS_RULE],
+        rules: { 'single-user': { exclude: { from: ['^src/legacy/'] } } },
+      })
+      expect(ruleOf(config, 'single-user')).toEqual({
+        ...DEPENDENTS_RULE,
+        from: { pathNot: ['^src/legacy/'] },
+      })
+    })
   })
 
   it('写错字段名时报类型错误', () => {

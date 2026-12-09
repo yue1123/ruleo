@@ -90,6 +90,10 @@ export interface DefineConfigOptions<
    * 只改级别、关闭或加例外请用 `rules`
    */
   forbidden?: (IForbiddenRuleType & { name?: Custom })[]
-  /** 与内置的 `options` 浅合并：同名字段整个替换（如改 `exclude` 时要自己带上测试文件的排除） */
+  /**
+   * dependency-cruiser 自己的选项，与内置的选项浅合并：写了哪个字段就整个替换内置的那个字段。
+   * 内置值在 `doNotFollow`（node_modules、测试文件、包外的文件）、`tsConfig`、`tsPreCompilationDeps`、`enhancedResolveOptions` 里，
+   * 改这几个字段时要自己带上内置值，可以从 `builtInOptions()` 取
+   */
   options?: ICruiseOptions
 }

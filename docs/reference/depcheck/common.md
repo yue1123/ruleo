@@ -69,7 +69,9 @@ rules: { 'not-to-dev-dep': { exclude: { from: ['^src/debug/'] } } }
 
 - `*.test.*`、`*.spec.*`、`__tests__/` 目录
 - 测试初始化文件：`test-setup.ts`、`setupTests.ts`、`vitest.setup.ts`
-- 测试工具：`test-utils.ts(x)`（Testing Library 的惯例）、`testing/` 目录（Bulletproof React 的惯例）
+- 测试工具：`test-utils.ts(x)`（Testing Library 的惯例）、源码目录下第一层的 `testing/` 目录（`src/testing/`，Bulletproof React 的惯例）
+
+业务目录里叫 `testing` 的（比如页面 `src/pages/testing/`）不算测试文件：只有 `src/testing/` 算，否则那个目录的依赖就不再检查了。
 
 **怎么改**：测试和业务都要用的代码（比如造数据的函数），放在业务目录里，由测试去引用它。
 

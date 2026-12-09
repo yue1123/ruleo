@@ -39,10 +39,17 @@ function applyOne(rule: IForbiddenRuleType, setting: RuleSetting): IForbiddenRul
   assertPatterns(rule.name!, 'from', from)
   assertPatterns(rule.name!, 'to', to)
   const result = { ...adjusted, from: withPathNot(adjusted.from as Restriction, from) }
-  // 所有内置规则都有 to；IDependentsForbiddenRuleType 没有 to，用 module 表示，这里不处理
-  return 'to' in adjusted
-    ? ({ ...result, to: withPathNot(adjusted.to as Restriction, to) } as IForbiddenRuleType)
-    : (result as IForbiddenRuleType)
+  // 所有内置规则都有 to；forbidden 里追加的 IDependentsForbiddenRuleType 没有 to（用 module 表示被依赖的一侧），
+  // 写了 exclude.to 也加不上去，报错而不是悄悄忽略
+  if (!('to' in adjusted)) {
+    if (to && to.length > 0) {
+      throw new Error(
+        `请删掉 rules['${rule.name!}'].exclude.to：这条规则没有 to（被依赖的一侧写在 module 里），exclude.to 不会生效。要放过某些被依赖的模块，在 forbidden 里写同名规则整条替换，改它的 module.pathNot`,
+      )
+    }
+    return result as IForbiddenRuleType
+  }
+  return { ...result, to: withPathNot(adjusted.to as Restriction, to) } as IForbiddenRuleType
 }
 
 /**

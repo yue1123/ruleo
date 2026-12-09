@@ -117,6 +117,50 @@ describe('not-to-test：业务代码不引用测试文件', () => {
     })
     expect(violations).toEqual([])
   })
+
+  it('业务代码引用源码目录下的 testing/', () => {
+    const violations = cruise({
+      'src/testing/render.ts': MODULE,
+      'src/utils/b.ts': importValue('@/testing/render'),
+    })
+    expect(violations).toEqual(['src/utils/b.ts -> src/testing/render.ts (not-to-test)'])
+  })
+
+  it('sourceDirectory 改了以后，testing/ 跟着认它下面的第一层', () => {
+    const violations = cruise(
+      { 'app/testing/render.ts': MODULE, 'app/utils/b.ts': importValue('../testing/render') },
+      { sourceDirectory: 'app' },
+    )
+    expect(violations).toEqual(['app/utils/b.ts -> app/testing/render.ts (not-to-test)'])
+  })
+})
+
+describe('业务目录里叫 testing 的不是测试文件', () => {
+  const PAGE = 'src/views/testing/Index.vue'
+  const APP = {
+    'src/main.ts': "import { routes } from './router'\n\nexport const app = routes\n",
+    'src/router/index.ts': `export const routes = [{ component: () => import('@/views/testing/Index.vue') }]\n`,
+  }
+
+  it('路由表引用它不算引用测试文件', () => {
+    const violations = cruise({ ...APP, [PAGE]: vueComponent('') })
+    expect(violations).toEqual([])
+  })
+
+  it('它自己的依赖照常检查：分层和开发依赖', () => {
+    const violations = cruise({
+      ...packages({ devDependencies: ['vitest'] }),
+      ...APP,
+      [PAGE]: vueComponent(
+        "import { routes } from '@/router'\nimport { value } from 'vitest'\nconst copy = [routes, value]\n",
+      ),
+    })
+    expect(violations).toEqual([
+      'src/router/index.ts -> src/views/testing/Index.vue (no-circular)',
+      `${PAGE} -> node_modules/vitest/index.js (not-to-dev-dep)`,
+      `${PAGE} -> src/router/index.ts (views-not-to-router)`,
+    ])
+  })
 })
 
 describe('no-unused-files：从 main.ts 引用不到的文件（警告）', () => {

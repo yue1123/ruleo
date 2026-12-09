@@ -23,6 +23,8 @@ export default defineConfig({
 - `from`：箭头左边，写 `import` 的那个文件
 - `to`：箭头右边，被引用的文件或包。`no-unused-files` 的报错只有一个文件名，例外写在 `to`
 
+内置规则两侧都能加。`forbidden` 里追加的「被依赖次数」类规则（用 `module` 而不是 `to` 写被依赖的一侧）没有 `to`，给它写 `exclude.to` 会直接报错。
+
 例外是正则，匹配相对项目根目录的路径（如 `src/modules/order.ts`）或 import 里写的模块名（如 `#imports`）。用 `^` 锁定开头，点要转义（`'\\.vue$'`）。正则写错会直接报错。
 
 ::: details 更多例子：虚拟模块、请求封装在别的目录、个别历史文件
@@ -130,7 +132,7 @@ export default defineConfig({
       to: {
         path: '^src/',
         pathNot: [
-          String.raw`(\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/|(^|/)(test-setup|setup-tests|setupTests|vitest\.setup)\.[cm]?[jt]s$|(^|/)test-utils(\.[cm]?[jt]sx?$|/)|(^|/)testing/)`,
+          String.raw`(\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/|(^|/)(test-setup|setup-tests|setupTests|vitest\.setup)\.[cm]?[jt]s$|(^|/)test-utils(\.[cm]?[jt]sx?$|/)|^src/testing/)`,
           String.raw`\.d\.[cm]?ts$`,
         ],
         reachable: false,
@@ -170,5 +172,20 @@ node -e "import('@ruleo/depcruise-config').then(({ defineConfig }) => console.lo
 | `tsPreCompilationDeps`   | `true`                               | 能看到 `import type`                   |
 | `enhancedResolveOptions` | 按 `exports` 字段解析包              | 和 Node、Vite 的解析方式一致           |
 
-要改 `doNotFollow` 的话，把测试文件和包外文件的排除一起带上，否则测试文件的依赖也会被检查。
+要改 `doNotFollow` 或 `enhancedResolveOptions` 的话，内置的值要一起带上：漏了测试文件的排除，测试文件的依赖也会被检查；漏了 `conditionNames`，msw 这类按条件导出的包会解析不到。内置的值用 `builtInOptions()` 取，在它的基础上追加：
+
+```ts
+import { defineConfig, builtInOptions } from '@ruleo/depcruise-config'
+
+// sourceDirectory、tsConfig 改过的话，这里也传一样的
+const builtIn = builtInOptions()
+
+export default defineConfig({
+  framework: 'vue',
+  options: {
+    doNotFollow: { path: [...builtIn.doNotFollow.path, '^src/generated/'] },
+  },
+})
+```
+
 :::

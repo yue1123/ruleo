@@ -10,7 +10,7 @@ import type { IConfiguration, IForbiddenRuleType } from 'dependency-cruiser'
 import type { RuleName } from './rule-names.ts'
 import type { Framework, FrameworkPreset, DefineConfigOptions } from './types.ts'
 
-import { cruiseOptions } from './options.ts'
+import { builtInOptions } from './options.ts'
 import { FRAMEWORKS } from './frameworks/index.ts'
 import { circularRules } from './rules/circular.ts'
 import { applyRuleSettings } from './rule-settings.ts'
@@ -30,6 +30,7 @@ export type {
   DefineConfigOptions,
 } from './types.ts'
 
+export { builtInOptions } from './options.ts'
 export { FRAMEWORKS } from './frameworks/index.ts'
 
 /** 内置规则的名字，用于在 `rules` 里关闭或调整级别、在 `forbidden` 里按名字替换 */
@@ -89,6 +90,6 @@ export function defineConfig<F extends Framework, const Custom extends string = 
   const knownNames = [...ruleNames(framework), ...forbidden.map((rule) => rule.name)]
   return {
     forbidden: applyRuleSettings(merged, rules, knownNames),
-    options: { ...cruiseOptions(tsConfig), ...overrides },
+    options: { ...builtInOptions({ sourceDirectory, tsConfig }), ...overrides },
   }
 }
