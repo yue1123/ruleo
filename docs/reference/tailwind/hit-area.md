@@ -21,6 +21,8 @@
 
 - `<n>` 和 `px-*`、`py-*` 是同一套 spacing 刻度，要是 0.25 的倍数（`hit-x-1.5` 可以，`hit-x-1.3` 不生成任何 CSS）
 - 任意长度写在方括号里：`hit-x-[10px]`、`hit-y-[0.5rem]`、`hit-[3px]`；不是长度的值（`hit-x-[red]`）不生成任何 CSS
+- 用 CSS 变量时要标明是长度：`hit-x-(length:--gap)` 或 `hit-x-[length:var(--gap)]`。`hit-x-(--gap)`、`hit-x-[var(--gap)]` 不生成任何 CSS
+- 没有 `hit-x-px`（`px-px` 那种 1px 的写法），写 `hit-x-[1px]`
 - `hit-x-*` 和 `hit-y-*` 可以一起写，各管一个方向；不要再和 `hit-*` 一起写，两者设置同一个方向时谁生效取决于 Tailwind 生成规则的顺序
 - 可以加 variant：`md:hit-y-2` 只在中等屏幕以上扩展
 - 开了 [ESLint 检查](/guide/tailwind#lint) 时，写错的热区类名会直接提示怎么改（数值的写法同 `p-*`、`m-*`）
@@ -62,6 +64,8 @@
 - 写在 `@layer components` 里的 `position` 会被热区补上的 `relative` 覆盖：layer 的先后比优先级先比较。需要时把那条样式移出 layer，或在元素上写定位类
 - 同一个元素上不要再用 `after:` 写别的内容，会和热区抢同一个伪元素；开了 [ESLint 检查](/guide/tailwind#lint) 时由 `ruleo/no-hit-area-after` 报错。把 `after:` 的样式移到内层或外层的元素上，或者改用 `before:`
 - 元素变成独立的层叠上下文，里面子元素的 `z-index` 不会越过元素，见 [常见问题](/guide/tailwind#stacking)
-- 祖先有 `overflow: hidden` 时，超出部分被裁掉
+- **元素自己带 `overflow: hidden` 时热区完全不生效**：`::after` 是元素的子元素，伸出去的部分全被元素自己裁掉。`truncate`、`line-clamp-*`、`overflow-hidden`、`overflow-auto` 都会这样。把热区加在外面包的一层上，或者把截断的文字放进里面的元素
+- 祖先有 `overflow: hidden` 时，超出祖先的部分被裁掉
+- **不要写 `hit-*!`**：important 会带到每一条声明上，补上的 `position: relative` 变成 `!important`，压过元素原本的 `absolute` / `fixed` / `sticky`。热区类名不需要 important
 - 热区伸进后面的定位兄弟元素时，被兄弟元素盖住
 - `<img>`、`<input>` 这类替换元素没有 `::after`，要在外面包一层再加热区

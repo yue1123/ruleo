@@ -40,7 +40,10 @@ Tailwind CSS v4 的项目通用工具类，React、Vue 项目通用。目前提�
 - 热区用的是元素的 `::after`，不要在同一个元素上再用 `after:` 写别的内容
 - 热区类名写错（`hit-x-1.3`）、热区和 `after:` 写在一起，在 `@ruleo/eslint-config` 里开 `tailwind: { entryPoint }` 后会报错，见文档站「接入 Tailwind 工具类」
 - 元素会变成独立的层叠上下文（`isolation: isolate`），里面子元素的 `z-index` 不会越过元素和外面的元素比较
-- 祖先元素有 `overflow: hidden` 时，超出部分的热区会被裁掉
+- **元素自己带 `overflow: hidden`（`truncate`、`line-clamp-*` 也是）时热区完全不生效**：整个被裁掉。截断的文字放进里面的元素，或者把热区加在外层
+- 祖先元素有 `overflow: hidden` 时，超出祖先的部分会被裁掉
+- 不要写 `hit-*!`：补上的 `position: relative` 会变成 `!important`，压过元素原本的定位
+- CSS 变量要标明是长度（`hit-x-(length:--gap)`）；`hit-x-(--gap)`、`hit-x-px` 不生成任何 CSS，1px 写 `hit-x-[1px]`
 
 ## 开发
 

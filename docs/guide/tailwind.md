@@ -212,6 +212,8 @@ agent 不认识这些新增的类名。把下面这段放进项目的 `CLAUDE.md
 - 热区（扩大点击范围，不改变布局）：`hit-x-<n>` 左右、`hit-y-<n>` 上下、`hit-<n>` 四周，
   数值和 `px-*` 同一套刻度，任意长度写 `hit-x-[10px]`
 - 不需要另外写 `relative`，工具类会补上；元素已经是 `absolute` / `fixed` / `sticky` 时保留原本的定位。不要在同一个元素上写 `static`
+- 加热区的元素自己不能带 `overflow-hidden`、`truncate`、`line-clamp-*`（会把热区整个裁掉），要截断的文字放进里面的元素，或者把热区加在外层
+- 不要写 `hit-*!`（important 会让补上的 `relative` 压过元素原本的定位）；CSS 变量写 `hit-x-(length:--gap)`，1px 写 `hit-x-[1px]`（`hit-x-(--gap)`、`hit-x-px` 不生成 CSS）
 - 热区占用元素的 `::after`，同一个元素上不要再写 `after:` 开头的类（`ruleo/no-hit-area-after` 会报错）
 - 类名必须写完整，不要拼接；热区数值写错 Tailwind 不会报错，跑 lint 才能发现
 - 类名顺序不用手动排，`pnpm lint:fix`、保存和提交时会按 Tailwind 官方的顺序自动排好
@@ -238,6 +240,8 @@ Tailwind 对认不出的写法什么都不生成，也不报错。开了 [ESLint
 
 - 数值要是 0.25 的倍数：`hit-x-1.5` 可以，`hit-x-1.3` 不生成
 - 任意值要是长度：`hit-x-[10px]` 可以，`hit-x-[red]` 不生成
+- CSS 变量要标明是长度：`hit-x-(length:--gap)` 可以，`hit-x-(--gap)`、`hit-x-[var(--gap)]` 不生成
+- 没有 `hit-x-px`，1px 写 `hit-x-[1px]`
 - 类名要写完整，拼接的类名（`` `hit-x-${size}` ``）扫描不到
 - CSS 入口里要有 `@import '@ruleo/tailwind-config'`
 
@@ -245,13 +249,17 @@ Tailwind 对认不出的写法什么都不生成，也不报错。开了 [ESLint
 
 ::: details 热区只有一部分能点
 
+- 元素自己有 `overflow: hidden`（`truncate`、`line-clamp-*` 也是）：热区整个被裁掉，只剩元素本身能点。把截断放进里面的元素，或者把热区加在外层
 - 祖先元素有 `overflow: hidden`（或 `auto`、`scroll`），超出它的部分被裁掉了
 - 热区伸进了一个后面的、定位的兄弟元素里：定位元素按文档顺序叠放，后面的盖住前面的。两个热区挨得太近时，减小扩展量
 
 :::
 
 ::: details 加了热区，元素自己的位置变了
-元素的 `position` 写在 `@layer components` 里，被热区补上的 `relative` 盖过了：layer 的先后比优先级先比较。把那条样式移出 layer，或者在元素上直接写 `absolute` 等定位类。
+
+- 写成了 `hit-x-2!`：important 让补上的 `relative` 也带上 `!important`，压过了元素的 `absolute` 等定位类。去掉 `!`
+- 元素的 `position` 写在 `@layer components` 里，被热区补上的 `relative` 盖过了：layer 的先后比优先级先比较。把那条样式移出 layer，或者在元素上直接写 `absolute` 等定位类
+
 :::
 
 ### 元素里的下拉框、提示框层级不对了 {#stacking}

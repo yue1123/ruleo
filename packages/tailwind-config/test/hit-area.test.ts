@@ -35,6 +35,14 @@ describe('热区 hit-*', () => {
     expect(both).toContain('--hit-y: 3px;')
   })
 
+  it('CSS 变量标明是长度时可以用', async () => {
+    const css = await build(['hit-x-(length:--gap)', 'hit-y-[length:var(--gap)]'])
+    expect(block(css, String.raw`.hit-x-\(length\:--gap\):after`)).toContain('--hit-x: var(--gap);')
+    expect(block(css, String.raw`.hit-y-\[length\:var\(--gap\)\]:after`)).toContain(
+      '--hit-y: var(--gap);',
+    )
+  })
+
   it('扩展量写在 :after 上而不是元素上，子元素不会继承父元素的热区', async () => {
     const css = await build(['hit-x-2', 'hit-y-3', 'hit-4'])
     for (const selector of ['.hit-x-2', '.hit-y-3', '.hit-4']) {
@@ -65,13 +73,27 @@ describe('热区 hit-*', () => {
     expect(block(css, '.hit-y-3:after')).toContain(INSET)
   })
 
-  it.each([
-    ['不是数字', 'hit-x-foo'],
-    ['不是 0.25 的倍数', 'hit-x-1.3'],
-    ['任意值不是长度', 'hit-x-[red]'],
-    ['没有数值', 'hit-x'],
-  ])('%s的写法不生成任何 CSS（%s）', async (_reason, candidate) => {
+  describe.each(['hit-', 'hit-x-', 'hit-y-'])('%s* 认不出的写法不生成任何 CSS', (prefix) => {
+    it.each([
+      ['不是数字', 'foo'],
+      ['不是 0.25 的倍数', '1.3'],
+      ['任意值不是长度', '[red]'],
+      // 文档里写明的限制：CSS 变量要标明是长度（见下一个用例），1px 写成任意长度 [1px]
+      ['CSS 变量简写', '(--gap)'],
+      ['CSS 变量没标明类型', '[var(--gap)]'],
+      ['px', 'px'],
+    ])('%s（%s）', async (_reason, value) => {
+      expect(await build([`${prefix}${value}`])).toBe('')
+    })
+  })
+
+  it.each(['hit', 'hit-x', 'hit-y'])('没有数值时不生成任何 CSS（%s）', async (candidate) => {
     expect(await build([candidate])).toBe('')
+  })
+
+  it('文档里写明的限制：hit-*! 连补上的 position: relative 也带 !important，会压过元素原本的定位', async () => {
+    const css = await build(['hit-x-2!'])
+    expect(block(css, String.raw`:where(.hit-x-2\!)`)).toBe('position: relative !important;')
   })
 
   it('debug-hit 只给热区加描边和底色，不改变热区范围', async () => {
