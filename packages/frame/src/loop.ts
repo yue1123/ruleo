@@ -45,8 +45,6 @@ export interface FrameLoop {
   cancelFrame: (callback: FrameCallback) => void
 }
 
-const STEPS = ['read', 'update', 'render'] as const
-
 /** 循环刚启动时按 60fps 算的一帧 */
 const DEFAULT_DELTA = 1000 / 60
 /** 两帧间隔的上限：切回标签页、调试断点之后不会一下子跳过很多状态 */
@@ -58,6 +56,10 @@ interface Step {
   /** 排到下一次执行这一步时的回调 */
   pending: Set<FrameCallback>
   keepAlive: Set<FrameCallback>
+}
+
+function createStep(): Step {
+  return { current: new Set(), pending: new Set(), keepAlive: new Set() }
 }
 
 /** 报告回调里抛出的错误，不中断循环：浏览器里是 reportError（和未捕获的错误一样出现在控制台、触发 window.onerror） */
@@ -73,11 +75,11 @@ function report(error: unknown): void {
 }
 
 export function createFrameLoop(): FrameLoop {
-  const steps = STEPS.map((): Step => ({
-    current: new Set(),
-    pending: new Set(),
-    keepAlive: new Set(),
-  }))
+  const read = createStep()
+  const update = createStep()
+  const render = createStep()
+  /** 每帧按这个顺序执行 */
+  const steps = [read, update, render]
   /** 已经申请、还没执行的那一帧：用哪个 requestAnimationFrame 申请的，以及它返回的 id */
   let requested: { requestFrame: typeof requestAnimationFrame; id: number } | undefined
   let isProcessing = false
@@ -87,10 +89,8 @@ export function createFrameLoop(): FrameLoop {
   const hasPending = (): boolean => steps.some((step) => step.pending.size > 0)
 
   function request(): void {
-    // 每次调用时才解析全局的 requestAnimationFrame：测试里在 import 之后装上的假计时器也能接管。
-    // 没有 rAF 的环境（服务端渲染）什么都不做。
-    // 已经申请过就不再申请；但全局的 rAF 换过了（测试里装上或卸掉假计时器）时，之前申请的那一帧可能永远不会来，
-    // 用新的重新申请，旧的那一帧要是来了也不处理。只有安排回调时才会走到这里检查：换过之后没有再安排回调，就还在等旧的那一帧
+    // 每次调用时才解析全局的 requestAnimationFrame（见文件开头），没有 rAF 的环境（服务端渲染）什么都不做。
+    // 已经申请过就不再申请；全局的 rAF 换过了就用新的重新申请，旧的那一帧要是来了也不处理
     if (
       isProcessing ||
       typeof requestAnimationFrame !== 'function' ||
@@ -162,7 +162,6 @@ export function createFrameLoop(): FrameLoop {
     }
   }
 
-  const [read, update, render] = steps as [Step, Step, Step]
   return {
     frame: { read: schedule(read), update: schedule(update), render: schedule(render) },
     cancelFrame(callback) {

@@ -6,7 +6,7 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import type { ManualFrames } from './helpers.ts'
-import type { FrameLoop, FrameData } from '../src/loop.ts'
+import type { FrameLoop, FrameData, FrameCallback } from '../src/loop.ts'
 
 import { createFrameLoop } from '../src/loop.ts'
 import { installManualFrames } from './helpers.ts'
@@ -222,23 +222,24 @@ describe('回调抛错', () => {
 })
 
 describe('FrameData', () => {
-  const collect = (): FrameData[] => {
+  /** 每帧都执行、记下 FrameData 的回调 */
+  const collect = (): { seen: FrameData[]; update: FrameCallback } => {
     const seen: FrameData[] = []
-    t.loop.frame.update((data) => {
+    const update = t.loop.frame.update((data) => {
       seen.push(data)
     }, true)
-    return seen
+    return { seen, update }
   }
 
   it('timestamp 是 requestAnimationFrame 的时间戳', () => {
-    const seen = collect()
+    const { seen } = collect()
     t.frames.tick(16)
     t.frames.tick(16)
     expect(seen.map((data) => data.timestamp)).toEqual([1016, 1032])
   })
 
   it('delta：启动时按 60fps 算，之后是两帧的间隔，最大 40、最小 1', () => {
-    const seen = collect()
+    const { seen } = collect()
     t.frames.tick(16)
     t.frames.tick(20)
     t.frames.tick(500)
@@ -247,31 +248,23 @@ describe('FrameData', () => {
   })
 
   it('取消所有回调后，在同一段同步代码里重新安排：delta 接着上一帧算（和 Motion 一样）', () => {
-    const seen: number[] = []
-    const update = ({ delta }: FrameData): void => {
-      seen.push(delta)
-    }
-    t.loop.frame.update(update, true)
+    const { seen, update } = collect()
     t.frames.tick(16)
     t.frames.tick(20)
     t.loop.cancelFrame(update)
     t.loop.frame.update(update, true)
     t.frames.tick(24)
-    expect(seen).toEqual([1000 / 60, 20, 24])
+    expect(seen.map((data) => data.delta)).toEqual([1000 / 60, 20, 24])
   })
 
   it('取消所有回调后，到之后的任务里才重新安排：按循环停过算，delta 重新按 60fps 算', async () => {
-    const seen: number[] = []
-    const update = ({ delta }: FrameData): void => {
-      seen.push(delta)
-    }
-    t.loop.frame.update(update, true)
+    const { seen, update } = collect()
     t.frames.tick(16)
     t.loop.cancelFrame(update)
     await Promise.resolve()
     t.loop.frame.update(update, true)
     t.frames.tick(24)
-    expect(seen).toEqual([1000 / 60, 1000 / 60])
+    expect(seen.map((data) => data.delta)).toEqual([1000 / 60, 1000 / 60])
   })
 
   it('循环停过之后重新启动，delta 重新按 60fps 算', () => {

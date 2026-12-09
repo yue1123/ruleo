@@ -19,9 +19,7 @@ import { installManualFrames } from './helpers.ts'
 
 /** 两边共用的手动 rAF，在 import motion-dom 之前装上 */
 const frames = installManualFrames()
-function tick(ms?: number): void {
-  frames.tick(ms)
-}
+const { tick } = frames
 
 function useManualClock(): void {
   vi.spyOn(performance, 'now').mockImplementation(() => frames.now)
@@ -48,13 +46,13 @@ beforeAll(async () => {
 })
 
 /** 一个场景：用给定的实现安排回调、推进几帧，返回执行记录 */
-type Scenario = (loop: FrameLoop, log: string[]) => void
+type Scenario = (loop: FrameLoop, log: string[]) => Promise<void> | void
 
-function runBoth(scenario: Scenario): { ours: string[]; motion: string[] } {
+async function runBoth(scenario: Scenario): Promise<{ ours: string[]; motion: string[] }> {
   const ours: string[] = []
-  scenario(createFrameLoop(), ours)
+  await scenario(createFrameLoop(), ours)
   const theirs: string[] = []
-  scenario(motion, theirs)
+  await scenario(motion, theirs)
   return { ours, motion: theirs }
 }
 
@@ -165,8 +163,8 @@ const SAME: [string, Scenario][] = [
 ]
 
 describe('和 Motion 一样', () => {
-  it.each(SAME)('%s', (_, scenario) => {
-    const { ours, motion: theirs } = runBoth(scenario)
+  it.each(SAME)('%s', async (_, scenario) => {
+    const { ours, motion: theirs } = await runBoth(scenario)
     expect(ours.length).toBeGreaterThan(0)
     expect(ours).toEqual(theirs)
     expect(frames.requested).toBe(0)
@@ -174,7 +172,7 @@ describe('和 Motion 一样', () => {
 })
 
 describe('和 Motion 不同的地方', () => {
-  it('同一步里前面的回调取消后面的：我们的这一帧就不执行；Motion 仍会执行', () => {
+  it('同一步里前面的回调取消后面的：我们的这一帧就不执行；Motion 仍会执行', async () => {
     const scenario: Scenario = ({ frame, cancelFrame }, log) => {
       const second = record(log, 'second')
       frame.read(() => {
@@ -184,13 +182,13 @@ describe('和 Motion 不同的地方', () => {
       frame.read(second)
       tick()
     }
-    const { ours, motion: theirs } = runBoth(scenario)
+    const { ours, motion: theirs } = await runBoth(scenario)
     expect(ours).toEqual(['first'])
     expect(theirs).toEqual(['first', 'second'])
   })
 
   it('所有回调取消后，到之后的任务里（还没到下一帧）才重新安排：我们的 delta 按 60fps 重新算；Motion 接着上一帧算', async () => {
-    const scenario = async ({ frame, cancelFrame }: FrameLoop, log: string[]): Promise<void> => {
+    const scenario: Scenario = async ({ frame, cancelFrame }, log) => {
       const update = frame.update(recordDelta(log), true)
       tick(16)
       tick(20)
@@ -201,16 +199,13 @@ describe('和 Motion 不同的地方', () => {
       cancelFrame(update)
       tick()
     }
-    const ours: string[] = []
-    await scenario(createFrameLoop(), ours)
-    const theirs: string[] = []
-    await scenario(motion, theirs)
+    const { ours, motion: theirs } = await runBoth(scenario)
     expect(ours).toEqual([`delta ${1000 / 60}`, 'delta 20', `delta ${1000 / 60}`])
     expect(theirs).toEqual([`delta ${1000 / 60}`, 'delta 20', 'delta 24'])
     expect(frames.requested).toBe(0)
   })
 
-  it('timestamp：我们的是 rAF 回调拿到的时间戳；Motion 的是开始执行时的 performance.now()', () => {
+  it('timestamp：我们的是 rAF 回调拿到的时间戳；Motion 的是开始执行时的 performance.now()', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(123_456)
     const scenario: Scenario = ({ frame }, log) => {
       frame.update(({ timestamp }) => {
@@ -218,14 +213,14 @@ describe('和 Motion 不同的地方', () => {
       })
       tick(16)
     }
-    const { ours, motion: theirs } = runBoth(scenario)
+    const { ours, motion: theirs } = await runBoth(scenario)
     useManualClock()
     expect(ours).toEqual([`timestamp ${frames.now - 16}`])
     expect(theirs).toEqual(['timestamp 123456'])
   })
 
   // 放在最后：Motion 的循环会就此停掉
-  it('回调抛错：我们的照常执行其他回调；Motion 的循环停掉', () => {
+  it('回调抛错：我们的照常执行其他回调；Motion 的循环停掉', async () => {
     vi.stubGlobal('reportError', vi.fn())
     const throwing: Scenario = ({ frame }, log) => {
       frame.read(() => {
@@ -240,7 +235,7 @@ describe('和 Motion 不同的地方', () => {
       frame.read(record(log, 'next read'))
       tick()
     }
-    const { ours, motion: theirs } = runBoth(throwing)
+    const { ours, motion: theirs } = await runBoth(throwing)
     expect(ours).toEqual(['render', 'next read'])
     expect(theirs).toEqual(['rAF 回调抛出了错误'])
   })
