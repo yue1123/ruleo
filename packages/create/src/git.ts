@@ -27,9 +27,20 @@ function gitEnvironment(): NodeJS.ProcessEnv {
   return environment
 }
 
+/** 没装 git 时报错。在改动文件系统之前调用：生成到一半才发现没有 git，留下的目录要使用者自己清理 */
+export function assertGitAvailable(): void {
+  runGit(['--version'], process.cwd())
+}
+
 /** 在 cwd 里运行 git；没装 git 时报错，退出码由调用方判断 */
 export function runGit(gitArguments: string[], cwd: string): SpawnSyncReturns<string> {
-  const result = spawnSync('git', gitArguments, { cwd, encoding: 'utf8', env: gitEnvironment() })
+  const result = spawnSync('git', gitArguments, {
+    cwd,
+    encoding: 'utf8',
+    env: gitEnvironment(),
+    // ls-files 列出整个工作区，默认的 1 MB 不够大时会被当成出错
+    maxBuffer: 64 * 1024 * 1024,
+  })
   if (result.error) {
     throw new CreateError(`没有找到 git，先安装 git 再运行。\n${result.error.message}`)
   }

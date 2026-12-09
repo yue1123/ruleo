@@ -7,14 +7,16 @@ import { statSync, mkdirSync, existsSync, readdirSync, writeFileSync } from 'nod
 
 import type { Template } from './manifest.ts'
 
-import { runGit } from './git.ts'
 import { CreateError } from './errors.ts'
+import { runGit, assertGitAvailable } from './git.ts'
 import { PACKAGE_JSON, compareStrings, composeTemplate } from './compose.ts'
 
 export interface GenerateOptions {
   /** 模板仓库根目录 */
   templateRoot: string
   template: Template
+  /** 只读模板仓库里的这些文件（见 FetchedSource.files），不写时读目录下的所有文件 */
+  templateFiles?: ReadonlySet<string> | undefined
   targetDirectory: string
   /** 写进根目录 package.json 的 name，默认取目标目录名 */
   projectName?: string
@@ -43,8 +45,14 @@ export function generate(options: GenerateOptions): GenerateResult {
   const projectName = options.projectName ?? path.basename(targetDirectory)
   validateProjectName(projectName)
   checkTargetDirectory(options.targetDirectory)
+  // 写完文件还要用 git：现在就确认，免得没装 git 时留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」
+  assertGitAvailable()
 
-  const { files, packageJsons } = composeTemplate(options.templateRoot, options.template)
+  const { files, packageJsons } = composeTemplate(
+    options.templateRoot,
+    options.template,
+    options.templateFiles,
+  )
   const output = new Map(files)
   for (const [file, packageJson] of packageJsons) {
     const finalized = file === PACKAGE_JSON ? { ...packageJson, name: projectName } : packageJson

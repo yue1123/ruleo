@@ -78,6 +78,97 @@ describe('composeTemplate', () => {
     )
   })
 
+  it('两处的路径只差大小写时报错：不区分大小写的文件系统上会互相覆盖', () => {
+    const root = templateRepository({ ...BASIC_REPO, 'templates/app/.GitIgnore': 'dist\n' })
+    expect(() => composeTemplate(root, APP)).toThrow(
+      '.GitIgnore（模板 app）和 .gitignore（层 base）只差大小写，在不区分大小写的文件系统上会互相覆盖，把其中一个改名。',
+    )
+  })
+
+  it('目录名只差大小写时也报错', () => {
+    const root = templateRepository({ ...BASIC_REPO, 'layers/lint/SRC/extra.ts': '' })
+    expect(() => composeTemplate(root, APP)).toThrow('src（模板 app）和 SRC（层 lint）只差大小写')
+  })
+
+  it('package.json 和只差大小写的文件也算冲突', () => {
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'layers/lint/packages/ui/Package.json': '{}',
+      'templates/app/packages/ui/package.json': { name: '@app/ui' },
+    })
+    expect(() => composeTemplate(root, APP)).toThrow(
+      'packages/ui/package.json（模板 app）和 packages/ui/Package.json（层 lint）只差大小写',
+    )
+  })
+
+  it('一处是文件、另一处是同名目录时报错，不等到写入时才失败', () => {
+    const root = templateRepository({ ...BASIC_REPO, 'templates/app/.oxlintrc.json/x.json': '' })
+    expect(() => composeTemplate(root, APP)).toThrow(
+      '.oxlintrc.json 在层 lint 里是文件，在模板 app 里是目录，生成时两者放不进同一个位置，把其中一个改名。',
+    )
+  })
+
+  it('先出现目录、后出现同名文件时也报错', () => {
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'layers/base/lib/a.ts': '',
+      'templates/app/lib': 'x',
+    })
+    expect(() => composeTemplate(root, APP)).toThrow('lib 在层 base 里是目录，在模板 app 里是文件')
+  })
+
+  it('不同层往同一个目录里放不同的文件不算冲突', () => {
+    const root = templateRepository({ ...BASIC_REPO, 'layers/lint/src/lint.ts': '' })
+    const { files } = composeTemplate(root, APP)
+    expect(files.has('src/lint.ts')).toBe(true)
+    expect(files.has('src/main.ts')).toBe(true)
+  })
+
+  it('package.json 里 constructor、toString 这类键照常合并，不会读到原型链上的值', () => {
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'layers/lint/package.json': { dependencies: { constructor: '^1.0.0', toString: '^2.0.0' } },
+    })
+    const { packageJsons } = composeTemplate(root, APP)
+    expect(packageJsons.get('package.json')?.dependencies).toEqual({
+      constructor: '^1.0.0',
+      toString: '^2.0.0',
+      vue: '^3.5.0',
+    })
+  })
+
+  it('package.json 里的 __proto__ 键当成普通的键，不会改掉对象的原型', () => {
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'layers/lint/package.json': '{ "dependencies": { "__proto__": { "polluted": true } } }',
+      'templates/app/package.json': '{ "dependencies": { "__proto__": { "other": true } } }',
+    })
+    const { packageJsons } = composeTemplate(root, APP)
+    const dependencies = packageJsons.get('package.json')?.dependencies as Record<string, unknown>
+    expect(Object.hasOwn(dependencies, '__proto__')).toBe(true)
+    expect(dependencies.polluted).toBeUndefined()
+    expect(JSON.stringify(dependencies)).toBe('{"__proto__":{"polluted":true,"other":true}}')
+  })
+
+  it('只读给定的文件：模板仓库按 .gitignore 列出的文件以外的都跳过', () => {
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'templates/app/.env.local': 'SECRET=1\n',
+      'templates/app/dist/main.js': '',
+    })
+    const included = new Set(
+      Object.keys(BASIC_REPO).filter(
+        (file) => file.startsWith('layers/') || file.startsWith('templates/'),
+      ),
+    )
+    const { files } = composeTemplate(root, APP, included)
+    expect([...files].map(([file]) => file)).toEqual([
+      '.gitignore',
+      '.oxlintrc.json',
+      'src/main.ts',
+    ])
+  })
+
   it('package.json 不是合法 JSON 时报错', () => {
     const root = templateRepository({ ...BASIC_REPO, 'layers/lint/package.json': '{ scripts: }' })
     expect(() => composeTemplate(root, APP)).toThrow('层 lint 的 package.json 不是合法的 JSON')

@@ -73,6 +73,7 @@ async function main(): Promise<number> {
     const template = await chooseTemplate(templates, values.template, isInteractive)
     const result = generate({
       templateRoot: fetched.directory,
+      templateFiles: fetched.files,
       template,
       targetDirectory: directory,
     })

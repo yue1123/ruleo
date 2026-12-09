@@ -8,9 +8,9 @@
 packages/create/
 ├── src/
 │   ├── cli.ts        # 命令行：解析参数、交互询问、打印结果
-│   ├── source.ts     # 拉取模板仓库：git fetch，或直接读本地工作区；DEFAULT_SOURCE、DEFAULT_REF
+│   ├── source.ts     # 拉取模板仓库：git fetch，或直接读本地工作区（按 .gitignore 筛）；DEFAULT_SOURCE、DEFAULT_REF
 │   ├── manifest.ts   # 读取并校验 templates.json
-│   ├── compose.ts    # 按层组合文件：package.json 深合并，其他文件重复时报错
+│   ├── compose.ts    # 按层组合文件：package.json 深合并，其他文件重复、只差大小写、文件和目录同名时报错
 │   ├── generate.ts   # 检查目标目录、写入、改 name、排序依赖、git init
 │   ├── git.ts        # 运行 git：去掉 GIT_DIR 等变量，不受外层仓库影响
 │   ├── errors.ts     # CreateError
@@ -20,6 +20,7 @@ packages/create/
     ├── helpers.ts           # 临时模板仓库、真实运行 CLI
     ├── manifest.test.ts     # 清单校验
     ├── compose.test.ts      # 组合规则
+    ├── generate.test.ts     # 写入前的检查（没装 git）
     └── cli.test.ts          # 端到端：在临时 git 仓库里真实运行 CLI
 ```
 
@@ -34,6 +35,10 @@ packages/create/
 **报错第一行是一句完整的修改方法。** 用 `CreateError`，CLI 只打印 `message`，不打印堆栈。
 
 **git 子进程统一用 `runGit`。** 它去掉 `GIT_DIR`、`GIT_WORK_TREE` 等变量：在 git hook 里运行时这些变量指向外层仓库，继承下来会让 `git init`、`git checkout` 改到外层项目。传给 git 的地址和 ref 放在 `--` 之后，以 `-` 开头的值不会被当成选项。
+
+**用 git 之前不写任何文件。** 写完文件还要 `git init`，所以 `generate` 在写入之前先确认 git 可用；否则没装 git 时会留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」。
+
+**读本地工作区和按 git 拉取的结果要一致。** 本地目录在 git 仓库里时用 `git ls-files -co --exclude-standard` 列文件，跳过 `.gitignore` 忽略的文件（`.env.local` 之类的本地密钥、构建产物）。
 
 **用 git 拉取，不下载 tarball。** 私有仓库直接用开发者已有的 git 凭据。拉取用 `git init` + `git fetch --depth 1` + `checkout FETCH_HEAD`，ref 才能是 commit。
 

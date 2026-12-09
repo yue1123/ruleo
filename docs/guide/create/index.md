@@ -105,7 +105,7 @@ node $W/packages/create/src/cli.ts my-app -t vue-app --source <模板仓库地�
 cd my-app
 ```
 
-`--source` 写本地目录时，用的是那个目录的工作区，包括还没提交的改动。
+`--source` 写本地目录时，用的是那个目录的工作区，包括还没提交的改动，但不包括被 `.gitignore` 忽略的文件。
 
 **2. 把项目用到的共享包打成 tarball：**
 

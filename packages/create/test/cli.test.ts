@@ -6,6 +6,7 @@ import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 
+import { compareStrings } from '../src/compose.ts'
 import {
   git,
   runCli,
@@ -94,6 +95,64 @@ describe('create-ruleo', () => {
     const cwd = temporaryDirectory()
     expect(runCli(cwd, 'app', '-t', 'app', '--source', source).status).toBe(0)
     expect(existsSync(path.join(cwd, 'app/src/extra.ts'))).toBe(true)
+  })
+
+  it('本地 git 仓库读工作区时跳过 .gitignore 忽略的文件，和按 git 拉取的结果一致', () => {
+    const source = templateRepository(
+      { ...BASIC_REPO, '.gitignore': '.env.local\ndist/\ncoverage/\n' },
+      true,
+    )
+    writeFiles(source, {
+      'templates/app/.env.local': 'SECRET=1\n',
+      'templates/app/dist/main.js': '',
+      'layers/base/coverage/index.html': '',
+    })
+    const local = temporaryDirectory()
+    const fromWorkingTree = runCli(local, 'app', '-t', 'app', '--source', source)
+    expect(fromWorkingTree.stderr).toBe('')
+    expect(fromWorkingTree.stdout).toContain('不含 .gitignore 忽略的文件')
+
+    const fetched = temporaryDirectory()
+    expect(runCli(fetched, 'app', '-t', 'app', '--source', source, '--ref', 'main').status).toBe(0)
+    const listFiles = (project: string): string[] =>
+      git(project, 'ls-files', '--others').split('\n').toSorted(compareStrings)
+    expect(listFiles(path.join(local, 'app'))).toEqual(listFiles(path.join(fetched, 'app')))
+    expect(existsSync(path.join(local, 'app/.env.local'))).toBe(false)
+  })
+
+  it('本地目录是 git 仓库里的子目录时，按所在仓库的 .gitignore 筛选', () => {
+    const outer = templateRepository({ '.gitignore': '*.local\n' }, true)
+    const source = path.join(outer, 'templates-repo')
+    writeFiles(source, { ...BASIC_REPO, 'templates/app/x.local': '' })
+    const cwd = temporaryDirectory()
+    const result = runCli(cwd, 'app', '-t', 'app', '--source', source)
+    expect(result.stderr).toBe('')
+    expect(existsSync(path.join(cwd, 'app/src/main.ts'))).toBe(true)
+    expect(existsSync(path.join(cwd, 'app/x.local'))).toBe(false)
+  })
+
+  it('本地目录不在 git 仓库里时读所有文件', () => {
+    const source = templateRepository({ ...BASIC_REPO, 'templates/app/.env.local': 'A=1\n' })
+    const cwd = temporaryDirectory()
+    const result = runCli(cwd, 'app', '-t', 'app', '--source', source)
+    expect(result.stdout).not.toContain('.gitignore')
+    expect(existsSync(path.join(cwd, 'app/.env.local'))).toBe(true)
+  })
+
+  it('没装 git 时报错，不写入任何文件', () => {
+    const cwd = temporaryDirectory()
+    const result = runCliWithEnvironment(
+      cwd,
+      { PATH: temporaryDirectory() },
+      'app',
+      '-t',
+      'app',
+      '--source',
+      templateRepository(BASIC_REPO),
+    )
+    expect(result.status).toBe(1)
+    expect(result.stderr.split('\n', 1)[0]).toBe('没有找到 git，先安装 git 再运行。')
+    expect(existsSync(path.join(cwd, 'app'))).toBe(false)
   })
 
   it('目标目录已在 git 仓库里时不再 git init', () => {

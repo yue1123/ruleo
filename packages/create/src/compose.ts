@@ -3,6 +3,8 @@
  *
  * - package.json（包括 monorepo 子包的）出现在多个层里时深合并：对象逐个键合并，数组合并去重，同一个键写了不同的值时报错
  * - 其他文件出现在多个层里时报错：静默覆盖会把层之间的冲突藏起来
+ * - 写入时会撞上的路径也在这里报错，免得写到一半才失败：只差大小写（不区分大小写的文件系统上互相覆盖）、
+ *   一处是文件另一处是同名目录
  */
 
 import path from 'node:path'
@@ -22,21 +24,32 @@ export interface ComposedTemplate {
   packageJsons: Map<string, Record<string, unknown>>
 }
 
-export function composeTemplate(root: string, template: Template): ComposedTemplate {
+/**
+ * `includedFiles`：只读这些文件（相对模板仓库根目录，用 / 分隔），没给时读目录下的所有文件。
+ * 直接读本地 git 仓库的工作区时由 source.ts 按 .gitignore 列出，和按 git 拉取的结果一致
+ */
+export function composeTemplate(
+  root: string,
+  template: Template,
+  includedFiles?: ReadonlySet<string>,
+): ComposedTemplate {
   const sources = [
-    ...template.layers.map((layer) => ({
-      label: `层 ${layer}`,
-      directory: path.join(root, 'layers', layer),
-    })),
-    { label: `模板 ${template.name}`, directory: path.join(root, 'templates', template.name) },
+    ...template.layers.map((layer) => ({ label: `层 ${layer}`, prefix: `layers/${layer}` })),
+    { label: `模板 ${template.name}`, prefix: `templates/${template.name}` },
   ]
   const files = new Map<string, Buffer>()
   const fileOrigins = new Map<string, string>()
   const packageJsons = new Map<string, Record<string, unknown>>()
   const merger = new JsonMerger()
+  const paths = new PathRegistry()
+  // git 输出的文件名是 NFC，macOS 上 readdir 读到的可能是 NFD，统一成 NFC 再比较
+  const included = includedFiles && new Set([...includedFiles].map((file) => file.normalize('NFC')))
 
-  for (const { label, directory } of sources) {
+  for (const { label, prefix } of sources) {
+    const directory = path.join(root, prefix)
     for (const file of listFiles(directory, label)) {
+      if (included && !included.has(`${prefix}/${file}`.normalize('NFC'))) continue
+      paths.add(file, label)
       const content = readFileSync(path.join(directory, file))
       if (path.posix.basename(file) === PACKAGE_JSON) {
         const parsed = parsePackageJson(content, `${label} 的 ${file}`)
@@ -54,6 +67,41 @@ export function composeTemplate(root: string, template: Template): ComposedTempl
     }
   }
   return { files, packageJsons }
+}
+
+interface PathEntry {
+  /** 第一次出现时的写法 */
+  path: string
+  label: string
+  kind: '文件' | '目录'
+}
+
+/** 记下每个文件和它的各级目录来自哪一处，查出写入时会撞上的路径 */
+class PathRegistry {
+  /** 键是转成小写的路径 */
+  private readonly entries = new Map<string, PathEntry>()
+
+  add(file: string, label: string): void {
+    const segments = file.split('/')
+    for (let index = 1; index <= segments.length; index++) {
+      const current = segments.slice(0, index).join('/')
+      const kind = index === segments.length ? '文件' : '目录'
+      const key = current.toLowerCase()
+      const existing = this.entries.get(key)
+      if (existing === undefined) {
+        this.entries.set(key, { path: current, label, kind })
+      } else if (existing.path !== current) {
+        throw new CreateError(
+          `${current}（${label}）和 ${existing.path}（${existing.label}）只差大小写，在不区分大小写的文件系统上会互相覆盖，把其中一个改名。`,
+        )
+      } else if (existing.kind !== kind) {
+        throw new CreateError(
+          `${current} 在${existing.label} 里是${existing.kind}，在${label} 里是${kind}，生成时两者放不进同一个位置，把其中一个改名。`,
+        )
+      }
+      // 同一个文件出现在两处：package.json 合并，其他文件由调用方报错
+    }
+  }
 }
 
 /**
@@ -101,13 +149,14 @@ class JsonMerger {
     origin: { file: string; label: string },
     keyPath = '',
   ): Record<string, unknown> {
-    const result: Record<string, unknown> = { ...target }
+    // 不带原型的对象：constructor 这类键不会读到原型链上的值，__proto__ 键也只是普通的键
+    const result: Record<string, unknown> = Object.assign(Object.create(null), target)
     for (const [key, value] of Object.entries(source)) {
       const childPath = keyPath === '' ? key : `${keyPath}.${key}`
       const { file, label } = origin
       const originKey = `${file}#${childPath}`
       const existing = result[key]
-      if (existing === undefined) {
+      if (!Object.hasOwn(result, key)) {
         // 嵌套对象也逐个键记下来源，后面的层改其中某个键时才能报出是哪一层写的
         result[key] = isRecord(value) ? this.merge({}, value, origin, childPath) : value
         this.origins.set(originKey, label)

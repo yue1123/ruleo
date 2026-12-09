@@ -69,6 +69,8 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 - 子目录里的 `package.json`（比如 `http` 层的 `packages/http/package.json`）按路径分别合并
 - `.DS_Store`、`Thumbs.db`、`node_modules`、`.git` 不会被复制
 - 模板里不能有符号链接，遇到时报错，要换成普通文件
+- 只差大小写的路径（`README.md` 和 `readme.md`，目录名也算）分在两处时报错：macOS、Windows 默认不区分大小写，写入时会互相覆盖
+- 同一个路径在一处是文件、在另一处是目录（`foo` 和 `foo/x`）时报错，不等到写入时才失败
 
 :::
 
@@ -112,7 +114,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 node <ruleo 路径>/packages/create/src/cli.ts my-app --template vue-app --source ../fe-templates
 ```
 
-`--source` 指向本地目录、并且不写 `--ref` 时，CLI 直接读工作区的文件，改了不用先提交。加上 `--ref my-branch` 则按 git 提交拉取，适合确认提交后的结果。
+`--source` 指向本地目录、并且不写 `--ref` 时，CLI 直接读工作区的文件，改了不用先提交；被 `.gitignore` 忽略的文件（`.env.local`、`dist/` 等）不会被复制。加上 `--ref my-branch` 则按 git 提交拉取，适合确认提交后的结果。
 
 `create-ruleo` 还没有发布，所以这里直接运行 ruleo 仓库里的源码。给生成的项目装依赖的办法见 [共享包发布之前怎么试用](./#before-publish)。
 
