@@ -627,6 +627,30 @@ describe('commit-msg', () => {
     expect(firstLine(result), result.raw).toContain(first)
   })
 
+  it.each([
+    { flag: '--fixup=HEAD', subject: 'fixup! chore: init' },
+    { flag: '--squash=HEAD', subject: 'squash! chore: init' },
+    // amend! 的正文是替换目标提交的新信息，git 用目标提交原来的信息填上（GIT_EDITOR=true 不修改）
+    { flag: '--fixup=amend:HEAD', subject: 'amend! chore: init' },
+  ])('git commit $flag 生成的提交通过', async ({ flag, subject }) => {
+    const repository = await TemporaryRepository.create()
+    const result = await repository.git('commit', '--allow-empty', flag)
+    expect(result.status, result.output).toBe(0)
+    const log = await repository.git('log', '-1', '--format=%s')
+    expect(log.output.trim()).toBe(subject)
+  })
+
+  it('BREAKING CHANGE footer 通过', async () => {
+    const repository = await TemporaryRepository.create()
+    const result = await repository.git(
+      'commit',
+      '--allow-empty',
+      '-m',
+      'feat(api)!: 删除旧接口\n\n- 删除 /v1/users\n\nBREAKING CHANGE: /v1/users 改用 /v2/users',
+    )
+    expect(result.status, result.output).toBe(0)
+  })
+
   it('git commit -v 附带的 diff 不算提交信息', async () => {
     const repository = await TemporaryRepository.create()
     await repository.write('a.ts', 'export const a = 1\n')

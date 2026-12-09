@@ -55,6 +55,14 @@ describe('commit-msg 脚本', () => {
     { expected: [1, 0], message: 'fix:没有空格\n' },
     { expected: [0, 1], message: 'fix: a\n\nCo-Authored-By: X <x@example.com>\n' },
     { expected: [0, 1], message: 'fix: a\n\nco-authored-by: X <x@example.com>\n' },
+    // git commit --fixup / --squash：标题是 git 照抄的目标提交标题（可能不规范、可能嵌套），不检查
+    { expected: [0, 0], message: 'fixup! feat: a\n' },
+    { expected: [0, 0], message: 'squash! fixup! 不规范的旧提交\n' },
+    // amend! 的正文是替换目标提交的新信息：检查它的标题
+    { expected: [0, 0], message: 'amend! 不规范的旧提交\n\nfix: 新标题\n' },
+    { expected: [1, 0], message: 'amend! feat: a\n\n新标题不规范\n' },
+    { expected: [1, 0], message: 'fixup!没有空格\n' },
+    { expected: [1, 0], message: 'Fixup! 大写\n' },
     // git commit -v：剪刀线之后的 diff 不算提交信息
     {
       expected: [0, 0],
@@ -89,6 +97,16 @@ describe('commit-body', () => {
     { message: 'feat: 列表之间有空行\n\n- 新增 A\n\n- 新增 B\n', status: 0 },
     { message: '\n\nfeat: 开头有空行\n\n- 新增 A\n# 注释\n', status: 0 },
     { message: 'fix: 带签名\n\nSigned-off-by: X <x@example.com>\n', status: 0 },
+    // Conventional Commits 的 BREAKING CHANGE footer（只认大写，与规范一致），不算列表的条数
+    { message: 'feat!: x\n\n- 删除 A\n\nBREAKING CHANGE: 改用 B\n', status: 0 },
+    { message: 'feat!: x\n\nBREAKING-CHANGE: 改用 B\n', status: 0 },
+    { message: `feat!: x\n\n${items(5)}\n\nBREAKING CHANGE: 改用 B\n`, status: 0 },
+    { message: 'feat!: x\n\nbreaking change: 小写不算\n', status: 1 },
+    // git commit --fixup / --squash：去掉 git 照抄的标题，剩下的（amend! 的新信息、squash! 附加的说明）按一条提交信息检查
+    { message: 'fixup! feat: a\n', status: 0 },
+    { message: 'amend! feat: a\n\nfeat: 新标题\n\n- 新增 A\n', status: 0 },
+    { message: 'amend! feat: a\n\nfeat: 新标题\n\n这次改动的背景是……\n', status: 1 },
+    { message: 'squash! feat: a\n\n- 补充 B\n', status: 0 },
     // 署名行由 commit-no-co-author 负责，这里不重复报（否则 Git 客户端弹窗的第一行可能是 commit-body 的报错）
     { message: 'fix: 带署名\n\n- 改动\n\nCo-Authored-By: X <x@example.com>\n', status: 0 },
   ])('$message → $status', async ({ message, status }) => {

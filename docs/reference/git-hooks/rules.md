@@ -162,6 +162,8 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 可用的 type：`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`。merge、rebase 时不检查。
 
+`git commit --fixup` / `--squash` 生成的提交（标题以 `fixup! `、`squash! `、`amend! ` 开头，`git rebase --autosquash` 时合进目标提交）：标题是 git 照抄的目标提交标题，不检查；`amend! ` 提交的正文是替换目标提交的新信息，检查它的第一行。
+
 ```
 feat(web): 新增用户列表页        ✓
 fix: 修复分页越界                ✓
@@ -174,7 +176,7 @@ feature: 新增登录页              ✗ type 不在列表里
 限制正文的写法：
 
 - 有正文时，标题和正文之间空一行
-- 正文只能是 `- ` 开头的列表（`* ` 开头也可以）；`Signed-off-by` 这类 trailer 行不算正文
+- 正文只能是 `- ` 开头的列表（`* ` 开头也可以）；`Signed-off-by` 这类 trailer 行、`BREAKING CHANGE: ` / `BREAKING-CHANGE: ` 开头的 footer（Conventional Commits 规定，只认大写）不算正文
 - 最多 5 条
 
 ```
@@ -183,6 +185,8 @@ refactor(lefthook-config): 规则按 hook 分目录
 - 规则文件移到 src/pre-commit/、src/commit-msg/
 - 测试检查目录名与 hook 一致
 ```
+
+`git commit --fixup` / `--squash` 生成的提交：去掉 git 照抄的标题，剩下的部分（`amend! ` 的新信息、`squash! ` 附加的说明）按上面的规则检查。
 
 「简单改动只写标题」「每条一句话」「不罗列文件名」需要判断，脚本查不出来，只写在 `fail_text` 里，被拦下时能看到。
 
