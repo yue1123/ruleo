@@ -52,6 +52,45 @@ export function resolveOxlintConfig(option: string | true, tsconfigRootDir: stri
   )
 }
 
+/**
+ * 让 ESLint 和 oxlint 从同一个目录匹配 oxlint 配置里的 glob。
+ *
+ * oxlint 相对配置文件所在目录解析 `overrides` 的 `files` 和 `ignorePatterns`，
+ * eslint-plugin-oxlint 原样搬进 ESLint 配置后，ESLint 却相对 eslint.config 所在目录解析。
+ * 配置文件在上层目录时（monorepo 根目录的 .oxlintrc.json），`apps/web/src/legacy/**` 这样的 glob
+ * 在 oxlint 里命中、在 ESLint 里不命中，规则就会两边都执行，或者两边都不执行。
+ *
+ * 配置文件在 `tsconfigRootDir` 或它的上层目录时，给这些配置写上 `basePath`，ESLint 也从配置文件所在目录匹配。
+ * 显式传入的路径不在上层时（ESLint 的 `basePath` 之外的文件不受配置约束），只接受 `**` 开头的 glob：
+ * 它们从哪个目录匹配，命中的文件都一样。
+ * @param oxlintConfigs eslint-plugin-oxlint 从 `oxlintConfigPath` 生成的配置
+ */
+export function anchorOxlintGlobs(
+  oxlintConfigs: Config[],
+  oxlintConfigPath: string,
+  tsconfigRootDir: string,
+): Config[] {
+  const basePath = path.dirname(oxlintConfigPath)
+  const fromBase = path.relative(basePath, path.resolve(tsconfigRootDir))
+  const isAncestor = !fromBase.startsWith('..') && !path.isAbsolute(fromBase)
+  if (isAncestor) return oxlintConfigs.map((config) => ({ ...config, basePath }))
+
+  const globs = oxlintConfigs.flatMap((config) => [
+    ...(config.files ?? []).flat(),
+    ...(config.ignores ?? []),
+  ])
+  const relativeGlob = globs.find(
+    (glob) => typeof glob === 'string' && !/^!?\*\*(?:\/|$)/.test(glob),
+  )
+  if (typeof relativeGlob !== 'string') return oxlintConfigs
+  throw new Error(
+    `@ruleo/eslint-config：把 ${oxlintConfigPath}（及它 extends 的配置）里 overrides 的 files 和 ignorePatterns 中的「${relativeGlob}」改成以 **/ 开头的写法，` +
+      `或把这份配置放到 ${tsconfigRootDir} 或它的上层目录。\n` +
+      `oxlint 相对配置文件所在目录匹配这些 glob，ESLint 只能从 ${tsconfigRootDir} 或它的上层目录匹配，` +
+      `两边命中的文件不同，同一条规则会两边都执行或都不执行。`,
+  )
+}
+
 /** oxlint 插件前缀 → ESLint 插件前缀 */
 const PREFIX_MAP: Record<string, string> = {
   eslint: '',
@@ -116,11 +155,12 @@ export function oxlintDirectives(
   if (oxlintConfigs.length === 0) return []
   const { tsconfigRootDir, files, vueFiles, vueProcessor } = options
 
-  /** 在这个文件上由 oxlint 执行（ESLint 里关掉）的规则；glob 按 ESLint 的方式相对配置目录匹配 */
+  /** 在这个文件上由 oxlint 执行（ESLint 里关掉）的规则；glob 按 ESLint 的方式相对 basePath（没写时是配置目录）匹配 */
   const oxlintRulesFor = (filename: string): Set<string> => {
-    const relative = path.relative(tsconfigRootDir, path.resolve(tsconfigRootDir, filename))
+    const absolute = path.resolve(tsconfigRootDir, filename)
     const rules = new Set<string>()
     for (const config of oxlintConfigs) {
+      const relative = path.relative(config.basePath ?? tsconfigRootDir, absolute)
       const globs = config.files?.flat()
       const matches =
         !globs ||

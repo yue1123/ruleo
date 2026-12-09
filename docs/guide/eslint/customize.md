@@ -85,7 +85,7 @@ defineConfig({
 })
 ```
 
-`node_modules`、`dist`、`coverage` 等已经默认忽略。`ignores` 只对 ESLint 生效，oxlint 也要忽略的话，在 `.oxlintrc.json` 的 `ignorePatterns` 里再写一遍。
+`node_modules`、`dist`、`coverage` 等已经默认忽略。`ignores` 只对 ESLint 生效；两个工具都要忽略的，写进 `.oxlintrc.json` 的 `ignorePatterns` 就够了，ESLint 启动时会读到它。
 
 ## 确认改动生效 {#check}
 

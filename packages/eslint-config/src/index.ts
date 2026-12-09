@@ -16,7 +16,7 @@ import { tailwind } from './frameworks/tailwind.ts'
 import { javascript } from './configs/javascript.ts'
 import { typescript } from './configs/typescript.ts'
 import { pluginVue, pluginOxlint } from './modules.ts'
-import { oxlintDirectives, resolveOxlintConfig } from './oxlint.ts'
+import { oxlintDirectives, anchorOxlintGlobs, resolveOxlintConfig } from './oxlint.ts'
 import { GLOB_JS, GLOB_TS, GLOB_JSX, GLOB_TSX, GLOB_VUE, GLOB_IGNORES } from './globs.ts'
 
 export type { Config, Options, TailwindOptions } from './types.ts'
@@ -42,10 +42,15 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     ignores = [],
   } = options
 
-  const oxlintConfigs: Config[] =
-    withOxlint === false
-      ? []
-      : pluginOxlint.buildFromOxlintConfigFile(resolveOxlintConfig(withOxlint, tsconfigRootDir))
+  const oxlintConfigPath =
+    withOxlint === false ? undefined : resolveOxlintConfig(withOxlint, tsconfigRootDir)
+  const oxlintConfigs: Config[] = oxlintConfigPath
+    ? anchorOxlintGlobs(
+        pluginOxlint.buildFromOxlintConfigFile(oxlintConfigPath),
+        oxlintConfigPath,
+        tsconfigRootDir,
+      )
+    : []
 
   const configs: Config[] = [
     { name: 'ruleo/ignores', ignores: [...GLOB_IGNORES, ...ignores] },

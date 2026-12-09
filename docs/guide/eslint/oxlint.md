@@ -57,6 +57,7 @@ flowchart LR
 - ESLint 不会接手，两个工具都不再执行这条规则
 - react、vue 的规则，以及 `@typescript-eslint/consistent-type-imports`，写在顶层的 `rules` 里不起作用，要写进 `overrides` 并带上 `plugins`。其余 typescript 的规则写在顶层也能关掉
 - `files` 只能用花括号写法（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会静默忽略
+- `files` 和 `ignorePatterns` 里的路径相对 `.oxlintrc.json` 所在的目录，ESLint 也从这个目录匹配。monorepo 里 `.oxlintrc.json` 放在根目录时，从根目录写起，如 `apps/web/src/legacy/**`
 
 ```json
 {
@@ -82,16 +83,18 @@ defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true, oxlint: false })
 
 ::: details oxlint 的配置文件不叫 .oxlintrc.json
 `oxlint` 选项写它的路径（相对 `tsconfigRootDir`），如 `oxlint: '../../config/oxlint.json'`。不写时，ESLint 从 `tsconfigRootDir` 逐级向上找最近的 `.oxlintrc.json`，和 oxlint 自己找配置的方式一样。
+
+配置文件不在 `tsconfigRootDir` 或它的上层目录时（如上面的 `config/` 和项目是兄弟目录），`overrides` 的 `files` 和 `ignorePatterns` 只能写 `**/` 开头的 glob，否则 ESLint 启动时报错：ESLint 没法从兄弟目录匹配路径，两个工具会命中不同的文件。
 :::
 
 ## 分工带来的几处行为 {#behaviors}
 
-| 行为                                                                                                             | 怎么办                                                                |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 关掉 oxlint 规则的注释，过期了不会报                                                                             | 改代码时顺手删掉，见 [下文](#directives)                              |
-| oxlint 不读 `eslint.config.ts`，不知道你开没开 `react` / `vue`。Vue 项目里只要有 `.tsx`，它的 React 规则就会检查 | 有误报时在 `.oxlintrc.json` 的 `overrides` 里关掉，写法见上面的折叠块 |
-| oxlint 会多出几条 ESLint 配置里没有的规则，如 `oxc/*`                                                            | 一般是有用的；有误报时在 `.oxlintrc.json` 的 `rules` 里设为 `"off"`   |
-| 忽略列表是分开的：oxlint 用 `.oxlintrc.json` 的 `ignorePatterns`，ESLint 用 `defineConfig` 的 `ignores`          | 两边各写一次。只写一边时，另一个工具仍然会检查这些文件                |
+| 行为                                                                                                             | 怎么办                                                                      |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 关掉 oxlint 规则的注释，过期了不会报                                                                             | 改代码时顺手删掉，见 [下文](#directives)                                    |
+| oxlint 不读 `eslint.config.ts`，不知道你开没开 `react` / `vue`。Vue 项目里只要有 `.tsx`，它的 React 规则就会检查 | 有误报时在 `.oxlintrc.json` 的 `overrides` 里关掉，写法见上面的折叠块       |
+| oxlint 会多出几条 ESLint 配置里没有的规则，如 `oxc/*`                                                            | 一般是有用的；有误报时在 `.oxlintrc.json` 的 `rules` 里设为 `"off"`         |
+| `.oxlintrc.json` 的 `ignorePatterns` 两个工具都会忽略，`defineConfig` 的 `ignores` 只有 ESLint 忽略              | 两个工具都不该检查的写进 `ignorePatterns`，只让 ESLint 跳过的写进 `ignores` |
 
 ### 关掉 oxlint 规则的注释 {#directives}
 

@@ -43,7 +43,7 @@ packages/eslint-config/
 │   ├── index.ts ## 入口 defineConfig：按顺序组合各组规则
 │   ├── modules.ts ## 所有外部插件、预设都在这里引入
 │   ├── globs.ts ## 各类文件的 glob
-│   ├── oxlint.ts ## 查找 .oxlintrc.json、规则名换算
+│   ├── oxlint.ts ## 查找 .oxlintrc.json、对齐 glob 的基准目录、规则名换算
 │   ├── types.ts
 │   ├── configs/ ## 通用规则，每组一个文件
 │   ├── frameworks/ ## react.ts、vue.ts、tailwind.ts，按开关启用
@@ -110,13 +110,13 @@ eslint-plugin-vue 会经 `NODE_PATH` 找到 `@stylistic`，生成的类型随之
 
 另外几个测试守住周边的东西：
 
-| 文件                    | 检查什么                                                                      |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `typegen.test.ts`       | 生成的规则类型没有过期，并能通过类型检查                                      |
-| `rule-catalog.test.ts`  | 文档站的规则列表没有漏掉规则，每条规则都有中文说明                            |
-| `rule-examples.test.ts` | 正反例的登记和目录对得上，反例真实报错、正例零报错                            |
-| `oxlint-config.test.ts` | 查找 `.oxlintrc.json`，使用方 `extends` 后 ESLint 正确关掉 oxlint 的规则      |
-| `package.test.ts`       | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据） |
+| 文件                    | 检查什么                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `typegen.test.ts`       | 生成的规则类型没有过期，并能通过类型检查                                                                                 |
+| `rule-catalog.test.ts`  | 文档站的规则列表没有漏掉规则，每条规则都有中文说明                                                                       |
+| `rule-examples.test.ts` | 正反例的登记和目录对得上，反例真实报错、正例零报错                                                                       |
+| `oxlint-config.test.ts` | 查找 `.oxlintrc.json`，使用方 `extends` 后 ESLint 正确关掉 oxlint 的规则；配置在上层目录时两个工具的 glob 命中同样的文件 |
+| `package.test.ts`       | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据）                                            |
 
 ### 样例和正反例 {#examples}
 

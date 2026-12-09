@@ -3,14 +3,55 @@
  */
 
 import path from 'node:path'
+import { ESLint } from 'eslint'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 import { rmSync, mkdirSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 
 import { defineConfig, findOxlintConfig, OXLINT_CONFIG_PATH } from '../src/index.ts'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
+
+/** 用了 eqeqeq，又有一条没用上的 `eslint-disable eqeqeq` 注释 */
+const EQEQEQ_SAMPLE = [
+  'export const isSame = (a: number, b: number): boolean => a == b',
+  '// eslint-disable-next-line eqeqeq -- 没用上',
+  'export const one = 1',
+  '',
+].join('\n')
+
+/**
+ * 在 `cwd` 下真实运行 oxlint 和 ESLint，返回每个文件上 eqeqeq 和「未使用的 eslint-disable」由谁报出
+ * （相对 `cwd` 的路径 → `工具:规则`）
+ */
+async function reportsByFile(cwd: string, files: string[]): Promise<Record<string, string[]>> {
+  const reports: Record<string, string[]> = Object.fromEntries(files.map((file) => [file, []]))
+
+  const { stdout } = spawnSync(OXLINT_BIN, ['--format', 'json'], { cwd, encoding: 'utf8' })
+  const oxlint = JSON.parse(stdout) as { diagnostics: { code?: string; filename: string }[] }
+  for (const { code, filename } of oxlint.diagnostics) {
+    if (code === 'eslint(eqeqeq)') reports[filename]?.push('oxlint:eqeqeq')
+  }
+
+  const eslint = new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    overrideConfig: defineConfig({ tsconfigRootDir: cwd }),
+  })
+  const results = await eslint.lintFiles(['.'])
+  for (const result of results) {
+    const file = path.relative(cwd, result.filePath)
+    for (const { ruleId } of result.messages) {
+      if (ruleId === 'eqeqeq' || ruleId === null) {
+        reports[file]?.push(`eslint:${ruleId ?? 'unused-directive'}`)
+      }
+    }
+  }
+  return reports
+}
 
 describe('oxlint 配置', () => {
   let directory: string
@@ -64,5 +105,52 @@ describe('oxlint 配置', () => {
     expect(() =>
       defineConfig({ tsconfigRootDir: directory, oxlint: './oxlint.json' }),
     ).not.toThrow()
+  })
+
+  it('配置在上层目录时，overrides 和 ignorePatterns 的 glob 在两边命中同样的文件', async () => {
+    // monorepo 根目录的 .oxlintrc.json，glob 相对根目录写；ESLint 的配置在 app/ 里
+    writeFileSync(
+      path.join(directory, '.oxlintrc.json'),
+      JSON.stringify({
+        extends: [OXLINT_CONFIG_PATH],
+        overrides: [{ files: ['app/src/legacy/**'], rules: { eqeqeq: 'error' } }],
+        ignorePatterns: ['app/src/generated/**'],
+      }),
+    )
+    const app = path.join(directory, 'app')
+    const files = ['legacy', 'other', 'generated'].map((name) => `src/${name}/sample.ts`)
+    for (const file of files) {
+      mkdirSync(path.dirname(path.join(app, file)), { recursive: true })
+      writeFileSync(path.join(app, file), EQEQEQ_SAMPLE)
+    }
+
+    expect(await reportsByFile(app, files)).toEqual({
+      // oxlint 执行 eqeqeq，ESLint 关掉它，也不把压掉它的注释报成未使用
+      'src/legacy/sample.ts': ['oxlint:eqeqeq'],
+      'src/other/sample.ts': ['eslint:eqeqeq', 'eslint:unused-directive'],
+      // 两边都忽略
+      'src/generated/sample.ts': [],
+    })
+  })
+
+  it('显式指定的配置不在上层目录时，glob 必须以 ** 开头', () => {
+    const app = path.join(directory, 'app')
+    mkdirSync(app)
+    const define = (oxlint: string) => () => defineConfig({ tsconfigRootDir: app, oxlint })
+    const write = (file: string, config: object): void => {
+      mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
+      writeFileSync(path.join(directory, file), JSON.stringify(config))
+    }
+
+    // 配置在上层目录：可以写相对路径
+    write('oxlint.json', { overrides: [{ files: ['app/src/**'], rules: { eqeqeq: 'error' } }] })
+    expect(define('../oxlint.json')).not.toThrow()
+
+    write('shared/oxlint.json', { ignorePatterns: ['src/generated/**'] })
+    expect(define('../shared/oxlint.json')).toThrow(
+      /^@ruleo\/eslint-config：把 .+「src\/generated\/\*\*」改成以 \*\*\/ 开头的写法/,
+    )
+    write('shared/oxlint.json', { ignorePatterns: ['**/generated/**', '!**/generated/keep.ts'] })
+    expect(define('../shared/oxlint.json')).not.toThrow()
   })
 })
