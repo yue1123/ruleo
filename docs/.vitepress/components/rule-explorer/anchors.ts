@@ -7,9 +7,14 @@ export function ruleAnchor(rule: string): string {
   return `${RULE_PREFIX}${rule}`
 }
 
-/** 从 location.hash 中解析出锚点（去掉 #，并解码） */
+/** 从 location.hash 中解析出锚点（去掉 #，并解码）；编码不合法（如手写的 `#%E0`）时原样返回，不让页面报错 */
 export function readHash(): string {
-  return decodeURIComponent(location.hash.slice(1))
+  const hash = location.hash.slice(1)
+  try {
+    return decodeURIComponent(hash)
+  } catch {
+    return hash
+  }
 }
 
 export function isRuleAnchor(anchor: string): boolean {

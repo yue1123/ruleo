@@ -25,13 +25,17 @@ const { copied, failed, copy } = useCopy()
   flex: none;
   gap: 12px;
   align-items: center;
+  max-width: 100%;
   height: 46px;
   padding: 0 6px 0 16px;
   border: 1px solid var(--vp-c-border);
   background: var(--vp-c-bg-soft);
 }
 
+/* 窄屏放不下整条命令时在框内横向滚动，不撑宽页面；复制按钮复制的是完整命令 */
 .text {
+  overflow-x: auto;
+  min-width: 0;
   padding: 0;
   background: none;
   font-family: var(--vp-font-family-mono);

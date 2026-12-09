@@ -53,7 +53,7 @@ const NEXT_STEPS = [
     </p>
 
     <div class="toolbar">
-      <CommandBox command="pnpm create @ruleo my-app" />
+      <CommandBox command="pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>" />
       <ul class="tools" aria-label="已配好的工具">
         <li v-for="tool in TOOLS" :key="tool.name" class="tool">
           <component :is="tool.icon" class="tool-icon" aria-hidden="true" />
