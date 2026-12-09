@@ -8,15 +8,15 @@ import { statSync, mkdirSync, existsSync, readdirSync, writeFileSync } from 'nod
 import type { Template } from './manifest.ts'
 
 import { CreateError } from './errors.ts'
-import { runGit, assertGitAvailable } from './git.ts'
 import { PACKAGE_JSON, compareStrings, composeTemplate } from './compose.ts'
+import { runGitOrThrow, isInsideWorkTree, assertGitAvailable } from './git.ts'
 
 export interface GenerateOptions {
   /** 模板仓库根目录 */
   templateRoot: string
   template: Template
   /** 只读模板仓库里的这些文件（见 FetchedSource.files），不写时读目录下的所有文件 */
-  templateFiles?: ReadonlySet<string> | undefined
+  templateFiles?: ReadonlySet<string>
   targetDirectory: string
   /** 写进根目录 package.json 的 name，默认取目标目录名 */
   projectName?: string
@@ -60,11 +60,9 @@ export function generate(options: GenerateOptions): GenerateResult {
     output.set(file, Buffer.from(`${json}\n`))
   }
 
-  const written: string[] = []
   try {
     mkdirSync(targetDirectory, { recursive: true })
     for (const [file, content] of output) {
-      written.push(file)
       const target = path.join(targetDirectory, file)
       mkdirSync(path.dirname(target), { recursive: true })
       writeFileSync(target, content)
@@ -75,11 +73,11 @@ export function generate(options: GenerateOptions): GenerateResult {
     )
   }
 
-  const isInsideRepository = isInsideGitRepository(targetDirectory)
+  const isInsideRepository = isInsideWorkTree(targetDirectory)
   if (!isInsideRepository) initGit(targetDirectory)
   return {
     projectName,
-    files: written.toSorted(compareStrings),
+    files: [...output].map(([file]) => file).toSorted(compareStrings),
     gitInitialized: !isInsideRepository,
   }
 }
@@ -129,16 +127,11 @@ function normalizePackageJson(packageJson: Record<string, unknown>): Record<stri
   return result
 }
 
-function isInsideGitRepository(directory: string): boolean {
-  return runGit(['rev-parse', '--is-inside-work-tree'], directory).status === 0
-}
-
 /** lefthook 的 prepare 脚本要在 git 仓库里才能装上 hooks */
 function initGit(directory: string): void {
-  const result = runGit(['init', '--quiet', '--initial-branch=main'], directory)
-  if (result.status !== 0) {
-    throw new CreateError(
-      `项目已生成，但 git init 失败，在 ${directory} 里手动运行 git init。\n${result.stderr.trim()}`,
-    )
-  }
+  runGitOrThrow(
+    ['init', '--quiet', '--initial-branch=main'],
+    directory,
+    `项目已生成，但 git init 失败，在 ${directory} 里手动运行 git init。`,
+  )
 }

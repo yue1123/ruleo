@@ -33,7 +33,7 @@ export function assertGitAvailable(): void {
 }
 
 /** 在 cwd 里运行 git；没装 git 时报错，退出码由调用方判断 */
-export function runGit(gitArguments: string[], cwd: string): SpawnSyncReturns<string> {
+function runGit(gitArguments: string[], cwd: string): SpawnSyncReturns<string> {
   const result = spawnSync('git', gitArguments, {
     cwd,
     encoding: 'utf8',
@@ -45,4 +45,17 @@ export function runGit(gitArguments: string[], cwd: string): SpawnSyncReturns<st
     throw new CreateError(`没有找到 git，先安装 git 再运行。\n${result.error.message}`)
   }
   return result
+}
+
+/** 在 cwd 里运行 git，失败时报错：第一行是 `message`（一句完整的修改方法），后面附上 git 的原始报错 */
+export function runGitOrThrow(gitArguments: string[], cwd: string, message: string): string {
+  const result = runGit(gitArguments, cwd)
+  if (result.status !== 0) throw new CreateError(`${message}\n${result.stderr.trim()}`)
+  return result.stdout
+}
+
+/** 目录是否在某个 git 仓库的工作区里（在 .git 目录里面不算） */
+export function isInsideWorkTree(directory: string): boolean {
+  const result = runGit(['rev-parse', '--is-inside-work-tree'], directory)
+  return result.status === 0 && result.stdout.trim() === 'true'
 }

@@ -131,13 +131,13 @@ async function chooseTemplate(
   const answer = await select({
     message: '选择模板',
     options: templates.map((template) => ({
-      value: template.name,
+      value: template,
       label: template.name,
       hint: template.description,
     })),
   })
   if (isCancel(answer)) throw new Cancelled()
-  return templates.find((template) => template.name === answer)!
+  return answer
 }
 
 /** 列出生成的项目里常用的脚本，没有的不提 */

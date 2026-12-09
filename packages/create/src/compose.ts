@@ -38,7 +38,6 @@ export function composeTemplate(
     { label: `模板 ${template.name}`, prefix: `templates/${template.name}` },
   ]
   const files = new Map<string, Buffer>()
-  const fileOrigins = new Map<string, string>()
   const packageJsons = new Map<string, Record<string, unknown>>()
   const merger = new JsonMerger()
   const paths = new PathRegistry()
@@ -47,22 +46,20 @@ export function composeTemplate(
 
   for (const { label, prefix } of sources) {
     const directory = path.join(root, prefix)
-    for (const file of listFiles(directory, label)) {
+    for (const file of listFiles(directory, label).toSorted(compareStrings)) {
       if (included && !included.has(`${prefix}/${file}`.normalize('NFC'))) continue
-      paths.add(file, label)
+      const previous = paths.add(file, label)
       const content = readFileSync(path.join(directory, file))
       if (path.posix.basename(file) === PACKAGE_JSON) {
         const parsed = parsePackageJson(content, `${label} 的 ${file}`)
         packageJsons.set(file, merger.merge(packageJsons.get(file) ?? {}, parsed, { file, label }))
         continue
       }
-      const previous = fileOrigins.get(file)
       if (previous !== undefined) {
         throw new CreateError(
           `${file} 同时出现在${previous} 和${label} 里，只能放在其中一处（只有 ${PACKAGE_JSON} 会合并）。`,
         )
       }
-      fileOrigins.set(file, label)
       files.set(file, content)
     }
   }
@@ -81,7 +78,9 @@ class PathRegistry {
   /** 键是转成小写的路径 */
   private readonly entries = new Map<string, PathEntry>()
 
-  add(file: string, label: string): void {
+  /** 记下一个文件；同一个文件之前出现过时返回它第一次出现在哪一处（package.json 合并，其他文件由调用方报错） */
+  add(file: string, label: string): string | undefined {
+    let previous: string | undefined
     const segments = file.split('/')
     for (let index = 1; index <= segments.length; index++) {
       const current = segments.slice(0, index).join('/')
@@ -98,9 +97,11 @@ class PathRegistry {
         throw new CreateError(
           `${current} 在${existing.label} 里是${existing.kind}，在${label} 里是${kind}，生成时两者放不进同一个位置，把其中一个改名。`,
         )
+      } else if (kind === '文件') {
+        previous = existing.label
       }
-      // 同一个文件出现在两处：package.json 合并，其他文件由调用方报错
     }
+    return previous
   }
 }
 
@@ -110,7 +111,7 @@ class PathRegistry {
  */
 const SKIPPED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'node_modules', '.git'])
 
-/** 目录下所有文件的相对路径（用 / 分隔），按路径排序；遇到符号链接报错 */
+/** 目录下所有文件的相对路径（用 / 分隔），不排序；遇到符号链接报错 */
 function listFiles(directory: string, label: string, prefix = ''): string[] {
   const files: string[] = []
   const entries = readdirSync(path.join(directory, prefix), { withFileTypes: true })
@@ -125,7 +126,7 @@ function listFiles(directory: string, label: string, prefix = ''): string[] {
     if (entry.isDirectory()) files.push(...listFiles(directory, label, relative))
     else if (entry.isFile()) files.push(relative)
   }
-  return files.toSorted(compareStrings)
+  return files
 }
 
 function parsePackageJson(content: Buffer, where: string): Record<string, unknown> {
@@ -151,9 +152,9 @@ class JsonMerger {
   ): Record<string, unknown> {
     // 不带原型的对象：constructor 这类键不会读到原型链上的值，__proto__ 键也只是普通的键
     const result: Record<string, unknown> = Object.assign(Object.create(null), target)
+    const { file, label } = origin
     for (const [key, value] of Object.entries(source)) {
       const childPath = keyPath === '' ? key : `${keyPath}.${key}`
-      const { file, label } = origin
       const originKey = `${file}#${childPath}`
       const existing = result[key]
       if (!Object.hasOwn(result, key)) {

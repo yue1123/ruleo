@@ -2,12 +2,10 @@ import path from 'node:path'
 import { symlinkSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
-import type { Template } from '../src/manifest.ts'
-
 import { composeTemplate } from '../src/compose.ts'
-import { BASIC_REPO, templateRepository } from './helpers.ts'
+import { BASIC_REPO, BASIC_TEMPLATE, templateRepository } from './helpers.ts'
 
-const APP: Template = { name: 'app', description: '测试应用', layers: ['base', 'lint'] }
+const APP = BASIC_TEMPLATE
 
 describe('composeTemplate', () => {
   it('依次叠加各层和模板目录，只取 layers/ 和 templates/ 下的文件', () => {

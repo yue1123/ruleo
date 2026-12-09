@@ -34,7 +34,7 @@ packages/create/
 
 **报错第一行是一句完整的修改方法。** 用 `CreateError`，CLI 只打印 `message`，不打印堆栈。
 
-**git 子进程统一用 `runGit`。** 它去掉 `GIT_DIR`、`GIT_WORK_TREE` 等变量：在 git hook 里运行时这些变量指向外层仓库，继承下来会让 `git init`、`git checkout` 改到外层项目。传给 git 的地址和 ref 放在 `--` 之后，以 `-` 开头的值不会被当成选项。
+**git 子进程统一经过 `src/git.ts`。** 失败就要报错的用 `runGitOrThrow`（报错第一行传进去，后面附上 git 的原始报错），判断是否在仓库里用 `isInsideWorkTree`。底层的 `runGit` 去掉 `GIT_DIR`、`GIT_WORK_TREE` 等变量：在 git hook 里运行时这些变量指向外层仓库，继承下来会让 `git init`、`git checkout` 改到外层项目。传给 git 的地址和 ref 放在 `--` 之后，以 `-` 开头的值不会被当成选项。
 
 **用 git 之前不写任何文件。** 写完文件还要 `git init`，所以 `generate` 在写入之前先确认 git 可用；否则没装 git 时会留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」。
 

@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { rmSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 
+import type { Template } from '../src/manifest.ts'
+
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLI = path.join(PKG_ROOT, 'src/cli.ts')
 
@@ -62,6 +64,13 @@ export const BASIC_REPO: Record<string, FileContent> = {
     dependencies: { vue: '^3.5.0' },
   },
   'templates/app/src/main.ts': "console.log('app')\n",
+}
+
+/** BASIC_REPO 里的模板 */
+export const BASIC_TEMPLATE: Template = {
+  name: 'app',
+  description: '测试应用',
+  layers: ['base', 'lint'],
 }
 
 /** 建模板仓库；`shouldCommit` 为真时 git init 并提交到 main */
