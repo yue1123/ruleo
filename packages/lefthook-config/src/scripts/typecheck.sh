@@ -34,7 +34,9 @@ type_files() {
 }
 
 # --no-renames：重命名拆成「删除旧路径 + 新增新路径」，两边的包都要检查
-staged=$(git diff --cached --name-only --no-renames)
+# core.quotePath=false（本脚本里取文件名的 git 命令都要加）：否则含中文等非 ASCII 字符的路径会被转义并加上引号输出，
+# 扩展名后面多了引号，被当成与类型无关的文件
+staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames)
 if [ $# -eq 0 ]; then
   set -- $(printf '%s\n' "$staged" | type_files)
   [ $# -eq 0 ] && exit 0
@@ -43,8 +45,8 @@ fi
 # 不在这次提交中的改动（只看与类型有关的）：未暂存的改动、未跟踪的文件，去掉本身就在暂存区里的文件：
 # 它们的未暂存部分要么已被 lefthook 暂时移走，要么是前面 oxlint / eslint / format 刚修复的（lefthook 在整个 hook 结束后才重新暂存）
 dirty=$({
-  git diff --name-only
-  git ls-files --others --exclude-standard
+  git -c core.quotePath=false diff --name-only
+  git -c core.quotePath=false ls-files --others --exclude-standard
 } | type_files | grep -vxF "$staged" || true)
 
 # require_clean [目录...]：这些目录（不传 = 整个仓库）里有不在这次提交中的改动时报错退出
@@ -155,7 +157,9 @@ if [ -n "$dirty" ]; then
     # 要检查根目录这个包：它的 typecheck 读哪些文件看不出来（经 import 还会读到子包的源码），按整个仓库算，不用再问 pnpm
     require_clean
   else
-    root=$(pwd)
+    # pwd -P：pnpm 给出的是解析过软链接的真实路径。从软链接路径进入仓库时（如 macOS 的 /tmp），
+    # 继承来的 PWD 是软链接路径，pwd 会原样返回它，前缀对不上
+    root=$(pwd -P)
     # 去掉根目录前缀，变成相对路径（根目录记为 .）。用 shell 的前缀删除按字面匹配，路径里的 [ | 等不会被当成正则
     checked=''
     for dir in $(pnpm -r "$@" exec pwd 2>/dev/null); do

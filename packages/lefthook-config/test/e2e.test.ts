@@ -4,6 +4,7 @@
  * extends 合并、piped 顺序、stage_fixed 重新暂存、{staged_files} 传参、人 / agent 两套配置。
  */
 import { expect, describe } from 'vitest'
+import { symlink } from 'node:fs/promises'
 
 import {
   it,
@@ -270,6 +271,40 @@ describe('typecheck', () => {
     const result = await repository.commit('feat: a')
     expect(result.status, result.output).not.toBe(0)
     expect(result.output).toMatch(failedJob('typecheck'))
+    expect(firstLine(result), result.raw).toBe(
+      '要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：',
+    )
+  })
+
+  it('文件名含中文：照常检查，未跟踪的中文文件名也会拦下', async () => {
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('packages/a/src/工具.ts', 'export const tool = 1 // TYPE_ERROR\n')
+    await repository.stage('packages/a/src/工具.ts')
+    const blocked = await repository.commit('feat: 工具')
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(firstLine(blocked), blocked.raw).toBe('类型检查未通过，按下面的报错修改：')
+
+    await repository.write('packages/a/src/工具.ts', 'export const tool = 1\n')
+    await repository.stage('packages/a/src/工具.ts')
+    await repository.write('packages/b/src/新文件.ts', 'TYPE_ERROR\n')
+    const dirty = await repository.commit('feat: 工具')
+    expect(dirty.status, dirty.output).not.toBe(0)
+    expect(firstLine(dirty), dirty.raw).toBe(
+      '要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：',
+    )
+    expect(dirty.output).toContain('packages/b/src/新文件.ts')
+  })
+
+  it('从软链接路径进入仓库提交（如 macOS 的 /tmp）：要检查的包里有未跟踪的文件仍然拦下', async () => {
+    const repository = await createWorkspace({ turbo: false })
+    const link = `${repository.dir}-link`
+    await symlink(repository.dir, link)
+    await repository.write('packages/a/src/index.ts', 'export const a = 2\n')
+    await repository.stage('packages/a/src/index.ts')
+    await repository.write('packages/b/src/new.ts', 'TYPE_ERROR\n')
+    // cd 进软链接后 shell 的 PWD 是软链接路径，git 和 lefthook 把它原样传给 hook
+    const result = await repository.run('sh', ['-c', 'cd "$0" && git commit -m "feat: a"', link])
+    expect(result.status, result.output).not.toBe(0)
     expect(firstLine(result), result.raw).toBe(
       '要检查的包里有未暂存的改动或未跟踪的文件，类型检查的结果不代表这次提交：',
     )

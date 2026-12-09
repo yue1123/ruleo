@@ -5,6 +5,7 @@
 
 import path from 'node:path'
 import { expect, describe } from 'vitest'
+import { symlink } from 'node:fs/promises'
 import { readdirSync, readFileSync } from 'node:fs'
 
 import {
@@ -604,6 +605,50 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       expect(result.status, result.output).toBe(0)
       expect(result.output).toContain('暂存文件都不属于任何子包，跳过')
     })
+  })
+
+  it('不传参数时从 git 取暂存的文件：文件名含中文也照常检查', async () => {
+    const repository = await createWorkspace({ turbo: false })
+    await repository.write('packages/a/src/工具.ts', 'export const tool = 1\n')
+    await repository.stage('packages/a/src/工具.ts')
+    const result = await repository.script('typecheck', [])
+    expect(result.status, result.output).toBe(0)
+    expect(await checkedPackages(repository)).toEqual(['a', 'b'])
+  })
+
+  it.each(RUNNERS)(
+    '$label：要检查的包里有中文名的未暂存改动、未跟踪文件：拦下',
+    async ({ turbo }) => {
+      const repository = await createWorkspace({ turbo })
+      await repository.write('packages/a/src/工具.ts', 'export const tool = 1\n')
+      await repository.stage('packages/a/src/工具.ts')
+      await repository.commit('chore: 工具', NO_HOOKS)
+      await repository.write('packages/a/src/工具.ts', 'export const tool = 2\n')
+      await repository.write('packages/b/src/新文件.ts', 'export const x = 1\n')
+      await repository.write('packages/a/src/index.ts', 'export const a = 2\n')
+      await repository.stage('packages/a/src/index.ts')
+      const result = await repository.script('typecheck', [])
+      expect(result.status, result.output).not.toBe(0)
+      expect(result.output).toContain('  packages/a/src/工具.ts')
+      expect(result.output).toContain('  packages/b/src/新文件.ts')
+    },
+  )
+
+  it('从软链接路径进入仓库（PWD 是软链接）：仍能认出要检查的包里未跟踪的文件', async () => {
+    const repository = await createWorkspace({ turbo: false })
+    const link = `${repository.dir}-link`
+    await symlink(repository.dir, link)
+    await repository.write('packages/b/src/new.ts', 'export const x = 1\n')
+    const script = path.join(SCRIPTS_DIR, 'typecheck.sh')
+    // cd 进软链接后 shell 把 PWD 设为软链接路径，typecheck.sh 继承它
+    const result = await repository.run('sh', [
+      '-c',
+      'cd "$0" && sh "$1" packages/a/src/index.ts',
+      link,
+      script,
+    ])
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toContain('  packages/b/src/new.ts')
   })
 
   it.each([
