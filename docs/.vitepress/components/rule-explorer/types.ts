@@ -2,6 +2,9 @@
 
 export type Tool = 'eslint' | 'oxlint'
 
+/** 页面上显示的工具名 */
+export const TOOL_LABEL: Record<Tool, string> = { oxlint: 'oxlint', eslint: 'ESLint' }
+
 export interface DiagnosticView {
   rule: string
   tool: Tool
@@ -30,19 +33,11 @@ export interface SampleView {
   diagnostics: DiagnosticView[]
 }
 
-export interface RuleReference {
-  name: string
-  tool: Tool
-  url: string | undefined
-}
-
 export interface RuleExampleView {
   id: string
   title: string
   category: string
   description: string
-  /** 反例触发的规则 */
-  rules: RuleReference[]
   bad: SampleView
   good: SampleView
 }

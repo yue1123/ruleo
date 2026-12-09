@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
+import { ref, computed } from 'vue'
 import { withBase } from 'vitepress'
 import IconClock from '~icons/tabler/clock'
 import IconSearch from '~icons/tabler/search'
 import IconSearchOff from '~icons/tabler/search-off'
-import { ref, watch, computed, onMounted } from 'vue'
 import IconPackageOff from '~icons/tabler/package-off'
 import IconPlugX from '~icons/tabler/plug-connected-x'
 import IconSortByName from '~icons/tabler/sort-ascending-letters'
@@ -18,6 +18,7 @@ import EmptyState from './EmptyState.vue'
 import PackageName from './PackageName.vue'
 import RelativeTime from './RelativeTime.vue'
 import RegistrySetup from './RegistrySetup.vue'
+import { useQueryParameter } from './query-parameter'
 
 const props = defineProps<{
   /** 构建时由 packages.data.ts 生成的包数据 */
@@ -58,32 +59,11 @@ const shown = computed(() => {
     : list
 })
 
-const npmrc = computed(() => {
-  if (props.data.status !== 'ok') return ''
-  const { scopes, registryUrl, authLine } = props.data.registry
-  const lines = scopes.map((scope) => `${scope}:registry=${registryUrl}`)
-  if (authLine) lines.push(authLine)
-  return lines.join('\n')
-})
+const npmrc = computed(() => (props.data.status === 'ok' ? props.data.registry.npmrc : ''))
 
-// 搜索词和 scope 写进地址栏（?q=、?scope=），链接可以分享，从详情页返回时也能恢复
-onMounted(() => {
-  const parameters = new URLSearchParams(location.search)
-  query.value = parameters.get('q') ?? ''
-  scope.value = parameters.get('scope') ?? ''
-})
-
-watch([query, scope], ([q, selectedScope]) => {
-  const url = new URL(location.href)
-  for (const [key, value] of [
-    ['q', q],
-    ['scope', selectedScope],
-  ] as const) {
-    if (value) url.searchParams.set(key, value)
-    else url.searchParams.delete(key)
-  }
-  history.replaceState(history.state, '', url)
-})
+// 搜索词和 scope 写进地址栏（?q=、?scope=），从详情页返回时也能恢复
+useQueryParameter('q', query, '')
+useQueryParameter('scope', scope, '')
 
 const toolbar = ref<HTMLElement>()
 

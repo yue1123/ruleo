@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 
 import type { SampleView } from './types'
 
+import { TOOL_LABEL } from './types'
+
 const props = defineProps<{
   /** 反例还是正例，决定标题和配色 */
   kind: 'bad' | 'good'
@@ -88,9 +90,7 @@ function segmentTitle(indexes: number[]): string | undefined {
             d.rule
           }}</a>
           <code v-else class="rule">{{ d.rule }}</code>
-          <span class="tool" :class="[d.tool]">{{
-            d.tool === 'oxlint' ? 'oxlint' : 'ESLint'
-          }}</span>
+          <span class="tool" :class="[d.tool]">{{ TOOL_LABEL[d.tool] }}</span>
         </span>
       </li>
     </ul>

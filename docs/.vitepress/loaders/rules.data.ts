@@ -20,13 +20,13 @@ import type {
   Segment,
   RulesData,
   SampleView,
-  RuleReference,
   DiagnosticView,
   CatalogRuleView,
   RuleExampleView,
 } from '../components/rule-explorer/types.ts'
 
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const
+import { SHIKI_THEMES } from '../shiki.ts'
+
 const LANGS: BundledLanguage[] = ['ts', 'tsx', 'vue']
 
 declare const data: RulesData
@@ -95,12 +95,15 @@ export default defineLoader({
     '../../../packages/eslint-config/oxlintrc.json',
   ],
   async load(): Promise<RulesData> {
-    const highlighter = await createHighlighter({ themes: Object.values(THEMES), langs: LANGS })
+    const highlighter = await createHighlighter({
+      themes: Object.values(SHIKI_THEMES),
+      langs: LANGS,
+    })
 
     const toView = (sample: ExampleSample): SampleView => {
       const { tokens } = highlighter.codeToTokens(sample.code, {
         lang: sample.lang as BundledLanguage,
-        themes: THEMES,
+        themes: SHIKI_THEMES,
         defaultColor: false,
       })
       const texts = sample.code.split('\n')
@@ -117,29 +120,23 @@ export default defineLoader({
 
     const [catalog, rawExamples] = await Promise.all([buildRuleCatalog(), buildRuleExamples()])
 
-    const examples: RuleExampleView[] = rawExamples.map((example) => {
-      const rules: RuleReference[] = []
-      for (const d of example.bad.diagnostics) {
-        if (rules.every((rule) => rule.name !== d.rule)) {
-          rules.push({ name: d.rule, tool: d.tool, url: d.url })
-        }
-      }
-      return {
-        id: example.id,
-        title: example.title,
-        category: example.category,
-        description: example.description,
-        rules,
-        bad: toView(example.bad),
-        good: toView(example.good),
-      }
-    })
+    const examples: RuleExampleView[] = rawExamples.map((example) => ({
+      id: example.id,
+      title: example.title,
+      category: example.category,
+      description: example.description,
+      bad: toView(example.bad),
+      good: toView(example.good),
+    }))
+    // 每次加载都新建一个，用完释放：开发服务器在规则变化时重新加载，不释放会越积越多
+    highlighter.dispose()
 
     const rules: CatalogRuleView[] = catalog.rules.map((rule) => ({
       ...rule,
       usages: rule.usages.map((usage) => ({ ...usage, options: formatOptions(usage.options) })),
-      examples: examples
-        .filter((example) => example.rules.some((reference) => reference.name === rule.name))
+      // 反例触发了这条规则的例子
+      examples: rawExamples
+        .filter((example) => example.bad.diagnostics.some((d) => d.rule === rule.name))
         .map((example) => example.id),
     }))
 

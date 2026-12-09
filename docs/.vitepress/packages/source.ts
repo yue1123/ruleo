@@ -26,6 +26,15 @@ export interface SourcePackage {
   fetchTarball: (version: string) => Promise<Uint8Array>
 }
 
+/** 页面上展示的版本：latest 指向的版本不在可见版本里（如还在处理中）时，退回最新发布的版本；没有可见版本时为 undefined */
+export function latestVersion(
+  distributionTags: Record<string, string>,
+  versions: SourceVersion[],
+): string | undefined {
+  const tagged = distributionTags.latest
+  return versions.some((entry) => entry.version === tagged) ? tagged : versions[0]?.version
+}
+
 export interface PackageSource {
   /** 安装时 `.npmrc` 里 `@scope:registry=` 写的地址 */
   registryUrl: string

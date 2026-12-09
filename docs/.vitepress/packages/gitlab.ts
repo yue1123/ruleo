@@ -10,6 +10,7 @@
 
 import type { PackageSource, SourcePackage, SourceVersion } from './source.ts'
 
+import { latestVersion } from './source.ts'
 import { request, RegistryRequestError } from './http.ts'
 
 export interface GitLabSourceOptions {
@@ -152,13 +153,14 @@ export function createGitLabSource(options: GitLabSourceOptions): PackageSource 
         packument.versions?.[row.version]?.deprecated ??
         (row.status === 'deprecated' ? '已废弃' : undefined),
     }))
-    // 链到 latest 指向的那个版本；它不在可见版本里时退回最新发布的版本（与 index.ts 选版本的规则一致）
-    const latest = packument['dist-tags']?.latest
-    const latestRow = rows.find((row) => row.version === latest) ?? rows[0]
+    // 链到页面上展示的那个版本
+    const distributionTags = packument['dist-tags'] ?? {}
+    const latest = latestVersion(distributionTags, versions)
+    const latestRow = rows.find((row) => row.version === latest)
     const webPath = latestRow?._links?.web_path
     return {
       name,
-      distTags: packument['dist-tags'] ?? {},
+      distTags: distributionTags,
       versions,
       webUrl: webPath ? `${webOrigin}${webPath}` : undefined,
       pagesUrl: latestRow ? await pagesUrlOf(latestRow.project_id) : undefined,

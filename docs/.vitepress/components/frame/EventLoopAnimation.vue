@@ -9,7 +9,9 @@
  * 自动循环播放，没有交互；服务端渲染、用户要求减弱动态效果、不在视口里时，显示这一帧结束时的样子。
  */
 
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed } from 'vue'
+
+import { useStepPlayback } from './playback'
 
 type Mode = 'raf' | 'frame'
 type StationId = 'task' | 'micro' | 'raf' | 'style' | 'layout' | 'paint'
@@ -143,10 +145,16 @@ function forcedPath(component: Component): string {
 const STEP_MS = 700
 const HOLD_STEPS = 5
 
-/** 已经发生了几步；初始是全部发生完：服务端渲染和不播放时就是这一帧结束时的完整画面 */
-const shown = ref(TOTAL)
-/** 从头开始的那一步，光标直接跳回「任务」，不转回去 */
-const isJumping = ref(false)
+/**
+ * shown：已经发生了几步；初始是全部发生完：服务端渲染和不播放时就是这一帧结束时的完整画面。
+ * isJumping：从头开始的那一步，光标直接跳回「任务」，不转回去
+ */
+const root = ref<HTMLElement>()
+const { shown, isJumping } = useStepPlayback(root, {
+  total: TOTAL,
+  stepMs: STEP_MS,
+  holdSteps: HOLD_STEPS,
+})
 
 const panels = computed(() =>
   PANELS.map((panel) => {
@@ -181,47 +189,6 @@ const panels = computed(() =>
     }
   }),
 )
-
-const loop: { timer?: ReturnType<typeof setTimeout>; isRunning: boolean } = { isRunning: false }
-
-function tick(): void {
-  const isRestart = shown.value >= TOTAL + HOLD_STEPS
-  isJumping.value = isRestart
-  shown.value = isRestart ? 0 : shown.value + 1
-  loop.timer = setTimeout(tick, STEP_MS)
-}
-
-function start(): void {
-  if (loop.isRunning) return
-  loop.isRunning = true
-  isJumping.value = true
-  shown.value = 0
-  loop.timer = setTimeout(tick, STEP_MS)
-}
-
-function stop(): void {
-  loop.isRunning = false
-  clearTimeout(loop.timer)
-  isJumping.value = true
-  shown.value = TOTAL
-}
-
-const root = ref<HTMLElement>()
-const observer: { current?: IntersectionObserver } = {}
-
-onMounted(() => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !root.value) return
-  observer.current = new IntersectionObserver(([entry]) => {
-    if (entry?.isIntersecting) start()
-    else stop()
-  })
-  observer.current.observe(root.value)
-})
-
-onBeforeUnmount(() => {
-  observer.current?.disconnect()
-  stop()
-})
 </script>
 
 <template>

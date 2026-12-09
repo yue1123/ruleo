@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
+import { ref, computed } from 'vue'
 import IconLink from '~icons/tabler/link'
 import IconBook from '~icons/tabler/book-2'
 import { useData, withBase } from 'vitepress'
@@ -9,7 +10,6 @@ import IconGitHub from '~icons/simple-icons/github'
 import IconGitLab from '~icons/simple-icons/gitlab'
 import IconArrowLeft from '~icons/tabler/arrow-left'
 import IconPrompt from '~icons/tabler/chevron-right'
-import { ref, watch, computed, onMounted } from 'vue'
 
 import type { PackageDetail } from './types'
 
@@ -20,6 +20,7 @@ import PackageName from './PackageName.vue'
 import RelativeTime from './RelativeTime.vue'
 import VersionsPanel from './VersionsPanel.vue'
 import RegistrySetup from './RegistrySetup.vue'
+import { useQueryParameter } from './query-parameter'
 
 const { params } = useData()
 
@@ -64,24 +65,12 @@ const tabs = computed<{ key: TabKey; label: string; count?: number }[]>(() => [
 
 const tab = ref<TabKey>('readme')
 
-const TAB_KEYS: readonly string[] = ['readme', 'dependencies', 'versions'] satisfies TabKey[]
-
-function isTabKey(value: string | null): value is TabKey {
-  return value !== null && TAB_KEYS.includes(value)
+function isTabKey(value: string): value is TabKey {
+  return tabs.value.some((item) => item.key === value)
 }
 
 // 当前标签页记在 ?tab= 里，链接可以直接打开某个标签页（不用 #，避免和 README 里的标题锚点冲突）
-onMounted(() => {
-  const value = new URLSearchParams(location.search).get('tab')
-  if (isTabKey(value)) tab.value = value
-})
-
-watch(tab, (value) => {
-  const url = new URL(location.href)
-  if (value === 'readme') url.searchParams.delete('tab')
-  else url.searchParams.set('tab', value)
-  history.replaceState(history.state, '', url)
-})
+useQueryParameter('tab', tab, 'readme', isTabKey)
 </script>
 
 <template>
@@ -597,16 +586,5 @@ watch(tab, (value) => {
 
 .keywords a:hover {
   color: var(--vp-c-brand-1);
-}
-</style>
-
-<style>
-/* 详情页标签页和侧栏并排，放宽正文宽度（页面 frontmatter 设置了 pageClass: package-page） */
-@media (min-width: 960px) {
-  .Layout.package-page .VPDoc:not(.has-sidebar) .container,
-  .Layout.package-page .VPDoc:not(.has-sidebar) .content,
-  .Layout.package-page .VPDoc .content-container {
-    max-width: 1104px;
-  }
 }
 </style>

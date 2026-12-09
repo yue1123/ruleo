@@ -1,5 +1,6 @@
-// 沿用默认主题，只覆盖配色和字体（见 style.css）。VitePress 要求主题入口默认导出
+// 沿用默认主题，只覆盖配色和字体（见 style.css）和个别页面的正文宽度（见 wide-pages.css）。VitePress 要求主题入口默认导出
 
 import './style.css'
+import './wide-pages.css'
 
 export { default } from 'vitepress/theme'

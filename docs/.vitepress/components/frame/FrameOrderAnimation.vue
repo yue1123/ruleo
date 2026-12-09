@@ -7,7 +7,9 @@
  * 自动循环播放，没有交互。服务端渲染、用户要求减弱动态效果、或者不在视口里时，显示播放完的样子。
  */
 
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed } from 'vue'
+
+import { useStepPlayback } from './playback'
 
 type Row = 0 | 1 | 2
 type Column = 0 | 1 | 2
@@ -74,8 +76,8 @@ const HOLD_STEPS = 5
 const TOTAL = Math.max(...PANELS.map((panel) => panel.actions.length))
 
 /** 已经发生了几件事；初始是全部发生完，服务端渲染和不播放动画时就是一张完整的图 */
-const shown = ref(TOTAL)
-const loop: { timer?: ReturnType<typeof setTimeout>; isRunning: boolean } = { isRunning: false }
+const root = ref<HTMLElement>()
+const { shown } = useStepPlayback(root, { total: TOTAL, stepMs: STEP_MS, holdSteps: HOLD_STEPS })
 
 const panels = computed(() =>
   PANELS.map((panel) => {
@@ -104,42 +106,6 @@ function isLatest(latest: Action | undefined, row: Row, column: Column): boolean
 function isLatestLayout(latest: Action | undefined, where: Row | 'end'): boolean {
   return latest !== undefined && 'layout' in latest && latest.layout === where
 }
-
-function tick(): void {
-  shown.value = shown.value >= TOTAL + HOLD_STEPS ? 0 : shown.value + 1
-  loop.timer = setTimeout(tick, STEP_MS)
-}
-
-function start(): void {
-  if (loop.isRunning) return
-  loop.isRunning = true
-  shown.value = 0
-  loop.timer = setTimeout(tick, STEP_MS)
-}
-
-function stop(): void {
-  loop.isRunning = false
-  clearTimeout(loop.timer)
-  shown.value = TOTAL
-}
-
-const root = ref<HTMLElement>()
-const observer: { current?: IntersectionObserver } = {}
-
-onMounted(() => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !root.value) return
-  // 只在看得见的时候播放，滚出视口就停下
-  observer.current = new IntersectionObserver(([entry]) => {
-    if (entry?.isIntersecting) start()
-    else stop()
-  })
-  observer.current.observe(root.value)
-})
-
-onBeforeUnmount(() => {
-  observer.current?.disconnect()
-  stop()
-})
 </script>
 
 <template>

@@ -16,8 +16,10 @@ import type {
   PackageVersionView,
 } from '../components/packages/types.ts'
 
+import { latestVersion } from './source.ts'
 import { repositoryWebUrl } from './readme.ts'
 import { readPackageContents } from './tarball.ts'
+import { splitName } from '../components/packages/name.ts'
 import { isCI, DOCS_ROOT, CONFIG_HINT, createSourceFromEnvironment } from './config.ts'
 import {
   text,
@@ -46,12 +48,12 @@ export type LoadResult =
 
 /** 去掉 scope：`@scope/name` → `name` */
 function toSlug(name: string): string {
-  return name.replace(/^@[^/]+\//, '')
+  return splitName(name).base
 }
 
 /** `@scope/name` → `@scope`；没有 scope 时为 undefined */
 function toScope(name: string): string | undefined {
-  return /^(@[^/]+)\//.exec(name)?.[1]
+  return splitName(name).scope.slice(0, -1) || undefined
 }
 
 async function readContents(
@@ -73,12 +75,14 @@ async function readContents(
   return contents
 }
 
-/** 安装一个包要写进 .npmrc 的内容：scoped 包写 `@scope:registry=`，私有 registry 再加 token 行 */
-function npmrcFor(name: string, source: PackageSource): string {
-  const scope = toScope(name)
-  const lines = [
+/**
+ * 安装这些 scope 的包要写进 .npmrc 的内容：每个 scope 写一行 `@scope:registry=`（没有 scope 的包写 `registry=`），
+ * 私有 registry 再加 token 行
+ */
+function npmrcFor(scopes: (string | undefined)[], source: PackageSource): string {
+  const lines = scopes.map((scope) =>
     scope ? `${scope}:registry=${source.registryUrl}` : `registry=${source.registryUrl}`,
-  ]
+  )
   if (source.authLine) lines.push(source.authLine)
   return lines.join('\n')
 }
@@ -124,27 +128,24 @@ function toRecord(
     dependencies: dependencyGroups(manifest),
     engines: textRecord(manifest.engines),
     versions,
-    npmrc: npmrcFor(sourcePackage.name, source),
+    npmrc: npmrcFor([toScope(sourcePackage.name)], source),
     readme: contents.readme,
     repository: manifest.repository,
   }
 }
 
-/** 取出全部包；按包名排序，去掉 scope 后重名时报错 */
+/** 取出全部包（没有可见版本的不算）；按包名排序，去掉 scope 后重名时报错 */
 async function loadFromSource(source: PackageSource): Promise<PackageRecord[]> {
   const packages = await source.list()
-  const records = await Promise.all(
-    packages
-      .filter((sourcePackage) => sourcePackage.versions.length > 0)
-      .map(async (sourcePackage) => {
-        const tagged = sourcePackage.distTags.latest
-        // latest 指向的版本不在可见版本里（如还在处理中）时，退回最新发布的版本
-        const version = sourcePackage.versions.some((entry) => entry.version === tagged)
-          ? (tagged as string)
-          : (sourcePackage.versions[0] as { version: string }).version
-        return toRecord(sourcePackage, await readContents(sourcePackage, version), version, source)
-      }),
+  const loaded = await Promise.all(
+    packages.map(async (sourcePackage) => {
+      const version = latestVersion(sourcePackage.distTags, sourcePackage.versions)
+      return version
+        ? toRecord(sourcePackage, await readContents(sourcePackage, version), version, source)
+        : undefined
+    }),
   )
+  const records = loaded.filter((record) => record !== undefined)
   const bySlug = new Map<string, string>()
   for (const record of records) {
     const other = bySlug.get(record.slug)
@@ -170,7 +171,7 @@ async function load(): Promise<LoadResult> {
   )
   return {
     status: 'ok',
-    registry: { scopes, registryUrl: source.registryUrl, authLine: source.authLine },
+    registry: { scopes, npmrc: npmrcFor(scopes, source) },
     packages,
     generatedAt: new Date().toISOString(),
   }
@@ -189,8 +190,9 @@ interface Memo {
   at: number
 }
 
+const store = globalThis as typeof globalThis & { [MEMO_KEY]?: Memo }
+
 export function loadPackages(): Promise<LoadResult> {
-  const store = globalThis as typeof globalThis & { [MEMO_KEY]?: Memo }
   const memo = store[MEMO_KEY]
   if (memo && Date.now() - memo.at < MEMO_TTL_MS) return memo.result
   const result = load()
@@ -204,7 +206,6 @@ async function forgetOnFailure(result: Promise<LoadResult>): Promise<void> {
   try {
     await result
   } catch {
-    const store = globalThis as typeof globalThis & { [MEMO_KEY]?: Memo }
     if (store[MEMO_KEY]?.result === result) store[MEMO_KEY] = undefined
   }
 }

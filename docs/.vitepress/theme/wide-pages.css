@@ -1,0 +1,13 @@
+/*
+ * 放宽部分页面的正文宽度（页面 frontmatter 设置 pageClass）：
+ * - rules-page：规则页，正反例需要并排展示
+ * - package-page：包详情页，标签页和侧栏并排
+ * 多一个 .Layout 是为了压过 VitePress 的同等优先级规则
+ */
+@media (min-width: 960px) {
+  .Layout:is(.rules-page, .package-page) .VPDoc:not(.has-sidebar) .container,
+  .Layout:is(.rules-page, .package-page) .VPDoc:not(.has-sidebar) .content,
+  .Layout:is(.rules-page, .package-page) .VPDoc .content-container {
+    max-width: 1104px;
+  }
+}

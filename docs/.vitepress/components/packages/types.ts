@@ -69,9 +69,8 @@ export interface PackageDetail extends PackageSummary {
 export interface RegistryInfo {
   /** 包的 scope，如 `@scope` */
   scopes: string[]
-  registryUrl: string
-  /** 私有 registry 需要的 token 配置行 */
-  authLine: string | undefined
+  /** 安装这些 scope 的包需要写进 .npmrc 的内容 */
+  npmrc: string
 }
 
 export type PackagesData =

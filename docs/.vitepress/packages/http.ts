@@ -75,6 +75,8 @@ export async function request<T>(
       if (response.ok) {
         return { value: await options.read(response), headers: response.headers }
       }
+      // 不读的响应体也要释放，连接才能给后面的请求复用
+      await response.body?.cancel()
       const hint = STATUS_HINTS[response.status]
       const error = new RegistryRequestError(
         `${options.what}失败：HTTP ${response.status}（${url}）${hint ? `，${hint}` : ''}`,

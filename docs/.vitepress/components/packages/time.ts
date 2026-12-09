@@ -25,12 +25,13 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],
 ]
 
+const RELATIVE_FORMAT = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })
+
 /** ISO 时间 → 「3 天前」；不到一分钟显示「刚刚」 */
 export function formatRelative(iso: string, now = Date.now()): string {
   const seconds = (Date.parse(iso) - now) / 1000
-  const format = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })
   for (const [unit, size] of UNITS) {
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit)
+    if (Math.abs(seconds) >= size) return RELATIVE_FORMAT.format(Math.round(seconds / size), unit)
   }
   return '刚刚'
 }

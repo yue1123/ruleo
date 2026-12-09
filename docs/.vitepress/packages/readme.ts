@@ -14,7 +14,8 @@ import type { BundledTheme, BundledLanguage, HighlighterGeneric } from 'shiki'
 import markdownIt from 'markdown-it'
 import { createHighlighter } from 'shiki'
 
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const
+import { SHIKI_THEMES } from '../shiki.ts'
+
 const LANGS: BundledLanguage[] = [
   'bash',
   'css',
@@ -151,7 +152,7 @@ function createRenderer(highlighter: Highlighter): MarkdownRenderer {
     const pre = loaded.has(lang)
       ? highlighter.codeToHtml(code, {
           lang,
-          themes: THEMES,
+          themes: SHIKI_THEMES,
           defaultColor: false,
           transformers: [
             {
@@ -169,7 +170,9 @@ function createRenderer(highlighter: Highlighter): MarkdownRenderer {
 }
 
 async function createDefaultRenderer(): Promise<MarkdownRenderer> {
-  return createRenderer(await createHighlighter({ themes: Object.values(THEMES), langs: LANGS }))
+  return createRenderer(
+    await createHighlighter({ themes: Object.values(SHIKI_THEMES), langs: LANGS }),
+  )
 }
 
 /** 渲染器只创建一次（加载 shiki 语法较慢） */

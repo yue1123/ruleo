@@ -43,15 +43,3 @@ onBeforeUnmount(() => {
 <template>
   <RuleCatalog :kinds="data.kinds" :rules="data.rules" :examples="data.examples" :focus="focus" />
 </template>
-
-<style>
-/* 正反例需要并排展示，放宽本页正文宽度（页面 frontmatter 设置了 pageClass: rules-page；
-   多一个 .Layout 是为了压过 VitePress 的同等优先级规则） */
-@media (min-width: 960px) {
-  .Layout.rules-page .VPDoc:not(.has-sidebar) .container,
-  .Layout.rules-page .VPDoc:not(.has-sidebar) .content,
-  .Layout.rules-page .VPDoc .content-container {
-    max-width: 1104px;
-  }
-}
-</style>

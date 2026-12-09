@@ -3,6 +3,7 @@ import { ref, watch, computed, nextTick } from 'vue'
 
 import type { Tool, FileKindView, CatalogRuleView, RuleExampleView } from './types'
 
+import { TOOL_LABEL } from './types'
 import { ruleAnchor } from './anchors'
 import FilterBar from './FilterBar.vue'
 import FilterChips from './FilterChips.vue'
@@ -24,8 +25,8 @@ const WITH_EXAMPLES = 'with-examples'
 
 const TOOLS: { value: Tool | typeof ALL; label: string }[] = [
   { value: ALL, label: '全部' },
-  { value: 'oxlint', label: 'oxlint' },
-  { value: 'eslint', label: 'ESLint' },
+  { value: 'oxlint', label: TOOL_LABEL.oxlint },
+  { value: 'eslint', label: TOOL_LABEL.eslint },
 ]
 
 const query = ref('')
@@ -188,7 +189,7 @@ watch(
             <span class="name-line">
               <code class="name">{{ rule.name }}</code>
               <span v-for="t in toolsOf(rule)" :key="t" class="badge" :class="[t]">
-                {{ t === 'oxlint' ? 'oxlint' : 'ESLint' }}
+                {{ TOOL_LABEL[t] }}
               </span>
               <span v-if="isWarn(rule)" class="badge warn">warn</span>
               <span v-if="rule.fixable" class="badge plain" title="可用 pnpm lint:fix 自动修复">
@@ -229,7 +230,7 @@ watch(
               <tbody>
                 <tr v-for="(usage, index) in rule.usages" :key="index">
                   <td>{{ usage.kinds.map((id) => kindLabel.get(id) ?? id).join('、') }}</td>
-                  <td>{{ usage.tool === 'oxlint' ? 'oxlint' : 'ESLint' }}</td>
+                  <td>{{ TOOL_LABEL[usage.tool] }}</td>
                   <td>{{ usage.severity }}</td>
                   <td>
                     <pre v-if="usage.options" class="options">{{ usage.options }}</pre>
