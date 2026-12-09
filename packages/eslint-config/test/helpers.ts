@@ -1,6 +1,7 @@
 /**
  * lint 配置测试的共用工具：真实运行 oxlint / ESLint，或计算每个文件实际生效的规则。
  */
+
 import type { Linter } from 'eslint'
 
 import path from 'node:path'
@@ -20,8 +21,8 @@ const OXLINT_CONFIG_DIR = path.dirname(OXLINT_CONFIG_PATH)
 /** 样例项目的 Tailwind CSS 入口：引入 tailwindcss、@ruleo/tailwind-config（热区 hit-*）和多语言图片的生成样例（bg-i18n-banner） */
 const TAILWIND_ENTRY = path.join(FIXTURES_DIR, 'tailwind.css')
 
-/** 打开所有可选的规则集（框架开关、tailwind），各处造完整配置都用它，新增开关只改这里 */
-const ALL_FEATURES = {
+/** 打开所有可选的规则集（框架开关、tailwind、TanStack Query），各处造完整配置（含 scripts/full.config.ts）都用它，新增开关只改这里 */
+export const ALL_FEATURES = {
   react: true,
   vue: true,
   tailwind: { entryPoint: TAILWIND_ENTRY },
