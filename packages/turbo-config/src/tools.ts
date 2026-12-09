@@ -55,9 +55,65 @@ function flagValue({ args }: Invocation, ...flags: string[]): string | undefined
   return undefined
 }
 
-/** 第 n 个不以 `-` 开头的参数（子命令、目录等） */
-function positional({ args }: Invocation, index = 0): string | undefined {
-  return args.filter((argument) => !argument.startsWith('-'))[index]
+/**
+ * 这些工具常见的、后面跟着值的参数（`--mode staging`）：值不算子命令。
+ * 只收各工具里含义一致的长参数和 `-c`（都是配置文件），短参数在不同工具里含义不同，不收。
+ */
+const VALUE_FLAGS = new Set([
+  '-c',
+  '--base',
+  '--config',
+  '--config-dir',
+  '--dir',
+  '--environment',
+  '--host',
+  '--logLevel',
+  '--mode',
+  '--outDir',
+  '--out-dir',
+  '--output-dir',
+  '--output-path',
+  '--port',
+  '--project',
+  '--reporter',
+  '--root',
+])
+
+/** 常见的不带值的参数：后面的参数是子命令 */
+const BOOLEAN_FLAGS = new Set(['--force', '--run', '--strictPort', '--watch', '-w'])
+
+/** 看不出参数后面跟着的是它的值还是子命令；由 `classify.ts` 接住，整段命令归为「看不出来」 */
+export class AmbiguousArguments extends Error {
+  override name = 'AmbiguousArguments'
+}
+
+/**
+ * 第 n 个位置参数（子命令、目录等）：跳过 `-` 开头的参数和常见参数的值。
+ * 前面有不认识的参数、且它后面跟着不以 `-` 开头的参数时，分不清那是参数的值还是子命令，抛 `AmbiguousArguments`。
+ */
+function positional({ args, tool }: Invocation, index = 0): string | undefined {
+  const found: string[] = []
+  for (let position = 0; position < args.length && found.length <= index; position += 1) {
+    const argument = args[position]!
+    if (argument === '--') {
+      found.push(...args.slice(position + 1))
+      break
+    }
+    if (!argument.startsWith('-')) {
+      found.push(argument)
+      continue
+    }
+    const next = args[position + 1]
+    if (next === undefined || argument.includes('=') || BOOLEAN_FLAGS.has(argument)) continue
+    if (VALUE_FLAGS.has(argument)) {
+      position += 1
+    } else if (!next.startsWith('-')) {
+      throw new AmbiguousArguments(
+        `看不出 ${tool} 的 ${argument} 后面的 ${next} 是参数的值还是子命令`,
+      )
+    }
+  }
+  return found[index]
 }
 
 /** 目录 → turbo 的 outputs glob；目录不在包内时返回 undefined */

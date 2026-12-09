@@ -204,7 +204,7 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 | `--json`    | 输出 JSON                                            |
 | `--verbose` | 列出每个脚本的类别和判断依据                         |
 
-命令本身跑不起来时以 2 退出，并说明原因：没找到 `turbo.json`、没装 turbo、参数或 `turboDiscover` 字段写错。
+命令本身跑不起来时以 2 退出，第一行说明原因和怎么改：没找到 `turbo.json`（`turbo.jsonc` 也认）、没装 turbo、turbo 自己报错（如 `turbo.json` 写错）、参数或 `turboDiscover` 字段写错。
 
 ## 写下人工判断 {#manual}
 
@@ -237,10 +237,12 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 
 常见的构建、检查工具它都认识（vite、tsc、vue-tsc、tsdown、eslint、oxlint、stylelint、prettier、vitest、depcruise 等）。报告和脚本实际做的事对不上时，用上面的写法告诉它。
 
-::: details 判断不准的三种情况：改过输出目录、先清理再构建、少见的 shell 写法
+::: details 判断不准的几种情况：改过输出目录、先清理再构建、参数挡住了子命令、少见的 shell 写法
 
 - **改过输出目录**：产出目录按工具的默认值推断（vite 的 `dist`、vitepress 的 `.vitepress/dist`），在 `vite.config`、`tsdown.config` 里改过就会推断错。命令行写了 `--outDir` 时以命令行为准
 - **先清理再构建**：`rimraf dist && vite build` 会被当成有副作用，`build` 开着缓存就报「配置可疑」。在这个包的 `turboDiscover.scripts` 里写 `"build": { "category": "build", "outputs": ["dist/**"] }`
+- **参数挡住了子命令**：`vite --mode staging build` 这类常见参数（`--mode`、`--config` / `-c`、`--port` 等）的值它认得，会跳过；子命令前面是它不认识的参数（`vite --open build`）时，分不清 `build` 是参数的值还是子命令，归为「需要人判断」。把子命令写在最前面（`vite build --mode staging`）就不会有这个问题
+- **调用本包脚本时带参数**：`pnpm build --watch` 会把 `--watch` 传给 `build` 脚本，参数可能改变它做的事（这里变成监听模式），归为「需要人判断」；`dotenv` 没用 `--` 隔开、后面又带了 `-` 开头的参数时同理
 - **少见的 shell 写法**：命令替换、子 shell 直接归为「需要人判断」
 
 :::

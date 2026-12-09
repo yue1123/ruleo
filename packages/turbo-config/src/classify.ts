@@ -6,12 +6,12 @@ import path from 'node:path'
 
 import type { Segment } from './shell.ts'
 import type { Override } from './settings.ts'
-import type { ToolContext } from './tools.ts'
+import type { ToolRule, ToolContext } from './tools.ts'
 import type { Category, Classification } from './types.ts'
 
 import { parseScript } from './shell.ts'
-import { TOOLS, result } from './tools.ts'
 import { SETTINGS_KEY, fromOverride } from './settings.ts'
+import { TOOLS, result, AmbiguousArguments } from './tools.ts'
 
 export interface ScriptContext extends ToolContext {
   /** 本包 package.json 的 turboDiscover.scripts */
@@ -121,6 +121,7 @@ async function classifySegment(
 ): Promise<Classification> {
   const argv = stripPrefixes(segment.argv)
   const label = `\`${describe(segment.argv)}\``
+  if ('error' in argv) return result('unknown', `${label}：${argv.error}`)
   if (argv.length === 0) return result('skip', `${label}：只设置了环境变量`)
   const [command, ...parameters] = argv as [string, ...string[]]
   const tool = path.basename(command)
@@ -157,7 +158,20 @@ function classifyInvocation(
   }
   const rule = TOOLS[tool]
   if (!rule) return result('unknown', `不认识 ${tool}，看不出它会不会产出文件或修改源码`)
-  return rule({ args: parameters, tool }, context)
+  return applyRule(rule, { args: parameters, tool }, context)
+}
+
+async function applyRule(
+  rule: ToolRule,
+  invocation: Parameters<ToolRule>[0],
+  context: ToolContext,
+): Promise<Classification> {
+  try {
+    return await rule(invocation, context)
+  } catch (error) {
+    if (error instanceof AmbiguousArguments) return result('unknown', error.message)
+    throw error
+  }
 }
 
 async function classifyPackageManager(
@@ -173,14 +187,23 @@ async function classifyPackageManager(
   }
   if (EXEC_COMMANDS.has(first)) {
     const inner = stripPrefixes(rest)
+    if ('error' in inner) return result('unknown', inner.error)
     if (inner.length === 0) return result('unknown', `${tool} ${first} 后面没有命令`)
     const [command, ...innerArguments] = inner as [string, ...string[]]
     return classifyInvocation(path.basename(command), innerArguments, context, stack)
   }
-  const script = first === 'run' || first === 'run-script' ? rest[0] : first
+  const isRun = first === 'run' || first === 'run-script'
+  const script = isRun ? rest[0] : first
   if (script !== undefined && Object.hasOwn(context.scripts, script)) {
     if (stack.includes(script))
       return result('unknown', `脚本互相调用形成了循环（${[...stack, script].join(' → ')}）`)
+    const forwarded = isRun ? rest.slice(1) : rest
+    if (forwarded.length > 0) {
+      return result(
+        'unknown',
+        `调用本包的 ${script} 时带了参数 ${forwarded.join(' ')}，看不出参数改变了它做的事`,
+      )
+    }
     const inner = await classifyScript(script, context, stack)
     return { ...inner, reasons: inner.reasons.map((reason) => `调用本包的 ${script} → ${reason}`) }
   }
@@ -188,8 +211,11 @@ async function classifyPackageManager(
   return result('unknown', `看不出 ${tool} ${first} 做了什么`)
 }
 
-/** 去掉命令前面不影响判断的部分：环境变量赋值、cross-env、dotenv、npx */
-function stripPrefixes(argv: string[]): string[] {
+/**
+ * 去掉命令前面不影响判断的部分：环境变量赋值、cross-env、dotenv、npx。
+ * 分不清 dotenv 自己的参数和要运行的命令时返回 `error`。
+ */
+function stripPrefixes(argv: string[]): string[] | { error: string } {
   let rest = argv
   for (;;) {
     const [first] = rest
@@ -201,7 +227,19 @@ function stripPrefixes(argv: string[]): string[] {
       while (rest[0]?.startsWith('-')) rest = rest.slice(1)
     } else if (first === 'dotenv' || first === 'dotenvx') {
       const separator = rest.indexOf('--')
-      rest = separator === -1 ? [] : rest.slice(separator + 1)
+      if (separator !== -1) {
+        rest = rest.slice(separator + 1)
+      } else if (
+        first === 'dotenv' &&
+        rest.length > 1 &&
+        rest.every((argument) => !argument.startsWith('-'))
+      ) {
+        // dotenv vite build：后面没有任何 - 开头的参数时，整个就是要运行的命令；
+        // 有的话不用 -- 隔开会被 dotenv-cli 当成自己的参数吃掉，看不出实际运行的是什么
+        rest = rest.slice(1)
+      } else {
+        return { error: `没有用 -- 隔开，看不出 ${first} 后面哪部分是要运行的命令` }
+      }
     } else {
       return rest
     }

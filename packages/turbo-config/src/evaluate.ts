@@ -116,7 +116,10 @@ class Fixes {
     this.#isExisting = isExisting
   }
 
-  get(kind: Fix['kind'], file: string, verdict: Verdict): Fix {
+  /** turbo 的配置文件传 `turbo.json`，目录里实际是 turbo.jsonc 时换成它 */
+  get(kind: Fix['kind'], requested: string, verdict: Verdict): Fix {
+    const jsonc = requested.replace(/turbo\.json$/, 'turbo.jsonc')
+    const file = kind === 'turbo-json' && this.#isExisting(jsonc) ? jsonc : requested
     const key = `${verdict}\0${file}`
     let fix = this.#fixes.get(key)
     if (!fix) {

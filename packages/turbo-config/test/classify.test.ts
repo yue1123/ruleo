@@ -56,6 +56,14 @@ describe('调用本包其他脚本时展开', () => {
     ])
   })
 
+  it('调用时带了参数（pnpm build --watch）→ 看不出来：参数可能改变脚本做的事', async () => {
+    for (const command of ['pnpm build --watch', 'pnpm run build -- --watch']) {
+      const result = await classify(command, { scripts: { build: 'vite build' } })
+      expect(result.category, command).toBe('unknown')
+      expect(result.reasons.join(','), command).toContain('--watch')
+    }
+  })
+
   it('互相调用形成循环 → 看不出来', async () => {
     const result = await classify('pnpm b', { scripts: { b: 'pnpm task' } })
     expect(result.category).toBe('unknown')

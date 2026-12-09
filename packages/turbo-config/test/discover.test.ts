@@ -5,7 +5,7 @@
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, renameSync } from 'node:fs'
+import { mkdirSync, renameSync, realpathSync } from 'node:fs'
 
 import type { DiscoverResult } from '../src/types.ts'
 
@@ -88,6 +88,33 @@ describe('discover', () => {
     renameSync(inner, nested)
     const result = await discover({ cwd: path.join(nested, 'packages/inner') })
     expect(Object.keys(verdicts(result))).toEqual(['inner#test'])
+  })
+
+  it('没声明的任务名很长、turbo 的报错把它折成两行时，照样认出来', async () => {
+    const long = 'generate:some-really-long-script-name-that-turbo-wraps-across-lines'
+    const root = workspace({
+      'turbo.json': { tasks: { build: {} } },
+      'packages/a/package.json': packageJson('a', { build: 'vite build', [long]: 'eslint .' }),
+    })
+    const result = await discover({ cwd: root })
+    expect(verdicts(result)).toEqual({ 'a#build': 'suspicious', [`a#${long}`]: 'suggest' })
+  })
+
+  it('根目录和包里的配置文件是 turbo.jsonc 时，改法指向 turbo.jsonc', async () => {
+    const root = workspace({
+      'turbo.json': undefined,
+      'turbo.jsonc': '{\n  // 注释\n  "tasks": { "build": {} }\n}\n',
+      'packages/a/package.json': packageJson('a', { build: 'vite build', test: 'vitest run' }),
+      'packages/b/package.json': packageJson('b', { build: 'tsdown', test: 'vitest' }),
+      'packages/b/turbo.jsonc': '{\n  // 注释\n  "extends": ["//"],\n  "tasks": {}\n}\n',
+    })
+    const result = await discover({ cwd: path.join(root, 'packages/b') })
+    expect(result.root).toBe(realpathSync(root))
+    expect(result.fixes.map((fix) => [fix.for, fix.file, fix.create])).toEqual([
+      ['suspicious', 'turbo.jsonc', false],
+      ['suggest', 'turbo.jsonc', false],
+      ['suggest', 'packages/b/turbo.jsonc', false],
+    ])
   })
 
   it('tsc 按 tsconfig 实际生效的设置判断（含 extends）', async () => {
@@ -195,6 +222,19 @@ describe('命令行', () => {
     expect(output.scripts).toEqual([
       expect.objectContaining({ script: 'test', verdict: 'suggest' }),
     ])
+  })
+
+  it('turbo 本身报错时以 2 退出，第一行是说明，不输出堆栈', () => {
+    const root = workspace({
+      'turbo.json': '{ "tasks": { "build": ',
+      'packages/a/package.json': packageJson('a', { build: 'vite build' }),
+    })
+    const result = runCli(root)
+    expect(result.status).toBe(2)
+    expect(result.stderr.split('\n', 1)[0]).toBe(
+      'turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 turbo-discover。',
+    )
+    expect(result.stderr).not.toMatch(/^\s+at /m)
   })
 
   it('配置写错时以 2 退出，只输出说明', () => {

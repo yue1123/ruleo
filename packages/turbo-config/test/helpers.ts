@@ -30,7 +30,8 @@ afterAll(() => {
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
 })
 
-type FileContent = Record<string, unknown> | string
+/** `undefined` 表示不写这个文件（去掉默认的根目录文件） */
+type FileContent = Record<string, unknown> | string | undefined
 
 /**
  * 建一个 pnpm + turbo 的临时仓库：`packages/*` 是工作区，根目录 turbo.json 默认为空。
@@ -47,6 +48,7 @@ export function workspace(files: Record<string, FileContent>): string {
     ...files,
   }
   for (const [file, content] of Object.entries(allFiles)) {
+    if (content === undefined) continue
     const target = path.join(root, file)
     mkdirSync(path.dirname(target), { recursive: true })
     writeFileSync(

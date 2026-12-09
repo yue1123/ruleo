@@ -83,9 +83,48 @@ describe('按命令分类', () => {
       'npx -y vite build',
       'pnpm exec vite build',
       'dotenv -e .env.prod -- vite build',
+      'dotenv vite build',
+      'dotenvx run -f .env.prod -- vite build',
       './node_modules/.bin/vite build',
     ]) {
       expect(await categoryOf(command), command).toBe('build')
+    }
+  })
+})
+
+describe('子命令前面有参数', () => {
+  it.each([
+    ['vite -c vite.prod.ts build', 'build'],
+    ['vite --mode staging build', 'build'],
+    ['vite --config=vite.prod.ts build', 'build'],
+    ['vite --force build', 'build'],
+    ['vite --port 3000', 'persistent'],
+    ['vite --mode staging', 'persistent'],
+    ['vitest --config x.ts run', 'check'],
+    ['vitest --project unit run', 'check'],
+    ['vitest --config x.ts', 'persistent'],
+    ['vitepress build --outDir out docs', 'build'],
+    ['playwright test --project chromium', 'check'],
+    ['next --some-flag value build', 'unknown'],
+    ['vite --open build', 'unknown'],
+  ])('%s → %s', async (command, category) => {
+    expect(await categoryOf(command)).toBe(category)
+  })
+
+  it('分不清参数的值和子命令时，依据里写明是哪个参数', async () => {
+    const result = await classify('vite --open build')
+    expect(result.reasons).toEqual([
+      '`vite --open build`：看不出 vite 的 --open 后面的 build 是参数的值还是子命令',
+    ])
+  })
+
+  it('dotenv 没用 -- 隔开、又带了参数：看不出要运行的命令', async () => {
+    for (const command of [
+      'dotenv -e .env vite build',
+      'dotenv vite build --watch',
+      'dotenvx run vite build',
+    ]) {
+      expect(await categoryOf(command), command).toBe('unknown')
     }
   })
 })

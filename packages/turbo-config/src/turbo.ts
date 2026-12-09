@@ -22,17 +22,24 @@ export interface WorkspacePackage {
   scripts: Record<string, string>
 }
 
+/** turbo 认的配置文件名（同一个目录只能有其中一个） */
+const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc'] as const
+
 /**
- * 仓库根目录：从 cwd 往上最近的、没有 `extends` 的 turbo.json 所在目录。
+ * 仓库根目录：从 cwd 往上最近的、没有 `extends` 的 turbo.json / turbo.jsonc 所在目录。
  * 包级 turbo.json 必须写 `extends: ["//"]`，根目录的不能写；不取最外层的，仓库可能嵌在另一个仓库里（如 git worktree）。
  */
 export function findRoot(cwd: string): string {
   for (let directory = realpathSync(cwd); ; directory = path.dirname(directory)) {
-    const file = path.join(directory, 'turbo.json')
-    if (existsSync(file) && !/"extends"\s*:/.test(readFileSync(file, 'utf8'))) return directory
+    for (const name of TURBO_CONFIG_FILES) {
+      const file = path.join(directory, name)
+      if (existsSync(file) && !/"extends"\s*:/.test(readFileSync(file, 'utf8'))) return directory
+    }
     if (path.dirname(directory) === directory) break
   }
-  throw new DiscoverError('没找到 turbo.json：在 Turborepo 仓库里运行 turbo-discover。')
+  throw new DiscoverError(
+    '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 turbo-discover。',
+  )
 }
 
 /** 优先用仓库自己安装的 turbo，没有时用 PATH 里的 */
@@ -65,13 +72,16 @@ async function turbo(
   }
 }
 
-class TurboFailure extends Error {
+/** turbo 本身报错：第一行说明怎么排查，后面附上 turbo 的原始输出 */
+class TurboFailure extends DiscoverError {
   override name = 'TurboFailure'
 
   readonly stderr: string
 
   constructor(stderr: string, stdout: string) {
-    super(`turbo 运行失败：\n${stderr}${stdout}`)
+    super(
+      `turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 turbo-discover。\n${stderr}${stdout}`,
+    )
     this.stderr = stderr
   }
 }
@@ -123,7 +133,8 @@ export async function resolveTasks(
   names: string[],
 ): Promise<Map<string, DeclaredTask>> {
   let remaining = [...new Set(names)]
-  for (let attempt = 0; attempt < 2 && remaining.length > 0; attempt += 1) {
+  // 一次就能认出全部没声明的任务名，留一次余量；还失败说明不是任务名的问题
+  for (let attempt = 0; remaining.length > 0; attempt += 1) {
     try {
       const { stdout } = await turbo(root, ['run', ...remaining, '--dry=json'])
       const dryRun = JSON.parse(stdout) as DryRun
@@ -135,13 +146,21 @@ export async function resolveTasks(
       }
       return tasks
     } catch (error) {
-      if (!(error instanceof TurboFailure)) throw error
-      const missing = new Set(
-        Array.from(error.stderr.matchAll(/Could not find task `([^`]+)`/g), (match) => match[1]),
-      )
+      if (!(error instanceof TurboFailure) || attempt >= 2) throw error
+      const missing = missingTasks(error.stderr, remaining)
       if (missing.size === 0) throw error
       remaining = remaining.filter((name) => !missing.has(name))
     }
   }
   return new Map()
+}
+
+/**
+ * 报错里列出的没声明的任务名。turbo 在非终端里按 80 列折行，长任务名会被切成两行，
+ * 续行前面还有 `|` 和缩进，所以不从报错里截取，而是去掉空白和 `|` 后逐个比对已知的任务名。
+ */
+function missingTasks(stderr: string, names: string[]): Set<string> {
+  const compact = (text: string) => text.replaceAll(/[\s|]/g, '')
+  const message = compact(stderr)
+  return new Set(names.filter((name) => message.includes(`Couldnotfindtask\`${compact(name)}\``)))
 }
