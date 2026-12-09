@@ -15,7 +15,7 @@ import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { stripVTControlCharacters } from 'node:util'
-import { chmod, mkdir, mkdtemp, symlink, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, symlink, readFile, writeFile } from 'node:fs/promises'
 
 import { TEMP_ROOT } from './temporary-root.ts'
 
@@ -32,7 +32,7 @@ export interface Result {
   /** 原始输出（含颜色码），用于检查 agent 输出是否无颜色 */
   raw: string
   status: number
-  /** 分开的 stdout / stderr（已去掉颜色码）：两个管道交错的顺序不固定，快照里分开记录才稳定 */
+  /** 分开的 stdout / stderr（已去掉颜色码）：两个管道交错的顺序不固定，用例记录（Recorder）里分开记录才稳定 */
   stdout: string
   stderr: string
 }
@@ -40,6 +40,8 @@ export interface Result {
 export interface RepositoryOptions {
   /** 根目录 lefthook.yml 的内容，默认引用入口并关闭需要 pnpm install 的 lockfile 规则 */
   config?: string
+  /** 是否建 git 仓库，默认 true；false 时只有一个空目录，给不调用 git、也不经过 lefthook 的脚本用（如提交信息的规则），省掉建仓库的开销 */
+  git?: boolean
   /** 是否把初始文件提交（不走 hooks），默认 true；false 时文件只写入、不暂存，模拟 git init 后还没有任何提交的仓库 */
   initialCommit?: boolean
   /** 根目录 package.json，默认只有 name */
@@ -263,11 +265,16 @@ export class TemporaryRepository {
     const directory = await mkdtemp(path.join(TEMP_ROOT, 'repo-'))
     const home = path.join(directory, '.home')
     await mkdir(home)
-    await writeFile(path.join(home, '.gitconfig'), '')
+    // 提交者写在全局配置里（GIT_CONFIG_GLOBAL 指向它），不用每个仓库再跑两次 git config
+    await writeFile(
+      path.join(home, '.gitconfig'),
+      '[user]\n\tname = test\n\temail = test@example.com\n',
+    )
     const repository = new TemporaryRepository(directory, baseEnvironment(home))
     recording.getStore()?.addDir(directory)
     const recorder = activeRecorder()
     const notes = [
+      options.git === false && '只有目录，不是 git 仓库',
       options.initialCommit === false && '没有初始提交',
       options.tools && `工具：${options.tools.length > 0 ? options.tools.join('、') : '无'}`,
       options.packageJson && `package.json：${JSON.stringify(options.packageJson)}`,
@@ -275,7 +282,7 @@ export class TemporaryRepository {
     recorder?.step(`# 新建仓库${notes.length > 0 ? `（${notes.join('；')}）` : ''}`)
     if (options.config) recorder?.step(`lefthook.yml：\n${preview(options.config, Infinity)}`)
 
-    await mute(() => repository.init(options))
+    if (options.git !== false) await mute(() => repository.init(options))
     return repository
   }
 
@@ -289,8 +296,6 @@ export class TemporaryRepository {
 
   private async init(options: RepositoryOptions): Promise<void> {
     await this.mustRun('git', ['init', '-q', '-b', 'main'])
-    await this.mustRun('git', ['config', 'user.name', 'test'])
-    await this.mustRun('git', ['config', 'user.email', 'test@example.com'])
 
     await this.write('.gitignore', 'node_modules\n.home\n')
     await this.write(
@@ -312,11 +317,15 @@ export class TemporaryRepository {
     await mkdir(path.join(modules, '@ruleo'), { recursive: true })
     await symlink(PKG_DIR, path.join(modules, '@ruleo/lefthook-config'))
     await mkdir(path.join(modules, '.bin'))
-    for (const tool of tools) {
-      const bin = path.join(modules, '.bin', tool)
-      await writeFile(bin, `#!/bin/sh\nexec "${path.join(BIN_DIR, tool)}" "$@"\n`)
-      await chmod(bin, 0o755)
-    }
+    await Promise.all(
+      tools.map((tool) =>
+        writeFile(
+          path.join(modules, '.bin', tool),
+          `#!/bin/sh\nexec "${path.join(BIN_DIR, tool)}" "$@"\n`,
+          { mode: 0o755 },
+        ),
+      ),
+    )
     // turbo 找不到本地安装的 turbo 包时会打印带版本号的警告（快照随 turbo 升级而变）
     if (tools.includes('turbo')) {
       await symlink(path.join(PKG_DIR, 'node_modules/turbo'), path.join(modules, 'turbo'))

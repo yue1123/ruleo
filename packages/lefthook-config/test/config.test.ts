@@ -99,43 +99,38 @@ describe('入口 lefthook.yml', () => {
   })
 })
 
-describe.each(rules)(
-  '规则 $file',
-  ({ file, hook, name: rule }: { file: string; hook: string; name: string }) => {
-    it('只挂在所在目录对应的 hook 上，只有一个 job，名字和 tag 与文件名相同，写了 fail_text，引用的文件都存在', async () => {
-      const config = await dump(await TemporaryRepository.create({ config: extendsOnly(file) }))
-      const hooks = Object.entries(config).filter(([, value]) => value?.jobs?.length)
-      expect(
-        hooks.map(([key]) => key),
-        '规则所在目录必须是它挂的 hook',
-      ).toEqual([hook])
-      const jobs = hooks.flatMap(([, value]) => value?.jobs ?? [])
-      expect(jobs).toHaveLength(1)
-      const [job] = jobs
-      expect(job?.name).toBe(rule)
-      expect(job?.tags).toContain(rule)
-      expect(job?.fail_text, '失败时告诉 agent 下一步怎么修').toBeTruthy()
-      const prefix = 'node_modules/@ruleo/lefthook-config/'
-      const referencedFiles = (job?.run.split(/\s+/) ?? []).filter((word) =>
-        word.startsWith(prefix),
-      )
-      const missing = referencedFiles.filter(
-        (file) => !existsSync(path.join(PKG_DIR, file.slice(prefix.length))),
-      )
-      expect(missing).toEqual([])
-    })
+describe.each(rules)('规则 $file', ({ file, hook, name: rule }: Rule) => {
+  it('只挂在所在目录对应的 hook 上，只有一个 job，名字和 tag 与文件名相同，写了 fail_text，引用的文件都存在', async () => {
+    const config = await dump(await TemporaryRepository.create({ config: extendsOnly(file) }))
+    const hooks = Object.entries(config).filter(([, value]) => value?.jobs?.length)
+    expect(
+      hooks.map(([key]) => key),
+      '规则所在目录必须是它挂的 hook',
+    ).toEqual([hook])
+    const jobs = hooks.flatMap(([, value]) => value?.jobs ?? [])
+    expect(jobs).toHaveLength(1)
+    const [job] = jobs
+    expect(job?.name).toBe(rule)
+    expect(job?.tags).toContain(rule)
+    expect(job?.fail_text, '失败时告诉 agent 下一步怎么修').toBeTruthy()
+    const prefix = 'node_modules/@ruleo/lefthook-config/'
+    const referencedFiles = (job?.run.split(/\s+/) ?? []).filter((word) => word.startsWith(prefix))
+    const missing = referencedFiles.filter(
+      (file) => !existsSync(path.join(PKG_DIR, file.slice(prefix.length))),
+    )
+    expect(missing).toEqual([])
+  })
 
-    it('有端到端用例（CLAUDE.md 约定：至少一个「拦下」和一个「放行」）', () => {
-      expect(readPackage('test/e2e.test.ts'), `test/e2e.test.ts 里没有出现 '${rule}'`).toContain(
-        `'${rule}'`,
-      )
-    })
+  it('有端到端用例（CLAUDE.md 约定：至少一个「拦下」和一个「放行」）', () => {
+    expect(readPackage('test/e2e.test.ts'), `test/e2e.test.ts 里没有出现 '${rule}'`).toContain(
+      `'${rule}'`,
+    )
+  })
 
-    it('列在 README 的表格里', () => {
-      expect(readPackage('README.md')).toContain(`| \`${rule}\``)
-    })
-  },
-)
+  it('列在 README 的表格里', () => {
+    expect(readPackage('README.md')).toContain(`| \`${rule}\``)
+  })
+})
 
 describe('scripts/', () => {
   const scripts = readdirSync(path.join(PKG_DIR, 'src/scripts'))

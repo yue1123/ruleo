@@ -14,6 +14,7 @@ import {
   NO_HOOKS,
   outputOf,
   statusOf,
+  firstLine,
   AGENT_ENV,
   checkedPackages,
   createWorkspace,
@@ -36,7 +37,7 @@ describe('静态检查', () => {
     expect(source, '只用 POSIX sh：不用 bash 的 [[ ]]、数组、function 关键字').not.toMatch(
       /\[\[\s|^\s*\w+=\(|^\s*function\s/m,
     )
-    const repository = await TemporaryRepository.create()
+    const repository = await TemporaryRepository.create({ git: false })
     const result = await repository.run('sh', ['-n', path.join(SCRIPTS_DIR, file)])
     expect(result.status, result.output).toBe(0)
   })
@@ -69,7 +70,7 @@ describe('commit-msg 脚本', () => {
       message: `fix: a\n${scissors}\ndiff --git a/x b/x\n+Co-Authored-By: in diff\n`,
     },
   ])('$message', async ({ expected, message }) => {
-    const repository = await TemporaryRepository.create()
+    const repository = await TemporaryRepository.create({ git: false })
     await repository.write('MSG', message)
     const actual = await Promise.all(
       ['conventional-commits', 'commit-no-co-author'].map((name) =>
@@ -110,14 +111,14 @@ describe('commit-body', () => {
     // 署名行由 commit-no-co-author 负责，这里不重复报（否则 Git 客户端弹窗的第一行可能是 commit-body 的报错）
     { message: 'fix: 带署名\n\n- 改动\n\nCo-Authored-By: X <x@example.com>\n', status: 0 },
   ])('$message → $status', async ({ message, status }) => {
-    const repository = await TemporaryRepository.create()
+    const repository = await TemporaryRepository.create({ git: false })
     await repository.write('MSG', message)
     const result = await repository.script('commit-body', ['MSG'])
     expect(result.status, result.output).toBe(status)
   })
 
   it('失败时指出不是列表的行', async () => {
-    const repository = await TemporaryRepository.create()
+    const repository = await TemporaryRepository.create({ git: false })
     await repository.write('MSG', 'fix: a\n\n第一段说明\n- 新增 A\n')
     const output = await outputOf(repository.script('commit-body', ['MSG']))
     expect(output).toContain('  第一段说明')
@@ -174,11 +175,9 @@ describe('risky-paths', () => {
     const repository = await baseRepository()
     await stageConfig(repository)
     const one = await repository.script('risky-paths', ['check', 'tsconfig.json'], AGENT_ENV)
-    expect(one.output.split('\n', 1)[0]).toBe('本次更改了以下关键配置，需要人工确认：tsconfig.json')
+    expect(firstLine(one)).toBe('本次更改了以下关键配置，需要人工确认：tsconfig.json')
     const many = await repository.script('risky-paths', ['check', 'a', 'b', 'c', 'd'], AGENT_ENV)
-    expect(many.output.split('\n', 1)[0]).toBe(
-      '本次更改了以下关键配置，需要人工确认：a、b、c 等 4 个文件',
-    )
+    expect(firstLine(many)).toBe('本次更改了以下关键配置，需要人工确认：a、b、c 等 4 个文件')
   })
 
   it('approve 先列出被拦下的文件，再列出暂存区的全部改动；没被拦过时只列全部改动', async () => {
@@ -348,7 +347,7 @@ describe('risky-paths：不算关键改动的新增文件', () => {
     await repository.stage(...files)
     const result = await repository.script('risky-paths', ['check', ...files], AGENT_ENV)
     expect(result.status).toBe(1)
-    expect(result.output.split('\n', 1)[0]).toBe(
+    expect(firstLine(result)).toBe(
       '本次更改了以下关键配置，需要人工确认：packages/old/tsconfig.json',
     )
     expect(result.output).not.toContain('packages/new/tsconfig.json')
@@ -493,7 +492,7 @@ describe('is_minified：文件名带 .min. / .prod. 一段，且有超过 500 �
     { file: 'a.min.js', content: `${'x'.repeat(500)}\n`, minified: false },
     { file: 'b.min.js', content: `${'x'.repeat(501)}\n`, minified: true },
   ])('$file → $minified', async ({ content, file, minified }) => {
-    const repository = await TemporaryRepository.create({ tools: [] })
+    const repository = await TemporaryRepository.create({ git: false })
     await repository.write(file, content)
     const tool = path.join(SCRIPTS_DIR, 'tool.sh')
     const result = await repository.run('sh', ['-c', '. "$0"; is_minified "$1"', tool, file])
@@ -501,7 +500,7 @@ describe('is_minified：文件名带 .min. / .prod. 一段，且有超过 500 �
   })
 
   it('文件不存在（如已删除）：不算', async () => {
-    const repository = await TemporaryRepository.create({ tools: [] })
+    const repository = await TemporaryRepository.create({ git: false })
     const tool = path.join(SCRIPTS_DIR, 'tool.sh')
     expect(
       await statusOf(repository.run('sh', ['-c', '. "$0"; is_minified "$1"', tool, 'gone.min.js'])),
@@ -539,7 +538,7 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
     await repository.stage('packages/b/src/index.ts')
     const result = await repository.script('typecheck', ['packages/a/src/index.ts'])
     expect(result.status, result.output).not.toBe(0)
-    expect(result.output.split('\n', 1)[0]).toBe('类型检查未通过，按下面的报错修改：')
+    expect(firstLine(result)).toBe('类型检查未通过，按下面的报错修改：')
   })
 
   it('包本身没有 typecheck 脚本：只检查有脚本的依赖方', async () => {
@@ -592,7 +591,7 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       await repository.stage('src/main.ts')
       const result = await repository.script('typecheck', ['src/main.ts'])
       expect(result.status, result.output).not.toBe(0)
-      expect(result.output.split('\n', 1)[0]).toBe('类型检查未通过，按下面的报错修改：')
+      expect(firstLine(result)).toBe('类型检查未通过，按下面的报错修改：')
     })
 
     it('检查根目录时，仓库里任何未跟踪的文件都会拦下（根目录的 typecheck 读哪些文件看不出来）', async () => {
@@ -711,7 +710,7 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       const repository = await singlePackage('TYPE_ERROR\n')
       const result = await repository.script('typecheck', ['src/a.ts'])
       expect(result.status, result.output).toBe(1)
-      expect(result.output.split('\n', 1)[0]).toBe('类型检查未通过，按下面的报错修改：')
+      expect(firstLine(result)).toBe('类型检查未通过，按下面的报错修改：')
     })
 
     it('没有类型错误：通过，不打印「跳过」', async () => {

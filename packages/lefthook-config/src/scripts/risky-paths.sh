@@ -83,10 +83,13 @@ is_exempt() {
   esac
 }
 
-approval_file=$(git rev-parse --git-path risky-paths-approved)
-# 被拦下的关键路径文件：第一行是暂存区 hash，其余每行一个文件；approve 时单独列出，人知道该先看哪几处
-pending_file=$(git rev-parse --git-path risky-paths-pending)
-staged_hash=$(git diff --cached --no-color --no-ext-diff | git hash-object --stdin)
+# 确认文件、被拦下的关键路径文件（第一行是暂存区 hash，其余每行一个文件；approve 时单独列出，人知道该先看哪几处）、
+# 暂存区的 hash。只在真要用时才算：hash 要渲染整个暂存区的 diff，人提交、全部放行时用不到
+load_state() {
+  approval_file=$(git rev-parse --git-path risky-paths-approved)
+  pending_file=$(git rev-parse --git-path risky-paths-pending)
+  staged_hash=$(git diff --cached --no-color --no-ext-diff | git hash-object --stdin)
+}
 
 # 每个文件一行，带暂存改动的增删行数：「  path（+3 -1）」
 list_files() {
@@ -124,6 +127,7 @@ case $mode in
       echo '暂存区没有改动'
       exit 0
     fi
+    load_state
     if [ -f "$pending_file" ] && [ "$(head -n 1 "$pending_file")" = "$staged_hash" ]; then
       # 逐行读入位置参数（文件名可能含空格）
       set --
@@ -153,6 +157,7 @@ EOF_PENDING
       list_files "$@"
       exit 0
     fi
+    load_state
     if [ -f "$approval_file" ] && [ "$(cat "$approval_file")" = "$staged_hash" ]; then
       exit 0
     fi

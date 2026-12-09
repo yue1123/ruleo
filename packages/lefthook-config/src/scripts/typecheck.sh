@@ -34,8 +34,7 @@ type_files() {
 }
 
 # --no-renames：重命名拆成「删除旧路径 + 新增新路径」，两边的包都要检查
-# core.quotePath=false（本脚本里取文件名的 git 命令都要加）：否则含中文等非 ASCII 字符的路径会被转义并加上引号输出，
-# 扩展名后面多了引号，被当成与类型无关的文件
+# core.quotePath=false：否则含中文等非 ASCII 字符的路径会被转义并加上引号输出，扩展名后面多了引号，被当成与类型无关的文件
 staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames)
 if [ $# -eq 0 ]; then
   set -- $(printf '%s\n' "$staged" | type_files)
@@ -44,13 +43,17 @@ fi
 
 # 不在这次提交中的改动（只看与类型有关的）：未暂存的改动、未跟踪的文件，去掉本身就在暂存区里的文件：
 # 它们的未暂存部分要么已被 lefthook 暂时移走，要么是前面 oxlint / eslint / format 刚修复的（lefthook 在整个 hook 结束后才重新暂存）
-dirty=$({
-  git -c core.quotePath=false diff --name-only
-  git -c core.quotePath=false ls-files --others --exclude-standard
-} | type_files | grep -vxF "$staged" || true)
+# 第一次用到时才查（要扫描整个工作区找未跟踪的文件），跳过类型检查时不查
+dirty_loaded=false
+load_dirty() {
+  [ "$dirty_loaded" = true ] && return 0
+  dirty=$(uncommitted_files | type_files | grep -vxF "$staged" || true)
+  dirty_loaded=true
+}
 
 # require_clean [目录...]：这些目录（不传 = 整个仓库）里有不在这次提交中的改动时报错退出
 require_clean() {
+  load_dirty
   files=$dirty
   if [ $# -gt 0 ]; then
     files=''
@@ -84,10 +87,15 @@ run_root_typecheck() {
 }
 
 # 文件所在包的目录（相对仓库根目录，根目录为 .）
+# 用参数展开代替 dirname：每个暂存文件的每一层目录都要走一遍，不必每次启动一个进程
 package_dir() {
-  dir=$(dirname "$1")
-  while [ "$dir" != . ] && [ ! -f "$dir/package.json" ]; do
-    dir=$(dirname "$dir")
+  dir=$1
+  while :; do
+    case $dir in
+      */*) dir=${dir%/*} ;;
+      *) dir=. ;;
+    esac
+    if [ "$dir" = . ] || [ -f "$dir/package.json" ]; then break; fi
   done
   echo "$dir"
 }
@@ -99,7 +107,13 @@ pnpm_workspace() {
   ! printf '%s\n' "$packages" | grep -q -E ':[[:space:]]*\[[[:space:]]*\][[:space:]]*(#.*)?$'
 }
 
-if ! pnpm_workspace && ! has_key workspaces; then
+# 只判断一次，下面多处要用
+is_pnpm_workspace=false
+if pnpm_workspace; then is_pnpm_workspace=true; fi
+has_turbo=false
+if [ -f turbo.json ] || [ -f turbo.jsonc ]; then has_turbo=true; fi
+
+if [ "$is_pnpm_workspace" = false ] && ! has_key workspaces; then
   run_root_typecheck 'package.json 中没有 typecheck 脚本，跳过'
 fi
 
@@ -114,7 +128,7 @@ root_has_workspace_dependency() {
   node -e 'const d = require("./package.json").dependencies ?? {}; process.exit(Object.values(d).some((v) => String(v).startsWith("workspace:")) ? 0 : 1)'
 }
 root_is_package=false
-if [ ! -f turbo.json ] && [ ! -f turbo.jsonc ] && pnpm_workspace && root_has_workspace_dependency; then
+if [ "$has_turbo" = false ] && [ "$is_pnpm_workspace" = true ] && root_has_workspace_dependency; then
   root_is_package=true
 fi
 
@@ -128,10 +142,10 @@ if [ -z "$dirs" ]; then
   exit 0
 fi
 
-if [ -f turbo.json ] || [ -f turbo.jsonc ]; then
+if [ "$has_turbo" = true ]; then
   require_tool turbo turbo.json turbo.jsonc # 有配置文件：没装就报错退出，不会返回 1
   runner=turbo
-elif pnpm_workspace; then
+elif [ "$is_pnpm_workspace" = true ]; then
   runner=pnpm
 else
   run_root_typecheck '根目录 package.json 中没有 typecheck 脚本（npm / yarn workspaces 需要 turbo 才能只检查部分包），跳过'
@@ -140,15 +154,13 @@ fi
 # 把目录换成 filter 参数；根目录是一个包时，pnpm 要加 --include-workspace-root 才会选中它（包括作为依赖方）
 set --
 [ "$root_is_package" = true ] && set -- --include-workspace-root
+# turbo 和 pnpm 都接受「--filter 值」两个参数的写法
 for d in $dirs; do
-  if [ "$runner" = turbo ]; then
-    set -- "$@" "--filter=...{./${d}}"
-  else
-    set -- "$@" --filter "...{./${d}}"
-  fi
+  set -- "$@" --filter "...{./${d}}"
 done
 
 # 有不在这次提交中的改动时，才去查会被检查的包（包括依赖方）有哪些，看这些改动是否落在其中（要多启动一次 turbo / pnpm）
+load_dirty
 if [ -n "$dirty" ]; then
   if [ "$runner" = turbo ]; then
     require_clean $(node_modules/.bin/turbo run typecheck --dry=json "$@" 2>/dev/null |

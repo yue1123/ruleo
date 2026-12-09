@@ -1,4 +1,5 @@
-# 供 oxlint.sh / eslint.sh / stylelint.sh / format.sh / secrets.sh / typecheck.sh 引用（. 导入，不单独执行）：判断项目是否装了某个工具、执行它。
+# 供 oxlint.sh / eslint.sh / stylelint.sh / format.sh / secrets.sh / typecheck.sh / lockfile.sh 引用（. 导入，不单独执行）：
+# 判断项目是否装了某个工具、执行它，以及几个共用的判断。
 # 工具从仓库根目录的 node_modules/.bin 调用，不经过 pnpm exec，与包管理器无关。
 
 # has_key <名字>：根目录 package.json 里有这个键（依赖名、脚本名、workspaces 等，不区分在哪一层）
@@ -47,6 +48,13 @@ run_tool() {
   echo "$header"
   printf '%s\n' "$out"
   exit "$status"
+}
+
+# uncommitted_files [-- 路径...]：不在这次提交中的改动（未暂存的改动、未跟踪的文件），每行一个文件名
+#   core.quotePath=false：否则含中文等非 ASCII 字符的路径会被转义并加上引号输出，和其他地方拿到的文件名对不上
+uncommitted_files() {
+  git -c core.quotePath=false diff --name-only "$@"
+  git -c core.quotePath=false ls-files --others --exclude-standard "$@"
 }
 
 # is_minified <文件>：是否是直接提交的压缩产物（jquery.min.js、vue.runtime.esm-browser.prod.js、chart.min.v4.js、a.min.css 等），

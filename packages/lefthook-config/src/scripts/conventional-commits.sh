@@ -9,11 +9,11 @@ set -eu
 
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 message=$(commit_message "$1")
-case $(first_line "$message") in
+case $message in
   'fixup! '* | 'squash! '*) exit 0 ;;
   'amend! '*) message=$(autosquash_rest "$message") ;;
 esac
-subject=$(first_line "$message")
+subject=$(printf '%s\n' "$message" | sed -n 1p)
 
 printf '%s\n' "$subject" | grep -qE "^($types)(\([^)]+\))?!?: .+" && exit 0
 printf '提交信息第一行不符合 Conventional Commits：%s\n可用的 type：%s\n' "$subject" "$(echo "$types" | sed 's/|/, /g')"

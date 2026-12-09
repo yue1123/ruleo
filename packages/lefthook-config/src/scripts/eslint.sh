@@ -12,14 +12,18 @@ set -eu
 require_tool eslint eslint.config.* || exit 0
 
 # 文件所在目录或任一上级目录（直到仓库根目录）有 eslint.config.*
+# 用参数展开代替 dirname：每个文件的每一层目录都要走一遍，不必每次启动一个进程
 has_config() {
-  dir=$(dirname "$1")
+  dir=$1
   while :; do
+    case $dir in
+      */*) dir=${dir%/*} ;;
+      *) dir=. ;;
+    esac
     for c in "$dir"/eslint.config.*; do
       [ -e "$c" ] && return 0
     done
     [ "$dir" = . ] && return 1
-    dir=$(dirname "$dir")
   done
 }
 

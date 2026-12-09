@@ -9,9 +9,7 @@ set -eu
 . "$(dirname "$0")/tool.sh"
 
 lockfile=pnpm-lock.yaml
-unstaged=$(git diff --name-only -- "$lockfile")
-untracked=$(git ls-files --others --exclude-standard -- "$lockfile")
-if [ -n "${unstaged}${untracked}" ]; then
+if [ -n "$(uncommitted_files -- "$lockfile")" ]; then
   echo "${lockfile} 有未暂存的改动，提交进去的是旧版本：git add ${lockfile} 后再提交"
   exit 1
 fi

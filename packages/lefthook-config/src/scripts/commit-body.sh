@@ -14,11 +14,8 @@ set -eu
 
 MAX_ITEMS=5
 
-# 去掉开头的空行（git 也会去掉）
-message=$(commit_message "$1" | sed '/[^[:space:]]/,$!d')
-case $message in
-  'fixup! '* | 'squash! '* | 'amend! '*) message=$(autosquash_rest "$message") ;;
-esac
+message=$(commit_message "$1")
+if is_autosquash "$message"; then message=$(autosquash_rest "$message"); fi
 
 second_line=$(printf '%s\n' "$message" | sed -n '2p')
 if printf '%s\n' "$second_line" | grep -q '[^[:space:]]'; then

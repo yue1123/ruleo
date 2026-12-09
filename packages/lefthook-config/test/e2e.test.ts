@@ -455,6 +455,15 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '',
   ].join('\n')
 
+  /** 按文件名结尾选一份像样的内容，其余（js / ts 配置）写 export default [] */
+  const CONTENT_BY_SUFFIX = {
+    '.json': '{}\n',
+    '.npmrc': 'minimum-release-age=0\n',
+    '.yaml': 'minimumReleaseAge: 0\n',
+    '.yml': 'extends: []\n',
+    ignore: 'dist\n',
+  }
+
   it.each([
     'tsconfig.json',
     'apps/web/tsconfig.app.json',
@@ -470,20 +479,10 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     '.npmrc',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
     const repository = await TemporaryRepository.create()
-    await repository.write(
-      file,
-      file.endsWith('.json')
-        ? '{}\n'
-        : file.endsWith('.yml')
-          ? 'extends: []\n'
-          : file.endsWith('.yaml')
-            ? 'minimumReleaseAge: 0\n'
-            : file.endsWith('.npmrc')
-              ? 'minimum-release-age=0\n'
-              : file.endsWith('ignore')
-                ? 'dist\n'
-                : 'export default []\n',
-    )
+    const content =
+      Object.entries(CONTENT_BY_SUFFIX).find(([suffix]) => file.endsWith(suffix))?.[1] ??
+      'export default []\n'
+    await repository.write(file, content)
     await repository.stage(file)
     const result = await repository.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).not.toBe(0)
@@ -594,14 +593,14 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
 })
 
 describe('commit-msg', () => {
-  it.each([
-    { message: 'feat(web): 新增用户列表页', ok: true },
-    { message: 'fix: a\n\n- 改动一\n- 改动二', ok: true },
-  ])('通过：$message', async ({ message }) => {
-    const repository = await TemporaryRepository.create()
-    const result = await repository.git('commit', '--allow-empty', '-m', message)
-    expect(result.status, result.output).toBe(0)
-  })
+  it.each(['feat(web): 新增用户列表页', 'fix: a\n\n- 改动一\n- 改动二'])(
+    '通过：%s',
+    async (message) => {
+      const repository = await TemporaryRepository.create()
+      const result = await repository.git('commit', '--allow-empty', '-m', message)
+      expect(result.status, result.output).toBe(0)
+    },
+  )
 
   it.each([
     {
