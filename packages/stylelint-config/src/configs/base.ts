@@ -10,6 +10,7 @@
 
 import type { Config } from 'stylelint'
 
+import { SCSS_FILES } from '../globs.ts'
 import {
   HTML,
   RECOMMENDED,
@@ -24,7 +25,7 @@ export const baseConfig: Config = {
   plugins: [SCSS_PLUGIN],
   overrides: [
     {
-      files: ['*.scss', '**/*.scss'],
+      files: [...SCSS_FILES],
       extends: [RECOMMENDED_SCSS],
     },
   ],

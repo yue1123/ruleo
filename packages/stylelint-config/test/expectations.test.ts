@@ -9,9 +9,10 @@ import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 
-import { lint } from './helpers.ts'
+import { lint, REPRESENTATIVE_FILES } from './helpers.ts'
 
 const FIXTURES = 'test/fixtures'
+const FIXTURES_DIRECTORY = path.resolve(import.meta.dirname, '..', FIXTURES)
 const MARKER = /expect:\s*([\w/@,\s-]+?)\s*(?:\*\/|-->|$)/
 
 /** 从注释标记解析出期望的报错：`行号 规则名` */
@@ -29,12 +30,13 @@ function lineOf(warning: string): number {
   return Number(warning.split(' ', 1)[0])
 }
 
-const fixtures = readdirSync(path.resolve(import.meta.dirname, '..', FIXTURES))
+const fixtures = readdirSync(FIXTURES_DIRECTORY)
 
 describe('fixtures', () => {
   it('每类文件都有样例', () => {
     const extensions = new Set(fixtures.map((file) => path.extname(file)))
-    for (const extension of ['.css', '.scss', '.vue', '.html']) {
+    for (const file of Object.values(REPRESENTATIVE_FILES)) {
+      const extension = path.extname(file)
       expect(extensions).toContain(extension)
     }
   })

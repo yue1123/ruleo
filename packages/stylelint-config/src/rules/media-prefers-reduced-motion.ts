@@ -65,6 +65,11 @@ const MOTION_PROPERTIES: Record<string, MotionKind> = Object.fromEntries(
   ]),
 )
 
+/** 声明参与判断时所属的类，不参与时返回 undefined */
+function motionKindOf(declaration: Declaration): MotionKind | undefined {
+  return MOTION_PROPERTIES[declaration.prop.toLowerCase()]
+}
+
 /** 不超过这个时长（毫秒）视为没有动画 */
 const MAX_STILL_DURATION_MS = 10
 
@@ -287,7 +292,7 @@ function addReducedMotionOverride(rule: PostcssRule, kind: MotionKind, isImporta
     const alreadyStill = existing.nodes.some(
       (child) =>
         child.type === 'decl' &&
-        MOTION_PROPERTIES[child.prop.toLowerCase()] === kind &&
+        motionKindOf(child) === kind &&
         !isMotion(child) &&
         (child.important || !isImportant),
     )
@@ -300,20 +305,16 @@ function addReducedMotionOverride(rule: PostcssRule, kind: MotionKind, isImporta
   const indent = TRAILING_INDENT.exec(rule.raws.before ?? '')?.[0] ?? ''
   const firstDeclaration = rule.nodes.find((child) => child.type === 'decl')
   const step = lineIndent(firstDeclaration?.raws.before)?.slice(indent.length) || '  '
+  const inner = `${indent}${step}`
   const override = rule.clone({
     nodes: [],
-    raws: {
-      before: `\n${indent}${step}`,
-      between: ' ',
-      after: `\n${indent}${step}`,
-      semicolon: true,
-    },
+    raws: { before: `\n${inner}`, between: ' ', after: `\n${inner}`, semicolon: true },
   })
   override.append({
     prop: kind,
     value: 'none',
     important: isImportant,
-    raws: { before: `\n${indent}${step}${step}`, between: ': ' },
+    raws: { before: `\n${inner}${step}`, between: ': ' },
   })
   const media = new AtRule({
     name: 'media',
@@ -324,7 +325,6 @@ function addReducedMotionOverride(rule: PostcssRule, kind: MotionKind, isImporta
   rule.after(media)
 }
 
-/** 往 `Map<K, Set<V>>` 里加一项 */
 function addTo<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
   const values = map.get(key) ?? new Set<V>()
   values.add(value)
@@ -360,13 +360,13 @@ const rule: StylelintRule<boolean> = (primary) => (root, result) => {
   // （reduce 可能写在动画前后，所以全部收集完再判断；walkDecls 按源码顺序遍历，计数就是先后）
   const motions: MotionDeclaration[] = []
   /** `类 选择器` → reduce 里关掉这类动画的声明 */
-  const stillBySelector = new Map<string, Set<Cascade>>()
+  const stillBySelector = new Map<string, Cascade[]>()
   /** reduce 里带 `!important` 的全局重置（顶层 `*`、`*::before` 等）关掉的动画 */
   const stillGlobally = new Set<MotionKind>()
   let order = 0
 
   root.walkDecls((declaration) => {
-    const kind = MOTION_PROPERTIES[declaration.prop.toLowerCase()]
+    const kind = motionKindOf(declaration)
     if (!kind) return
     const { owner, skipped, inReduce } = contextOf(declaration)
     if (skipped || !owner) return
@@ -381,14 +381,17 @@ const rule: StylelintRule<boolean> = (primary) => (root, result) => {
     for (const selector of selectors) {
       // 展开后嵌套的 `*` 带着父选择器（`.p *`），只有顶层的 `*` 能匹配
       if (UNIVERSAL_SELECTOR.test(selector) && cascade.important) stillGlobally.add(kind)
-      addTo(stillBySelector, `${kind} ${selector}`, cascade)
+      const key = `${kind} ${selector}`
+      const stills = stillBySelector.get(key) ?? []
+      stills.push(cascade)
+      stillBySelector.set(key, stills)
     }
   })
 
   const isCovered = (motion: MotionDeclaration): boolean =>
     (stillGlobally.has(motion.kind) && !motion.important) ||
     resolvedSelectors(motion.owner).every((selector) =>
-      [...(stillBySelector.get(`${motion.kind} ${selector}`) ?? [])].some((still) =>
+      (stillBySelector.get(`${motion.kind} ${selector}`) ?? []).some((still) =>
         canOverride(still, motion),
       ),
     )
@@ -404,14 +407,13 @@ const rule: StylelintRule<boolean> = (primary) => (root, result) => {
 
   for (const motion of motions) {
     const { declaration, kind, owner, inReduce } = motion
-    const selector = normalizeSelector(owner.selector)
     if (inReduce) {
       report({
         result,
         ruleName,
         node: declaration,
         message: messages.insideReduce,
-        messageArgs: [declaration.prop, selector],
+        messageArgs: [declaration.prop, normalizeSelector(owner.selector)],
       })
       continue
     }
@@ -424,7 +426,7 @@ const rule: StylelintRule<boolean> = (primary) => (root, result) => {
       ruleName,
       node: declaration,
       message: messages.expected,
-      messageArgs: [declaration.prop, selector, kind],
+      messageArgs: [declaration.prop, normalizeSelector(owner.selector), kind],
       fix: () => {
         addReducedMotionOverride(owner, kind, isImportant)
       },

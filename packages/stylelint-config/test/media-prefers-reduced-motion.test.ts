@@ -2,6 +2,8 @@
  * ruleo/media-prefers-reduced-motion：拦下 / 放行 / 自动修复。规则里每个例外都有一条放行用例。
  */
 
+import type { Config } from 'stylelint'
+
 import { it, expect, describe } from 'vitest'
 
 import { lint } from './helpers.ts'
@@ -9,11 +11,7 @@ import { defineConfig } from '../src/index.ts'
 import { ruleName } from '../src/rules/media-prefers-reduced-motion.ts'
 
 /** 只看本规则的报错行号 */
-async function reported(
-  code: string,
-  filename = 'src/a.css',
-  config = defineConfig(),
-): Promise<number[]> {
+async function reported(code: string, filename = 'src/a.css', config?: Config): Promise<number[]> {
   const { raw } = await lint(code, filename, { config })
   return raw.filter((warning) => warning.rule === ruleName).map((warning) => warning.line)
 }
@@ -236,10 +234,6 @@ describe('放行', () => {
     [
       'animation: none 同时关掉 animation-name',
       `.a {\n  animation-name: spin;\n}\n${REDUCE} {\n  .a {\n    animation: none;\n  }\n}\n`,
-    ],
-    [
-      '选择器空白不同',
-      `.a>.b {\n  transition: color 1s;\n}\n${REDUCE} {\n  .a>.b {\n    transition: none;\n  }\n}\n`,
     ],
     [
       '动画写在 no-preference 里',

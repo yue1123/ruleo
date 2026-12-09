@@ -14,13 +14,10 @@ it.each(Object.entries(REPRESENTATIVE_FILES))('%s', async (kind, file) => {
     .map(([rule, setting]) => {
       const [, ...options] = Array.isArray(setting) ? setting : [setting]
       // 属性顺序的列表很长，只记录分组数
-      const shown =
-        rule === 'order/properties-order'
-          ? `${(setting as unknown[][])[0]?.length ?? 0} 组`
-          : options.length > 0
-            ? JSON.stringify(options)
-            : ''
-      return `${rule} ${shown}`.trim()
+      if (rule === 'order/properties-order') {
+        return `${rule} ${(setting as unknown[][])[0]?.length ?? 0} 组`
+      }
+      return options.length > 0 ? `${rule} ${JSON.stringify(options)}` : rule
     })
     .toSorted((a, b) => a.localeCompare(b))
   await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot(`__snapshots__/rules.${kind}.txt`)

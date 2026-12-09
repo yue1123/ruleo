@@ -7,6 +7,8 @@
 
 import type { Config } from 'stylelint'
 
+import { VUE_FILES, SCSS_FILES } from '../globs.ts'
+
 /** Tailwind 的 `@` 规则：v4 的指令，加上 v3 的 `@tailwind`、`@screen`、`@config` */
 const TAILWIND_AT_RULES: readonly string[] = [
   'tailwind',
@@ -46,7 +48,7 @@ export const tailwindConfig: Config = {
     {
       // SCSS 那套预设关掉了上面三条核心规则（查未知 @ 规则的换成 scss/ 版本），这里保持关闭，
       // 否则写在顶层的设置会把它们重新打开，SCSS 的 @use、@mixin 都会报错
-      files: ['*.scss', '**/*.scss', '*.vue', '**/*.vue'],
+      files: [...SCSS_FILES, ...VUE_FILES],
       rules: {
         /* eslint-disable unicorn/no-null -- stylelint 关闭规则的写法就是 null */
         'at-rule-no-unknown': null,

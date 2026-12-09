@@ -12,17 +12,21 @@ const CODE = '.a {\n  color: red;\n  display: block;\n}\n'
 it('extends 可以传配置对象，排在内置配置之后', async () => {
   // eslint-disable-next-line unicorn/no-null -- stylelint 用 null 关闭规则
   const config = defineConfig({ extends: [{ rules: { 'order/properties-order': null } }] })
-  const builtIn = await lint(CODE, 'src/a.css')
+  const [builtIn, extended] = await Promise.all([
+    lint(CODE, 'src/a.css'),
+    lint(CODE, 'src/a.css', { config }),
+  ])
   expect(builtIn.warnings).toEqual(['3 order/properties-order'])
-  const extended = await lint(CODE, 'src/a.css', { config })
   expect(extended.warnings).toEqual([])
 })
 
 it('顶层 rules 里的 scss/ 规则：.css 不报 Unknown rule，.scss 照常生效', async () => {
   const config = defineConfig({ rules: { 'scss/dollar-variable-pattern': '^[a-z]' } })
-  const css = await lint('.a {\n  color: red;\n}\n', 'src/a.css', { config })
+  const [css, scss] = await Promise.all([
+    lint('.a {\n  color: red;\n}\n', 'src/a.css', { config }),
+    lint('$Foo: 1px;\n', 'src/a.scss', { config }),
+  ])
   expect(css.warnings).toEqual([])
-  const scss = await lint('$Foo: 1px;\n', 'src/a.scss', { config })
   expect(scss.warnings).toEqual(['1 scss/dollar-variable-pattern'])
 })
 
