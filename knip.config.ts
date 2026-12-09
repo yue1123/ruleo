@@ -65,8 +65,19 @@ const config: KnipConfig = {
       ignoreDependencies: ['@types/react', 'vue'],
     },
     'packages/lefthook-config': {
-      // 端到端测试把这些工具链接进临时仓库（test/helpers.ts 的 ALL_TOOLS），由 src/scripts/*.sh 调用
-      ignoreDependencies: ['prettier', 'secretlint', 'stylelint', 'turbo'],
+      // 关掉 lefthook 插件，结果才不随环境变：它只在 CI 环境变量有值、或从本包目录找得到已装好的 git hook 时
+      // 才把 lefthook 算作已使用（普通检出里本地跑报未使用，worktree 和 CI 里不报，Knip 6.53 实测）。
+      // 本包的 lefthook.yml 是给使用方的规则，run 里只调用 sh 脚本和 pnpm，关掉插件不会漏掉别的依赖
+      lefthook: false,
+      ignoreDependencies: [
+        // 端到端测试按路径调用它安装 hooks（test/helpers.ts 的 LEFTHOOK_BIN）
+        'lefthook',
+        // 端到端测试把这些工具链接进临时仓库（test/helpers.ts 的 ALL_TOOLS），由 src/scripts/*.sh 调用
+        'prettier',
+        'secretlint',
+        'stylelint',
+        'turbo',
+      ],
     },
     'packages/stylelint-config': {
       // 本包代码不直接引用：.scss 的语法由 stylelint-config-recommended-scss 指定，它自己也依赖 postcss-scss。
