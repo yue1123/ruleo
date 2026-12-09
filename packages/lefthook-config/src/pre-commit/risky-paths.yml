@@ -29,7 +29,9 @@ pre-commit:
         # Knip（未使用代码）的配置：加 ignore 就能让没人用的代码通过检查
         - '**/knip.config.*'
         - '**/{knip,.knip}.{json,jsonc}'
-        - '**/lefthook*.yml'
+        # lefthook 认的所有配置文件（主配置和与它合并的 -local 配置）：yml / yaml / json / jsonc / toml，可以带点开头、放在 .config/ 下
+        # 见 https://lefthook.dev/configuration/ 的「Config file name」。LEFTHOOK_CONFIG 环境变量指定的任意路径覆盖不了
+        - '**/{lefthook,.lefthook}*.{yml,yaml,json,jsonc,toml}'
         - '.claude/settings*.json'
         # pnpm 的设置：依赖的供应链防护（minimumReleaseAge、strictDepBuilds、onlyBuiltDependencies）写在这里，
         # 放宽它们就是放宽检查；pnpm approve-builds 也会改 pnpm-workspace.yaml

@@ -73,6 +73,8 @@ sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve
 
 完整的流程见 [与 AI agent 协作](../../docs/guide/git-hooks/ai-agents.md)。
 
+`risky-paths` 只能拦下提交进仓库的改动：lefthook 会读没有提交的个人配置（如加进 `.gitignore` 的 `lefthook-local.yml`）和环境变量 `LEFTHOOK_CONFIG` 指定的配置，它们放在磁盘上就能改写或关掉 hooks，pre-commit 拦不住。完整的检查靠 CI。
+
 ## 开发
 
 ```sh

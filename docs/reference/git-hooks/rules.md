@@ -60,11 +60,15 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 - hooks 会执行的每个工具的配置和 ignore 文件：ESLint、oxlint、stylelint、Prettier、secretlint
 - `tsconfig*.json`、`.dependency-cruiser.*`、Knip 的配置（`knip.config.*`、`knip.json`、`.knip.json` 等）
-- `lefthook*.yml`、`.claude/settings*.json`
+- lefthook 的配置文件（`lefthook.yml`、与它合并的 `lefthook-local.yml`，以及 lefthook 认的其他写法：`.yaml` / `.json` / `.jsonc` / `.toml`、点开头、放在 `.config/` 下）、`.claude/settings*.json`
 - pnpm 的设置 `pnpm-workspace.yaml`、`.npmrc`：依赖的 [供应链防护](/design/decisions/supply-chain) 写在这里
 - 测试快照 `__snapshots__/`
 
-往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`；加项目自己的关键路径见 [配置与定制](/guide/git-hooks/configuration#risky-paths-local)。
+往 `.prettierignore` 里加一行和关掉一条规则效果一样，所以 ignore 文件也算。完整列表见 `src/pre-commit/risky-paths.yml`。
+
+只能拦下提交进仓库的改动：没有提交的个人配置（如加进 `.gitignore` 的 `lefthook-local.yml`）、环境变量 `LEFTHOOK_CONFIG` 指定的配置，放在磁盘上就能改写或关掉 hooks，pre-commit 管不到。
+
+加项目自己的关键路径见 [配置与定制](/guide/git-hooks/configuration#risky-paths-local)。
 
 仓库的第一次提交（`git init` 之后还没有任何提交，如 `create-ruleo` 生成的项目）整体放行，人提交时也不提示：整个仓库都是新的，没有已有的检查可以放宽。只看有没有提交，不看有没有 HEAD：`git checkout --orphan` 出来的分支也没有 HEAD，暂存区却带着原来的全部文件，照旧要确认，而且这时不认任何文件是「新增」的。
 
@@ -75,7 +79,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 其余照旧要确认，新增的也一样：
 
-- ignore 文件、`lefthook*.yml`、`.claude/settings*.json`：新建一个就能跳过检查或改写 hooks
+- ignore 文件、lefthook 的配置文件、`.claude/settings*.json`：新建一个就能跳过检查或改写 hooks
 - 已有的包里新增配置：ESLint、oxlint 都会就近找配置，在子目录放一份就能关掉那块目录的检查
 - 改名、移动已有的配置文件：git 认得出改名，不算新增
 

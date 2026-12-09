@@ -492,6 +492,26 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
   })
 
+  // lefthook 认的配置文件（https://lefthook.dev/configuration/ 的 Config file name）：yml / yaml / json / jsonc / toml，
+  // 可以带点开头、放在 .config/ 下；-local 配置和主配置合并。根目录的文件会被 lefthook 读到，内容不能改变 hooks
+  it.each([
+    'lefthook-local.yml',
+    '.lefthook-local.yaml',
+    '.lefthook-local.jsonc',
+    'lefthook-local.toml',
+    'packages/a/lefthook.json',
+    'packages/a/.lefthook.toml',
+    'packages/a/.config/lefthook.yaml',
+    'packages/a/.config/lefthook-local.yml',
+  ])('lefthook 的配置文件 %s：agent 提交被拦下', async (file) => {
+    const repository = await TemporaryRepository.create()
+    await repository.write(file, /\.jsonc?$/.test(file) ? '{}\n' : '# 个人配置\n')
+    await repository.stage(file)
+    const result = await repository.commit('chore: hooks', AGENT_ENV)
+    expect(result.status, result.output).not.toBe(0)
+    expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
+  })
+
   it('使用方加的关键路径生效，不在 glob 内的文件（同一个包里的测试、名字带 knip 的文档）不受影响', async () => {
     const repository = await TemporaryRepository.create({ config: LOCAL_PATHS })
     await repository.write('packages/hooks/test/a.test.ts', 'it("a", () => {})\n')
