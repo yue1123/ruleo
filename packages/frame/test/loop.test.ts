@@ -246,6 +246,34 @@ describe('FrameData', () => {
     expect(seen.map((data) => data.delta)).toEqual([1000 / 60, 20, 40, 1])
   })
 
+  it('取消所有回调后，在同一段同步代码里重新安排：delta 接着上一帧算（和 Motion 一样）', () => {
+    const seen: number[] = []
+    const update = ({ delta }: FrameData): void => {
+      seen.push(delta)
+    }
+    t.loop.frame.update(update, true)
+    t.frames.tick(16)
+    t.frames.tick(20)
+    t.loop.cancelFrame(update)
+    t.loop.frame.update(update, true)
+    t.frames.tick(24)
+    expect(seen).toEqual([1000 / 60, 20, 24])
+  })
+
+  it('取消所有回调后，到之后的任务里才重新安排：按循环停过算，delta 重新按 60fps 算', async () => {
+    const seen: number[] = []
+    const update = ({ delta }: FrameData): void => {
+      seen.push(delta)
+    }
+    t.loop.frame.update(update, true)
+    t.frames.tick(16)
+    t.loop.cancelFrame(update)
+    await Promise.resolve()
+    t.loop.frame.update(update, true)
+    t.frames.tick(24)
+    expect(seen).toEqual([1000 / 60, 1000 / 60])
+  })
+
   it('循环停过之后重新启动，delta 重新按 60fps 算', () => {
     const seen: number[] = []
     t.loop.frame.read(({ delta }) => {
@@ -286,7 +314,23 @@ describe('运行环境', () => {
     expect(cancelAnimationFrame).toHaveBeenCalledOnce()
   })
 
-  it('换了 requestAnimationFrame（如卸掉假计时器）：用新的重新申请，旧的那一帧来了也不重复执行', () => {
+  it('换了 requestAnimationFrame 之后没有再安排回调：还在等旧的那一帧，旧的来了照常执行，下一帧改用新的', () => {
+    const before = installManualFrames()
+    t.loop = createFrameLoop()
+    t.loop.frame.update(record('update'), true)
+    const after = installManualFrames()
+    // 新的 rAF 上没有申请过：旧的那一帧不来（比如假计时器已经卸掉），循环就停在这里
+    expect(after.requested).toBe(0)
+    after.tick()
+    expect(t.log).toEqual([])
+    before.tick()
+    expect(t.log).toEqual(['update'])
+    expect(after.requested).toBe(1)
+    after.tick()
+    expect(t.log).toEqual(['update', 'update'])
+  })
+
+  it('换了 requestAnimationFrame（如卸掉假计时器）之后再安排回调：用新的重新申请，旧的那一帧来了也不重复执行', () => {
     const before = installManualFrames()
     t.loop = createFrameLoop()
     t.loop.frame.update(record('update'), true)

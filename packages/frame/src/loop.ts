@@ -2,13 +2,17 @@
  * 帧循环的实现。所有回调共用一次 requestAnimationFrame，每帧按 read → update → render 的顺序执行：
  * 所有读 DOM 的回调都排在写 DOM 的回调前面，浏览器每帧只需要计算一次布局。
  *
- * 和 Motion 的 frame（motion-dom）接口一致，行为上有三处不同（test/motion.test.ts 对照两边）：
+ * 和 Motion 的 frame（motion-dom）接口一致，行为上有以下几处不同（test/motion.test.ts 对照两边）：
  * - 一个回调抛错不影响其他回调，错误交给 reportError 报出来，和原生 requestAnimationFrame 一样；
  *   Motion 的循环遇到抛错会永久停掉
  * - 每次需要下一帧时才取 globalThis.requestAnimationFrame，测试里装上的假计时器能控制它；
- *   Motion 在 import 时就存下了它
+ *   Motion 在 import 时就存下了它。全局的 rAF 换过（测试里装上、卸掉假计时器）之后，下一次安排回调时改用新的重新申请；
+ *   换过之后一直没有再安排回调的话，要等用旧的申请的那一帧，旧的不来（假计时器已经卸掉）循环就停着
  * - cancelFrame 对这一帧里还没执行到的回调也生效；Motion 只取消下一帧的
- * - 所有回调都取消后撤回已经申请的那一帧；全局的 rAF 换过时（测试里装上、卸掉假计时器）重新申请，循环不会卡住
+ * - 所有回调都取消后撤回已经申请的那一帧；Motion 让那一帧照样执行，什么也不做。
+ *   delta 因此有一处不同：撤回之后、在之后的任务里（还没到下一帧）重新安排，我们按循环停过算（60fps），Motion 接着上一帧算。
+ *   同一段同步代码里重新安排（`cancelFrame(tick); frame.update(tick, true)`）两边一样，都接着上一帧算
+ * - timestamp 是 rAF 回调拿到的时间戳（这一帧开始的时间，所有 rAF 回调共用）；Motion 用的是开始执行时的 performance.now()
  */
 
 /** 每帧传给回调的数据 */
@@ -86,7 +90,7 @@ export function createFrameLoop(): FrameLoop {
     // 每次调用时才解析全局的 requestAnimationFrame：测试里在 import 之后装上的假计时器也能接管。
     // 没有 rAF 的环境（服务端渲染）什么都不做。
     // 已经申请过就不再申请；但全局的 rAF 换过了（测试里装上或卸掉假计时器）时，之前申请的那一帧可能永远不会来，
-    // 用新的重新申请，旧的那一帧要是来了也不处理
+    // 用新的重新申请，旧的那一帧要是来了也不处理。只有安排回调时才会走到这里检查：换过之后没有再安排回调，就还在等旧的那一帧
     if (
       isProcessing ||
       typeof requestAnimationFrame !== 'function' ||
@@ -106,11 +110,15 @@ export function createFrameLoop(): FrameLoop {
     if (isProcessing || !requested || hasPending()) return
     const { requestFrame, id } = requested
     requested = undefined
-    lastTimestamp = undefined
     // 只撤回用当前这个 rAF 申请的：换过的话 id 对不上
     if (typeof cancelAnimationFrame === 'function' && requestFrame === requestAnimationFrame) {
       cancelAnimationFrame(id)
     }
+    // 同一段同步代码里又安排了回调（`cancelFrame(tick); frame.update(tick, true)` 重新启动）时，
+    // 和 Motion 一样，下一帧的 delta 接着上一帧算；这段代码结束时还没有回调，才算循环停过
+    queueMicrotask(() => {
+      if (!requested) lastTimestamp = undefined
+    })
   }
 
   function process(timestamp: number): void {

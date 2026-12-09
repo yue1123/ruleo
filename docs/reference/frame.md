@@ -30,7 +30,7 @@ frame.render(() => {
 - 三个方法都返回传入的 `callback`，取消时用
 - 第二个参数为 `true` 时每帧都执行，直到 `cancelFrame`
 - 同一个函数在同一步里只排一次，重复安排不会执行两次
-- 回调拿到 `{ delta, timestamp }`：`timestamp` 是这一帧的时间戳；`delta` 是距离上一帧的毫秒数，循环刚启动时按 60fps 算，最大 40（切回标签页时不会一下子跳很大）。量帧率要用 `timestamp`，见 [测量帧率](#fps)
+- 回调拿到 `{ delta, timestamp }`：`timestamp` 是这一帧的时间戳；`delta` 是距离上一帧的毫秒数，循环刚启动时按 60fps 算，最大 40（切回标签页时不会一下子跳很大）；`cancelFrame(tick)` 后在同一段同步代码里马上 `frame.update(tick, true)` 重新安排，不算重新启动，`delta` 接着上一帧算。量帧率要用 `timestamp`，见 [测量帧率](#fps)
 
 ### 一帧里的顺序 {#order}
 
@@ -125,7 +125,7 @@ vi.advanceTimersToNextFrame()
 expect(/* 第一帧之后的状态 */)
 ```
 
-`@ruleo/frame` 每次需要下一帧时才取 `requestAnimationFrame`，所以组件已经加载、之后才装上的假计时器也能接管；卸掉假计时器后也会改用真的。
+`@ruleo/frame` 每次需要下一帧时才取 `requestAnimationFrame`，所以组件已经加载、之后才装上的假计时器也能接管。卸掉假计时器后，要等下一次安排回调时才改用真的：之前向假计时器申请的那一帧不会来，只剩每帧都执行的回调时循环会停住。所以在卸掉假计时器之前先卸载组件（取消每帧都执行的回调），下一个用例重新装上假计时器、挂载组件时就会正常申请。
 
 ## 和 Motion 的不同 {#motion}
 

@@ -1,7 +1,9 @@
 /**
  * 和 Motion 的 frame（motion-dom）对照：同样的写法，两边执行的结果相同，
  * 这样 agent 照着 Motion 的文档写也不会错，项目以后换成 Motion 时业务代码不用改。
- * 不同的三处（抛错、取消这一帧里的回调、假计时器）也在这里写明两边各自的表现。
+ * 不同的地方（见 src/loop.ts 开头）也在这里写明两边各自的表现；假计时器的那一处在 fake-timers.test.ts。
+ *
+ * Motion 的 timestamp、delta 取自 performance.now()，这里把它换成手动 rAF 的时钟，两边的时间才对得上。
  *
  * Motion 在 import 时就存下 requestAnimationFrame，所以要先装上手动的 rAF 再 import 它；
  * 它的循环是整个模块共用的（在 node_modules 里，vi.resetModules 不会重新加载），每个场景结束时都要把每帧执行的回调取消掉，
@@ -10,16 +12,21 @@
 
 import { it, vi, expect, describe, beforeAll } from 'vitest'
 
-import type { FrameLoop, FrameCallback } from '../src/loop.ts'
+import type { FrameData, FrameLoop, FrameCallback } from '../src/loop.ts'
 
 import { createFrameLoop } from '../src/loop.ts'
 import { installManualFrames } from './helpers.ts'
 
 /** 两边共用的手动 rAF，在 import motion-dom 之前装上 */
 const frames = installManualFrames()
-function tick(): void {
-  frames.tick()
+function tick(ms?: number): void {
+  frames.tick(ms)
 }
+
+function useManualClock(): void {
+  vi.spyOn(performance, 'now').mockImplementation(() => frames.now)
+}
+useManualClock()
 
 /** Motion 的 frame 包装成和我们一样的接口，在 beforeAll 里填上 */
 const motion = {} as FrameLoop
@@ -55,6 +62,13 @@ function runBoth(scenario: Scenario): { ours: string[]; motion: string[] } {
 function record(log: string[], name: string): () => void {
   return () => {
     log.push(name)
+  }
+}
+
+/** 一个记下 delta 的回调 */
+function recordDelta(log: string[]): FrameCallback {
+  return ({ delta }: FrameData) => {
+    log.push(`delta ${delta}`)
   }
 }
 
@@ -117,6 +131,29 @@ const SAME: [string, Scenario][] = [
     },
   ],
   [
+    'delta：启动时按 60fps 算，之后是两帧的间隔，最大 40、最小 1',
+    ({ frame, cancelFrame }, log) => {
+      const update = frame.update(recordDelta(log), true)
+      for (const ms of [16, 20, 500, 0]) tick(ms)
+      cancelFrame(update)
+      tick()
+    },
+  ],
+  [
+    '每帧都执行的回调取消后在同一段同步代码里重新安排：delta 接着上一帧算',
+    ({ frame, cancelFrame }, log) => {
+      const update = frame.update(recordDelta(log), true)
+      tick(16)
+      tick(20)
+      cancelFrame(update)
+      frame.update(update, true)
+      tick(24)
+      cancelFrame(update)
+      // Motion 撤回不了已经申请的那一帧，推进一帧让它执行完
+      tick()
+    },
+  ],
+  [
     '执行前取消',
     ({ frame, cancelFrame }, log) => {
       const callback = frame.render(record(log, 'render'))
@@ -150,6 +187,41 @@ describe('和 Motion 不同的地方', () => {
     const { ours, motion: theirs } = runBoth(scenario)
     expect(ours).toEqual(['first'])
     expect(theirs).toEqual(['first', 'second'])
+  })
+
+  it('所有回调取消后，到之后的任务里（还没到下一帧）才重新安排：我们的 delta 按 60fps 重新算；Motion 接着上一帧算', async () => {
+    const scenario = async ({ frame, cancelFrame }: FrameLoop, log: string[]): Promise<void> => {
+      const update = frame.update(recordDelta(log), true)
+      tick(16)
+      tick(20)
+      cancelFrame(update)
+      await Promise.resolve()
+      frame.update(update, true)
+      tick(24)
+      cancelFrame(update)
+      tick()
+    }
+    const ours: string[] = []
+    await scenario(createFrameLoop(), ours)
+    const theirs: string[] = []
+    await scenario(motion, theirs)
+    expect(ours).toEqual([`delta ${1000 / 60}`, 'delta 20', `delta ${1000 / 60}`])
+    expect(theirs).toEqual([`delta ${1000 / 60}`, 'delta 20', 'delta 24'])
+    expect(frames.requested).toBe(0)
+  })
+
+  it('timestamp：我们的是 rAF 回调拿到的时间戳；Motion 的是开始执行时的 performance.now()', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(123_456)
+    const scenario: Scenario = ({ frame }, log) => {
+      frame.update(({ timestamp }) => {
+        log.push(`timestamp ${timestamp}`)
+      })
+      tick(16)
+    }
+    const { ours, motion: theirs } = runBoth(scenario)
+    useManualClock()
+    expect(ours).toEqual([`timestamp ${frames.now - 16}`])
+    expect(theirs).toEqual(['timestamp 123456'])
   })
 
   // 放在最后：Motion 的循环会就此停掉

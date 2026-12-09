@@ -27,7 +27,8 @@ pnpm verify   # 改完必须跑
 - **接口跟着 Motion 走。** 只实现 [Motion 文档](https://motion.dev/docs/frame) 里写了的部分。要加新的步骤或参数时，先看 Motion 的 `motion-dom/src/frameloop/` 怎么定义，名字和行为保持一致，再在 `motion.test.ts` 里加一个两边对照的场景
 - **和 Motion 不同的地方要有理由**，写进 `src/loop.ts` 开头的注释、`motion.test.ts` 的「不同」用例和 [架构决策](/design/decisions/frame) 的对照表
 - **`src/` 里的相对导入不带 `.ts` 后缀。** 仓库里的应用（如 `apps/vue-playground`）直接引用源码，用它们自己的 tsconfig 检查，没有开 `allowImportingTsExtensions`。测试文件照常带后缀
-- **每次需要下一帧时才解析全局的 `requestAnimationFrame`**（直接写全局名字，不要在模块顶层存下来），这是测试里假计时器能接管的前提；`fake-timers.test.ts` 守着
+- **每次需要下一帧时才解析全局的 `requestAnimationFrame`**（直接写全局名字，不要在模块顶层存下来），这是测试里假计时器能接管的前提；`fake-timers.test.ts` 守着。全局的 rAF 换过之后，只在下一次安排回调时用新的重新申请，没有主动发现的入口（Motion 也没有）；换过之后一直不安排回调时循环会停住，`loop.test.ts` 记录了这个行为
+- **`motion.test.ts` 里 Motion 的时间取自 `performance.now()`**，测试把它换成手动 rAF 的时钟，比较 `delta` 的场景两边才对得上
 - `src/loop.ts` 是唯一直接调用 rAF 的地方，本包的 `eslint.config.ts` 只对它关掉 `no-restricted-globals`
 
 ## 升级 motion-dom {#upgrade}
