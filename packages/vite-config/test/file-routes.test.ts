@@ -3,14 +3,18 @@
  * 测试里都通过选项传临时项目的 root，否则会把类型文件写进本包。
  */
 
+import type { Logger } from 'vite'
+
 import path from 'node:path'
+import { createLogger } from 'vite'
 import VueRouter from 'vue-router/vite'
-import { it, expect, describe } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { vi, it, expect, describe } from 'vitest'
+import { getFileBasedRouteName } from 'vue-router/unplugin'
+import { rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { fakeVue } from './fake-vue.ts'
 import { conventions } from '../src/index.ts'
-import { buildIn, resolveIn, createProject } from './helpers.ts'
+import { buildIn, resolveIn, createProject, createServerIn } from './helpers.ts'
 
 /** 页面：fakeVue 把 .vue 当 JS 加载，所以内容写成 JS */
 const PAGE = 'export default {}\n'
@@ -34,14 +38,67 @@ function routeNames(file: string): string[] {
 }
 
 describe('fileRoutes', () => {
-  it('开启：按 src/pages/ 生成路由和 src/route-map.d.ts，components/ 不生成路由', async () => {
+  it('开启：按 src/pages/ 生成路由和 src/route-map.d.ts，路由名是大驼峰，components/ 不生成路由', async () => {
     const root = createProject(PAGES)
     await buildIn(root, [fakeVue(), conventions({ fileRoutes: { root } })])
+    expect(routeNames(path.join(root, 'src/route-map.d.ts'))).toEqual(['Root', 'Users', 'UsersId'])
+  })
+
+  it('有布局的目录：布局叫 XxxParent，目录里的 index 叫 Xxx，不重名', async () => {
+    const root = createProject({ ...PAGES, 'src/pages/users.vue': PAGE })
+    await buildIn(root, [fakeVue(), conventions({ fileRoutes: { root } })])
+    expect(routeNames(path.join(root, 'src/route-map.d.ts'))).toEqual([
+      'Root',
+      'UsersParent',
+      'Users',
+      'UsersId',
+    ])
+  })
+
+  it('拦下：两个页面生成了同一个路由名', async () => {
+    const root = createProject({ ...PAGES, 'src/pages/users-id.vue': PAGE })
+    await expect(buildIn(root, [fakeVue(), conventions({ fileRoutes: { root } })])).rejects.toThrow(
+      "约定式路由有重名的路由：在其中一个页面里用 definePage({ name: '...' }) 另起名字，或者改文件名\nUsersId：src/pages/users-id.vue、src/pages/users/[id].vue",
+    )
+  })
+
+  it('自定义：写了 getRouteName 就用用户的命名（文档里保留旧名字的写法），重名照样检查', async () => {
+    const root = createProject(PAGES)
+    await buildIn(root, [
+      fakeVue(),
+      conventions({ fileRoutes: { root, getRouteName: getFileBasedRouteName } }),
+    ])
     expect(routeNames(path.join(root, 'src/route-map.d.ts'))).toEqual([
       '/',
       '/users/',
       '/users/[id]',
     ])
+
+    const duplicated = createProject(PAGES)
+    await expect(
+      buildIn(duplicated, [
+        fakeVue(),
+        conventions({ fileRoutes: { root: duplicated, getRouteName: () => 'Same' } }),
+      ]),
+    ).rejects.toThrow('约定式路由有重名的路由')
+  })
+
+  it('自定义：用户的 beforeWriteFiles 照常执行，它改过的名字也检查重名', async () => {
+    const renamed = createProject(PAGES)
+    await expect(
+      buildIn(renamed, [
+        fakeVue(),
+        conventions({
+          fileRoutes: {
+            root: renamed,
+            beforeWriteFiles(rootRoute) {
+              for (const node of rootRoute.traverseDFS())
+                if (node.name === 'UsersId') node.name = 'Users'
+            },
+          },
+        }),
+      ]),
+    ).rejects.toThrow('Users：src/pages/users/[id].vue、src/pages/users/index.vue')
   })
 
   it('自定义：选项浅合并在默认值上，dts 改写生成位置', async () => {
@@ -51,13 +108,13 @@ describe('fileRoutes', () => {
       conventions({ fileRoutes: { root, dts: 'types/routes.d.ts' } }),
     ])
     expect(existsSync(path.join(root, 'src/route-map.d.ts'))).toBe(false)
-    expect(routeNames(path.join(root, 'types/routes.d.ts'))).toContain('/users/[id]')
+    expect(routeNames(path.join(root, 'types/routes.d.ts'))).toContain('UsersId')
   })
 
   it('自定义：写了 exclude 就整个替换默认值，components/ 也会生成路由', async () => {
     const root = createProject(PAGES)
     await buildIn(root, [fakeVue(), conventions({ fileRoutes: { root, exclude: [] } })])
-    expect(routeNames(path.join(root, 'src/route-map.d.ts'))).toContain('/users/components/Card')
+    expect(routeNames(path.join(root, 'src/route-map.d.ts'))).toContain('UsersComponentsCard')
   })
 
   it('conventions() 写在 vue() 后面，路由插件也排在 Vue 插件前面（插件自己声明了 enforce: pre）', async () => {
@@ -82,4 +139,60 @@ describe('fileRoutes', () => {
     const config = await resolveIn(root, [fakeVue(), conventions()])
     expect(config.plugins.map((plugin) => plugin.name)).not.toContain('vue-router')
   })
+
+  // dts: false 时 vue-router 写完路由表后不再重新加载路由表模块，报错要在加载路由表时现查才赶得上
+  it.each([
+    ['默认', {}],
+    ['dts: false', { dts: false }],
+  ] as const)(
+    'dev 运行中出现重名（%s）：不退出，终端打印，路由表模块在浏览器控制台报错，改好后恢复',
+    async (_, extra) => {
+      const root = createProject(PAGES)
+      const errors: string[] = []
+      const logger: Logger = {
+        ...createLogger('silent'),
+        error: (message) => {
+          errors.push(message)
+        },
+      }
+      const server = await createServerIn(
+        root,
+        [fakeVue(), conventions({ fileRoutes: { root, ...extra } })],
+        { customLogger: logger, appType: 'custom', server: { middlewareMode: true } },
+      )
+      /** 浏览器加载的路由表模块（解析成虚拟模块 \0vue-router/auto-routes）；先作废缓存，和热更新后重新请求一样 */
+      const loadRoutes = async (): Promise<string> => {
+        const environment = server.environments.client
+        const module = await environment.moduleGraph.getModuleByUrl('vue-router/auto-routes')
+        if (module) environment.moduleGraph.invalidateModule(module)
+        const result = await environment.transformRequest('vue-router/auto-routes')
+        return result?.code ?? ''
+      }
+      const duplicate = path.join(root, 'src/pages/users-id.vue')
+      const WAIT = { timeout: 5000, interval: 50 }
+      try {
+        expect(await loadRoutes()).not.toContain('console.error')
+        // vue-router 的文件监听就绪前写入的文件收不到事件：没等到报错就再写一次
+        await vi.waitFor(() => {
+          writeFileSync(duplicate, PAGE)
+          expect(errors.at(-1)).toMatch(
+            /\[ruleo:file-routes] 约定式路由有重名的路由.*\nUsersId：src\/pages\/users-id\.vue、src\/pages\/users\/\[id]\.vue/,
+          )
+        }, WAIT)
+        // 路由表照常生成（页面不会挂掉），末尾多一句报错
+        const routes = await loadRoutes()
+        expect(routes).toContain("name: 'UsersId'")
+        expect(routes).toMatch(
+          /console\.error\("\[ruleo:file-routes\] 约定式路由有重名的路由.*UsersId：/,
+        )
+
+        rmSync(duplicate)
+        await vi.waitFor(async () => {
+          expect(await loadRoutes()).not.toContain('console.error')
+        }, WAIT)
+      } finally {
+        await server.close()
+      }
+    },
+  )
 })

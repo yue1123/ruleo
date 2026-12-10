@@ -30,7 +30,7 @@ describe('用户列表页', () => {
       expect(wrapper.text()).toContain('张三')
     })
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({
-      name: '/users/[id]',
+      name: 'UsersId',
       params: { id: 1 },
     })
   })

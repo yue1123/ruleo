@@ -11,7 +11,7 @@ packages/vite-config/
 │   ├── vitest.ts          # testing() 的入口（@ruleo/vite-config/vitest）
 │   ├── options.ts         # 选项校验、每个选项默认开不开
 │   ├── types.ts           # conventions() 的选项类型
-│   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具
+│   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具、第三方插件的加载
 │   └── features/          # 每个插件一个目录，index.ts 是插件本体
 │       ├── paths/         # 别名：打开 tsconfigPaths + 检查重复的 alias + .vue 的 include
 │       ├── environment/   # 环境变量：解析值 + 生成类型文件 + Vitest 里替换
@@ -19,6 +19,7 @@ packages/vite-config/
 │       ├── i18n-images/   # 多语言图片：扫描 + 生成 CSS / TS + dev 时监听
 │       ├── chunk-reload/  # 旧 chunk 加载失败时刷新：往 index.html 注入内联脚本
 │       ├── third-party/   # legacy / compression / analyze 的动态加载
+│       ├── file-routes/   # 约定式路由：vue-router 的插件 + 默认值 + 路由名重名检查
 │       ├── checks/        # 重复插件、重复 conventions() 的检查
 │       └── testing/       # testing()：Vitest 默认值
 ├── client.d.ts            # __APP_METADATA__ 的类型
@@ -46,7 +47,7 @@ packages/vite-config/
 1. `src/options.ts` 的 `ENABLED_BY_DEFAULT` 加一项（它也是合法选项名的清单）；只接受开关的，加进 `BOOLEAN_ONLY`
 2. 新建 `src/features/<插件>/index.ts`；有子选项的，类型和默认值写在这个目录里
 3. `src/types.ts` 的 `ConventionsOptions` 加字段（引用插件导出的子选项类型），JSDoc 写清作用和 `@default`
-4. `src/index.ts` 里组合进来。第三方插件放 `dependencies`，加在 `features/third-party/` 里经 `loadThirdParty` 动态 import，没开启时不加载
+4. `src/index.ts` 里组合进来。第三方插件放 `dependencies`，经 `src/shared/third-party.ts` 的 `loadThirdParty` 动态 import（只是转发选项的放 `features/third-party/`，有自己逻辑的单独一个目录，如 `features/file-routes/`），没开启时不加载
 5. 测试：在 `test/features.test.ts` 加「默认 / 关闭 / 自定义」用例；有检查的，在对应测试里加「拦下」和「放行」用例
 6. 文档：[约定详解](/reference/vite/conventions) 加一节，讲为什么、做了什么、怎么调整；新的报错加到 [处理报错](/guide/vite/fixing)
 

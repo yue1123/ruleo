@@ -8,21 +8,17 @@
 import type { PluginOption } from 'vite'
 
 import type { ConventionsOptions } from './types.ts'
-import type { OwnedPlugins } from './features/third-party/index.ts'
+import type { OwnedPlugins } from './shared/third-party.ts'
 
 import { pathsPlugin } from './features/paths/index.ts'
 import { checksPlugin } from './features/checks/index.ts'
 import { metadataPlugin } from './features/metadata/index.ts'
 import { resolveFeature, validateOptions } from './options.ts'
 import { i18nImagesPlugin } from './features/i18n-images/index.ts'
+import { fileRoutesPlugin } from './features/file-routes/index.ts'
 import { environmentPlugin } from './features/environment/index.ts'
 import { chunkReloadPlugin } from './features/chunk-reload/index.ts'
-import {
-  legacyPlugin,
-  analyzePlugin,
-  fileRoutesPlugin,
-  compressionPlugin,
-} from './features/third-party/index.ts'
+import { legacyPlugin, analyzePlugin, compressionPlugin } from './features/third-party/index.ts'
 
 export type { AppMetadata } from './features/metadata/index.ts'
 export type {

@@ -3,11 +3,11 @@
  */
 
 import type { I18nImagesOptions } from './features/i18n-images/index.ts'
+import type { FileRoutesOptions } from './features/file-routes/index.ts'
 import type { EnvironmentOptions } from './features/environment/index.ts'
 import type {
   LegacyOptions,
   AnalyzeOptions,
-  FileRoutesOptions,
   CompressionOptions,
 } from './features/third-party/index.ts'
 
@@ -78,10 +78,10 @@ export interface ConventionsOptions {
 export type ConventionName = keyof ConventionsOptions
 
 export type { I18nImagesOptions } from './features/i18n-images/index.ts'
+export type { FileRoutesOptions } from './features/file-routes/index.ts'
 export type { EnvironmentOptions } from './features/environment/index.ts'
 export type {
   LegacyOptions,
   AnalyzeOptions,
-  FileRoutesOptions,
   CompressionOptions,
 } from './features/third-party/index.ts'

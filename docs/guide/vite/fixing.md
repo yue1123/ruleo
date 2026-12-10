@@ -78,6 +78,25 @@ ConventionsError: conventions({ fileRoutes }) 需要 vue-router 5：运行 pnpm 
 
 **怎么改**：`pnpm add vue-router@^5`。项目不用约定式路由，就去掉 `fileRoutes`。
 
+### 约定式路由有重名的路由 {#file-routes-duplicate-names}
+
+```
+ConventionsError: 约定式路由有重名的路由：在其中一个页面里用 definePage({ name: '...' }) 另起名字，或者改文件名
+UsersId：src/pages/users-id.vue、src/pages/users/[id].vue
+```
+
+路由名按文件路径取大驼峰，两个不同的页面得到了同一个名字，第二行列出了是哪几个文件。vue-router 遇到同名路由时会让后加的替换先加的，其中一个页面就访问不到了。`pnpm build` 和 `pnpm dev` 启动时报这个错；dev 运行中出现时不退出，只在终端和浏览器控制台报。
+
+**怎么改**：多数情况是文件名起得太像，改掉其中一个的文件名。确实要保留时，在其中一个页面里另起名字：
+
+```vue
+<script setup lang="ts">
+definePage({ name: 'UserSettings' })
+</script>
+```
+
+见 [路由名](/reference/vite/conventions#file-routes-names)。
+
 ### `conventions()` 加了两次 {#duplicate-conventions}
 
 ```

@@ -4,7 +4,7 @@
 
 import type { Plugin } from 'vite'
 
-import type { OwnedPlugins } from '../third-party/index.ts'
+import type { OwnedPlugins } from '../../shared/third-party.ts'
 
 import { ConventionsError } from '../../shared/errors.ts'
 

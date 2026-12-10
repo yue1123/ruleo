@@ -39,6 +39,7 @@ exports[`全部开启 > serve 时的插件 1`] = `
   "ruleo:i18n-images",
   "vite:legacy-config",
   "visualizer",
+  "ruleo:file-routes",
   "ruleo:checks",
 ]
 `;

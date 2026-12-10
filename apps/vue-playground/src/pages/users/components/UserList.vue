@@ -12,7 +12,7 @@ defineProps<{
 <template>
   <ul class="flex flex-col gap-1 text-sm">
     <li v-for="user in users" :key="user.id" class="flex items-center gap-2">
-      <RouterLink class="text-blue-600" :to="{ name: '/users/[id]', params: { id: user.id } }">
+      <RouterLink class="text-blue-600" :to="{ name: 'UsersId', params: { id: user.id } }">
         {{ user.name }}
       </RouterLink>
       <AdminBadge v-if="user.isAdmin" />

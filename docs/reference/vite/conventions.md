@@ -459,13 +459,14 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
 if (import.meta.hot) handleHotUpdate(router)
 ```
 
-在插件自己的默认值上补了三项，和 [依赖检查的页面约定](/reference/depcheck/vue#vue)、[ESLint 的父路由检查](/reference/eslint/ruleset#vue-pages) 一致：
+在插件自己的默认值上补了四项，前三项和 [依赖检查的页面约定](/reference/depcheck/vue#vue)、[ESLint 的父路由检查](/reference/eslint/ruleset#vue-pages) 一致：
 
 | 选项            | 默认值                 | 为什么                                                                                          |
 | --------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
 | `exclude`       | `['**/components/**']` | 页面拆出来的组件放在页面旁边的 `components/`，不生成路由                                        |
 | `dts`           | `'src/route-map.d.ts'` | 路由名和参数的类型。放在 `src/` 里，tsconfig 不用另外 include；要提交，并加进 `.prettierignore` |
 | `caseSensitive` | `true`                 | 只影响 vue-router 实验中的新路由解析器；不写时每次构建和测试都警告「下个大版本默认改成 `true`」 |
+| `getRouteName`  | 大驼峰                 | 路由名用 vue-router 自带的 `getPascalCaseRouteName`，见下面的 [路由名](#file-routes-names)      |
 
 **默认关闭**：只有 Vue 项目用得上，React 项目也在用 `conventions()`。
 
@@ -481,3 +482,58 @@ conventions({ fileRoutes: { exclude: ['**/components/**', '**/_*.vue'] } })
 ```
 
 开启后不要再在 `plugins` 里手写 `VueRouter()`，两处都写会报错。
+
+### 路由名 {#file-routes-names}
+
+路由名按文件路径取大驼峰（vue-router 自带的 `getPascalCaseRouteName`），跳转时按名字写，名字写错由类型检查报出来：
+
+| 页面文件                                   | 路由名        |
+| ------------------------------------------ | ------------- |
+| `src/pages/index.vue`                      | `Root`        |
+| `src/pages/users/index.vue`                | `Users`       |
+| `src/pages/users/[id].vue`                 | `UsersId`     |
+| `src/pages/users.vue`（`users/` 的父路由） | `UsersParent` |
+
+```vue
+<RouterLink :to="{ name: 'UsersId', params: { id: user.id } }">{{ user.name }}</RouterLink>
+```
+
+::: info 为什么不用 vue-router 的默认名字
+vue-router 默认按文件路径起名（`'/users/'`、`'/users/[id]'`），一一对应、不会重名，但带斜杠和方括号，`users/index.vue` 的名字还要记得带结尾的 `/`。大驼峰的名字好写好读，代价是不同的文件可能得到同一个名字，所以加了下面的重名检查。
+:::
+
+类型检查只管按名字跳转：`router.push('/不存在')`、`<RouterLink to="/不存在">` 这种路径字符串，vue-router 的类型接受任意字符串，写错了也不报；`params` 漏写也不报。
+
+**重名直接报错**。大驼峰会把不同的文件变成同一个名字，比如 `users/[id].vue` 和 `users-id.vue` 都是 `UsersId`，而 vue-router 遇到同名路由时会让后加的悄悄替换先加的。`pnpm build` 和 `pnpm dev` 启动时直接失败：
+
+```
+ConventionsError: 约定式路由有重名的路由：在其中一个页面里用 definePage({ name: '...' }) 另起名字，或者改文件名
+UsersId：src/pages/users-id.vue、src/pages/users/[id].vue
+```
+
+dev 运行中新增页面造成重名时不退出：终端打印同样的报错，浏览器每次加载路由表时也在控制台报一次，改好后自动消失。不用 Vite 的错误浮层，是因为浏览器收到任何热更新都会关掉浮层，加页面时紧跟着就有热更新，浮层留不住。
+
+### 从文件路径名升级 {#file-routes-names-upgrade}
+
+之前的版本用的是 vue-router 默认的文件路径名。升级后路由名全部变了，代码里按旧名字跳转的地方，类型检查会报找不到路由名，运行时 `router.push` 抛出 `No match`。有两种改法。
+
+**改用新名字**（推荐）：先跑一次 `pnpm build`（或开着 `pnpm dev`）重新生成 `src/route-map.d.ts`，再跑 `pnpm typecheck`，按报错把旧名字换掉：
+
+| 旧名字          | 新名字    |
+| --------------- | --------- |
+| `'/'`           | `Root`    |
+| `'/users/'`     | `Users`   |
+| `'/users/[id]'` | `UsersId` |
+
+`useRoute('/users/[id]')`、`{ name: '/users/[id]' }` 都会被类型检查报出来；测试里手写的路由表（`createRouter({ routes: [{ name: '/users/[id]', ... }] })`）类型检查查不到，要搜一下旧名字一起改。项目的 `AGENTS.md` 里如果写了路由名的例子，也要跟着改。
+
+**保留原来的名字**：`getRouteName` 写回 vue-router 默认的命名函数。项目自己装了 vue-router，直接从它引入：
+
+```ts
+// vite.config.ts
+import { getFileBasedRouteName } from 'vue-router/unplugin'
+
+conventions({ fileRoutes: { getRouteName: getFileBasedRouteName } })
+```
+
+`getRouteName` 也可以写成自己的函数（传入页面节点、返回名字），不管怎么命名，重名检查都照样生效。

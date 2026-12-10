@@ -1,7 +1,7 @@
 # Vite 共享配置：做成插件 `conventions()`，不包装 `defineConfig`
 
 - 状态：已采纳
-- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本）
+- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本。2026-12-10 修订：`fileRoutes` 的路由名改成大驼峰并检查重名）
 
 ## 背景
 
@@ -36,6 +36,7 @@ export default defineConfig({ plugins: [react(), conventions(), testing()] })
 - 默认关闭、按项目开启：`legacy`、`compression`、`analyze`。插件放在本包的 `dependencies` 里锁定版本，按需动态 import，没开启时不加载
 - **2026-12-08 修订**：新增 `fileRoutes`（vue-router 5 的约定式路由，默认关闭），补上 `exclude: components/`、`dts: src/route-map.d.ts`、`caseSensitive: true` 三个默认值，让这些约定只在一处定义，和依赖检查、ESLint 的页面规则一致。和上一条不同，vue-router **不放 `dependencies`，而是可选的 peer**：生成路由的插件和运行时的路由库必须是同一份 vue-router，放进本包的 `dependencies` 可能和项目装的版本不一致；peer 由 pnpm 解析到项目自己装的那一份（试用项目里实测只有一份 vue-router）
 - **2026-12-08 修订**：新增 `chunkReload`（默认开启，只在 build 时生效），往 `index.html` 注入一段内联脚本，旧 chunk 加载失败时自动刷新，做法来自 [Vite 官方文档](https://cn.vite.dev/guide/build#load-error-handling)。这和下文「运行时脚本不放进来」不矛盾：那几段是业务代码，可以作为普通的包在入口里引入；这一段只处理 Vite 自己的构建产物带来的问题（`vite:preloadError` 是 Vite 的事件），没有业务逻辑。监听其实也可以放进打包后的代码（由插件往入口里加一个模块），选内联是因为它不依赖入口的写法和框架、不多一个请求；代价是严格的 CSP 要放行它（用 nonce 的项目配 `html.cspNonce` 即可）、脚本要手写成 ES5。脚本保持 ES5、约 420 字节，行为在 `test/chunk-reload.test.ts` 里单独测试
+- **2026-12-10 修订**：`fileRoutes` 的路由名默认改成大驼峰（vue-router 自带的 `getPascalCaseRouteName`，`users/[id].vue` → `UsersId`），模板里的跳转统一按名字写。默认的文件路径名（`'/users/[id]'`）不会重名，但带斜杠和方括号、index 页还要带结尾的 `/`，不好写也不好读。大驼峰会把不同的文件变成同一个名字（`users-id.vue` 和 `users/[id].vue`），vue-router 遇到同名路由时后加的悄悄替换先加的，已有项目升级时要换掉代码里的旧名字，或者写 `getRouteName: getFileBasedRouteName` 保留原来的名字（见参考页的「从文件路径名升级」）。写路由表前检查重名：build 和 dev 启动时报错；dev 运行中不能抛出（vue-router 在文件监听里写路由表，抛出会让 dev server 退出），改成终端打印、路由表模块里加一句 `console.error`。没用错误浮层：浏览器收到任何热更新都会关掉浮层，加页面时 vue-router 和 Tailwind 紧接着各发一次热更新，实测浮层留不住；在路由表模块的 transform 里抛出也不行，热更新加载失败时不显示浮层，路由表还会被清空
 - **违反约定直接报错**，第一行写明怎么改：`resolve.alias` 与 tsconfig `paths` 重复、选项已开启又手写了同一个插件、`conventions()` 写了两次、选项名写错、跑测试时缺少 setup 文件
 - `testing()` 不接受选项：默认值（jsdom、globals、`src/**/*.test.{ts,tsx}`、`./src/test-setup.ts`）都可以用原生的 `test` 字段改
 

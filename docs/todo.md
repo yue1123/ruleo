@@ -65,7 +65,7 @@ kanban
 
 ### 路由约定抽成团队技能 {#routing-skill}
 
-模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定暂时写在模板的 `AGENTS.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、`users/index.vue` 的路由名是 `'/users/'`、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
+模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定暂时写在模板的 `AGENTS.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、路由名是大驼峰（`users/index.vue` 是 `Users`，2026-12-10 从文件路径名 `'/users/'` 改过来，模板的 `AGENTS.md` 要跟着改）、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
 
 问题是 `AGENTS.md` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
 

@@ -351,6 +351,7 @@ src/pages/
 
 - 页面文件不能被其他文件 import，放错位置的组件会被 `pnpm depcheck` 拦下，见 [`views-only-in-router`](/reference/depcheck/vue#views-only-in-router)
 - `users.vue` 和 `users/` 同时存在时，`users.vue` 是父路由，必须写 `<RouterView />`，否则子页面空白，由 `pnpm lint` 检查，见 [约定式路由的父路由](/reference/eslint/ruleset#vue-pages)
+- 路由名是大驼峰（`users/[id].vue` → `UsersId`，首页是 `Root`），跳转按名字写：`{ name: 'UsersId', params: { id } }`。两个页面得到同一个名字时直接报错，见 [路由名](/reference/vite/conventions#file-routes-names)
 - 路由名和参数有类型，写在生成的 `src/route-map.d.ts` 里。它在 `pnpm dev` / `pnpm build` 时更新，增删页面后先跑一次再跑 `pnpm verify`
 
 路由名的写法、meta 怎么写等细节在项目的 `AGENTS.md` 里。
