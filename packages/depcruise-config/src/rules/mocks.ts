@@ -21,6 +21,16 @@ export function mockRules({ root, layers }: RuleContext) {
       to: { path: mocks },
     },
     {
+      // not-to-mocks 放行了入口文件，但只该放行动态加载：一条规则写不出「入口且动态」之外都拦下，所以单列一条。
+      // 看不出动态 import 外面有没有 import.meta.env.DEV 的判断，这一点由写法约定保证
+      name: 'mocks-only-dynamic-in-entry',
+      severity: 'error',
+      comment:
+        "入口文件只能动态加载 mocks/：静态 import（包括 import type）会把 mock 数据和 msw 打进生产包。改成 if (import.meta.env.DEV) { await import('./mocks/browser') }。",
+      from: { path: entryFile(root) },
+      to: { path: mocks, dynamic: false },
+    },
+    {
       name: 'msw-only-in-mocks',
       severity: 'error',
       comment:

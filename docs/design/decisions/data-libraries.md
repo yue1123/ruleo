@@ -27,6 +27,7 @@
 - **依赖检查**（`@ruleo/depcruise-config`，Vue / React 预设都有）
   - `query-only-in-composables`（React 是 `query-only-in-hooks`）：TanStack Query 只在逻辑层用，入口和 `App` 除外
   - `not-to-mocks`：业务代码不能引用 `src/mocks/`，入口文件和测试除外
+  - `mocks-only-dynamic-in-entry`：入口文件只能动态 `import()` `src/mocks/`，静态引用（包括 `import type`）会把 mock 打进生产包
   - `msw-only-in-mocks`：msw 只在 `src/mocks/` 和测试里用
   - `mocks-only-to-api-types-utils`：mock 只能引用 api（DTO 类型）、types、utils
   - `src/mocks/` 内置不报 `not-to-dev-dep`（msw 是开发依赖）和 `no-unused-files`（测试用的 server 只被 test-setup 引用）

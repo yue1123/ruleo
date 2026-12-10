@@ -1,6 +1,6 @@
 # 通用规则
 
-这一页的规则在 Vue 和 React 预设里都有，和框架无关：循环依赖 1 条，依赖卫生 5 条，接口 mock 3 条。各预设的分层和框架特有的约束，见 [Vue 预设](./vue) 和 [React 预设](./react)。
+这一页的规则在 Vue 和 React 预设里都有，和框架无关：循环依赖 1 条，依赖卫生 5 条，接口 mock 4 条。各预设的分层和框架特有的约束，见 [Vue 预设](./vue) 和 [React 预设](./react)。
 
 | 规则                                                              | 级别 | 管什么                           |
 | ----------------------------------------------------------------- | ---- | -------------------------------- |
@@ -11,6 +11,7 @@
 | [`not-to-test`](#not-to-test)                                     | 错误 | 业务代码不引用测试文件           |
 | [`no-unused-files`](#no-unused-files)                             | 警告 | 从入口引用不到的文件             |
 | [`not-to-mocks`](#not-to-mocks)                                   | 错误 | 业务代码不引用 `src/mocks/`      |
+| [`mocks-only-dynamic-in-entry`](#mocks-only-dynamic-in-entry)     | 错误 | 入口文件只动态加载 `src/mocks/`  |
 | [`msw-only-in-mocks`](#msw-only-in-mocks)                         | 错误 | msw 只在 `src/mocks/` 和测试里用 |
 | [`mocks-only-to-api-types-utils`](#mocks-only-to-api-types-utils) | 错误 | mock 只引用 api、types、utils    |
 
@@ -104,10 +105,31 @@ rules: { 'no-unused-files': { exclude: { to: ['^src/modules/'] } } }
 
 不算违规的情况：
 
-- 入口文件 `src/main.ts`（React 是 `src/main.tsx`）：在 `import.meta.env.DEV` 时动态加载 `./mocks/browser`
+- 入口文件 `src/main.ts`（React 是 `src/main.tsx`）：在 `import.meta.env.DEV` 时动态加载 `./mocks/browser`（只能动态加载，见下一条）
 - 测试文件和 test-setup
 
 **怎么改**：业务代码需要的数据从 `api/` 请求，开发时由 mock 拦截返回。
+
+### `mocks-only-dynamic-in-entry` {#mocks-only-dynamic-in-entry}
+
+**入口文件只能动态加载 `src/mocks/`。** 入口文件是 `not-to-mocks` 唯一放行的业务文件，但静态 `import` 会让 mock 数据和 msw 一起打进生产包，只有动态 `import()` 放在 `import.meta.env.DEV` 的判断里，构建时才会整段去掉。`import type` 也算静态引用：入口文件没有理由用到 mock 的类型。
+
+```ts
+// ✗ 静态引用
+import { worker } from './mocks/browser'
+
+// ✓ 开发环境才动态加载
+if (import.meta.env.DEV) {
+  const { worker } = await import('./mocks/browser')
+  await worker.start()
+}
+```
+
+**怎么改**：按上面的写法改成动态 `import()`。
+
+::: warning 查不到的情况
+规则只看引用是不是动态的，看不出外面有没有 `import.meta.env.DEV` 的判断。直接写 `await import('./mocks/browser')` 也能通过，但生产环境同样会加载 mock，这一点要靠写法约定保证。
+:::
 
 ### `msw-only-in-mocks` {#msw-only-in-mocks}
 

@@ -1,6 +1,6 @@
 # Vue 预设
 
-`defineConfig({ framework: 'vue' })` 会开启下面的规则，共 24 条，分成五组。其中 [`http-package-only-in-api`](#http-package-only-in-api) 要写了 `httpPackage` 选项才生效：
+`defineConfig({ framework: 'vue' })` 会开启下面的规则，共 25 条，分成五组。其中 [`http-package-only-in-api`](#http-package-only-in-api) 要写了 `httpPackage` 选项才生效：
 
 | 分组                          | 规则数 | 管什么                                                 |
 | ----------------------------- | ------ | ------------------------------------------------------ |
@@ -8,7 +8,7 @@
 | [Vue 特有的约束](#vue)        | 7      | 页面目录、`.vue` 文件的位置、请求库和 Query 的使用范围 |
 | [循环依赖](./common#circular) | 1      | 不能出现 A → B → A 这样的环                            |
 | [依赖卫生](./common#hygiene)  | 5      | 包要声明、路径能解析、不引用开发依赖和测试文件         |
-| [接口 mock](./common#mocks)   | 3      | `src/mocks/` 和业务代码互不越界                        |
+| [接口 mock](./common#mocks)   | 4      | `src/mocks/` 和业务代码互不越界                        |
 
 后三组和框架无关，React 预设里也有，写在 [通用规则](./common) 里。
 

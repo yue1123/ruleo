@@ -4,7 +4,7 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { MODULE, cruise, packages, importValue, vueComponent } from './helpers.ts'
+import { MODULE, cruise, packages, importType, importValue, vueComponent } from './helpers.ts'
 
 const MSW = packages({ devDependencies: ['msw'] })
 
@@ -27,12 +27,35 @@ describe('not-to-mocks：业务代码不引用 mocks/', () => {
       'src/main.ts',
       "if (import.meta.env.DEV) {\n  await import('./mocks/handlers')\n}\nexport {}\n",
     ],
-    ['React 的入口 main.tsx', 'src/main.tsx', "import './mocks/handlers'\n"],
+    [
+      'React 的入口 main.tsx 在开发环境动态加载',
+      'src/main.tsx',
+      "if (import.meta.env.DEV) {\n  await import('./mocks/handlers')\n}\nexport {}\n",
+    ],
     ['测试文件', 'src/api/user.test.ts', importValue('@/mocks/handlers')],
     ['测试初始化文件', 'src/test-setup.ts', "import '@/mocks/handlers'\n"],
     ['mocks/ 内部互相引用', 'src/mocks/browser.ts', importValue('./handlers')],
   ])('%s', (_, file, source) => {
     expect(cruise({ 'src/mocks/handlers.ts': MODULE, [file]: source })).toEqual([])
+  })
+})
+
+describe('mocks-only-dynamic-in-entry：入口文件只能动态加载 mocks/', () => {
+  it.each([
+    ['main.ts 静态 import', 'src/main.ts', importValue('./mocks/handlers')],
+    ['main.tsx 静态 import', 'src/main.tsx', importValue('./mocks/handlers')],
+    ['main.ts 只引用类型', 'src/main.ts', importType('./mocks/handlers')],
+  ])('%s', (_, file, source) => {
+    expect(cruise({ 'src/mocks/handlers.ts': MODULE, [file]: source })).toEqual([
+      `${file} -> src/mocks/handlers.ts (mocks-only-dynamic-in-entry)`,
+    ])
+  })
+
+  it('业务代码动态加载 mocks/ 仍由 not-to-mocks 拦下', () => {
+    const source = "export async function load() {\n  return import('@/mocks/handlers')\n}\n"
+    expect(
+      cruise({ 'src/mocks/handlers.ts': MODULE, 'src/composables/useMock.ts': source }),
+    ).toEqual(['src/composables/useMock.ts -> src/mocks/handlers.ts (not-to-mocks)'])
   })
 })
 
