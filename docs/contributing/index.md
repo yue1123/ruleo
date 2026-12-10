@@ -13,7 +13,7 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 | `packages/eslint-config/`    | 共享 lint 规则（ESLint 配置 + 随包发布的 oxlint 配置）                         |
 | `packages/stylelint-config/` | 共享样式检查规则                                                               |
 | `packages/depcruise-config/` | 共享依赖检查规则：分层方向、循环依赖、依赖卫生，按框架提供预设                 |
-| `packages/vite-config/`      | 共享 Vite 约定：插件 `conventions()` / `testing()`                             |
+| `packages/vite-config/`      | 共享 Vite 约定：插件 `conventions()`                                           |
 | `packages/lefthook-config/`  | 共享 Git hooks 配置                                                            |
 | `packages/turbo-config/`     | `turbo-discover`：检查各包脚本该不该进 turbo、turbo.json 有没有配错            |
 | `docs/`                      | 本文档站（VitePress）                                                          |

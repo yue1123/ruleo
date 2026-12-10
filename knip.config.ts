@@ -39,7 +39,7 @@ const config: KnipConfig = {
       ],
     },
     'apps/*': {
-      // @ruleo/vite-config 的 testing() 默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
+      // @ruleo/vite-config 的 conventions()（testing 选项）默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
       entry: ['src/test-setup.ts'],
     },
     docs: {

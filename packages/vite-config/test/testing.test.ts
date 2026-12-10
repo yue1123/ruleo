@@ -1,17 +1,18 @@
 /**
- * testing()：在临时项目里真实运行 vitest，确认 jsdom、globals、setup 文件都生效。
+ * conventions({ testing })：在临时项目里真实运行 vitest，确认 jsdom、globals、setup 文件都生效。
  */
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 
-import { testing } from '../src/vitest.ts'
+import { conventions } from '../src/index.ts'
 import { PKG_ROOT, resolveIn, runVitest, createProject } from './helpers.ts'
 
-const VITE_CONFIG = `import { defineConfig } from 'vite'
-import { testing } from '${path.join(PKG_ROOT, 'src/vitest.ts')}'
+const VITE_CONFIG = `/// <reference types="vitest/config" />
+import { defineConfig } from 'vite'
+import { conventions } from '${path.join(PKG_ROOT, 'src/index.ts')}'
 
-export default defineConfig({ plugins: [testing()] })
+export default defineConfig({ plugins: [conventions()] })
 `
 
 const TEST_FILE = `it('jsdom、globals 和 setup 文件都生效', () => {
@@ -20,7 +21,7 @@ const TEST_FILE = `it('jsdom、globals 和 setup 文件都生效', () => {
 })
 `
 
-describe('testing()', () => {
+describe('testing', () => {
   it('放行：默认配置下测试通过', () => {
     const root = createProject({
       'vite.config.ts': VITE_CONFIG,
@@ -42,17 +43,17 @@ describe('testing()', () => {
   })
 
   it('放行：dev / build 时缺少 setup 文件不报错，--mode test 也一样', async () => {
-    await expect(resolveIn(createProject(), [testing()], 'build')).resolves.toBeDefined()
+    await expect(resolveIn(createProject(), conventions(), 'build')).resolves.toBeDefined()
     await expect(
-      resolveIn(createProject(), [testing()], 'build', { mode: 'test' }),
+      resolveIn(createProject(), conventions(), 'build', { mode: 'test' }),
     ).resolves.toBeDefined()
   })
 
   it('放行：test.setupFiles 写成 [] 时不要求 setup 文件', () => {
     const root = createProject({
       'vite.config.ts': VITE_CONFIG.replace(
-        'plugins: [testing()]',
-        'plugins: [testing()], test: { setupFiles: [] }',
+        'plugins: [conventions()]',
+        'plugins: [conventions()], test: { setupFiles: [] }',
       ),
       'src/a.test.ts': "it('通过', () => { expect(document).toBeDefined() })\n",
     })

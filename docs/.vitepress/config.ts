@@ -278,10 +278,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   },
   {
     text: 'Vite',
-    items: [
-      { text: 'conventions() 选项', link: '/reference/vite/conventions' },
-      { text: 'testing() 默认值', link: '/reference/vite/testing' },
-    ],
+    items: [{ text: 'conventions() 选项', link: '/reference/vite/conventions' }],
   },
   { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
   { text: '创建项目', items: [{ text: 'create-ruleo', link: '/reference/create' }] },

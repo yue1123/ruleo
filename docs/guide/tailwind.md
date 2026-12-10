@@ -47,18 +47,18 @@ pnpm add -D tailwindcss @tailwindcss/vite @ruleo/tailwind-config
 在 `vite.config.ts` 里加上 Tailwind 的插件：
 
 ```ts
-// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
-// 这里只写本应用自己的配置
+/// <reference types="vitest/config" />
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据、测试默认值）来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置；第一行给 test 字段带上类型
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite' // [!code ++]
 
 import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), conventions(), testing()], // [!code highlight]
+  plugins: [vue(), tailwindcss(), conventions()], // [!code highlight]
 })
 ```
 

@@ -12,7 +12,7 @@
 | `@ruleo/eslint-config`    | `defineConfig(选项, ...你自己的 flat config)`                                     | [定制规则](/guide/eslint/customize)                                                                |
 | `@ruleo/stylelint-config` | `defineConfig({ rules, overrides, ignoreFiles, extends, plugins })`，只有一个参数 | [定制规则](/guide/stylelint/customize)，为什么和 ESLint 不同见 [决策](/design/decisions/stylelint) |
 | `@ruleo/depcruise-config` | `defineConfig({ framework, rules, ... })`                                         | [定制规则](/guide/depcheck/customize)                                                              |
-| `@ruleo/vite-config`      | `plugins: [conventions(选项), testing()]`                                         | [conventions() 选项](./vite/conventions)、[testing() 默认值](./vite/testing)                       |
+| `@ruleo/vite-config`      | `plugins: [conventions(选项)]`                                                    | [conventions() 选项](./vite/conventions)                                                           |
 | `@ruleo/tailwind-config`  | CSS 里 `@import '@ruleo/tailwind-config'`，没有选项                                | [热区](./tailwind/hit-area)                                                                        |
 | `@ruleo/frame`            | 业务代码里 `import { frame, cancelFrame } from '@ruleo/frame'`，没有选项           | [@ruleo/frame](./frame)                                                                             |
 | `@ruleo/lefthook-config`  | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                       |

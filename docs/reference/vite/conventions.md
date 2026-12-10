@@ -1,18 +1,19 @@
 # 约定详解
 
-`conventions()` 有九个选项，前五个默认开启，后四个默认关闭：
+`conventions()` 有十个选项，前六个默认开启，后四个默认关闭：
 
-| 选项                           | 默认 | 一句话                                                        |
-| ------------------------------ | ---- | ------------------------------------------------------------- |
-| [`paths`](#paths)              | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                         |
-| [`env`](#env)                  | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型              |
-| [`metadata`](#metadata)        | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit |
-| [`i18nImages`](#i18n-images)   | 开启 | 按语言目录生成多语言图片的 `bg-i18n-*` 和 `i18nImage()`       |
-| [`chunkReload`](#chunk-reload) | 开启 | 发版后旧 chunk 加载失败时自动刷新页面，只在 build 时生效      |
-| [`legacy`](#legacy)            | 关闭 | 兼容不支持现代 JS 的旧浏览器                                  |
-| [`compression`](#compression)  | 关闭 | 构建时额外产出 `.gz` / `.br`                                  |
-| [`analyze`](#analyze)          | 关闭 | 构建时生成产物体积分析报告                                    |
-| [`fileRoutes`](#file-routes)   | 关闭 | Vue 的约定式路由：按 `src/pages/` 的目录结构生成路由          |
+| 选项                           | 默认 | 一句话                                                         |
+| ------------------------------ | ---- | -------------------------------------------------------------- |
+| [`paths`](#paths)              | 开启 | 路径别名只在 tsconfig 的 `paths` 里写                          |
+| [`env`](#env)                  | 开启 | 环境变量解析成布尔值、数字、JSON，并自动生成类型               |
+| [`metadata`](#metadata)        | 开启 | 注入全局常量 `__APP_METADATA__`：版本号、构建时间、git commit  |
+| [`i18nImages`](#i18n-images)   | 开启 | 按语言目录生成多语言图片的 `bg-i18n-*` 和 `i18nImage()`        |
+| [`chunkReload`](#chunk-reload) | 开启 | 发版后旧 chunk 加载失败时自动刷新页面，只在 build 时生效       |
+| [`testing`](#testing)          | 开启 | 给 Vitest 补上默认值：jsdom、globals、测试文件位置、setup 文件 |
+| [`legacy`](#legacy)            | 关闭 | 兼容不支持现代 JS 的旧浏览器                                   |
+| [`compression`](#compression)  | 关闭 | 构建时额外产出 `.gz` / `.br`                                   |
+| [`analyze`](#analyze)          | 关闭 | 构建时生成产物体积分析报告                                     |
+| [`fileRoutes`](#file-routes)   | 关闭 | Vue 的约定式路由：按 `src/pages/` 的目录结构生成路由           |
 
 每个选项写 `false` 关闭、`true` 用默认值开启。`env`、`i18nImages`、`legacy`、`compression`、`analyze`、`fileRoutes` 还可以写对象，同时开启并传入选项：
 
@@ -24,7 +25,7 @@ conventions({
 })
 ```
 
-选项名写错、或者给只接受开关的选项（`paths`、`metadata`、`chunkReload`）传了对象，会直接报错，不会被忽略。
+选项名写错、或者给只接受开关的选项（`paths`、`metadata`、`chunkReload`、`testing`）传了对象，会直接报错，不会被忽略。
 
 ## `paths`：路径别名只写在 tsconfig 里 {#paths}
 
@@ -394,6 +395,84 @@ conventions({ i18nImages: { defaultLang: 'en' } }) // 主语言是英文的项�
 - **自动刷新那一次，错误上报仍会收到一个错误**：`preventDefault()` 后 Vite 不再抛出原来的加载错误，但这次动态 import 会以 `undefined` 完成，等着它的代码在页面刷新前就会报另一个错误，比如 React.lazy 的 `lazy: Expected the result of a dynamic import() call`、路由解析组件失败、解构 `undefined`。这是 Vite 的行为，脚本改变不了。错误上报想区分这类错误时，可以在 `vite:preloadError` 之后的短时间内忽略它们
 
 **怎么调整**：只接受 `true` / `false`。要自己处理（比如先弹提示再刷新）时写 `chunkReload: false`，在入口里照官方文档监听 `vite:preloadError`。
+
+## `testing`：Vitest 的默认值 {#testing}
+
+**为什么**：测试配置和别的工具连在一起：`globals` 要和 tsconfig 里的 `vitest/globals` 一致，测试文件放在哪要和依赖检查、Knip 认的一致。这些默认值放在一处，测试配置也就写在 `vite.config.ts` 里，路径别名、环境变量这些约定在测试里同样生效。
+
+**做了什么**：给 `test` 字段补上四个默认值：
+
+| 字段          | 默认值                       | 为什么                                                                |
+| ------------- | ---------------------------- | --------------------------------------------------------------------- |
+| `environment` | `'jsdom'`                    | 组件测试需要 DOM；jsdom 和浏览器的行为最接近，社区资料也最多          |
+| `globals`     | `true`                       | 测试里直接写 `describe`、`it`、`expect`，和 Jest 的写法一致           |
+| `include`     | `['src/**/*.test.{ts,tsx}']` | 测试和源文件放在一起：`Button.tsx` 旁边放 `Button.test.tsx`           |
+| `setupFiles`  | `['./src/test-setup.ts']`    | 每个测试文件之前运行，通常用来引入 `@testing-library/jest-dom` 的断言 |
+
+`environment: 'jsdom'` 需要项目自己安装 `jsdom`；`globals: true` 需要在 tsconfig 的 `types` 里加 `vitest/globals`，否则编辑器不认识 `it`、`expect`（见 [接入项目](/guide/vite/setup#types)）。
+
+Vite 不读 `test` 字段，`pnpm dev`、`pnpm build` 不受影响，没装 Vitest 的项目开着它也不会出错。
+
+::: warning 不要另建 `vitest.config.ts`
+Vitest 找到 `vitest.config.ts` 时优先用它，不再读 `vite.config.ts`，`conventions()` 的约定在测试里就全部失效了：别名解析不了、环境变量不按类型解析。测试配置直接写在 `vite.config.ts` 的 `test` 字段里。
+:::
+
+### `test` 字段的类型 {#testing-types}
+
+`test` 字段是 Vitest 加进 Vite 配置类型里的，`vite.config.ts` 第一行要写一条三斜线指令，`defineConfig` 照常从 `vite` 引入：
+
+```ts
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite'
+```
+
+这是 Vitest 文档里给已有 `vite.config.ts` 的项目的 [写法](https://vitest.dev/config/)。不写时 `test` 字段报类型错误（`'test' does not exist in type 'UserConfigExport'`）。
+
+本包的类型声明里不带这条引用：带上的话，没装 Vitest 的项目类型检查会找不到 `vitest/config`。反过来，项目不再用 Vitest 时要删掉这一行，否则类型检查报 `Cannot find type definition file for 'vitest/config'`。
+
+### 怎么调整 {#testing-options}
+
+直接写原生的 `test` 字段，写了的字段以你的为准，没写的仍用默认值：
+
+```ts
+/// <reference types="vitest/config" />
+// …其余 import 不变
+
+export default defineConfig({
+  plugins: [react(), conventions()],
+  test: {
+    // 只改这一项，globals、include、setupFiles 仍是默认值
+    environment: 'happy-dom',
+  },
+})
+```
+
+常见的几种：
+
+| 想要                   | 写法                                                  |
+| ---------------------- | ----------------------------------------------------- |
+| 不需要 setup 文件      | `test: { setupFiles: [] }`                            |
+| setup 文件放在别处     | `test: { setupFiles: ['./tests/setup.ts'] }`          |
+| 测试放在 `tests/` 目录 | `test: { include: ['tests/**/*.test.ts'] }`           |
+| 纯逻辑的包，不需要 DOM | `test: { environment: 'node' }`，这时也不用安装 jsdom |
+| 一个默认值都不要       | `testing: false`，`test` 字段全部自己写               |
+
+注意 `include`、`setupFiles` 这类数组是**整个替换**，不是追加：写了 `include: ['tests/**/*.test.ts']`，`src/` 下的测试就不再运行。两处都要时写全：`include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts']`。
+
+`testing` 只接受 `true` / `false`，写成对象会报错：改默认值用上面的 `test` 字段。
+
+### setup 文件不存在时 {#testing-setup-file}
+
+用默认的 `setupFiles` 而文件不存在时，跑测试会直接报错（实际运行得到，省略了调用栈）：
+
+```
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+ConventionsError: 找不到测试的 setup 文件 ./src/test-setup.ts：新建这个文件，或在 vite.config.ts 里写 test.setupFiles 指向实际路径（不需要时写 []）
+```
+
+按提示新建 `src/test-setup.ts`，或者写 `test: { setupFiles: [] }`。不要留一个空文件，空文件过不了 lint。
+
+这个检查只在 Vitest 里进行。`pnpm dev`、`pnpm build` 不检查，用 `vite build --mode test` 构建测试环境时也不会报这个错。
 
 ## `legacy`：兼容旧浏览器 {#legacy}
 

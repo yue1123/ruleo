@@ -48,7 +48,7 @@ export default defineConfig({
 ```ts [Vite]
 // vite.config.ts：直接写 Vite / Vitest 原生的字段，你写的优先
 export default defineConfig({
-  plugins: [vue(), conventions(), testing()],
+  plugins: [vue(), conventions()],
   server: { port: 3000 },
 })
 ```
@@ -79,14 +79,14 @@ pre-commit:
 
 每个工具完整的写法：
 
-| 工具       | 详细说明                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| ESLint     | [定制 ESLint 规则](./eslint/customize)。由 oxlint 执行的规则要在 `.oxlintrc.json` 里改         |
-| Stylelint  | [定制 Stylelint 规则](./stylelint/customize)                                                   |
-| 依赖检查   | [定制依赖检查规则](./depcheck/customize)                                                       |
-| Vite       | [conventions() 选项](/reference/vite/conventions)、[testing() 默认值](/reference/vite/testing) |
-| Git hooks  | [配置与定制](./git-hooks/configuration)                                                        |
-| TypeScript | [tsconfig 预设](/reference/typescript)                                                         |
+| 工具       | 详细说明                                                                               |
+| ---------- | -------------------------------------------------------------------------------------- |
+| ESLint     | [定制 ESLint 规则](./eslint/customize)。由 oxlint 执行的规则要在 `.oxlintrc.json` 里改 |
+| Stylelint  | [定制 Stylelint 规则](./stylelint/customize)                                           |
+| 依赖检查   | [定制依赖检查规则](./depcheck/customize)                                               |
+| Vite       | [conventions() 选项](/reference/vite/conventions)                                      |
+| Git hooks  | [配置与定制](./git-hooks/configuration)                                                |
+| TypeScript | [tsconfig 预设](/reference/typescript)                                                 |
 
 ::: info 为什么每个包的写法不一样
 每个包都沿用它背后那个工具的原生写法，没有统一成一套新的 API。比如关闭规则，ESLint 写 `'off'`，Stylelint 写 `null`。这样工具的官方文档照样适用，不用另学一套。详见 [设计总览](/design/#single-source)。

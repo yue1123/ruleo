@@ -91,7 +91,8 @@ describe('env', () => {
         "import { defineConfig } from 'vite'",
         `import { conventions } from '${path.join(PKG_ROOT, 'src/index.ts')}'`,
         '',
-        'export default defineConfig({ plugins: [conventions()] })',
+        // 只测环境变量：不用 testing 的默认值，免得还要准备 setup 文件
+        'export default defineConfig({ plugins: [conventions({ testing: false })] })',
         '',
       ].join('\n'),
       'src/environment.test.ts': [
@@ -331,6 +332,30 @@ describe('env', () => {
     await buildIn(root, conventions({ env: false }))
     expect(readJs(root)).toContain('console.log("true", "3", "1.10")')
     expect(existsSync(path.join(root, 'src/environment.d.ts'))).toBe(false)
+  })
+})
+
+describe('testing', () => {
+  it('默认：补上 Vitest 的默认值', async () => {
+    const config = await resolveIn(createProject(), conventions())
+    expect(config.test).toEqual({
+      environment: 'jsdom',
+      globals: true,
+      include: ['src/**/*.test.{ts,tsx}'],
+      setupFiles: ['./src/test-setup.ts'],
+    })
+  })
+
+  it('关闭：不补 test 字段', async () => {
+    const config = await resolveIn(createProject(), conventions({ testing: false }))
+    expect(config.test).toBeUndefined()
+  })
+
+  it('拦下：写了选项对象时报错（没有子选项，改默认值写原生的 test 字段）', () => {
+    // @ts-expect-error testing 只接受布尔值
+    expect(() => conventions({ testing: {} })).toThrow(
+      'conventions({ testing }) 只接受 true / false',
+    )
   })
 })
 

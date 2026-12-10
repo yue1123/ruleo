@@ -1,28 +1,28 @@
 # Vite
 
-`@ruleo/vite-config` 管 Vite 和 Vitest 里每个项目都要重复写一遍的配置：路径别名、环境变量的类型、版本信息、发版后旧页面白屏、测试环境。项目的 `vite.config.ts` 里只多了两个插件。
+`@ruleo/vite-config` 管 Vite 和 Vitest 里每个项目都要重复写一遍的配置：路径别名、环境变量的类型、版本信息、发版后旧页面白屏、测试环境。项目的 `vite.config.ts` 里只多了一个插件。
 
 ## 项目里的配置 {#config}
 
 ::: code-group
 
 ```ts [vite.config.ts]
-// 约定（路径别名读 tsconfig、环境变量类型、构建元数据）和测试默认值来自 @ruleo/vite-config，
-// 这里只写本应用自己的配置
+/// <reference types="vitest/config" />
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据、测试默认值）来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置；第一行给 test 字段带上类型
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
-  plugins: [vue(), conventions(), testing()],
+  plugins: [vue(), conventions()],
 })
 ```
 
 ```ts [src/test-setup.ts]
-// 由 @ruleo/vite-config 的 testing() 默认加载：给 expect 加上 toBeInTheDocument 等 DOM 断言
+// 由 @ruleo/vite-config 的 conventions() 默认加载（testing 选项）：给 expect 加上 toBeInTheDocument 等 DOM 断言
 
 import '@testing-library/jest-dom/vitest'
 ```
@@ -32,12 +32,12 @@ import '@testing-library/jest-dom/vitest'
 `create-ruleo` 生成的项目已经带上这两个文件和 `dev`、`build`、`test` 脚本。已有的项目见 [接入 Vite](./setup)。
 
 - `vue()`：框架插件自己写。React 项目写 `react()`
-- `conventions()`：路径别名、环境变量、构建元数据、发版后自动刷新这几项约定
-- `testing()`：Vitest 的默认值。测试配置也读这个文件，没有单独的 `vitest.config.ts`
+- `conventions()`：路径别名、环境变量、构建元数据、发版后自动刷新、Vitest 的默认值这几项约定。测试配置也读这个文件，没有单独的 `vitest.config.ts`
+- 第一行的 `/// <reference types="vitest/config" />`：让 `test` 字段有类型，是 Vitest 官方的写法
 
 配合它们的 `tsconfig.json` 见 [认识生成的项目](../project#typescript)。
 
-::: info 为什么做成两个插件
+::: info 为什么做成插件
 `defineConfig` 仍然来自 `vite`，没有再包一层。配置文件读起来和普通的 Vite 项目一样，Vite 官方文档里的写法都能直接用。详见 [架构决策：Vite 共享配置](/design/decisions/vite-config)。
 :::
 
@@ -105,14 +105,14 @@ const { version, buildTime, commit } = __APP_METADATA__
 
 ### 测试默认值 {#testing}
 
-`testing()` 给 Vitest 补上四个默认值：
+`conventions()` 给 Vitest 补上四个默认值（`testing` 选项）：
 
 - `environment: 'jsdom'`：测试里有 DOM，可以挂载组件
 - `globals: true`：`describe`、`it`、`expect` 不用 import
 - `include`：只运行 `src/**/*.test.{ts,tsx}`，测试放在源文件旁边
 - `setupFiles`：每个测试文件之前先运行 `src/test-setup.ts`，引入 DOM 断言
 
-`*.spec.ts` 和 `tests/` 目录下的测试默认不会运行，怎么改见 [testing() 默认值](/reference/vite/testing)。
+`*.spec.ts` 和 `tests/` 目录下的测试默认不会运行，怎么改见 [conventions() 选项：testing](/reference/vite/conventions#testing)。
 
 ### 发版后旧页面不白屏 {#chunk-reload}
 
@@ -130,7 +130,7 @@ const { version, buildTime, commit } = __APP_METADATA__
 
 ## 它怎么运行 {#how}
 
-两个插件随 `pnpm dev`、`pnpm build`、`pnpm test` 运行，编辑器里和 `git commit` 时不检查。启动时做两件事：
+`conventions()` 随 `pnpm dev`、`pnpm build`、`pnpm test` 运行，编辑器里和 `git commit` 时不检查。启动时做两件事：
 
 **只补缺省值。** 你写的原生字段一律生效。比如纯逻辑的项目不需要 DOM：
 
@@ -138,7 +138,7 @@ const { version, buildTime, commit } = __APP_METADATA__
 // …import 不变
 
 export default defineConfig({
-  plugins: [vue(), conventions(), testing()],
+  plugins: [vue(), conventions()],
   test: { environment: 'node' }, // 不会被改回 jsdom
 })
 ```
@@ -158,5 +158,5 @@ pnpm test    # 跑一遍测试
 ## 下一步 {#next}
 
 - 报错了：[处理 Vite 报错](./fixing)
-- 查某个选项或默认值：[conventions() 选项](/reference/vite/conventions)、[testing() 默认值](/reference/vite/testing)
+- 查某个选项或默认值：[conventions() 选项](/reference/vite/conventions)
 - 不报错，但结果和预期不一样：[Vite 常见问题](./faq)

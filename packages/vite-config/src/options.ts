@@ -15,6 +15,7 @@ const ENABLED_BY_DEFAULT = {
   metadata: true,
   i18nImages: true,
   chunkReload: true,
+  testing: true,
   legacy: false,
   compression: false,
   analyze: false,
@@ -26,6 +27,7 @@ const BOOLEAN_ONLY: ReadonlySet<string> = new Set<ConventionName>([
   'paths',
   'metadata',
   'chunkReload',
+  'testing',
 ])
 
 export function validateOptions(options: unknown): asserts options is ConventionsOptions {

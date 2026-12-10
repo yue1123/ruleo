@@ -75,7 +75,13 @@ Vitest 里只有 `import.meta.env.VITE_X` 这种写法拿到的是解析后的�
 
 ### 新加的测试没有运行 {#not-run}
 
-默认只运行 `src/**/*.test.{ts,tsx}`。`*.spec.ts` 和 `tests/` 目录下的测试要自己写 `test.include`，写法见 [testing() 默认值](/reference/vite/testing)。
+默认只运行 `src/**/*.test.{ts,tsx}`。`*.spec.ts` 和 `tests/` 目录下的测试要自己写 `test.include`，写法见 [conventions() 选项：testing](/reference/vite/conventions#testing-options)。
+
+### `vite.config.ts` 里的 `test` 字段报类型错误 {#test-type}
+
+报错是 `'test' does not exist in type 'UserConfigExport'`：文件第一行少了 `/// <reference types="vitest/config" />`，加上即可。`test` 字段的类型是 Vitest 加进去的，`@ruleo/vite-config` 不带它，见 [test 字段的类型](/reference/vite/conventions#testing-types)。
+
+反过来，项目不用 Vitest 了、类型检查报 `Cannot find type definition file for 'vitest/config'`：删掉这一行。
 
 ## 其他 {#other}
 

@@ -20,6 +20,7 @@ exports[`全部开启 > build 时的插件 1`] = `
   "ruleo:env",
   "ruleo:i18n-images",
   "ruleo:chunk-reload",
+  "ruleo:testing",
   "vite:legacy-config",
   "vite:legacy-generate-polyfill-chunk",
   "visualizer",
@@ -37,6 +38,7 @@ exports[`全部开启 > serve 时的插件 1`] = `
   "ruleo:metadata",
   "ruleo:env",
   "ruleo:i18n-images",
+  "ruleo:testing",
   "vite:legacy-config",
   "visualizer",
   "ruleo:file-routes",
@@ -51,6 +53,7 @@ exports[`默认 > build 时的插件 1`] = `
   "ruleo:env",
   "ruleo:i18n-images",
   "ruleo:chunk-reload",
+  "ruleo:testing",
   "ruleo:checks",
 ]
 `;
@@ -61,6 +64,7 @@ exports[`默认 > serve 时的插件 1`] = `
   "ruleo:metadata",
   "ruleo:env",
   "ruleo:i18n-images",
+  "ruleo:testing",
   "ruleo:checks",
 ]
 `;

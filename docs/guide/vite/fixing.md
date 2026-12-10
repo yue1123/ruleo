@@ -204,7 +204,7 @@ src/assets/i18n 下已经没有多语言图片，删掉旧的生成文件 src/i1
 ConventionsError: 找不到测试的 setup 文件 ./src/test-setup.ts：新建这个文件，或在 vite.config.ts 里写 test.setupFiles 指向实际路径（不需要时写 []）
 ```
 
-只在跑测试时出现：`testing()` 默认加载的 `src/test-setup.ts` 被删掉或改了名。
+只在跑测试时出现：`conventions()` 默认加载的 `src/test-setup.ts`（`testing` 选项）被删掉或改了名。
 
 **怎么改**：照报错给的办法选一种。不需要 setup 时不要留一个空文件，空文件过不了 lint。
 

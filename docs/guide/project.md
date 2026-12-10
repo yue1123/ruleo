@@ -177,7 +177,7 @@ const config: KnipConfig = {
     // 根目录的应用；packages/ 下的本地包按默认规则检查（package.json 的入口、测试文件），不用另外配置
     '.': {
       entry: [
-        // @ruleo/vite-config 的 testing() 默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
+        // @ruleo/vite-config 的 conventions()（testing 选项）默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
         'src/test-setup.ts',
       ],
       // @ruleo/stylelint-config 把预设和插件解析成它自己 node_modules 里的路径，Knip 执行配置后会当成本项目引用了这些包；
@@ -211,15 +211,15 @@ export default config
 ::: code-group
 
 ```ts [vite.config.ts]
-// 约定（路径别名读 tsconfig、环境变量类型、构建元数据、约定式路由）和测试默认值来自 @ruleo/vite-config，
-// 这里只写本应用自己的配置
+/// <reference types="vitest/config" />
+// 约定（路径别名读 tsconfig、环境变量类型、构建元数据、约定式路由、测试默认值）来自 @ruleo/vite-config，
+// 这里只写本应用自己的配置；第一行给 test 字段带上类型（Vitest 官方写法）
 
 import { msw } from 'msw/vite'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
   plugins: [
@@ -227,7 +227,6 @@ export default defineConfig({
     // fileRoutes：约定式路由，src/pages/ 下的 .vue 都是页面，路径按目录结构生成；
     // 页面旁边的 components/ 不生成路由；路由类型写到 src/route-map.d.ts（要提交）
     conventions({ fileRoutes: true }),
-    testing(),
     // dev 时提供 MSW 的 worker 脚本（src/mocks/）。worker-only：只提供脚本，由 main.ts 用 setupWorker 启动；
     // 这个模式在 build 时也会把脚本写进 dist/，生产环境用不到，所以只在 dev（serve）时启用
     { ...msw({ mode: 'worker-only' }), apply: 'serve' },
@@ -237,7 +236,7 @@ export default defineConfig({
 
 :::
 
-仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`testing()` 补上 Vitest 的默认配置，`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。详见 [Vite](./vite/)。
+仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定和 Vitest 的默认配置（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。第一行的三斜线指令让 `test` 字段有类型。测试配置也写在这个文件里，没有单独的 `vitest.config.ts`。详见 [Vite](./vite/)。
 
 ### Git hooks {#git-hooks}
 

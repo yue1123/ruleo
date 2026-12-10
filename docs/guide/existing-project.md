@@ -121,22 +121,23 @@ export default defineConfig({ framework: 'vue' })
 ### Vite {#vite}
 
 ```ts
-// vite.config.ts
+// vite.config.ts（第一行给 test 字段带上类型）
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
 
 export default defineConfig({
   // React 项目把 vue() 换成 @vitejs/plugin-react 的 react()
-  plugins: [vue(), conventions(), testing()],
+  plugins: [vue(), conventions()],
 })
 ```
 
-还有两件事：
+还有几件事：
 
 - 和 tsconfig `paths` 重复的 `resolve.alias` 要删掉，否则会报错。别名只写在 tsconfig 里
+- 有 `vitest.config.ts` 的，把里面的 `test` 字段挪进 `vite.config.ts`，删掉这个文件：它在，Vitest 就不读 `vite.config.ts`，约定在测试里失效
 - 新建测试的 setup 文件 `src/test-setup.ts`，内容是 `import '@testing-library/jest-dom/vitest'`。不需要 setup 时不用建，在 `vite.config.ts` 里写 `test: { setupFiles: [] }`
 
 详见 [接入 Vite](./vite/setup)。

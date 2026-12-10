@@ -25,7 +25,6 @@ import {
 
 import { PKG_ROOT } from './helpers.ts'
 import * as source from '../src/index.ts'
-import * as sourceVitest from '../src/vitest.ts'
 
 const unpacked = { directory: '' }
 
@@ -60,7 +59,6 @@ describe('发布产物', () => {
     }
     expect(packageJson.exports).toEqual({
       '.': { types: './dist/index.d.mts', default: './dist/index.mjs' },
-      './vitest': { types: './dist/vitest.d.mts', default: './dist/vitest.mjs' },
       './client': { types: './client.d.ts' },
     })
     for (const entry of Object.values(packageJson.exports)) {
@@ -73,18 +71,15 @@ describe('发布产物', () => {
     const built = (await import(
       pathToFileURL(path.join(distribution, 'index.mjs')).href
     )) as typeof source
-    const builtVitest = (await import(
-      pathToFileURL(path.join(distribution, 'vitest.mjs')).href
-    )) as typeof sourceVitest
-    const options = { legacy: true, compression: true, analyze: true }
-    expect(await names(built.conventions(options))).toEqual(
-      await names(source.conventions(options)),
-    )
-    expect(builtVitest.testing().name).toBe(sourceVitest.testing().name)
+    for (const options of [{}, { legacy: true, compression: true, analyze: true }]) {
+      expect(await names(built.conventions(options))).toEqual(
+        await names(source.conventions(options)),
+      )
+    }
   })
 
-  // `test` 字段是 vitest/config 对 Vite UserConfig 的类型扩充。testing() 的签名里用不到 vitest 的类型，
-  // 打包类型声明时相关的 import 会被摇掉，要靠 testing 实现里的 `/// <reference … preserve="true" />` 留在产物里
+  // `test` 字段是 vitest/config 对 Vite UserConfig 的类型扩充，由使用方在 vite.config.ts 写三斜线引用带上。
+  // 本包的类型声明不能引用 vitest：vitest 是可选 peer，没装它的项目类型检查会找不到 `vitest/config`
   describe('类型：vite.config.ts 里的 test 字段', () => {
     /** 把解压出来的包当成使用方装的依赖，对一份 vite.config.ts 跑 tsc，返回报错（通过时为空） */
     function typecheck(name: string, source: string): string {
@@ -123,32 +118,47 @@ describe('发布产物', () => {
       }
     }
 
-    it('引入 testing 就能写 test 字段，不需要手写三斜线指令', () => {
+    it('使用方写了三斜线引用后能写 test 字段', () => {
       const errors = typecheck(
         'consumer',
         [
+          '/// <reference types="vitest/config" />',
           "import { defineConfig } from 'vite'",
-          "import { testing } from '@ruleo/vite-config/vitest'",
+          "import { conventions } from '@ruleo/vite-config'",
           '',
-          "export default defineConfig({ plugins: [testing()], test: { environment: 'node' } })",
+          "export default defineConfig({ plugins: [conventions()], test: { environment: 'node' } })",
           '',
         ].join('\n'),
       )
       expect(errors).toBe('')
     })
 
-    it('对照：没引入 testing 时 test 字段报错（说明上面的检查确实依赖产物带来的扩充）', () => {
+    it('对照：没写三斜线引用时 test 字段报错（主入口不带 Vitest 的类型扩充）', () => {
       const errors = typecheck(
-        'consumer-without-testing',
+        'consumer-without-reference',
         [
           "import { defineConfig } from 'vite'",
+          "import { conventions } from '@ruleo/vite-config'",
           '',
-          "export default defineConfig({ test: { environment: 'node' } })",
+          "export default defineConfig({ plugins: [conventions()], test: { environment: 'node' } })",
           '',
         ].join('\n'),
       )
       expect(errors).toContain('TS2769')
       expect(errors).toContain("'test' does not exist")
+    })
+
+    it('产物的类型声明里没有对 vitest 的引用，也没有三斜线指令', () => {
+      const distribution = path.join(unpacked.directory, 'package/dist')
+      const declarations = readdirSync(distribution).filter((file) => file.endsWith('.d.mts'))
+      expect(declarations).toContain('index.d.mts')
+      for (const file of declarations) {
+        const content = readFileSync(path.join(distribution, file), 'utf8')
+        // import / export … from、import()、三斜线指令里出现的 vitest（注释里的说明文字不算）
+        expect(content).not.toMatch(/(?:from\s*|import\s*\(\s*|types=)["']vitest/)
+        // 注释里写出三斜线指令的原文时，打包类型声明会把整段注释提到文件开头
+        expect(content).not.toContain('/// <reference')
+      }
     })
   }, 60_000)
 })

@@ -24,7 +24,7 @@ packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为�
 packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
 packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
 packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
-packages/vite-config/ # 共享 Vite 约定：插件 conventions() / testing()，只补缺省值、违反约定直接报错
+packages/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest 默认值 testing），只补缺省值、违反约定直接报错
 packages/tailwind-config/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
@@ -145,7 +145,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## Vite 共享配置（`packages/vite-config/`）
 
-- 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions(), testing()]`（`testing` 从 `@ruleo/vite-config/vitest` 引入）。为什么见 `docs/design/decisions/vite-config.md`
+- 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions()]`；Vitest 的默认值是 `conventions` 的 `testing` 选项（默认开启），`test` 字段的类型由使用方在 `vite.config.ts` 第一行写 `/// <reference types="vitest/config" />`，测试配置不另建 `vitest.config.ts`。为什么见 `docs/design/decisions/vite-config.md`
 - 每个插件一个目录 `src/features/<插件>/`：`index.ts` 是插件本体，只放生命周期 hooks，其余工具函数拆到同目录的文件里；插件自己的内容（子选项类型、默认值、校验）都放在自己目录里，外部只引用 `index.ts` 并传参数。跨插件共用的只有 `src/shared/`（`ConventionsError`、`missingDefaults`、生成文件的工具）；`src/index.ts` 只按选项组合插件
 - **只补缺省值**：`config` 钩子只返回用户没写过的字段（`src/shared/defaults.ts` 的 `missingDefaults`），用户写的原生字段一律生效；`user-wins.test.ts` 守着这一点
 - 开关只来自 `conventions()` 的选项（`false` / `true` / 选项对象），不读环境变量；选项名写错直接报错（`src/options.ts`）。新增选项时同时改 `ENABLED_BY_DEFAULT`、`types.ts` 和 `docs/reference/vite/conventions.md`
@@ -156,8 +156,8 @@ router → pages → components → hooks → api / stores → types / utils
 - `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
 - `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
-- `testing()` 的实现 `src/features/testing/index.ts` 必须从 `vitest/config` 引入具体类型，不能写 `import type {} from`：`lint:fix` 会删掉它，`test` 字段的类型扩充随之消失。这条 import 进不了打包后的类型声明（签名里用不到，会被摇掉），发布产物靠同一文件开头的 `/// <reference types="vitest/config" preserve="true" />` 带上扩充，不要删（`package.test.ts` 对产物跑 tsc 守着）
-- 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/reference/vite/testing.md`、`docs/guide/vite/fixing.md`
+- 打包后的类型声明里不能引用 `vitest`（可选 peer，没装的项目类型检查会失败，`package.test.ts` 守着）：源码里不写引用 vitest 的三斜线指令，导出的类型里不用 Vitest 的类型；注释里也不写三斜线指令的原文，tsdown 打包类型声明时会把整段注释提到产物开头。`src/features/testing/index.ts` 从 `vitest/config` 引入具体类型（不能写 `import type {} from`，`lint:fix` 会删掉），只为本包自己的类型检查带上 `test` 字段和 `configureVitest` 钩子的扩充
+- 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/guide/vite/fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
 
 ## Tailwind 工具类（`packages/tailwind-config/`）

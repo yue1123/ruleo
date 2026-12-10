@@ -8,7 +8,6 @@
 packages/vite-config/
 ├── src/
 │   ├── index.ts           # conventions()：按选项决定开哪些插件，把选项传进去
-│   ├── vitest.ts          # testing() 的入口（@ruleo/vite-config/vitest）
 │   ├── options.ts         # 选项校验、每个选项默认开不开
 │   ├── types.ts           # conventions() 的选项类型
 │   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具、第三方插件的加载
@@ -21,7 +20,7 @@ packages/vite-config/
 │       ├── third-party/   # legacy / compression / analyze 的动态加载
 │       ├── file-routes/   # 约定式路由：vue-router 的插件 + 默认值 + 路由名重名检查
 │       ├── checks/        # 重复插件、重复 conventions() 的检查
-│       └── testing/       # testing()：Vitest 默认值
+│       └── testing/       # Vitest 默认值 + 跑测试时检查 setup 文件
 ├── client.d.ts            # __APP_METADATA__ 的类型
 └── test/                  # 在临时项目里真实运行 Vite / Vitest
 ```
@@ -73,8 +72,12 @@ pnpm --filter @ruleo/vite-config test
 
 Vitest 里的值由 `src/features/environment/vitest.ts` 自己替换：Vitest 把 `import.meta.env.*` 的 `define` 挪进 `process.env`（值变成字符串），还把代码里的 `import.meta.env` 改写成 `Object.assign(globalThis.__vitest_worker__?.metaEnv ?? import.meta.env)`。替换认的是这个改写后的形状，升级 Vitest 后 `features.test.ts` 里在临时项目真实运行 Vitest 的用例失败，多半是形状变了。
 
-## 一个容易踩的坑
+## 类型声明里不能有 Vitest
 
-`src/features/testing/index.ts` 必须从 `vitest/config` 引入一个具体的类型（目前是 `ViteUserConfig`）。这个引入的另一个作用是带上 Vitest 对 Vite 配置类型的扩充（`test` 字段）。如果写成 `import type {} from 'vitest/config'`，`lint:fix` 会把它当成空引入删掉，`test` 字段的类型随之消失，而本包自己的类型检查发现不了，只有在使用方的类型检查里才会暴露。
+`vitest`、`jsdom` 是可选 peer，没装它们的项目也要能通过类型检查，所以打包出来的 `dist/index.d.mts` 里不能引用 `vitest`。使用方 `test` 字段的类型由他们自己在 `vite.config.ts` 第一行写 `/// <reference types="vitest/config" />`。`test/package.test.ts` 对产物跑 tsc，并检查类型声明里没有对 vitest 的引用。
 
-这条 import 只在仓库内（直接用源码）起作用。`testing()` 的签名里没有 Vitest 的类型，tsdown 打包类型声明时会把它摇掉，所以文件开头还有一行 `/// <reference types="vitest/config" preserve="true" />`：带 `preserve="true"` 的指令会原样留在 `dist/vitest.d.mts` 里，使用方从 npm 安装后引入 `testing` 就能写 `test` 字段，不用自己加三斜线指令。去掉这一行或去掉 `preserve`，`test/package.test.ts` 里对打包产物跑 tsc 的用例会失败。
+几个容易踩的地方：
+
+- `src/features/testing/index.ts` 从 `vitest/config` 引入了一个具体的类型（`ViteUserConfig`），本包自己的类型检查靠它带上 Vitest 对 Vite 类型的扩充（`test` 字段、`configureVitest` 钩子）。不能写成 `import type {} from 'vitest/config'`：`lint:fix` 会把空引入删掉。这条 import 进不了打包后的类型声明，因为导出的签名里用不到 Vitest 的类型；导出的类型里一旦用到（比如让某个选项的类型引用 `ViteUserConfig`），产物就依赖 vitest 了
+- 不要在源码里写引用 vitest 的三斜线指令（包括带 `preserve="true"` 的）：会原样进入产物
+- 注释里也不要写出三斜线指令的原文：tsdown 打包类型声明时会把这样的整段注释提到 `index.d.mts` 开头。要提到时写成「引用 `vitest/config` 的三斜线指令」

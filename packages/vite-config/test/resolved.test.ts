@@ -20,6 +20,7 @@ const CASES: Record<string, (root: string) => ConventionsOptions> = {
     metadata: false,
     i18nImages: false,
     chunkReload: false,
+    testing: false,
   }),
 }
 

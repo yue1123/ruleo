@@ -1,7 +1,7 @@
 # Vite 共享配置：做成插件 `conventions()`，不包装 `defineConfig`
 
 - 状态：已采纳
-- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本。2026-12-10 修订：`fileRoutes` 的路由名改成大驼峰并检查重名）
+- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本。2026-12-10 修订：`fileRoutes` 的路由名改成大驼峰并检查重名。2026-12-11 修订：`testing()` 并进 `conventions()`，作为默认开启的 `testing` 选项）
 
 ## 背景
 
@@ -18,16 +18,18 @@
 
 ## 决策
 
-新建 `packages/vite-config`（`@ruleo/vite-config`），提供两个**插件**而不是一层包装：
+新建 `packages/vite-config`（`@ruleo/vite-config`），提供**插件**而不是一层包装：
 
 ```ts
+/// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { conventions } from '@ruleo/vite-config'
-import { testing } from '@ruleo/vite-config/vitest'
 
-export default defineConfig({ plugins: [react(), conventions(), testing()] })
+export default defineConfig({ plugins: [react(), conventions()] })
 ```
+
+最初是两个插件，`conventions()` 和单独入口 `@ruleo/vite-config/vitest` 的 `testing()`；2026-12-11 起 `testing()` 并进 `conventions()`，见下面的修订。
 
 - 使用方用 Vite 原生的 `defineConfig`，框架插件自己写，agent 一眼能看出项目用的是什么
 - **只补缺省值**：插件在 `config` 钩子里只返回用户没写过的字段（`config` 钩子的返回值会被深合并，而且标量以返回值为准，所以必须先看用户写了什么）
@@ -39,6 +41,11 @@ export default defineConfig({ plugins: [react(), conventions(), testing()] })
 - **2026-12-10 修订**：`fileRoutes` 的路由名默认改成大驼峰（vue-router 自带的 `getPascalCaseRouteName`，`users/[id].vue` → `UsersId`），模板里的跳转统一按名字写。默认的文件路径名（`'/users/[id]'`）不会重名，但带斜杠和方括号、index 页还要带结尾的 `/`，不好写也不好读。大驼峰会把不同的文件变成同一个名字（`users-id.vue` 和 `users/[id].vue`），vue-router 遇到同名路由时后加的悄悄替换先加的，已有项目升级时要换掉代码里的旧名字，或者写 `getRouteName: getFileBasedRouteName` 保留原来的名字（见参考页的「从文件路径名升级」）。写路由表前检查重名：build 和 dev 启动时报错；dev 运行中不能抛出（vue-router 在文件监听里写路由表，抛出会让 dev server 退出），改成终端打印、路由表模块里加一句 `console.error`。没用错误浮层：浏览器收到任何热更新都会关掉浮层，加页面时 vue-router 和 Tailwind 紧接着各发一次热更新，实测浮层留不住；在路由表模块的 transform 里抛出也不行，热更新加载失败时不显示浮层，路由表还会被清空
 - **违反约定直接报错**，第一行写明怎么改：`resolve.alias` 与 tsconfig `paths` 重复、选项已开启又手写了同一个插件、`conventions()` 写了两次、选项名写错、跑测试时缺少 setup 文件
 - `testing()` 不接受选项：默认值（jsdom、globals、`src/**/*.test.{ts,tsx}`、`./src/test-setup.ts`）都可以用原生的 `test` 字段改
+- **2026-12-11 修订**：`testing()` 并进 `conventions()`，作为 `testing` 选项，**默认开启**，只接受 `true` / `false`；删掉 `@ruleo/vite-config/vitest` 入口（包还没发布，不做兼容过渡）。原来单独一个入口，是为了让不用 Vitest 的项目不必引入它，并让它带上 `test` 字段的类型；实际上模板总带着 Vitest，多一个入口、多一个插件只是让配置文件多一行，agent 还要知道两个插件各管什么。它只补 `test` 字段，Vite 不读这个字段，不跑 Vitest 时没有任何作用（setup 文件的检查在 `configureVitest` 钩子里，只有 Vitest 会调用），所以默认开启不影响 dev 和 build，也不要求项目装 vitest、jsdom。
+  - **`test` 字段的类型由项目自己在 `vite.config.ts` 第一行写 `/// <reference types="vitest/config" />`**，这是 Vitest 文档给已有 `vite.config.ts` 的项目的写法。以前由 `testing` 的实现带一条 `preserve="true"` 的三斜线指令，打包后留在 `dist/vitest.d.mts` 里，引入 `testing` 就有类型；并进主入口后不能再这样做：主入口的类型声明一旦引用 `vitest/config`，没装 Vitest 的项目类型检查会报找不到它（vitest 是可选 peer）。现在主入口的类型声明里没有对 vitest 的引用，`test/package.test.ts` 守着
+  - **不放进 tsconfig 的 `types`**：`types` 数组是整体覆盖的，项目写了 `types` 就要记得把它也写上；它对 tsconfig 覆盖的所有文件生效，不只是 `vite.config.ts`；读 `vite.config.ts` 的人也看不出 `test` 字段的类型从哪来。写在文件第一行，来源一眼可见
+  - **不建议另建 `vitest.config.ts`**：Vitest 找到它时不再读 `vite.config.ts`，`conventions()` 的约定（别名、环境变量）在测试里失效
+  - 项目删掉 Vitest 时，类型检查会对这一行报 `Cannot find type definition file for 'vitest/config'`，提示一起删掉；Knip 报的是没人提供的 `vitest` 命令和测试文件，不会指向这一行
 
 ## 原因
 

@@ -133,7 +133,7 @@ node <ruleo 路径>/packages/create/src/cli.ts my-app --template vue-app --sourc
 
 - **Vue 模板的 tsconfig 要显式包含 `.vue`。** `"include": ["src"]` 匹配不到 `.vue` 文件，启动、测试、构建时都会报错，要加上 `"src/**/*.vue"`，见 [处理 Vite 报错](../vite/fixing#vue-include)
 - **应用内的导入不要带 `.ts` 后缀。** 应用的 tsconfig 没有开 `allowImportingTsExtensions`，写 `@/router/index.ts` 会让类型检查失败，写成 `@/router`
-- **用 `vitest` 层的模板要自己写 `src/test-setup.ts`。** `testing()` 默认加载这个文件，文件不存在时测试直接报错。它放在模板里而不是 `vitest` 层：用了 `msw` 层的模板要在里面启动 mock server，没用的不需要
+- **用 `vitest` 层的模板要自己写 `src/test-setup.ts`。** `conventions()` 默认加载这个文件（`testing` 选项），文件不存在时测试直接报错。它放在模板里而不是 `vitest` 层：用了 `msw` 层的模板要在里面启动 mock server，没用的不需要
 - **模板里至少要有一个测试文件。** 没有测试时 `vitest run` 会失败，`pnpm verify` 跟着失败
 
 ## 依赖版本 {#versions}

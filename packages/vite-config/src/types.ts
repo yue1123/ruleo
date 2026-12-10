@@ -49,6 +49,14 @@ export interface ConventionsOptions {
    */
   chunkReload?: boolean
   /**
+   * Vitest 的默认值：`environment: 'jsdom'`、`globals: true`、只运行 `src` 下的 `*.test.{ts,tsx}`、
+   * 每个测试文件之前加载 `./src/test-setup.ts`（跑测试时文件不存在直接报错）。
+   * 只补 `test` 字段里没写的项，要改哪项直接写原生的 `test` 字段；`test` 字段的类型由 vite.config.ts
+   * 开头引用 `vitest/config` 的三斜线指令带上（Vitest 官方写法）。dev / build 时只是多一个用不到的 `test` 字段。
+   * @default true
+   */
+  testing?: boolean
+  /**
    * @vitejs/plugin-legacy，只在 build 时生效。是否需要兼容旧浏览器取决于项目，所以默认关闭。
    * @default false
    */

@@ -15,7 +15,7 @@
 | [应用分层](./layering)               | 传统分层 + dependency-cruiser 强制依赖方向，按框架区分 React / Vue                                                                                                              |
 | [依赖检查](./depcheck)               | 用 dependency-cruiser 而不是 ESLint 规则，规则在 `@ruleo/depcruise-config`                                                                                                       |
 | [未使用代码](./knip)                 | Knip 查没人用的文件、导出和依赖；本仓库在根目录跑一次，接进 `pnpm verify`，不进 pre-commit；模板用 `knip` 层，暂不做共享配置包                                                  |
-| [Vite 共享配置](./vite-config)       | 做成插件 `conventions()` / `testing()`，只补缺省值、违反约定直接报错，规则在 `@ruleo/vite-config`                                                                                |
+| [Vite 共享配置](./vite-config)       | 做成插件 `conventions()`（测试默认值也是它的选项），只补缺省值、违反约定直接报错，规则在 `@ruleo/vite-config`                                                                    |
 | [Tailwind 工具类](./tailwind-config) | （试验中）一份 CSS，用 v4 的 `@utility` 定义，命名跟着 Tailwind 原生走；前提由工具类用 `:where()` 自己补上，规则在 `@ruleo/tailwind-config`                                      |
 | [浏览器兼容](./browser-tiers)        | （提议中）创建项目时选现代档（Tailwind v4）或兼容档（Chrome 69+，Tailwind v3），目标浏览器写进 browserslist，两档写法相同                                                       |
 | [多语言图片](./i18n-images)          | （试验中）`conventions({ i18nImages })` 扫描 `src/assets/i18n/<语言>/`，生成 `:lang()` 切换的 CSS 变量和 `bg-i18n-*`、类型化的 `i18nImage()`；名字写错由 lint 和类型检查报出    |

@@ -12,6 +12,7 @@ import type { OwnedPlugins } from './shared/third-party.ts'
 
 import { pathsPlugin } from './features/paths/index.ts'
 import { checksPlugin } from './features/checks/index.ts'
+import { testingPlugin } from './features/testing/index.ts'
 import { metadataPlugin } from './features/metadata/index.ts'
 import { resolveFeature, validateOptions } from './options.ts'
 import { i18nImagesPlugin } from './features/i18n-images/index.ts'
@@ -49,6 +50,7 @@ export function conventions(options: ConventionsOptions = {}): PluginOption[] {
   if (i18nImages) plugins.push(i18nImagesPlugin(i18nImages))
 
   if (resolveFeature('chunkReload', options.chunkReload)) plugins.push(chunkReloadPlugin())
+  if (resolveFeature('testing', options.testing)) plugins.push(testingPlugin())
 
   // 第三方插件按需动态 import，没开启时不加载
   const legacy = resolveFeature('legacy', options.legacy)
