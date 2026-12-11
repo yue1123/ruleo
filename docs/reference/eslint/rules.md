@@ -17,8 +17,8 @@ import RulesPage from '../../.vitepress/components/rule-explorer/RulesPage.vue'
 
 页面上没有任何手写的规则列表：
 
-- 规则列表在构建文档时直接从 `packages/eslint-config` 的规则配置计算，和规则快照使用同一个函数。新增、删除或修改规则后重新构建，页面就会同步；`pnpm verify` 中的 `rule-catalog.test.ts` 保证没有规则被漏掉。
-- 正反例在构建时对 `packages/eslint-config/test/fixtures/examples/` 真实运行 oxlint + ESLint，页面展示的就是实际报错；同一批文件也由样例测试检查，规则一改，例子跟不上就会测试失败。
+- 规则列表在构建文档时直接从 `configs/eslint-config` 的规则配置计算，和规则快照使用同一个函数。新增、删除或修改规则后重新构建，页面就会同步；`pnpm verify` 中的 `rule-catalog.test.ts` 保证没有规则被漏掉。
+- 正反例在构建时对 `configs/eslint-config/test/fixtures/examples/` 真实运行 oxlint + ESLint，页面展示的就是实际报错；同一批文件也由样例测试检查，规则一改，例子跟不上就会测试失败。
 
 怎么使用、怎么调整这些规则，见 [ESLint 指南](/guide/eslint/)；新增正反例见 [编写与测试规则](/contributing/eslint#examples)。
 

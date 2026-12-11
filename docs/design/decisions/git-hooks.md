@@ -16,7 +16,7 @@
 ## 决策
 
 - 用 [lefthook](https://lefthook.dev) 管理 Git hooks，只检查这次提交的增量：pre-commit 只处理暂存文件，类型检查只覆盖受影响的包；commit-msg 检查提交信息。完整的检查（全量 typecheck、lint、test）不在本地 hooks 里跑，交给远端的 CI
-- **共享包** `packages/lefthook-config/`（`@ruleo/lefthook-config`）放通用规则，**每条规则一个文件**，按挂在哪个 hook 放在 `src/` 下的同名目录（`src/pre-commit/*.yml`、`src/commit-msg/*.yml`），由入口 `lefthook.yml` 按顺序 `extends` 组合；每个文件做什么见包内的 `README.md`：
+- **共享包** `configs/lefthook-config/`（`@ruleo/lefthook-config`）放通用规则，**每条规则一个文件**，按挂在哪个 hook 放在 `src/` 下的同名目录（`src/pre-commit/*.yml`、`src/commit-msg/*.yml`），由入口 `lefthook.yml` 按顺序 `extends` 组合；每个文件做什么见包内的 `README.md`：
 
   | hook       | 规则文件（= job 名 = tag）                                                                                      |
   | ---------- | --------------------------------------------------------------------------------------------------------------- |
@@ -26,9 +26,9 @@
 - **判定逻辑写成脚本**：有判定逻辑的规则（`risky-paths`、三条 commit-msg 规则，以及要先判断工具是否安装的 `secrets`、`oxlint`、`eslint`、`stylelint`、`format`，要找出受影响的包的 `typecheck`）调用 `src/scripts/<规则名>.sh`，yml 只描述何时、对哪些文件、失败了怎么办；只调用一个工具的规则（`lockfile`）保持内联；只按路径判断的规则（`forbidden-files`）完全用 glob 表达，不写脚本。脚本只用 POSIX sh，仓库根目录 `.gitattributes` 固定 `*.sh` 为 LF
 - **改动关键配置需要人工确认**（`risky-paths` 用 glob 匹配关键配置：lint / tsconfig / hooks 等）：人提交只提示；agent 提交则阻断，直到用户运行 `risky-paths.sh approve` 确认当前暂存区 里
 
-- **使用方**（根目录 `lefthook.yml`）只引用入口，再排除故意违规的 `packages/eslint-config/test/fixtures/**`。2026-11-11 修订：原先还有检查 `.oxlintrc.json` 是否同步的 `oxlintrc-in-sync` 和本仓库的关键路径 `risky-paths-local` 两个 job，已移除
+- **使用方**（根目录 `lefthook.yml`）只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`。2026-11-11 修订：原先还有检查 `.oxlintrc.json` 是否同步的 `oxlintrc-in-sync` 和本仓库的关键路径 `risky-paths-local` 两个 job，已移除
 - 不需要某条规则时，使用方在 hook 级别用 `exclude_tags` 按 tag 关闭
-- **测试**（`packages/lefthook-config/test/`，随 `pnpm verify` 运行）：在临时 git 仓库里模拟使用方，分三层：配置结构（validate、job 顺序、命名约定）、脚本（直接运行，表格覆盖判定边界 + 静态检查）、端到端（真实的 `git commit`，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo）
+- **测试**（`configs/lefthook-config/test/`，随 `pnpm verify` 运行）：在临时 git 仓库里模拟使用方，分三层：配置结构（validate、job 顺序、命名约定）、脚本（直接运行，表格覆盖判定边界 + 静态检查）、端到端（真实的 `git commit`，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo）
 - **一份输出，适配终端、Git 客户端和 AI agent（2026-11-07 修订，删除了 `agent.yml` / `lefthook-agent.yml` / `LEFTHOOK_CONFIG`）**：入口设置 `output: [failure]`，全部通过时不输出，失败时先输出失败规则自己的说明。脚本保证失败时第一行是一句完整的话。行为上，规则自动识别 agent（`AI_AGENT`、`CLAUDECODE`，可用 `LEFTHOOK_AGENT=1/0` 手动指定），`risky-paths` 对 agent 是阻断
 - **不注入提示词**：不往使用方的 CLAUDE.md 等文件写任何内容，规则的 `fail_text` 就是给 agent 的说明
 - 每个会失败的 job 都写了 `fail_text`，直接告诉 agent 下一步该执行什么
@@ -55,7 +55,7 @@
 - **针对 AI 的常见失误**：改了依赖没更新 lockfile、把 token 写进代码、提交信息加署名，这些 lint 查不到，hook 来兜底
 - **`fail_text` 写修复方法而不是描述问题**：agent 读到"执行什么命令"比读一串报错更容易修对
 - **密钥扫描用 secretlint 而不是 gitleaks**：secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 需要单独装系统二进制。2026-11-29 修订：secretlint 升到 14，官方规则集内置进 secretlint，peer 里删掉已废弃的 `@secretlint/secretlint-rule-preset-recommend`；规则 id 不变，`src/config/secretlint.json` 不用改。仍然用 `--secretlintrc` 指定本包的配置（v14 没有配置文件时也会跑推荐规则，但会先读项目自己的 `.secretlintrc`）
-- **工具声明为 peerDependencies（2026-11-10 修订，原先不声明，只在 README 说明）**：让使用方从 `package.json` 就能看出要装哪些工具、支持什么版本。`lefthook` 是必需的 peer；lint、格式化工具、`secretlint` 和规则集、`turbo` 标为可选（`peerDependenciesMeta`）。同日修订：`secretlint` 和规则集原先是必需的 peer，会被自动安装；改为可选后与其他工具一致，「装了才扫描」，不需要密钥扫描的项目不用装。代价：项目没装时 `secrets` 静默跳过，密钥扫描不再是默认就有的。实测 npm 和 pnpm 10 都会自动安装缺少的必需 peer，并链接到根目录的 `node_modules/.bin`，规则照常能找到；可选的 peer 不会被自动安装，「装了哪个就跑哪个」不受影响。原先担心的「pnpm 会把工作区包的 peer 装成它自己的依赖」，在本仓库只影响 `packages/lefthook-config` 自己（它的 `devDependencies` 本来就装了这些工具），根目录没有多出可选的工具。曾考虑过让 secretlint 作为本包的 `dependencies`、脚本从本包位置解析它：每次提交多启动一次 Node（约 20ms），也打破了「工具由使用方安装」的统一做法，最后没有采用
+- **工具声明为 peerDependencies（2026-11-10 修订，原先不声明，只在 README 说明）**：让使用方从 `package.json` 就能看出要装哪些工具、支持什么版本。`lefthook` 是必需的 peer；lint、格式化工具、`secretlint` 和规则集、`turbo` 标为可选（`peerDependenciesMeta`）。同日修订：`secretlint` 和规则集原先是必需的 peer，会被自动安装；改为可选后与其他工具一致，「装了才扫描」，不需要密钥扫描的项目不用装。代价：项目没装时 `secrets` 静默跳过，密钥扫描不再是默认就有的。实测 npm 和 pnpm 10 都会自动安装缺少的必需 peer，并链接到根目录的 `node_modules/.bin`，规则照常能找到；可选的 peer 不会被自动安装，「装了哪个就跑哪个」不受影响。原先担心的「pnpm 会把工作区包的 peer 装成它自己的依赖」，在本仓库只影响 `configs/lefthook-config` 自己（它的 `devDependencies` 本来就装了这些工具），根目录没有多出可选的工具。曾考虑过让 secretlint 作为本包的 `dependencies`、脚本从本包位置解析它：每次提交多启动一次 Node（约 20ms），也打破了「工具由使用方安装」的统一做法，最后没有采用
 - **共享包 + 使用方覆盖**：与 `@ruleo/eslint-config`、`@ruleo/ts-config` 的做法一致，规则单一来源；只有依赖本仓库特有脚本的检查放在使用方
 - **不用 commitlint / commitizen**：评估过「commitlint 与内置规则二选一、commitizen 可选」的槽位方案。提交信息规则只有三条，用脚本实现零依赖、每次提交不多启动一个 Node 进程；同时保留两种实现等于同一套规范维护两份，已经出现过不一致（commitlint 预设自带标题长度、大小写等额外规则）。commitizen 只对人有用，而大部分提交来自 agent（总是用 `-m`）
 - **逻辑放脚本而不是写在 `run` 里**：多行管道和转义写在 YAML 字符串里难读；脚本可以写注释、脱离 lefthook 单独运行测试，参数是普通的 `$1`，不会碰到 lefthook 模板的坑（git 没传某个参数时，`{2}` 这类模板原样保留而不是替换成空串）。抽出来时顺带修了内联版本的问题：`git commit -v` 附带的 diff 会被算进提交信息

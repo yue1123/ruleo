@@ -9,14 +9,14 @@
 
 ## 决策
 
-- 共享配置是 `@ruleo/ts-config` 包（`packages/ts-config/`）：`base.json`、`node.json`、`react-app.json`、`react-library.json`、`vue-app.json`、`vue-library.json`
+- 共享配置是 `@ruleo/ts-config` 包（`configs/ts-config/`）：`base.json`、`node.json`、`react-app.json`、`react-library.json`、`vue-app.json`、`vue-library.json`
   - `base.json` 不偏向任何框架，`jsx` 由各框架的配置设置：React 是 `react-jsx`，Vue 是 `preserve` + `jsxImportSource: "vue"`
   - `*-app.json` 带 `vite/client`、`vitest/globals` 类型，`*-library.json` 只带 `vitest/globals`
   - Vue 项目的类型检查用 `vue-tsc` 代替 `tsc`，`.vue` 文件不需要写 `declare module` shim
 - 开启 `strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax`、`isolatedModules`、`moduleDetection: "force"`
-- 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`packages/eslint-config/**/*.ts`）
+- 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`configs/eslint-config/**/*.ts`）
 - 每个包两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型），`tsconfig.node.json` 管配置文件（Node）
-- `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行（`erasableSyntaxOnly` + `allowImportingTsExtensions`）；发布到 npm 时用 tsdown 构建，产物通过 `publishConfig.exports` 替换源码入口（2026-11-12 修订）
+- `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行（`erasableSyntaxOnly` + `allowImportingTsExtensions`）；发布到 npm 时用 tsdown 构建，产物通过 `publishConfig.exports` 替换源码入口（2026-11-12 修订）
 - TypeScript 固定为 `~6.0`
 - 开启 `incremental`：`base.json` 的 `tsBuildInfoFile` 是 `${configDir}/node_modules/.cache/tsc/tsconfig.tsbuildinfo`，其他预设各用自己的文件名（`tsconfig.node.tsbuildinfo`、`tsconfig.vue-app.tsbuildinfo` 等）
 
@@ -38,6 +38,6 @@
 - 不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`。
 - **共享预设不预置 `paths`**，`@/*` 由各项目自己写：预置只能写 `${configDir}/src/*`（相对路径会按共享包自己的目录解析），而 dependency-cruiser 读别名用的 `tsconfig-paths`（最新的 4.2.0 发布于 2023 年，早于 TS 5.5）不认 `${configDir}`，depcheck 会把所有 `@/` 引用报成解析不到。上游支持后可以重新评估
 - 同一个包里的两个 tsconfig 必须继承不同的共享配置（如 `react-app.json` 与 `node.json`），否则写同一个 tsbuildinfo、互相覆盖；新增共享 tsconfig 时给它一个不重名的 `tsBuildInfoFile`
-- 指向其他目录的 tsconfig（如 `packages/eslint-config/test/fixtures/tsconfig.json`）会在那个目录下生成 `node_modules/.cache/`，同样被 gitignore
+- 指向其他目录的 tsconfig（如 `configs/eslint-config/test/fixtures/tsconfig.json`）会在那个目录下生成 `node_modules/.cache/`，同样被 gitignore
 - typescript-eslint 支持 TS 7 后，需要重新评估版本固定。
 - `vue-app.json` 的 `types` 要求项目装了 `vite`、`vitest`；只用 VitePress 的项目（如本仓库的文档站）在 pnpm 下找不到 `vite/client`，要把 `types` 覆盖为 `["vitepress/client"]`。

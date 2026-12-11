@@ -64,7 +64,7 @@ onBeforeUnmount(() => {
 })
 ```
 
-写成内联箭头函数（`frame.update(() => …, true)`）就拿不到同一个函数，取消不了。完整的例子见 `apps/vue-playground/src/composables/useFollowPointer.ts`。
+写成内联箭头函数（`frame.update(() => …, true)`）就拿不到同一个函数，取消不了。完整的例子见 `playground/vue/src/composables/useFollowPointer.ts`。
 
 ## 测量帧率 {#fps}
 

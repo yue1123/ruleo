@@ -1,11 +1,11 @@
 # 维护 Tailwind 工具类
 
-本页写给修改 `packages/tailwind-config` 的人。只是在项目里使用的话，见 [接入 Tailwind 工具类](/guide/tailwind)。
+本页写给修改 `packages/tailwind-utilities` 的人。只是在项目里使用的话，见 [接入 Tailwind 工具类](/guide/tailwind)。
 
 ## 目录结构 {#structure}
 
 ```
-packages/tailwind-config/
+packages/tailwind-utilities/
 ├── src/
 │   ├── index.css        # 入口：按功能引入下面的文件
 │   └── hit-area.css     # 热区 hit-x-* / hit-y-* / hit-* / debug-hit
@@ -20,8 +20,8 @@ packages/tailwind-config/
 常用命令（在仓库根目录执行）：
 
 ```sh
-pnpm --filter @ruleo/tailwind-config test       # 跑本包的测试
-pnpm --filter @ruleo/tailwind-config test -u    # 确认快照变化合理后更新快照
+pnpm --filter @ruleo/tailwind-utilities test       # 跑本包的测试
+pnpm --filter @ruleo/tailwind-utilities test -u    # 确认快照变化合理后更新快照
 pnpm verify                                    # 改完必须跑
 ```
 

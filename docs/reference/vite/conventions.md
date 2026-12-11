@@ -220,7 +220,7 @@ src/assets/i18n/
     └── banner.svg
 ```
 
-`pnpm dev`、`pnpm build` 启动时扫描一次，生成两个文件（下面是 `apps/vue-playground` 实际生成的）。`src/i18n-images.css`：
+`pnpm dev`、`pnpm build` 启动时扫描一次，生成两个文件（下面是 `playground/vue` 实际生成的）。`src/i18n-images.css`：
 
 ```css
 /* 由 @ruleo/vite-config 根据 src/assets/i18n 生成，不要手改：增删图片后运行 pnpm dev 或 pnpm build 更新 */

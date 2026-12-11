@@ -2,7 +2,7 @@
  * 构建时数据：「Lint 规则」页的全部规则和正反例。
  *
  * - 全部规则：直接从规则配置计算（与规则快照同一个函数），新增 / 修改规则后重新构建即同步
- * - 正反例：对 packages/eslint-config/test/fixtures/examples/ 真实运行 oxlint + ESLint，
+ * - 正反例：对 configs/eslint-config/test/fixtures/examples/ 真实运行 oxlint + ESLint，
  *   再用 shiki 做语法高亮，切分成带报错范围的代码片段
  */
 
@@ -89,10 +89,10 @@ function formatOptions(options: unknown[]): string {
 export default defineLoader({
   // 规则源码、oxlint 配置和例子变化时，开发服务器重新生成数据
   watch: [
-    '../../../packages/eslint-config/src/**/*.ts',
-    '../../../packages/eslint-config/test/fixtures/examples/**/*',
+    '../../../configs/eslint-config/src/**/*.ts',
+    '../../../configs/eslint-config/test/fixtures/examples/**/*',
     '../../../.oxlintrc.json',
-    '../../../packages/eslint-config/oxlintrc.json',
+    '../../../configs/eslint-config/oxlintrc.json',
   ],
   async load(): Promise<RulesData> {
     const highlighter = await createHighlighter({

@@ -1,0 +1,6 @@
+/* 样例项目的 Tailwind CSS 入口：lint 时 better-tailwindcss 按它判断热区类名是否存在 */
+@import 'tailwindcss';
+/* 相对路径引入，不声明对 @ruleo/tailwind-utilities 的依赖：它自己用本包做 lint，互相依赖会让 turbo 的任务图成环 */
+@import '../../../../packages/tailwind-utilities/src/index.css';
+/* 多语言图片生成的 CSS，提供 bg-i18n-banner */
+@import './tailwind/i18n-images.css';

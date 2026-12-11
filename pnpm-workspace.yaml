@@ -1,5 +1,6 @@
 packages:
-  - 'apps/*'
+  - 'playground/*'
+  - 'configs/*'
   - 'packages/*'
   - 'docs'
 

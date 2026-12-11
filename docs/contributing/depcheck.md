@@ -4,7 +4,7 @@
 
 ## 在源码仓库里开发 {#dev}
 
-本包在 ruleo 仓库的 `packages/depcruise-config/` 下开发。仓库里的 `apps/web` 和使用方一样通过 `defineConfig` 引用它，区别只是包来自 workspace 链接而不是 npm：改了规则，`apps/web` 下一次 depcheck 就会用上。
+本包在 ruleo 仓库的 `configs/depcruise-config/` 下开发。仓库里的 `playground/react` 和使用方一样通过 `defineConfig` 引用它，区别只是包来自 workspace 链接而不是 npm：改了规则，`playground/react` 下一次 depcheck 就会用上。
 
 和其他共享包一样，本包在仓库里**不构建**，由 Node 原生的类型擦除直接运行，写代码时的语法限制见 [在仓库里开发：在仓库里不构建](/contributing/#no-build)。
 
@@ -20,7 +20,7 @@ pnpm verify                                       # 改完必跑：所有包的 
 ## 目录结构 {#structure}
 
 ```
-packages/depcruise-config/
+configs/depcruise-config/
 ├── src/
 │   ├── index.ts            入口：defineConfig、ruleNames
 │   ├── types.ts            公共类型

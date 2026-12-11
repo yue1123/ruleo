@@ -305,7 +305,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '创建项目：独立模板仓库', link: '/design/decisions/create' },
       { text: 'TypeScript 配置', link: '/design/decisions/typescript' },
       { text: 'Vite 共享配置：conventions()', link: '/design/decisions/vite-config' },
-      { text: 'Tailwind 工具类', link: '/design/decisions/tailwind-config' },
+      { text: 'Tailwind 工具类', link: '/design/decisions/tailwind-utilities' },
       { text: '多语言图片：生成 CSS 变量', link: '/design/decisions/i18n-images' },
       { text: '文档站：VitePress', link: '/design/decisions/docs-site' },
       { text: '包列表：构建时从 GitLab 拉取', link: '/design/decisions/packages-page' },

@@ -72,5 +72,5 @@ my-app/                  根目录仍然是 Vue 应用
 - **不随 ruleo 升级**：请求层的代码复制进项目后由项目自己维护。ruleo 改了模板里的请求层，已经生成的项目不会自动拿到，要手动对照
 - **根目录变成了 pnpm workspace 的根**：`pnpm-workspace.yaml` 多了 `packages` 字段；`verify` 要显式用 `pnpm -r --include-workspace-root`，子包才会被检查；子包的检查工具（tsc、vitest、ESLint）和测试用的 msw 用根目录装的那一份（pnpm 把根目录的 `node_modules/.bin` 加进子包脚本的 PATH，模块也能沿目录往上找到），子包的 `package.json` 只声明运行时依赖 ky
 - **只有 Vue 模板**：React 预设的依赖检查同样支持 `httpPackage`，但还没有 React 模板
-- **`fetch` 还能直接调用**：依赖检查只管 import，代码里直接写 `fetch('/api/users')` 拦不住。ESLint 的 `no-restricted-globals` 能拦，但不能按 `vue: true` 开启（文档站、vue-playground 都有合法的 `fetch`），要另加选项，还没有做
+- **`fetch` 还能直接调用**：依赖检查只管 import，代码里直接写 `fetch('/api/users')` 拦不住。ESLint 的 `no-restricted-globals` 能拦，但不能按 `vue: true` 开启（文档站、playground/vue 都有合法的 `fetch`），要另加选项，还没有做
 - **ky 2 刚发布不久**（`prefixUrl` 改名为 `prefix`、新增 `NetworkError`），升级时看 changelog；包里的测试覆盖了依赖 ky 行为的地方（哪些错误经过 `beforeError`、`parseJson` 在什么时候被调用）

@@ -1,8 +1,8 @@
-# 通用规则来自 @ruleo/lefthook-config（说明见 packages/lefthook-config/README.md），这里只放本仓库特有的配置
+# 通用规则来自 @ruleo/lefthook-config（说明见 configs/lefthook-config/README.md），这里只放本仓库特有的配置
 extends:
   - node_modules/@ruleo/lefthook-config/lefthook.yml
 
 pre-commit:
   # 这些样例文件故意违反规则（与 @ruleo/eslint-config 的 lint 脚本一致），对本 hook 的所有 job 生效
   exclude:
-    - 'packages/eslint-config/test/fixtures/**'
+    - 'configs/eslint-config/test/fixtures/**'

@@ -18,7 +18,7 @@
 
 ## 决策
 
-新建 `packages/turbo-config`（`@ruleo/turbo-config`），提供命令 `turbo-discover`：
+新建 `packages/turbo-discover`（`@ruleo/turbo-discover`），提供命令 `turbo-discover`：
 
 1. **数据从 turbo 拿，不自己解析 turbo.json**：`turbo query` 列出所有包，`turbo run <脚本名…> --dry=json` 给出每个包**最终生效**的配置（包级 turbo.json 的覆盖已经合并好）。没声明的任务名会让 dry run 整体报错，按已知的脚本名逐个和报错比对（turbo 在非终端里按 80 列折行，长任务名会被切开，所以不从报错里截取），去掉这些名字再试一次；还失败就报错退出，不当成「全部没声明」
 2. **按命令判断每个脚本属于哪一类**：脚本按 `&&` / `;` / `|` 拆成几段，每段查工具识别表（`src/tools.ts`），按最严格的那段合并。类别：检查（缓存）、构建（缓存 + outputs）、常驻（`cache: false, persistent: true`）、有副作用（`cache: false`）、看不出来（要人判断）、不归 turbo 管（`turbo run` / `pnpm --filter` 这类入口、生命周期脚本）

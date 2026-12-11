@@ -19,15 +19,15 @@
     "verify": "turbo run typecheck lint depcheck knip test turbo:check --continue --output-logs=errors-only",
     "format": "prettier --write .",
     "lint:fix": "turbo run lint:fix",
-    "lint:inspect": "config-inspector --config apps/web/eslint.config.ts",
+    "lint:inspect": "config-inspector --config playground/react/eslint.config.ts",
     "docs:dev": "pnpm --filter @ruleo/docs docs:dev",
     "docs:build": "pnpm --filter @ruleo/docs build",
-    "lint:inspect:all": "config-inspector --config packages/eslint-config/scripts/full.config.ts"
+    "lint:inspect:all": "config-inspector --config configs/eslint-config/scripts/full.config.ts"
   },
   "devDependencies": {
     "@eslint/config-inspector": "^3.5.0",
     "@ruleo/lefthook-config": "workspace:*",
-    "@ruleo/turbo-config": "workspace:*",
+    "@ruleo/turbo-discover": "workspace:*",
     "eslint": "^10.14.0",
     "jiti": "^2.7.0",
     "knip": "^6.53.0",

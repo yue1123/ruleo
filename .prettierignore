@@ -7,4 +7,5 @@ route-map.d.ts
 # 其他 git worktree（agent 的隔离工作区）：在主检出里跑 pnpm format 会改到别的分支的文件
 .claude/worktrees
 # lint / stylelint 测试的样例，有的故意写成违规的格式（如 max-params 的反例），格式化会改坏它们
+configs/*/test/fixtures
 packages/*/test/fixtures

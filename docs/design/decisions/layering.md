@@ -9,7 +9,7 @@ AI 写代码很快，但倾向于"哪里方便就从哪里引用"：组件里直
 
 ## 决策
 
-应用的 `src/` 采用传统分层，依赖只能从上往下。下面是 React（`apps/web`）的分层，Vue 的分层见[修订记录](#修订记录)：
+应用的 `src/` 采用传统分层，依赖只能从上往下。下面是 React（`playground/react`）的分层，Vue 的分层见[修订记录](#修订记录)：
 
 ```
 router → pages → components → hooks → api / stores → types / utils
@@ -44,7 +44,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 ### 2026-11-15：规则移到共享包，增加 Vue 分层
 
-- 规则从 `apps/web/.dependency-cruiser.cjs` 移到 `packages/depcruise-config`，各项目用 `defineConfig({ framework })` 引用，`apps/web` 用 `framework: 'react'`
+- 规则从 `playground/react/.dependency-cruiser.cjs` 移到 `configs/depcruise-config`，各项目用 `defineConfig({ framework })` 引用，`playground/react` 用 `framework: 'react'`
 - 新增 Vue 分层（`framework: 'vue'`）：
 
   ```

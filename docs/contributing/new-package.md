@@ -1,16 +1,17 @@
 # 新增一个共享包
 
-按下面的清单新建一个 `packages/` 下的共享包。各项的写法以现有的包为准，`packages/stylelint-config/` 是一个结构完整、依赖不多的参照。
+按下面的清单新建一个共享包。各项的写法以现有的包为准，`configs/stylelint-config/` 是一个结构完整、依赖不多的参照。
 
 ## 1. 命名和目录 {#naming}
 
-- 包名用 `@ruleo/xxx-config`，与其他共享包一致（如 `@ruleo/eslint-config`、`@ruleo/ts-config`）
-- 目录放在 `packages/xxx-config/`，`pnpm-workspace.yaml` 已经包含 `packages/*`，不需要改
+- 配置预设（使用方在配置文件里引用，如 `@ruleo/eslint-config`、`@ruleo/ts-config`）：包名用 `@ruleo/xxx-config`，目录放在 `configs/xxx-config/`
+- 其他包（命令行工具、进产物的运行时包，如 `@ruleo/create`、`@ruleo/frame`）：包名直接写它是什么，目录放在 `packages/xxx/`
+- 目录名和包名去掉 `@ruleo/` 后相同；`pnpm-workspace.yaml` 已经包含 `configs/*` 和 `packages/*`，不需要改
 
-一个典型的包：
+一个典型的配置预设：
 
 ```
-packages/xxx-config/
+configs/xxx-config/
 ├── src/
 │   ├── index.ts       入口
 │   └── modules.ts     外部模块统一在这里引入（ESLint、stylelint 两个包的做法）
@@ -74,7 +75,7 @@ packages/xxx-config/
 }
 ```
 
-有浏览器代码的包（如 `apps/web`）才分成两个：`tsconfig.json` 管 `src/`，`tsconfig.node.json` 管配置文件。同一个包的两个 tsconfig 要继承不同的共享配置，否则会写同一个 tsbuildinfo、互相覆盖。
+有浏览器代码的包（如 `playground/react`）才分成两个：`tsconfig.json` 管 `src/`，`tsconfig.node.json` 管配置文件。同一个包的两个 tsconfig 要继承不同的共享配置，否则会写同一个 tsbuildinfo、互相覆盖。
 
 **eslint.config.ts**：必须传 `tsconfigRootDir`，原因见 [ESLint 常见问题](/guide/eslint/faq#tsconfig-root-dir)。故意违规的测试样例在这里忽略：
 
@@ -89,7 +90,7 @@ export default defineConfig(
 
 oxlint 用仓库根目录的 `.oxlintrc.json`，包里不用另写。
 
-**tsdown.config.ts** 和 **vitest.config.ts**：照抄 `packages/stylelint-config/` 的，按需改入口和测试超时。
+**tsdown.config.ts** 和 **vitest.config.ts**：照抄 `configs/stylelint-config/` 的，按需改入口和测试超时。
 
 ## 4. 测试 {#tests}
 
@@ -103,7 +104,7 @@ oxlint 用仓库根目录的 `.oxlintrc.json`，包里不用另写。
 pnpm turbo:discover
 ```
 
-它会报告哪些脚本该进 turbo、怎么配。`typecheck`、`lint`、`test` 已经在根目录 `turbo.json` 里定义，通常不用改；任务需要额外的输入时（比如测试依赖仓库根目录的某个文件），在包里加一个 `turbo.json`，用 `"extends": ["//"]` 继承根目录的配置，参照 `packages/eslint-config/turbo.json`。报告里「需要人判断」的脚本，判断后写进本包 `package.json` 的 `turboDiscover`，写法见 [turbo-discover](/guide/turbo)。
+它会报告哪些脚本该进 turbo、怎么配。`typecheck`、`lint`、`test` 已经在根目录 `turbo.json` 里定义，通常不用改；任务需要额外的输入时（比如测试依赖仓库根目录的某个文件），在包里加一个 `turbo.json`，用 `"extends": ["//"]` 继承根目录的配置，参照 `configs/eslint-config/turbo.json`。报告里「需要人判断」的脚本，判断后写进本包 `package.json` 的 `turboDiscover`，写法见 [turbo-discover](/guide/turbo)。
 
 ## 6. 提交时的人工确认 {#risky-paths}
 

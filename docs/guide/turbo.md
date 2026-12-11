@@ -1,6 +1,6 @@
 # Monorepo：turbo-discover
 
-项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`@ruleo/turbo-config` 提供命令 `turbo-discover`，检查手写的对不对，并给出可以直接复制的改法。
+项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`@ruleo/turbo-discover` 提供命令 `turbo-discover`，检查手写的对不对，并给出可以直接复制的改法。
 
 ::: tip 单包项目用不到这一页
 `create-ruleo` 生成的是单包项目，没有 turbo，`pnpm verify` 是一串 `&&`（见 [日常开发流程](./workflow#after-change)）。仓库里有了多个包、用上 Turborepo 之后再读。
@@ -95,7 +95,7 @@ flowchart LR
 装在仓库根目录，需要 `turbo` ≥ 2.11：
 
 ```sh
-pnpm add -Dw @ruleo/turbo-config
+pnpm add -Dw @ruleo/turbo-discover
 ```
 
 在根目录的 `package.json` 里加两个脚本，并把 `turbo:check` 加进 `verify` 的任务列表：

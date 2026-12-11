@@ -6,7 +6,7 @@
 
 ## 在源码仓库里开发 {#dev}
 
-本包在 ruleo 仓库的 `packages/stylelint-config/` 下开发。和其他共享包一样，在仓库里**不构建**，由 Node 原生的类型擦除直接运行，写代码时的语法限制见 [在仓库里开发：在仓库里不构建](/contributing/#no-build)。
+本包在 ruleo 仓库的 `configs/stylelint-config/` 下开发。和其他共享包一样，在仓库里**不构建**，由 Node 原生的类型擦除直接运行，写代码时的语法限制见 [在仓库里开发：在仓库里不构建](/contributing/#no-build)。
 
 常用命令（在仓库根目录执行）：
 
@@ -29,7 +29,7 @@ config:
       .txt: file-text
 ---
 treeView-beta
-packages/stylelint-config/
+configs/stylelint-config/
 ├── src/
 │   ├── index.ts ## 入口 defineConfig：按顺序组合各组配置
 │   ├── modules.ts ## 所有外部预设、插件都在这里解析成绝对路径

@@ -5,7 +5,7 @@
 
 ## 背景
 
-项目里的检查工具越来越多，分散在各个共享包里：`turbo-discover`（`@ruleo/turbo-config`）、依赖检查（`@ruleo/depcruise-config`）、lint、样式检查、Git hooks 的 `approve`。代码主要由 agent 来写，但 agent 不知道这些工具的存在，也不知道什么时候该用哪个：
+项目里的检查工具越来越多，分散在各个共享包里：`turbo-discover`（`@ruleo/turbo-discover`）、依赖检查（`@ruleo/depcruise-config`）、lint、样式检查、Git hooks 的 `approve`。代码主要由 agent 来写，但 agent 不知道这些工具的存在，也不知道什么时候该用哪个：
 
 - 新增一个 package.json 脚本后，没有人提醒它去跑 `turbo-discover`
 - `turbo-discover` 报「需要人判断」的脚本，其实 agent 读一下脚本源码就能判断，但报告是按「人读、人改」设计的

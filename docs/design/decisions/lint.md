@@ -17,8 +17,8 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 决策
 
-- 规则在 `packages/eslint-config/src/` 中定义，默认规则集包括 js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility。ESLint 按它执行，规则以它为准
-- oxlint 配置 `packages/eslint-config/oxlintrc.json` 是手写的，随包发布，做法与 create-vue 模板相同：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则
+- 规则在 `configs/eslint-config/src/` 中定义，默认规则集包括 js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility。ESLint 按它执行，规则以它为准
+- oxlint 配置 `configs/eslint-config/oxlintrc.json` 是手写的，随包发布，做法与 create-vue 模板相同：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则
 - 使用方在项目根目录的 `.oxlintrc.json` 里 `extends` 它，只补 `env` 和 `ignorePatterns`（oxlint 的 extends 不继承这两项）；本仓库根目录也这样引用
 - `defineConfig` 从 `tsconfigRootDir` 向上找到最近的 `.oxlintrc.json`，由 `eslint-plugin-oxlint` 读取并自动关闭 oxlint 已经在跑的规则，**每条规则只由一个工具执行**。读的是使用方实际运行的配置，使用方在 oxlint 里增删规则时 ESLint 跟着变
 - 与 ESLint 配置冲突的规则（选项或级别不同、ESLint 配置对某类文件关闭了它）在 `oxlintrc.json` 里设为 `"off"`，交给 ESLint
@@ -37,7 +37,7 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 用测试守住分工
 
-两份手写的配置可能不一致，`correctness` 包含哪些规则也会随 oxlint 版本变化，所以 `packages/eslint-config/test/` 有三层测试，随 `pnpm verify` 运行：
+两份手写的配置可能不一致，`correctness` 包含哪些规则也会随 oxlint 版本变化，所以 `configs/eslint-config/test/` 有三层测试，随 `pnpm verify` 运行：
 
 | 层     | 检查什么                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------- |
@@ -54,7 +54,7 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 页面数据在构建文档时生成，没有手写的规则列表：
 
 - 全部规则直接从规则配置计算，与规则快照共用同一个函数。为保证没有规则被漏掉，测试会为配置中每个 `files` glob 造一个样例路径，要求它上面的每种规则设置都出现在某个代表性文件上
-- 正反例放在 `packages/eslint-config/test/fixtures/examples/`，和样例测试共用：反例必须报出标记的错误，正例必须零报错
+- 正反例放在 `configs/eslint-config/test/fixtures/examples/`，和样例测试共用：反例必须报出标记的错误，正例必须零报错
 - 浏览器里不运行 linter（例子用 shiki 在构建时高亮）
 
 没有选择 fork `@eslint/config-inspector` 来展示：它加载的是分工后的 ESLint 配置，oxlint 执行的规则在里面显示为关闭；而且维护一个 Nuxt 应用的 fork 成本高。inspector 继续用于排查「某个文件生效了哪些配置」。

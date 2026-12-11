@@ -7,39 +7,41 @@
 - `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。
 - `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
 - `pnpm turbo:discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据）
-- `pnpm dev`：启动开发服务器（apps/web，Vite）
+- `pnpm dev`：启动开发服务器（playground/react，Vite）
 - `pnpm build`：构建所有包
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
-- `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看不分工时的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `packages/eslint-config/test/__snapshots__/rules.*.txt`
+- `pnpm lint:inspect`：在浏览器里查看 ESLint 实际执行的规则（oxlint 负责的规则显示为 off）；`pnpm lint:inspect:all` 查看不分工时的完整规则集。这是给人看的网页；agent 查规则请用 `eslint --print-config <文件>` 或 `configs/eslint-config/test/__snapshots__/rules.*.txt`
 - `pnpm docs:dev` / `pnpm docs:build`：文档站（VitePress，`docs/`）
-- 单个包：`pnpm --filter @ruleo/web test`、`pnpm --filter @ruleo/eslint-config lint`
+- 单个包：`pnpm --filter @ruleo/playground-react test`、`pnpm --filter @ruleo/eslint-config lint`
 
 ## 目录结构
 
 ```
-apps/web/            # 主应用（React + Vite）
-apps/vue-playground/ # 调试用的 Vue + Tailwind v4 应用：试 @ruleo/tailwind-config 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），以及模板采用的约定式路由（vue-router 5 内置，`src/pages/`，页面拆出的组件在旁边的 `components/`）和 TanStack Query + MSW + es-toolkit（`src/pages/users/`，按 Vue 分层写，有 depcheck 和测试），`.claude/launch.json` 里有启动配置
-packages/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
-packages/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
-packages/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
-packages/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
-packages/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
-packages/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest 默认值 testing），只补缺省值、违反约定直接报错
-packages/tailwind-config/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
+playground/react/    # 试用 React 侧共享包的应用（React + Vite，目前是调试模板用的 Hello World）
+playground/vue/      # 试用 Vue 侧共享包的应用（Vue + Tailwind v4）：试 @ruleo/tailwind-utilities 的工具类、ESLint 的 tailwind 开关和多语言图片（src/assets/i18n/），以及模板采用的约定式路由（vue-router 5 内置，`src/pages/`，页面拆出的组件在旁边的 `components/`）和 TanStack Query + MSW + es-toolkit（`src/pages/users/`，按 Vue 分层写，有 depcheck 和测试），`.claude/launch.json` 里有启动配置
+configs/ts-config/  # 共享 tsconfig（strict + noUncheckedIndexedAccess），base / node / react-app / react-library / vue-app / vue-library
+configs/eslint-config/  # 共享 lint 规则（ESLint 配置，规则以它为准）
+configs/lefthook-config/ # 共享 Git hooks 配置（lefthook），根目录 lefthook.yml 通过 extends 引用
+configs/stylelint-config/ # 共享样式检查（stylelint），继承官方 recommended 系列
+configs/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + 依赖卫生），按框架（vue / react）提供预设
+configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest 默认值 testing），只补缺省值、违反约定直接报错
+packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
-packages/turbo-config/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
+packages/turbo-discover/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
-.oxlintrc.json       # oxlint 配置：extends packages/eslint-config/oxlintrc.json，只补 env / ignorePatterns
+.oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
 ```
 
+`playground/` 里的应用只用来试用和验证共享包、模板，不是要交付的产品，按框架分 `vue/`、`react/`。`configs/` 只放配置预设（使用方在配置文件里引用，包名 `@ruleo/xxx-config`）；命令行工具和进产物的运行时包放 `packages/`。目录名和包名去掉 `@ruleo/` 后相同。为什么见 `docs/design/decisions/monorepo.md` 的修订。
+
 ## Lint：ESLint 为主，oxlint 为辅
 
-- 规则在 `packages/eslint-config/src/` 中定义（默认规则集：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility），ESLint 按它执行，**改规则只改这里**
+- 规则在 `configs/eslint-config/src/` 中定义（默认规则集：js / typescript strict / unicorn / import / jsdoc / perfectionist / react / vue / vuejs-accessibility），ESLint 按它执行，**改规则只改这里**
 - `src/` 的结构：`configs/` 放通用规则（每组一个文件，`project.ts` / `disables.ts` 是本项目约定和按文件类型放宽，排在最后），`frameworks/` 放按开关启用的 `react.ts` / `vue.ts`；第一层是入口 `index.ts` 和各处共用的 `types.ts`、`globs.ts`、`modules.ts`、`oxlint.ts`；`generated/` 放脚本生成的文件（`rule-options.d.ts`），不要手改，本包的 ESLint 忽略整个目录
 - 外部模块（插件、预设）统一在 `src/modules.ts` 中引入并用 `@see` 注明源码地址，`src/` 其他文件从 `./modules.ts` 引用（本包 `eslint.config.ts` 的 `no-restricted-imports` 会拦下直接引用）。新增插件时在这里加一条
-- oxlint 规则写在 `packages/eslint-config/oxlintrc.json`（手写，随包发布，create-vue 模板的做法）：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则。没有生成脚本，改规则后不需要同步
+- oxlint 规则写在 `configs/eslint-config/oxlintrc.json`（手写，随包发布，create-vue 模板的做法）：只开启各插件的 `correctness` 分类，让 oxlint 先跑一批规则。没有生成脚本，改规则后不需要同步
 - 使用方（包括本仓库根目录）的 `.oxlintrc.json` 用 `extends` 引用它（使用方写 `./node_modules/@ruleo/eslint-config/oxlintrc.json`），自己只写 `env` 和 `ignorePatterns`（oxlint 的 extends 不继承这两项）
 - `defineConfig` 从 `tsconfigRootDir` 逐级向上找最近的 `.oxlintrc.json`（与 oxlint 找配置的方式一致），由 `eslint-plugin-oxlint` 读取并关闭 oxlint 已经在跑的规则，**每条规则只由一个工具执行**；找不到时报错。不要在包里写死使用方的路径，包内文件一律相对包自身定位（`OXLINT_CONFIG_PATH`）
 - `oxlintrc.json` 里的 `"off"` 都是为了和 ESLint 配置保持一致，什么时候需要加：
@@ -67,7 +69,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 格式化由 Prettier 负责，lint 中不含格式类规则
 - 编辑器：`.vscode/` 推荐了 oxc、ESLint、Prettier、Vue、Vitest 扩展，保存时格式化并应用自动修复，使用项目固定的 TypeScript 版本
 
-### lint 配置的测试（`packages/eslint-config/test/`，随 `pnpm verify` 运行）
+### lint 配置的测试（`configs/eslint-config/test/`，随 `pnpm verify` 运行）
 
 | 层       | 文件                                  | 检查什么                                                                                          |
 | -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -94,7 +96,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 要发布的包，`exports` / `bin` 指向的入口的导出算公开 API，不报未使用
 - Knip 会误判的写法，改写法绕开而不是加忽略：`new URL('…/node_modules/.bin/xxx', import.meta.url)` 会被当成依赖（改成 `path.join`）、注释里写出的三斜线指令原文会被当成依赖、`import.meta.resolve` 的参数不是字面量时看不出用了哪个包（包一层函数也不行）
 
-## 样式检查（`packages/stylelint-config/`）
+## 样式检查（`configs/stylelint-config/`）
 
 - 基础规则直接继承官方 `stylelint-config-recommended` / `-scss` / `-vue/scss` / `stylelint-config-html`，按扩展名指定语法（`.css` 标准、`.scss` postcss-scss、`.vue` / HTML 类 postcss-html）；不含格式规则
 - 外部模块统一在 `src/modules.ts` 里从本包位置解析成绝对路径（使用方用 pnpm 时写包名找不到），新增预设或插件时在这里加
@@ -105,9 +107,9 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 测试：`fixtures/` 样例（`expect: 规则名` 标记下一行）、`__snapshots__/rules.*.txt` 规则快照（看过 diff 再 `-u`）、`package.test.ts` 打包后真实安装运行；新增按文件类型区分的设置时在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 加代表文件
 - 文档在文档站的「样式检查」（指南 `docs/guide/stylelint/`、参考 `docs/reference/stylelint/`，给人看的，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新对应页面（自定义规则在 `docs/reference/stylelint/reduced-motion.md`）
 
-## apps/web 分层规则
+## playground/react 分层规则
 
-依赖只能从上往下，由 `apps/web/.dependency-cruiser.ts` 引用 `@ruleo/depcruise-config`（`framework: 'react'`）强制检查，类型引用（`import type`）也算：
+依赖只能从上往下，由 `playground/react/.dependency-cruiser.ts` 引用 `@ruleo/depcruise-config`（`framework: 'react'`）强制检查，类型引用（`import type`）也算：
 
 ```
 router → pages → components → hooks → api / stores → types / utils
@@ -124,9 +126,9 @@ router → pages → components → hooks → api / stores → types / utils
 | `types/`      | 领域模型类型                                                         | 不能依赖任何层         |
 | `utils/`      | 纯函数                                                               | 只能依赖 types         |
 
-`apps/web` 目前只是一个 Hello World（`src/App.tsx`），用来调试模板；新增功能时按上表建对应目录。
+`playground/react` 目前只是一个 Hello World（`src/App.tsx`），用来调试模板；新增功能时按上表建对应目录。
 
-### 依赖检查的共享包（`packages/depcruise-config/`）
+### 依赖检查的共享包（`configs/depcruise-config/`）
 
 - 每个框架一套预设，`defineConfig({ framework })` 全开；`rules` 按规则名调整：写级别字符串（`'off'` / `'warn'` …），或写对象 `{ severity?, exclude?: { from?, to? } }`，`exclude` 的正则追加到内置规则的 `pathNot` 后面（`src/rule-settings.ts`）；规则名写错、正则写错都会报错。改规则的匹配条件本身才在 `forbidden` 里写同名规则整条替换；存量违规用 dependency-cruiser 的 baseline（`--ignore-known`）
 - `src/frameworks/` 每个框架一个文件：分层（层、目录、禁止的依赖、报错文字）+ 框架特有的规则 + 选用哪些通用规则；`src/rules/` 放与框架无关的规则（`layers.ts` 把分层定义转成规则、`circular.ts`、`hygiene.ts` 依赖卫生）；共用的路径正则在 `src/patterns.ts`，解析选项在 `src/options.ts`
@@ -143,7 +145,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 为什么不用 ESLint 规则做分层，见 `docs/design/decisions/depcheck.md`
 - 文档在文档站的「依赖检查」（指南 `docs/guide/depcheck/`、参考 `docs/reference/depcheck/`，给人看的：每条规则讲为什么、怎么改，例子里的命令输出都是实际运行得到的），包里的 README 只是速查。改了规则或选项，同步更新 `docs/reference/depcheck/vue.md`（或 `react.md`、`common.md`）和 `docs/guide/depcheck/customize.md`
 
-## Vite 共享配置（`packages/vite-config/`）
+## Vite 共享配置（`configs/vite-config/`）
 
 - 做成插件而不是包装：使用方用 Vite 原生的 `defineConfig`，写 `plugins: [react(), conventions()]`；Vitest 的默认值是 `conventions` 的 `testing` 选项（默认开启），`test` 字段的类型由使用方在 `vite.config.ts` 第一行写 `/// <reference types="vitest/config" />`，测试配置不另建 `vitest.config.ts`。为什么见 `docs/design/decisions/vite-config.md`
 - 每个插件一个目录 `src/features/<插件>/`：`index.ts` 是插件本体，只放生命周期 hooks，其余工具函数拆到同目录的文件里；插件自己的内容（子选项类型、默认值、校验）都放在自己目录里，外部只引用 `index.ts` 并传参数。跨插件共用的只有 `src/shared/`（`ConventionsError`、`missingDefaults`、生成文件的工具）；`src/index.ts` 只按选项组合插件
@@ -153,16 +155,16 @@ router → pages → components → hooks → api / stores → types / utils
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - 生成文件共用的工具在 `src/shared/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们
-- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `apps/web` 放几个 `.env` 实际生成一次再检查。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
-- `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `apps/vue-playground` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
+- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `playground/react` 放几个 `.env` 实际生成一次再检查。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
+- `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `playground/vue` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
 - 打包后的类型声明里不能引用 `vitest`（可选 peer，没装的项目类型检查会失败，`package.test.ts` 守着）：源码里不写引用 vitest 的三斜线指令，导出的类型里不用 Vitest 的类型；注释里也不写三斜线指令的原文，tsdown 打包类型声明时会把整段注释提到产物开头。`src/features/testing/index.ts` 从 `vitest/config` 引入具体类型（不能写 `import type {} from`，`lint:fix` 会删掉），只为本包自己的类型检查带上 `test` 字段和 `configureVitest` 钩子的扩充
 - 文档在文档站的「构建配置」（指南 `docs/guide/vite/`、参考 `docs/reference/vite/`，给人看的：每个约定讲为什么、怎么调整，例子里的输出都是实际运行得到的），包里的 README 只是速查。改了选项、默认值或报错文字，同步更新 `docs/reference/vite/conventions.md`、`docs/guide/vite/fixing.md`
 - 测试在临时项目里真实运行 Vite / Vitest；`resolved.test.ts` 快照记录每种开关组合的插件列表，变化时先看 diff 再 `pnpm --filter @ruleo/vite-config test -u`
 
-## Tailwind 工具类（`packages/tailwind-config/`）
+## Tailwind 工具类（`packages/tailwind-utilities/`）
 
-- 只有 CSS：`src/index.css` 按功能引入 `src/*.css`，用 v4 的 `@utility` 定义；`exports` 直接指向 `src/index.css`，不构建。为什么见 `docs/design/decisions/tailwind-config.md`
+- 只有 CSS：`src/index.css` 按功能引入 `src/*.css`，用 v4 的 `@utility` 定义；`exports` 直接指向 `src/index.css`，不构建。为什么见 `docs/design/decisions/tailwind-utilities.md`
 - 命名跟着 Tailwind 原生走（`hit-x-2` 对应 `px-2`，数值用 `--value(number)` 乘 `--spacing`，任意值用 `--value([length])`）；工具类需要的前提自己补上，但写在 `:where(&)` 里、优先级为 0，用户写的原生类总能覆盖（如热区补 `position: relative`），不要求使用方多写配套的类
 - 测试经过 `optimize`（Lightning CSS）再检查，和使用方构建结果一致；每个工具类都要有「不生成任何 CSS」的用例（Tailwind 对认不出的写法静默忽略）。点击、层叠这类行为要在浏览器里实测
 - 改了工具类，同步更新 `docs/reference/tailwind/`、`docs/guide/tailwind.md`（含给 agent 的说明段落）和包里的 README
@@ -174,11 +176,11 @@ router → pages → components → hooks → api / stores → types / utils
 - `@ruleo/eslint-config` 默认禁止直接调 `requestAnimationFrame` / `cancelAnimationFrame`（`src/configs/project.ts`），本包只对 `src/loop.ts` 关掉；文档站首页的 canvas 动画在文件里写了 `eslint-disable` 和原因
 - 维护说明在 `docs/contributing/frame.md`，用法在 `docs/reference/frame.md`
 
-## turbo 配置的发现程序（`packages/turbo-config/`）
+## turbo 配置的发现程序（`packages/turbo-discover/`）
 
 - `turbo-discover` 按命令判断每个脚本的类别（检查 / 构建 / 常驻 / 有副作用 / 看不出来 / 不归 turbo 管），再和 `turbo run --dry=json` 给出的实际配置对照。**不生成 turbo.json**，只给建议和可复制的改法，原因见 `docs/design/decisions/turbo-discover.md`
 - 数据都从 turbo 拿（`turbo query`、`--dry=json`），不要自己解析 turbo.json
-- 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `packages/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`
+- 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `configs/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`
 - `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
 - 新工具在 `src/tools.ts` 的 `TOOLS` 加一条，并在 `test/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc
 - 根目录取「从 cwd 往上最近的、没有 `extends` 的 turbo.json」，不取最外层（worktree 嵌在主仓库里）
@@ -201,30 +203,30 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## 已知约束
 
-- 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`packages/eslint-config/**/*.ts`）：
+- 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`configs/eslint-config/**/*.ts`）：
   - 每个包有两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型）；`tsconfig.node.json` 管配置文件（Node）
-  - `packages/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `create`、`depcruise-config`、`stylelint-config`、`turbo-config`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
+  - `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `create`、`depcruise-config`、`stylelint-config`、`turbo-discover`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7
-- Node 要求 `^22.22.2 || ^24.15.0 || >=26`（依赖要求的交集，stylelint、jsdom 等决定），`.nvmrc` 写 `24`，`pnpm-workspace.yaml` 开了 `engineStrict`（版本不符时 install 失败）。根目录和每个在 Node 里运行的 `packages/*` 的 `engines.node` 保持一致（只在浏览器里用的 `frame`、纯 CSS 的 `tailwind-config` 不写，免得限制使用方）；升级依赖后 install 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE` 时，一起调整范围，并同步模板 base 层和 `docs/guide/getting-started.md`
+- Node 要求 `^22.22.2 || ^24.15.0 || >=26`（依赖要求的交集，stylelint、jsdom 等决定），`.nvmrc` 写 `24`，`pnpm-workspace.yaml` 开了 `engineStrict`（版本不符时 install 失败）。根目录和每个在 Node 里运行的 `configs/*`、`packages/*` 的 `engines.node` 保持一致（只在浏览器里用的 `frame`、纯 CSS 的 `tailwind-utilities` 不写，免得限制使用方）；升级依赖后 install 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE` 时，一起调整范围，并同步模板 base 层和 `docs/guide/getting-started.md`
 - `@ruleo/ts-config` 的 `base.json` 不设 `jsx`，由 `react-*.json`（`react-jsx`）/ `vue-*.json`（`preserve` + `jsxImportSource: vue`）设置；Vue 配置是自己写的，不继承 `@vue/tsconfig`（原因见 `docs/design/decisions/typescript.md`），Vue 项目用 `vue-tsc` 做类型检查
 - tsconfig 里不要用 `baseUrl`（TS 6 已废弃），`paths` 写相对路径 `./src/*`，由各项目自己写（共享预设不预置，原因见 `docs/design/decisions/typescript.md`）
 - 共享 tsconfig 开启了 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 写到各包的 `node_modules/.cache/tsc/`（每个预设的文件名都不同）；新增共享 tsconfig 时也要给它一个不重名的 `tsBuildInfoFile`
 - `pnpm-workspace.yaml` 开了依赖的供应链防护（原因见 `docs/design/decisions/supply-chain.md`）：只安装发布满 1 天的版本（`@ruleo/*` 除外），新依赖带安装脚本时 `pnpm install` 直接失败。遇到时停下来告诉用户是哪个包、脚本做什么，不要自己改这个文件（它在 `risky-paths` 里）
-- `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`packages/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
+- `oxlintrc.json` 的 `overrides` 只能用花括号 glob（`**/*.{ts,tsx}`），不能用 extglob（`?([cm])ts`）：oxlint 不支持，会让规则静默失效；`configs/eslint-config/src/globs.ts` 保持同样的写法，两边好对照
 
 ## Git hooks（lefthook，试验中）
 
-- 通用规则在 `packages/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
+- 通用规则在 `configs/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
 - 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI
-- 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `packages/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
+- 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
 - pre-commit 依次是：只读检查（禁止文件、密钥、关键路径、lockfile）→ oxlint / ESLint / stylelint / Prettier（自动修复并重新暂存，跳过压缩产物）→ typecheck（只查暂存改动所在的包和依赖它们的包，经 turbo 执行各包的 `typecheck` 脚本，新包要提供这个脚本；这些包里有未暂存的改动或未跟踪的文件时会报错，先 `git add` 或 stash）
 - typecheck 默认不查 monorepo 根目录的文件；没有 turbo 的 pnpm monorepo 里根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包时（只在 devDependencies 里用的工具型根目录不算）（模板生成的项目：根目录是应用，`packages/http` 是请求层），根目录本身算一个包，加 `--include-workspace-root` 检查
 - 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明
 - 规则自动识别 agent（Claude Code 会设置 `AI_AGENT`、`CLAUDECODE`）：`risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**
 - 有判定逻辑的规则写成 `src/scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联
-- 测试在 `packages/lefthook-config/test/`（随 `pnpm verify` 运行）：配置结构 / 脚本 / 端到端（临时仓库里真实的 `git commit`）三层。改规则行为时先加用例，新规则至少一个「拦下」和一个「放行」的端到端用例
+- 测试在 `configs/lefthook-config/test/`（随 `pnpm verify` 运行）：配置结构 / 脚本 / 端到端（临时仓库里真实的 `git commit`）三层。改规则行为时先加用例，新规则至少一个「拦下」和一个「放行」的端到端用例
 - hook 失败时按 `fail_text` 的提示修复，**不要用 `--no-verify` 或 `LEFTHOOK=0` 跳过**
 - 关闭共享规则用 hook 级别的 `exclude_tags`（tag 与规则文件同名）；不要写只有部分字段的同名 job，过不了 `lefthook validate`
 - `extends` 路径相对仓库根目录而不是当前文件，写错会被静默忽略；改完用 `pnpm exec lefthook dump` 确认合并结果

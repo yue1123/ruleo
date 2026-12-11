@@ -6,7 +6,7 @@
 
 ## 在源码仓库里开发
 
-`@ruleo/lefthook-config` 在 ruleo 仓库的 `packages/lefthook-config/` 下开发，使用方从 npm 安装它。ruleo 仓库自己也接入了这套 hooks，方式和使用方一样，区别只是包来自 workspace 链接而不是 npm：
+`@ruleo/lefthook-config` 在 ruleo 仓库的 `configs/lefthook-config/` 下开发，使用方从 npm 安装它。ruleo 仓库自己也接入了这套 hooks，方式和使用方一样，区别只是包来自 workspace 链接而不是 npm：
 
 - 根目录 `lefthook.yml` 只有一行 `extends`，引用 `node_modules/@ruleo/lefthook-config/lefthook.yml`
 - 根 `package.json` 的 `prepare` 会在 `pnpm install` 后安装 hooks。所以改了规则后，下一次提交就会用上新规则，相当于自己先当一回使用方
@@ -32,7 +32,7 @@ config:
       .json: json
 ---
 treeView-beta
-packages/lefthook-config/
+configs/lefthook-config/
 ├── lefthook.yml ## 入口：全局设置 + 按顺序 extends 每条规则
 ├── src/
 │   ├── pre-commit/ ## 挂在 pre-commit 的规则，一条一个文件
@@ -160,7 +160,7 @@ treeView-beta
 ```sh
 pnpm exec lefthook dump                                # 合并后的完整配置
 pnpm exec lefthook run pre-commit --no-auto-install    # 手动触发 pre-commit
-sh packages/lefthook-config/src/scripts/conventional-commits.sh MSG   # 单独运行一个脚本
+sh configs/lefthook-config/src/scripts/conventional-commits.sh MSG   # 单独运行一个脚本
 ```
 
 `lefthook run` 不加 `--no-auto-install` 时会顺带把 hooks 装进 `.git/hooks`。

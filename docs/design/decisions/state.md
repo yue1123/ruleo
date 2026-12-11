@@ -31,7 +31,7 @@
 
 ## Vue 项目：Pinia 可以调用 api
 
-2026-11-15 补充。以上决策针对 React（`apps/web`）。Vue 项目的客户端状态用 Pinia，**允许 store 的 action 调用 `api/`**：
+2026-11-15 补充。以上决策针对 React（`playground/react`）。Vue 项目的客户端状态用 Pinia，**允许 store 的 action 调用 `api/`**：
 
 - Pinia 在 action 里发请求是 Vue 社区的常见写法，官方文档也这样示范；禁止它会让大部分现成的 Vue 代码和教程都不合规
 - 服务端数据仍推荐在 `composables/` 里用 `@tanstack/vue-query` 封装，store 调 api 是允许而不是推荐

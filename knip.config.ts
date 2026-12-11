@@ -26,7 +26,7 @@ const config: KnipConfig = {
   // 有了 md 编译器，所有 .md 都算项目文件；Markdown 只是文档，不按「有没有人用」检查（docs 里的页面另作为入口）
   ignoreFiles: ['**/*.md'],
   // @ruleo/ts-config 的应用预设（目前报出来的是 vue-app.json）在 types 里写了这两个包，由使用方安装；Knip 从 ts-config 所在目录解析，找不到。
-  // 只能写在根上：写在 packages/ts-config 或 apps/* 的工作区配置里都不生效（Knip 6.53 实测）。
+  // 只能写在根上：写在 configs/ts-config 或 playground/* 的工作区配置里都不生效（Knip 6.53 实测）。
   // 代价是应用的 tsconfig 里这两个包解析不到时 Knip 也不报，由 typecheck 发现
   ignoreUnresolved: ['vite/client', 'vitest/globals'],
   workspaces: {
@@ -38,7 +38,7 @@ const config: KnipConfig = {
         'secretlint',
       ],
     },
-    'apps/*': {
+    'playground/*': {
       // @ruleo/vite-config 的 conventions()（testing 选项）默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
       entry: ['src/test-setup.ts'],
     },
@@ -54,7 +54,7 @@ const config: KnipConfig = {
     // 盲区：package.json 的 exports 里 ./rule-catalog、./rule-examples 指向 test/ 下的文件（只给文档站用，不发布），
     // Knip 把它们当公开 API，这两个文件没人用的导出不会报。不对本包开 includeEntryExports：它会把 src/index.ts 的公开 API 也报出来。
     // 改了这两个文件后，临时加上 includeEntryExports: true 跑一次 pnpm knip，只看这两个文件的报告
-    'packages/eslint-config': {
+    'configs/eslint-config': {
       entry: [
         // 根目录 lint:inspect:all 脚本经 config-inspector --config 引用
         'scripts/full.config.ts',
@@ -64,7 +64,7 @@ const config: KnipConfig = {
       // 只给样例的类型检查用（typecheck 脚本里的 tsc -p test/fixtures/tsconfig.json）
       ignoreDependencies: ['@types/react', 'vue'],
     },
-    'packages/lefthook-config': {
+    'configs/lefthook-config': {
       // 关掉 lefthook 插件，结果才不随环境变：它只在 CI 环境变量有值、或从本包目录找得到已装好的 git hook 时
       // 才把 lefthook 算作已使用（普通检出里本地跑报未使用，worktree 和 CI 里不报，Knip 6.53 实测）。
       // 本包的 lefthook.yml 是给使用方的规则，run 里只调用 sh 脚本和 pnpm，关掉插件不会漏掉别的依赖
@@ -79,12 +79,12 @@ const config: KnipConfig = {
         'turbo',
       ],
     },
-    'packages/stylelint-config': {
+    'configs/stylelint-config': {
       // 本包代码不直接引用：.scss 的语法由 stylelint-config-recommended-scss 指定，它自己也依赖 postcss-scss。
       // 本包为什么直接依赖它没有记录，删掉前先跑 package.test.ts（打包后真实安装运行）
       ignoreDependencies: ['postcss-scss'],
     },
-    'packages/turbo-config': {
+    'packages/turbo-discover': {
       // 端到端测试按包名找到 turbo 的可执行文件（test/helpers.ts），在临时仓库里真实运行
       ignoreDependencies: ['turbo'],
     },

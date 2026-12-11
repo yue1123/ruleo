@@ -34,7 +34,7 @@ src/style.css
 ```
 
 ::: details 自己改这几条规则的选项时
-`at-rule-no-unknown`、`at-rule-prelude-no-invalid`、`declaration-property-value-no-unknown`、`nesting-selector-no-missing-scoping-root`、`scss/at-rule-no-unknown` 已经带了 Tailwind 的放行列表。在 `rules` 或 `overrides` 里重写这几条的选项，会整个替换掉内置的列表，要把 Tailwind 的部分一起写上。列表见 `packages/stylelint-config/src/configs/tailwind.ts`。
+`at-rule-no-unknown`、`at-rule-prelude-no-invalid`、`declaration-property-value-no-unknown`、`nesting-selector-no-missing-scoping-root`、`scss/at-rule-no-unknown` 已经带了 Tailwind 的放行列表。在 `rules` 或 `overrides` 里重写这几条的选项，会整个替换掉内置的列表，要把 Tailwind 的部分一起写上。列表见 `configs/stylelint-config/src/configs/tailwind.ts`。
 :::
 
 ## 用了 Less {#less}

@@ -3,7 +3,7 @@
   // 规则来自 @ruleo/eslint-config 随包发布的 oxlintrc.json，做法与使用方相同。
   // 使用方写 "./node_modules/@ruleo/eslint-config/oxlintrc.json"；本仓库根目录没有安装这个包，直接指向工作区路径。
   // 只在这里写规则以外的项目设置：oxlint 的 extends 不继承 env 和 ignorePatterns。
-  "extends": ["./packages/eslint-config/oxlintrc.json"],
+  "extends": ["./configs/eslint-config/oxlintrc.json"],
   "env": {
     "builtin": true,
     "es2026": true,

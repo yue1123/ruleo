@@ -18,7 +18,7 @@
 
 ## 决策
 
-新建 `packages/vite-config`（`@ruleo/vite-config`），提供**插件**而不是一层包装：
+新建 `configs/vite-config`（`@ruleo/vite-config`），提供**插件**而不是一层包装：
 
 ```ts
 /// <reference types="vitest/config" />

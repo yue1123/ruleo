@@ -6,7 +6,7 @@
 
 ## 在源码仓库里开发 {#dev}
 
-本包在 ruleo 仓库的 `packages/eslint-config/` 下开发。仓库里的其他包（`apps/web`、`docs`）和使用方一样通过 `defineConfig` 引用它，区别只是包来自 workspace 链接而不是 npm：改了规则，这些包下一次 lint 就会用上。
+本包在 ruleo 仓库的 `configs/eslint-config/` 下开发。仓库里的其他包（`playground/react`、`docs`）和使用方一样通过 `defineConfig` 引用它，区别只是包来自 workspace 链接而不是 npm：改了规则，这些包下一次 lint 就会用上。
 
 和其他共享包一样，本包在仓库里**不构建**，由 Node 原生的类型擦除直接运行，写代码时的语法限制见 [在仓库里开发：在仓库里不构建](/contributing/#no-build)。
 
@@ -16,7 +16,7 @@
 pnpm --filter @ruleo/eslint-config test       # 跑本包的测试
 pnpm --filter @ruleo/eslint-config test -u    # 确认快照变化合理后更新快照
 pnpm --filter @ruleo/eslint-config typegen    # 升级或新增插件后重新生成规则类型
-pnpm lint:inspect                             # 在浏览器里查看 apps/web 实际生效的配置
+pnpm lint:inspect                             # 在浏览器里查看 playground/react 实际生效的配置
 pnpm lint:inspect:all                         # 查看不与 oxlint 分工时的完整规则集
 pnpm docs:dev                                 # 预览文档站的 Lint 规则页
 ```
@@ -37,7 +37,7 @@ config:
       .txt: file-text
 ---
 treeView-beta
-packages/eslint-config/
+configs/eslint-config/
 ├── oxlintrc.json ## 手写的 oxlint 配置，随包发布
 ├── src/
 │   ├── index.ts ## 入口 defineConfig：按顺序组合各组规则

@@ -11,7 +11,7 @@ ESLint / oxlint 只管脚本，样式文件（`.css`、`.scss`、`.vue` 的 `<st
 
 ## 决策
 
-规则在 `packages/stylelint-config/`（`@ruleo/stylelint-config`），使用方 `export default defineConfig()`：
+规则在 `configs/stylelint-config/`（`@ruleo/stylelint-config`），使用方 `export default defineConfig()`：
 
 - **基础规则直接继承官方预设**，不再手抄：`stylelint-config-recommended` / `-recommended-scss` / `-recommended-vue/scss` / `stylelint-config-html`，升级时跟着官方走
 - **按扩展名指定语法**：`.css` 用标准 CSS 解析，`.scss` 用 postcss-scss，`.vue` 和 HTML 类文件（`.html`、`.astro`、`.svelte` 等）用 postcss-html；`.vue` 的 `<style>` 按 SCSS 规则检查，`<style lang="scss">` 也能用
@@ -19,7 +19,7 @@ ESLint / oxlint 只管脚本，样式文件（`.css`、`.scss`、`.vue` 的 `<st
 - **属性顺序**沿用旧版的分组（`stylelint-order`，可自动修复）
 - **`ruleo/media-prefers-reduced-motion` 默认开启，级别是警告（2026-11-24 修订，原先是错误）**：只提醒、不让检查失败，存量项目里报得多，也不是每个动效都要关；TS 重写，不再引用 stylelint 内部文件；用了 `transition` / `animation` 的选择器要在 `@media (prefers-reduced-motion: reduce)` 里关掉，可自动修复
 - 外部模块在 `src/modules.ts` 里从本包位置解析成绝对路径：使用方用 pnpm 时，这些预设和插件不会提升到项目根目录，写包名 stylelint 找不到
-- **内置放行 Tailwind，不设开关（2026-11-24 修订，原先要使用方自己在 `overrides` 里放行）**：官方预设不认识 Tailwind 的 `@` 规则和函数，`@theme`、`@utility`、`--spacing()` 都报错，`@ruleo/tailwind-config` 和多语言图片生成的 CSS 一接上就过不了检查。放行的是 v4 的指令和函数，加上 v3 的 `@tailwind`、`@screen`（[兼容档](./browser-tiers) 用 v3），以及 `@utility` / `@variant` / `@custom-variant` 里的 `&`。不设开关：没用 Tailwind 的项目不会写这些 `@` 规则，放行对它们没有影响，使用方也少记一个选项。`@utility` 里用多行 `--value()` 给自定义属性兜底仍然报 `declaration-block-no-duplicate-custom-properties`：那条规则只能按属性名放行，分不出值里有没有 `--value()`
+- **内置放行 Tailwind，不设开关（2026-11-24 修订，原先要使用方自己在 `overrides` 里放行）**：官方预设不认识 Tailwind 的 `@` 规则和函数，`@theme`、`@utility`、`--spacing()` 都报错，`@ruleo/tailwind-utilities` 和多语言图片生成的 CSS 一接上就过不了检查。放行的是 v4 的指令和函数，加上 v3 的 `@tailwind`、`@screen`（[兼容档](./browser-tiers) 用 v3），以及 `@utility` / `@variant` / `@custom-variant` 里的 `&`。不设开关：没用 Tailwind 的项目不会写这些 `@` 规则，放行对它们没有影响，使用方也少记一个选项。`@utility` 里用多行 `--value()` 给自定义属性兜底仍然报 `declaration-block-no-duplicate-custom-properties`：那条规则只能按属性名放行，分不出值里有没有 `--value()`
 - **对官方规则的调整（2026-11-24）**：关闭 `font-family-no-missing-generic-family-keyword`（图标字体只写自己的字体名）；暂时关闭 `property-no-deprecated`、`declaration-property-value-keyword-no-deprecated`，它们要求的替代写法超出 [兼容档](./browser-tiers) 的浏览器版本，兼容档定下来后再决定；`selector-no-deprecated` 只报错不修复（`disableFix`）；关闭 `no-descending-specificity`（报的是源码顺序的可读性，不是 bug）；`no-duplicate-selectors` 在 `.scss` / `.vue` 也打开（官方 SCSS 预设关掉它的理由是嵌套下误报多，实测常见嵌套写法下 `.scss` 和 `.css` 的结果完全相同）。原则是**自动修复不能改变样式的行为**：提交时 Git hooks 带 `--fix` 运行并重新暂存，修复结果不经过人看。会把 `:-webkit-any()` 换成 `:is()`、把 `overflow: overlay` 换成 `auto` 这类修复，都会悄悄改变兼容性或表现
 - **`defineConfig` 只接受一个选项对象**，字段沿用 stylelint 原生的名字和含义（`rules`、`overrides`、`ignoreFiles`、`extends`、`plugins`），没有照搬 `@ruleo/eslint-config` 的 `defineConfig(options, ...userConfigs)`，原因见下文
 

@@ -32,7 +32,7 @@ flowchart LR
 - **`.vue` 用 SCSS 那套规则**：`<style>` 和 `<style lang="scss">` 都能检查，没写 `lang` 的按标准 CSS 解析（`//` 注释会报错）。Vue 的 `:deep()`、`:global()`、`:slotted()`、`v-bind()` 已放行。`<style lang="less">` 不检查，见 [常见问题](/guide/stylelint/faq#less)
 - **SCSS 关掉了几条核心规则**：`at-rule-no-unknown`、`comment-no-empty` 换成了 `scss/` 版本；`declaration-property-value-no-unknown` 关掉了，拼错的属性值和函数名查不出来。官方 SCSS 预设还关掉了 `no-duplicate-selectors`，共享包重新打开了它，见 [对官方规则的调整](#adjustments)
 
-每类文件实际生效的完整规则列表，在本包的规则快照里：`packages/stylelint-config/test/__snapshots__/rules.<类型>.txt`。也可以对具体文件运行 `pnpm exec stylelint --print-config <文件>` 查看。
+每类文件实际生效的完整规则列表，在本包的规则快照里：`configs/stylelint-config/test/__snapshots__/rules.<类型>.txt`。也可以对具体文件运行 `pnpm exec stylelint --print-config <文件>` 查看。
 
 ## 对官方规则的调整 {#adjustments}
 
@@ -73,7 +73,7 @@ flowchart LR
 
 没列出的属性（包括拼错的属性名）不检查位置，`--fix` 会把它们排到最后。
 
-分组沿用旧版共享配置，来源是 [stylelint-config-recess-order](https://github.com/stormwarning/stylelint-config-recess-order) 的分组。完整列表见 `packages/stylelint-config/src/configs/order.ts`。
+分组沿用旧版共享配置，来源是 [stylelint-config-recess-order](https://github.com/stormwarning/stylelint-config-recess-order) 的分组。完整列表见 `configs/stylelint-config/src/configs/order.ts`。
 
 ## 与旧版共享配置的差异 {#legacy}
 

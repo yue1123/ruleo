@@ -28,7 +28,7 @@
 
 ## 决策
 
-在 `@ruleo/vite-config` 的 `conventions()` 里加 `i18nImages` 选项（默认开启，没有图片目录时什么都不做），实现在 `packages/vite-config/src/features/i18n-images/`：
+在 `@ruleo/vite-config` 的 `conventions()` 里加 `i18nImages` 选项（默认开启，没有图片目录时什么都不做），实现在 `configs/vite-config/src/features/i18n-images/`：
 
 - 图片按语言放目录：`src/assets/i18n/<语言>/<名字>.png`，语言目录名就是 `<html lang>` 的写法（`zh`、`en`、`zh-TW`），子目录用 `-` 连进名字（`home/hero.png` → `home-hero`）
 - dev 启动和 build 时扫描一次，dev 运行中监听图片目录、有增删时重新生成（见[修订](#revision-watch)），生成两个要提交的文件：
@@ -68,7 +68,7 @@ Tailwind 只认 CSS 入口引入的文件，`@ruleo/eslint-config` 的类名检�
 
 ### 为什么放在 `@ruleo/vite-config` {#why-vite-config}
 
-生成依赖构建工具：要在 dev / build 时运行，url 交给 Vite 加 hash，`<img>` 的地址用 Vite 的 `import.meta.glob(…, { query: '?url' })` 取。`@ruleo/tailwind-config` 保持纯 CSS、不构建（见 [Tailwind 工具类](./tailwind-config#why-separate)）。生成的 CSS 用的是 Tailwind 的 `@utility`，所以这个功能只适合 Tailwind v4 项目；不用 Tailwind 的项目不建图片目录就不受影响。
+生成依赖构建工具：要在 dev / build 时运行，url 交给 Vite 加 hash，`<img>` 的地址用 Vite 的 `import.meta.glob(…, { query: '?url' })` 取。`@ruleo/tailwind-utilities` 保持纯 CSS、不构建（见 [Tailwind 工具类](./tailwind-utilities#why-separate)）。生成的 CSS 用的是 Tailwind 的 `@utility`，所以这个功能只适合 Tailwind v4 项目；不用 Tailwind 的项目不建图片目录就不受影响。
 
 ## 代价与约束
 

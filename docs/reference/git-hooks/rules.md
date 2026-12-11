@@ -1,6 +1,6 @@
 # Git hooks 规则
 
-每条规则是 `packages/lefthook-config/src/<hook>/` 下的一个文件，文件名同时是 job 名和 tag。关闭某条规则见 [配置与定制](/guide/git-hooks/configuration#disable)。
+每条规则是 `configs/lefthook-config/src/<hook>/` 下的一个文件，文件名同时是 job 名和 tag。关闭某条规则见 [配置与定制](/guide/git-hooks/configuration#disable)。
 
 ## 总览
 

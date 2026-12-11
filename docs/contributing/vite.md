@@ -1,11 +1,11 @@
 # 维护 Vite 配置
 
-本页写给修改 `packages/vite-config` 的人。
+本页写给修改 `configs/vite-config` 的人。
 
 ## 目录结构
 
 ```
-packages/vite-config/
+configs/vite-config/
 ├── src/
 │   ├── index.ts           # conventions()：按选项决定开哪些插件，把选项传进去
 │   ├── options.ts         # 选项校验、每个选项默认开不开
@@ -68,7 +68,7 @@ pnpm --filter @ruleo/vite-config test
 - 生成的声明必须能直接通过 lint（比如不能有 `any`）和依赖检查（比如不能有 `/// <reference>`）
 - 声明前有 `// prettier-ignore`，所以不需要模仿 Prettier 的格式，但要保证人读起来清楚
 
-改完后，除了跑测试，还要在 `apps/web` 里放几个 `.env` 文件（包括 JSON 对象、混合数组、`.env.local`），运行 `pnpm build` 生成一次，再跑 `pnpm verify` 确认生成的文件能通过检查。检查完删掉这些文件。
+改完后，除了跑测试，还要在 `playground/react` 里放几个 `.env` 文件（包括 JSON 对象、混合数组、`.env.local`），运行 `pnpm build` 生成一次，再跑 `pnpm verify` 确认生成的文件能通过检查。检查完删掉这些文件。
 
 Vitest 里的值由 `src/features/environment/vitest.ts` 自己替换：Vitest 把 `import.meta.env.*` 的 `define` 挪进 `process.env`（值变成字符串），还把代码里的 `import.meta.env` 改写成 `Object.assign(globalThis.__vitest_worker__?.metaEnv ?? import.meta.env)`。替换认的是这个改写后的形状，升级 Vitest 后 `features.test.ts` 里在临时项目真实运行 Vitest 的用例失败，多半是形状变了。
 

@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "vue-playground",
+      "name": "playground-vue",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@ruleo/vue-playground", "dev", "--port", "5174", "--strictPort"],
+      "runtimeArgs": ["--filter", "@ruleo/playground-vue", "dev", "--port", "5174", "--strictPort"],
       "port": 5174
     },
     {

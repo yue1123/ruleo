@@ -8,7 +8,7 @@
 
 | 功能       | 写法                                       | 来自                                     |
 | ---------- | ------------------------------------------ | ---------------------------------------- |
-| 热区       | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | `@ruleo/tailwind-config`                  |
+| 热区       | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | `@ruleo/tailwind-utilities`               |
 | 多语言图片 | `bg-i18n-<名字>`、`i18nImage()`            | `@ruleo/vite-config` 的 `conventions()`   |
 | 类名检查   | 上面两种类名写错时报错                     | `@ruleo/eslint-config` 的 `tailwind` 选项 |
 
@@ -41,7 +41,7 @@
 安装 Tailwind、它的 Vite 插件和本包：
 
 ```sh
-pnpm add -D tailwindcss @tailwindcss/vite @ruleo/tailwind-config
+pnpm add -D tailwindcss @tailwindcss/vite @ruleo/tailwind-utilities
 ```
 
 在 `vite.config.ts` 里加上 Tailwind 的插件：
@@ -66,7 +66,7 @@ export default defineConfig({
 
 ```css
 @import 'tailwindcss';
-@import '@ruleo/tailwind-config';
+@import '@ruleo/tailwind-utilities';
 ```
 
 在 `src/main.ts` 的第一行引入它：
@@ -78,11 +78,11 @@ import './style.css'
 类名写错的检查要另外开启，见 [用 ESLint 检查类名](#lint)。编辑器装了 Tailwind CSS IntelliSense 扩展时，`hit-x-` 等类名会出现在补全里。
 
 ::: details 项目已经接好 Tailwind v4（4.3 及以上）
-只装 `@ruleo/tailwind-config`，再在 CSS 入口里加一行 `@import '@ruleo/tailwind-config';`，不用改 Vite 配置。
+只装 `@ruleo/tailwind-utilities`，再在 CSS 入口里加一行 `@import '@ruleo/tailwind-utilities';`，不用改 Vite 配置。
 :::
 
 ::: details 为什么是一份 CSS，不是 JS 插件
-Tailwind v4 本来就用 CSS 来配置，JS 插件是兼容 v3 的写法。用 CSS 写的工具类，生成的样式和源码几乎一一对应，出了问题打开源码就能看懂。详见 [架构决策](/design/decisions/tailwind-config#why-not-plugin)。
+Tailwind v4 本来就用 CSS 来配置，JS 插件是兼容 v3 的写法。用 CSS 写的工具类，生成的样式和源码几乎一一对应，出了问题打开源码就能看懂。详见 [架构决策](/design/decisions/tailwind-utilities#why-not-plugin)。
 :::
 
 ## 多语言图片 {#i18n-images}
@@ -104,7 +104,7 @@ src/assets/i18n/
 
 ```css
 @import 'tailwindcss';
-@import '@ruleo/tailwind-config';
+@import '@ruleo/tailwind-utilities';
 @import './i18n-images.css';
 ```
 
@@ -187,18 +187,18 @@ src/components/CloseButton.vue
 检查是静态的：从变量、props 传进来的类名查不到。
 
 ::: info 为什么写错的类名只查 `hit-*` 和 `bg-i18n-*`
-全部类名都查的话，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类都会被报成未知。只查这两种的代价是普通 Tailwind 类名写错（如 `text-gray-450`）不会报。详见 [架构决策](/design/decisions/tailwind-config#revision-lint-narrow)。
+全部类名都查的话，Vue 组件 `<style>` 里自己定义的类、第三方组件库的类都会被报成未知。只查这两种的代价是普通 Tailwind 类名写错（如 `text-gray-450`）不会报。详见 [架构决策](/design/decisions/tailwind-utilities#revision-lint-narrow)。
 :::
 
 ::: details 没写错的热区类名（如 `hit-x-3`）也报错
-提示「Tailwind 生成不出这个类，检查 CSS 入口有没有引入 @ruleo/tailwind-config」时，是 CSS 入口里漏了 `@import '@ruleo/tailwind-config'`。这时热区在页面上同样不生效：ESLint 和构建用的是同一个 CSS 入口。
+提示「Tailwind 生成不出这个类，检查 CSS 入口有没有引入 @ruleo/tailwind-utilities」时，是 CSS 入口里漏了 `@import '@ruleo/tailwind-utilities'`。这时热区在页面上同样不生效：ESLint 和构建用的是同一个 CSS 入口。
 :::
 
 ::: details 重复的报错和 lint 耗时
 
 v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `enforce-canonical-classes` 各报一次，两边的修复结果相同。
 
-这些规则会让没有缓存的完整 lint（如 CI、第一次运行）变慢：实测 1000 个组件文件，不开约 1 秒，全部开启约 36～43 秒。日常开发影响不大：ESLint 缓存会跳过没改动的文件，提交时的 Git hooks 只检查暂存的文件，编辑器一次只检查一个文件。数据和取舍见 [架构决策](/design/decisions/tailwind-config#revision-lint-more)。
+这些规则会让没有缓存的完整 lint（如 CI、第一次运行）变慢：实测 1000 个组件文件，不开约 1 秒，全部开启约 36～43 秒。日常开发影响不大：ESLint 缓存会跳过没改动的文件，提交时的 Git hooks 只检查暂存的文件，编辑器一次只检查一个文件。数据和取舍见 [架构决策](/design/decisions/tailwind-utilities#revision-lint-more)。
 
 :::
 
@@ -207,7 +207,7 @@ v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `e
 agent 不认识这些新增的类名。把下面这段放进项目的 `CLAUDE.md` 或 `AGENTS.md`（生成的项目里没有这个文件，自己新建）：
 
 ```md
-## Tailwind 工具类（@ruleo/tailwind-config）
+## Tailwind 工具类（@ruleo/tailwind-utilities）
 
 - 热区（扩大点击范围，不改变布局）：`hit-x-<n>` 左右、`hit-y-<n>` 上下、`hit-<n>` 四周，
   数值和 `px-*` 同一套刻度，任意长度写 `hit-x-[10px]`
@@ -243,7 +243,7 @@ Tailwind 对认不出的写法什么都不生成，也不报错。开了 [ESLint
 - CSS 变量要标明是长度：`hit-x-(length:--gap)` 可以，`hit-x-(--gap)`、`hit-x-[var(--gap)]` 不生成
 - 没有 `hit-x-px`，1px 写 `hit-x-[1px]`
 - 类名要写完整，拼接的类名（`` `hit-x-${size}` ``）扫描不到
-- CSS 入口里要有 `@import '@ruleo/tailwind-config'`
+- CSS 入口里要有 `@import '@ruleo/tailwind-utilities'`
 
 :::
 
