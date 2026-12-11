@@ -17,11 +17,11 @@ CLAUDE.md 能写一部分，但它每次对话都整份加载，写太多会挤�
 
 分两步：
 
-1. **检查脚本收进一个 CLI**：各共享包里的检查命令（第一个是 `turbo-discover`）以子命令的形式放进同一个 CLI，命令行本身就是用法的唯一来源：
+1. **检查脚本收进一个 CLI**：各共享包里的检查命令（第一个是 `turbo-discover`）以子命令的形式放进同一个 CLI（形态见 [ruleo CLI](./ruleo-cli)：`@ruleo/cli`，用 `pnpm repo <命令>` 调用），命令行本身就是用法的唯一来源：
    - `--help` 写清每个参数
    - 有 `--json`，给 agent 读结构化的结果
    - 报错第一行是一句完整的修改方法（与 `ConventionsError`、lefthook `fail_text` 的约定一致）
-2. **用 skill 沉淀「什么时候用、按什么流程用」**：skill 不重复参数说明，参数以 `--help` 为准，避免 CLI 改了 skill 没跟上。skill 跟着 CLI 的版本发布，由 CLI 提供一个命令把它放进使用方项目的 `.claude/skills/`（Claude Code 不会读 `node_modules` 里的 skill）
+2. **用 skill 沉淀「什么时候用、按什么流程用」**：skill 不重复参数说明，参数以 `--help` 为准，避免 CLI 改了 skill 没跟上。skill 跟着 CLI 的版本发布，由 `pnpm repo sync` 把它放进使用方项目的 `.claude/skills/`（Claude Code 不会读 `node_modules` 里的 skill）；插件也可以附带自己的 skill
 
 ### 待定：一个 skill 还是按场景拆
 
@@ -114,7 +114,7 @@ new file mode 100644
 
 - 要防止 skill 和 CLI 脱节：加一个测试，检查 skill 里提到的每个子命令和参数在 CLI 里确实存在（做法类似 `@ruleo/depcruise-config` 的 `rule-names.test.ts`）
 - skill 只对支持 skill 的 agent 有效；对其他 agent 起作用的仍然是 lefthook 和 `pnpm verify` 这些硬规则，skill 是补充，不能替代它们
-- 落地前要先定下 CLI 的形态（包名、子命令怎么组织、和 create 模板的关系），这篇在那之后改为「已采纳」并补上具体文件
+- CLI 的形态（包名、命令怎么组织、插件机制、和 create 的关系）已经在 [ruleo CLI](./ruleo-cli) 里定下，这篇随它实现后改为「已采纳」并补上具体文件
 
 ### 开工前要先做的事
 

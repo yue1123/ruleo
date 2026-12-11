@@ -337,6 +337,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
   {
     text: '提议中',
     items: [
+      { text: 'ruleo CLI：命令与插件机制', link: '/design/decisions/ruleo-cli' },
       { text: 'CLI 与 skill', link: '/design/decisions/cli-skills' },
       { text: '浏览器兼容：现代档和兼容档', link: '/design/decisions/browser-tiers' },
     ],
@@ -363,6 +364,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '@ruleo/frame', link: '/contributing/frame' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
       { text: 'create-ruleo', link: '/contributing/create' },
+      { text: 'ruleo CLI（实施方案）', link: '/contributing/ruleo-cli' },
     ],
   },
 ]

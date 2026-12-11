@@ -54,7 +54,7 @@ kanban
 
 ### 落地 cli-skills 决策 {#cli-skills}
 
-[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（同样是提议中），按 [ruleo CLI 实施方案](/contributing/ruleo-cli) 分阶段实现。
 
 ### 模板预置 modern-web-guidance {#modern-web-guidance}
 
@@ -74,7 +74,7 @@ kanban
 
 问题是 `AGENTS.md` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
 
-还没定的是说明怎么进项目：项目的 `CLAUDE.md` 用 `@node_modules/...` 直接引用（只有 Claude Code 认），还是 `create-ruleo sync` 把各包的说明同步进 `AGENTS.md` 里一段有标记的区域，再由 `pnpm verify` 检查是否过期（所有 agent 都能读到）。和 [cli-skills 决策](/design/decisions/cli-skills) 一起考虑。
+还没定的是说明怎么进项目：项目的 `CLAUDE.md` 用 `@node_modules/...` 直接引用（只有 Claude Code 认），还是 `pnpm repo sync`（见 [ruleo CLI](/design/decisions/ruleo-cli)）把各包的说明同步进 `AGENTS.md` 里一段有标记的区域，再由 `pnpm verify` 检查是否过期（所有 agent 都能读到）。和 [cli-skills 决策](/design/decisions/cli-skills) 一起考虑。
 
 ## 待评估：工程成熟度 {#infra}
 
@@ -86,7 +86,7 @@ kanban
 
 `@ruleo/*` 以 npm 包发布，目前没有版本号和 changelog 的流程，使用方升级时不知道改了什么。
 
-打算做成 CLI 的一个子命令，和 [cli-skills 决策](/design/decisions/cli-skills) 里的检查命令放在同一个 CLI 里，流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
+打算做成 [ruleo CLI](/design/decisions/ruleo-cli) 的一个内置插件（`pnpm repo release`），流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
 
 ### 模板升级 {#template-upgrade}
 
