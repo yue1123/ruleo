@@ -1,0 +1,65 @@
+/** 建 `run` 拿到的上下文。除了 args 和 options，其余都是整次运行共用的同一份 */
+
+import type { Io } from '../io.ts'
+import type { Trace } from '../trace.ts'
+import type { GlobalFlags } from '../reserved.ts'
+import type { ArgumentValues } from '../../api/arguments.ts'
+import type { Mode, Logger, ContextOf, Workspace } from '../../api/context.ts'
+
+import { isEnabled } from '../io.ts'
+
+/** 一次运行里不变的东西 */
+export interface Environment {
+  io: Io
+  cwd: string
+  root: string
+  flags: GlobalFlags
+  trace: Trace
+  workspace: Workspace
+}
+
+function createMode({ io, flags, trace }: Environment): Mode {
+  // 和 @ruleo/lefthook-config 的 risky-paths 用同一组环境变量认 agent
+  const agent = isEnabled(io.env.AI_AGENT) || isEnabled(io.env.CLAUDECODE)
+  return {
+    json: flags.json,
+    patch: flags.patch,
+    debug: trace.enabled,
+    interactive: io.isTTY && !agent && !isEnabled(io.env.CI),
+    agent,
+  }
+}
+
+/** `label` 写在每行日志前面：组命令的单项并发执行，要看得出是谁说的 */
+export function createLogger(io: Io, isDebug: boolean, label?: string): Logger {
+  const prefix = label === undefined ? '' : `[${label}] `
+  const write = (message: string): void => {
+    io.stderr(`${prefix}${message}\n`)
+  }
+  return {
+    info: write,
+    warn: (message) => {
+      write(`警告：${message}`)
+    },
+    debug: (message) => {
+      if (isDebug) write(message)
+    },
+  }
+}
+
+export function createContext(
+  environment: Environment,
+  target: { args: ArgumentValues; options: unknown; label?: string },
+): ContextOf<ArgumentValues, unknown> {
+  const { io, cwd, root, trace, workspace } = environment
+  return {
+    args: target.args,
+    options: target.options,
+    cwd,
+    root,
+    mode: createMode(environment),
+    log: createLogger(io, trace.enabled, target.label),
+    signal: io.signal,
+    workspace,
+  }
+}

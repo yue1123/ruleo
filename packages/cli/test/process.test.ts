@@ -1,0 +1,240 @@
+/**
+ * 进程外壳（src/bin.ts）管的事，只能起真实的进程来测：退出码、管道、信号、没接住的异常、
+ * 模块加载（懒加载、编译缓存）。命令行本身的行为在 cli.test.ts 里用进程内的方式测。
+ */
+
+import path from 'node:path'
+import { it, expect, describe } from 'vitest'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+
+import type { ProcessRun } from './helpers.ts'
+
+import { BIN, runBin, project, HELLO_PROJECT } from './helpers.ts'
+
+/** 每条命令的 run 直接写在配置里：这里测的是进程，不是插件的写法 */
+const PROCESS_PROJECT = {
+  'package.json': JSON.stringify({ name: 'fixture', private: true, type: 'module' }),
+  'ruleo.config.ts': String.raw`
+const command = (handler) => ({ description: '测试用', run: async () => ({ run: handler }) })
+
+export default {
+  plugins: [
+    {
+      name: 'p',
+      apiVersion: 1,
+      commands: {
+        ok: command(() => ({ ok: true })),
+        issues: command(() => ({ ok: false })),
+        crash: command(() => { throw new Error('炸了') }),
+        // 2 MB：超过管道的缓冲区，没写完就退出会被截断
+        big: command(() => ({ ok: true, text: ('x'.repeat(99) + '\n').repeat(20_000) })),
+        timer: command(() => { setInterval(() => {}, 1000); return { ok: true } }),
+        never: command(() => new Promise(() => {})),
+        dangling: command(() => {
+          void Promise.reject(new Error('没人接的 rejection'))
+          return new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 200))
+        }),
+        later: command(() => {
+          setTimeout(() => { throw new Error('定时器里抛错') }, 10)
+          return new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 200))
+        }),
+        // 收到中断就收尾
+        polite: command(({ signal, log }) => new Promise((resolve) => {
+          const timer = setTimeout(() => resolve({ ok: true }), 30_000)
+          signal.addEventListener('abort', () => { clearTimeout(timer); log.info('收尾'); resolve({ ok: true }) })
+          log.info('ready')
+        })),
+        // 不理会中断
+        stubborn: command(({ log }) => new Promise((resolve) => {
+          setTimeout(() => resolve({ ok: true }), 30_000)
+          log.info('ready')
+        })),
+      },
+    },
+  ],
+}
+`,
+}
+
+describe('退出码', () => {
+  it.each([
+    ['通过', ['ok'], 0],
+    ['发现问题', ['issues'], 1],
+    ['命令出错', ['crash'], 2],
+    ['命令行写错', ['nope'], 2],
+    ['帮助', ['--help'], 0],
+  ])('%s → %i', (_, argv, status) => {
+    expect(runBin(project(PROCESS_PROJECT), argv).status).toBe(status)
+  })
+
+  it('报错写到 stderr，--json 时是 stdout 上的一份 JSON', () => {
+    const cwd = project(PROCESS_PROJECT)
+    const text = runBin(cwd, ['crash'])
+    expect(text.stdout).toBe('')
+    expect(text.stderr).toContain('插件「p」的 crash 出错了')
+
+    const json = runBin(cwd, ['crash', '--json'])
+    expect(json.stderr).toBe('')
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, error: { code: 'PLUGIN_CRASHED' } })
+  })
+})
+
+describe('输出', () => {
+  it('大输出接管道不会被截断', () => {
+    const { status, stdout } = runBin(project(PROCESS_PROJECT), ['big'])
+    expect(status).toBe(0)
+    expect(stdout).toHaveLength('✓ big（p）\n'.length + 100 * 20_000)
+  })
+
+  it('下游提前关了管道（| head -1）时安静退出，不打印 EPIPE 的堆栈', () => {
+    const cwd = project(PROCESS_PROJECT)
+    const command = `"${process.execPath}" "${BIN}" big | head -1`
+    const result = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' })
+    expect(result.stdout).toBe('✓ big（p）\n')
+    expect(result.stderr).toBe('')
+  })
+
+  it('--debug 的信息写到 stderr，不影响 stdout 里的 JSON', () => {
+    const { stdout, stderr } = runBin(project(PROCESS_PROJECT), ['ok', '--json', '--debug'])
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true })
+    expect(stderr).toMatch(/^\[repo +[\d.]+ms\] 进到内核，进程已经运行 [\d.]+ms/u)
+    expect(stderr).toContain('执行 ok')
+  })
+})
+
+describe('插件留下的烂摊子', () => {
+  it('留着定时器：结果输出完就退出，不被拖住', () => {
+    const { status, stdout } = runBin(project(PROCESS_PROJECT), ['timer'])
+    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ timer（p）\n' })
+  })
+
+  it.each([
+    ['没人接的 rejection', 'dangling', '没人接的 rejection'],
+    ['定时器里抛错', 'later', '定时器里抛错'],
+  ])('%s：退出码 2，和其他报错一个格式', (_, command, message) => {
+    const cwd = project(PROCESS_PROJECT)
+    const text = runBin(cwd, [command])
+    expect(text.status).toBe(2)
+    expect(text.stdout).toBe('')
+    expect(text.stderr).toContain(`有一个没被接住的异常`)
+    expect(text.stderr).toContain(message)
+
+    const json = runBin(cwd, [command, '--json'])
+    expect(json.status).toBe(2)
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, error: { code: 'UNCAUGHT' } })
+  })
+
+  it('run 返回的 Promise 一直不结束：不当成成功，退出码 2', () => {
+    const { status, stdout, stderr } = runBin(project(PROCESS_PROJECT), ['never', '--json'])
+    expect(status).toBe(2)
+    expect(stderr).toBe('')
+    expect(JSON.parse(stdout)).toMatchObject({
+      error: { code: 'PLUGIN_UNFINISHED', kind: 'plugin' },
+    })
+  })
+})
+
+/** 启动命令，等它在 stderr 打出 ready 后发信号，返回退出时的情况 */
+async function interrupt(
+  cwd: string,
+  command: string,
+  signal: NodeJS.Signals,
+): Promise<ProcessRun & { elapsed: number }> {
+  const child = spawn(process.execPath, [BIN, command], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+  const output = { stdout: '', stderr: '' }
+  let sentAt = 0
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    output.stdout += chunk
+  })
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    output.stderr += chunk
+    if (!(sentAt === 0 && output.stderr.includes('ready'))) {
+      return
+    }
+
+    sentAt = performance.now()
+    child.kill(signal)
+  })
+  const status = await new Promise<number | null>((resolve) => {
+    child.on('close', (code) => {
+      resolve(code)
+    })
+  })
+  return { status, ...output, elapsed: performance.now() - sentAt }
+}
+
+describe('信号', () => {
+  it.each([
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ] as const)('%s：触发 context.signal，插件收尾后以 %i 退出，不输出结果', async (signal, code) => {
+    const { status, stdout, stderr } = await interrupt(project(PROCESS_PROJECT), 'polite', signal)
+    expect(status).toBe(code)
+    expect(stdout).toBe('')
+    expect(stderr).toBe('ready\n收尾\n')
+  })
+
+  it('插件不理会中断时，等一小会儿就强制退出', async () => {
+    const { status, elapsed } = await interrupt(project(PROCESS_PROJECT), 'stubborn', 'SIGINT')
+    expect(status).toBe(130)
+    expect(elapsed).toBeGreaterThan(900)
+    expect(elapsed).toBeLessThan(5000)
+  })
+})
+
+describe('模块加载', () => {
+  /** 用 Node 的加载钩子记下这次运行加载了临时项目里的哪些文件 */
+  function loadedFiles(argv: string[]): string[] {
+    const cwd = project({
+      ...HELLO_PROJECT,
+      'record-loads.mjs': String.raw`
+import { appendFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+
+registerHooks({
+  load(url, context, nextLoad) {
+    appendFileSync(process.env.LOADED_FILES, url + '\n')
+    return nextLoad(url, context)
+  },
+})
+`,
+    })
+    const record = path.join(cwd, 'loaded.txt')
+    runBin(cwd, argv, {
+      nodeArguments: ['--import', path.join(cwd, 'record-loads.mjs')],
+      env: { LOADED_FILES: record },
+    })
+    return readFileSync(record, 'utf8')
+      .split('\n')
+      .filter((url) => url.includes(cwd))
+      .map((url) => path.basename(url))
+      .toSorted((left, right) => left.localeCompare(right))
+  }
+
+  it('每条命令只加载自己的 run 模块；--help 一个都不加载', () => {
+    const declarations = ['hello.ts', 'ruleo.config.ts']
+    expect(loadedFiles(['--help'])).toEqual(declarations)
+    expect(loadedFiles(['hello:greet', '--help'])).toEqual(declarations)
+    expect(loadedFiles(['hello:greet', 'a', '--from', 'me'])).toEqual(['greet.ts', ...declarations])
+    expect(loadedFiles(['check', 'pass'])).toEqual([
+      ...declarations.slice(0, 1),
+      'pass.ts',
+      'ruleo.config.ts',
+    ])
+    expect(loadedFiles(['check'])).toEqual(['hello.ts', 'issue.ts', 'pass.ts', 'ruleo.config.ts'])
+    // 参数写错时还没到执行
+    expect(loadedFiles(['hello:greet'])).toEqual(declarations)
+  })
+
+  it('开了编译缓存：内核、配置和插件的编译结果都写进缓存目录', () => {
+    const cwd = project(HELLO_PROJECT)
+    const cache = path.join(cwd, 'compile-cache')
+    const { status } = runBin(cwd, ['--help'], { env: { NODE_COMPILE_CACHE: cache } })
+    expect(status).toBe(0)
+    expect(existsSync(cache)).toBe(true)
+    const entries = readdirSync(cache, { recursive: true })
+    // 内核有二十多个模块，加上临时项目里的两个
+    expect(entries.length).toBeGreaterThan(20)
+  })
+})

@@ -1,0 +1,155 @@
+/** workspace 服务：在临时目录里摆出真实的目录结构再读 */
+
+import path from 'node:path'
+import { it, expect, describe } from 'vitest'
+
+import { CliError } from '../src/core/errors.ts'
+import { project, failureOf } from './helpers.ts'
+import { createWorkspace, readPackagePatterns } from '../src/core/services/workspace.ts'
+
+function manifest(name: string, extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({ name, ...extra })
+}
+
+describe('readPackagePatterns：读 pnpm-workspace.yaml 的 packages', () => {
+  it.each([
+    [
+      '每行一个',
+      'packages:\n  - \'packages/*\'\n  - "configs/*"\n  - docs\n',
+      ['packages/*', 'configs/*', 'docs'],
+    ],
+    ['列表项不缩进', 'packages:\n- a\n- b\n', ['a', 'b']],
+    [
+      '有注释和空行',
+      "# 说明\npackages:\n  # 应用\n  - 'apps/*' # 行尾\n\n  - libs/* # 行尾\nengineStrict: true\n",
+      ['apps/*', 'libs/*'],
+    ],
+    ['排除项', "packages:\n  - 'packages/**'\n  - '!**/test/**'\n", ['packages/**', '!**/test/**']],
+    ['后面还有别的字段', 'packages:\n  - a\ncatalog:\n  - not-a-package\n', ['a']],
+    ['写在一行里', 'packages: [\'a/*\', "b", c]\n', ['a/*', 'b', 'c']],
+    ['空数组', 'packages: []\n', []],
+    ['键带引号', '"packages":\n  - a\n', ['a']],
+    ['单引号里的引号', "packages:\n  - 'it''s'\n", ["it's"]],
+    ['没有这个字段', 'engineStrict: true\n', []],
+    ['缩进的同名字段不算', 'settings:\n  packages:\n    - a\n', []],
+    ['Windows 换行', 'packages:\r\n  - a\r\n  - b\r\n', ['a', 'b']],
+  ])('%s', (_, source, expected) => {
+    expect(readPackagePatterns(source)).toEqual(expected)
+  })
+
+  it.each([
+    ['多行的方括号写法', 'packages: [\n  a,\n  b\n]\n'],
+    ['花括号', "packages: ['{a,b}/*']\n"],
+    ['锚点和别名', 'packages:\n  - &first a\n  - *first\n'],
+    ['不带引号的排除项（YAML 里 ! 是标签）', 'packages:\n  - !a\n'],
+    ['双引号里有转义', 'packages:\n  - "a\\tb"\n'],
+    ['多行字符串', 'packages:\n  - |\n    a\n'],
+    ['列表项是对象', 'packages:\n  - path: a\n'],
+  ])('认不出时返回 undefined：%s', (_, source) => {
+    expect(readPackagePatterns(source)).toBeUndefined()
+  })
+})
+
+describe('packages', () => {
+  it('按 pnpm 的规则找包：有 package.json 的目录才算，不进 node_modules，排除项生效', async () => {
+    const root = project({
+      'package.json': manifest('root', { scripts: { build: 'tsc', bad: 1 } }),
+      'pnpm-workspace.yaml': "packages:\n  - 'packages/**'\n  - 'docs'\n  - '!**/fixtures/**'\n",
+      'packages/b/package.json': manifest('@x/b'),
+      'packages/a/package.json': manifest('@x/a', {
+        dependencies: { '@x/b': 'workspace:*', lodash: '^4.0.0' },
+        devDependencies: { alias: 'workspace:@x/c@*', '@x/outside': 'workspace:*' },
+      }),
+      'packages/nested/c/package.json': manifest('@x/c'),
+      'packages/a/node_modules/dep/package.json': manifest('dep'),
+      'packages/a/fixtures/project/package.json': manifest('fixture'),
+      'packages/not-a-package/readme.md': '',
+      'docs/package.json': JSON.stringify({ private: true }),
+    })
+    const packages = await createWorkspace(root).packages()
+    expect(packages.map((item) => [item.dir, item.name, item.dependencies])).toEqual([
+      ['.', 'root', []],
+      // 没写 name 的用目录名
+      ['docs', 'docs', []],
+      // 只算 workspace: 依赖的本地包；别名取真正的包名
+      ['packages/a', '@x/a', ['@x/b', '@x/c']],
+      ['packages/b', '@x/b', []],
+      ['packages/nested/c', '@x/c', []],
+    ])
+    expect(packages[0]).toMatchObject({ path: root, scripts: { build: 'tsc' } })
+    expect(packages[2]?.path).toBe(path.join(root, 'packages/a'))
+  })
+
+  it('不是 monorepo 时只有根目录', async () => {
+    const directories = async (root: string): Promise<string[]> => {
+      const packages = await createWorkspace(root).packages()
+      return packages.map((item) => item.dir)
+    }
+    const single = project({ 'package.json': manifest('single') })
+    expect(await directories(single)).toEqual(['.'])
+
+    // pnpm 10 把设置也放在 pnpm-workspace.yaml 里：没有 packages 字段不算 monorepo
+    const settings = project({
+      'package.json': manifest('single'),
+      'pnpm-workspace.yaml': 'engineStrict: true\n',
+    })
+    expect(await directories(settings)).toEqual(['.'])
+  })
+
+  it('一次运行只读一次：之后的调用拿到同一份结果', async () => {
+    const root = project({ 'package.json': manifest('single') })
+    const workspace = createWorkspace(root)
+    const [first, second] = await Promise.all([workspace.packages(), workspace.packages()])
+    expect(second).toBe(first)
+  })
+
+  it('packages 的写法认不出时改用 pnpm 列出来，结果一样', async () => {
+    const root = project({
+      'package.json': manifest('root', { private: true }),
+      'pnpm-workspace.yaml': "packages: [\n  'packages/*'\n]\n",
+      'packages/a/package.json': manifest('@x/a', { version: '1.0.0' }),
+    })
+    const packages = await createWorkspace(root).packages()
+    expect(packages.map((item) => [item.dir, item.name])).toEqual([
+      ['.', 'root'],
+      ['packages/a', '@x/a'],
+    ])
+  })
+
+  it('package.json 写错时报出是哪个文件', async () => {
+    const root = project({
+      'package.json': manifest('root'),
+      'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+      'packages/a/package.json': '{ "name": ',
+    })
+    const error = await failureOf(createWorkspace(root).packages())
+    expect(error).toBeInstanceOf(CliError)
+    expect(error).toMatchObject({ code: 'WORKSPACE_INVALID' })
+    expect((error as CliError).message).toContain(path.join(root, 'packages/a/package.json'))
+  })
+})
+
+describe('packageOf', () => {
+  it('文件属于目录最深的那个包，其余归根目录，仓库外的没有', async () => {
+    const root = project({
+      'package.json': manifest('root'),
+      'pnpm-workspace.yaml': "packages:\n  - 'packages/**'\n",
+      'packages/a/package.json': manifest('a'),
+      'packages/a/inner/package.json': manifest('inner'),
+      'packages/ab/package.json': manifest('ab'),
+    })
+    const workspace = createWorkspace(root)
+    const owner = async (file: string): Promise<string | undefined> => {
+      const found = await workspace.packageOf(file)
+      return found?.name
+    }
+    expect(await owner('packages/a/src/x.ts')).toBe('a')
+    expect(await owner('packages/a/inner/x.ts')).toBe('inner')
+    // 目录名只是前缀相同的不算
+    expect(await owner('packages/ab/x.ts')).toBe('ab')
+    expect(await owner('packages/a')).toBe('a')
+    expect(await owner(path.join(root, 'packages/a/x.ts'))).toBe('a')
+    expect(await owner('tsconfig.json')).toBe('root')
+    expect(await owner('../outside.ts')).toBeUndefined()
+  })
+})

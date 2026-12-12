@@ -1,0 +1,162 @@
+/**
+ * 测试用的入口（`@ruleo/cli/testing`）：不起进程，在当前进程里运行 CLI 或单个命令，可以直接打断点。
+ *
+ * - `runCli`：走完整的流程（读配置、注册、解析、执行、输出），拿到退出码和输出。测内核和整条命令行用
+ * - `runCommand`：只执行插件的一条命令或一个单项，上下文是假的。插件作者测自己的 `run` 用
+ */
+
+import path from 'node:path'
+
+import type { Io } from './core/io.ts'
+import type { Plugin } from './api/plugin.ts'
+import type { Result } from './api/command.ts'
+import type { ArgumentValues } from './api/arguments.ts'
+import type { Mode, WorkspacePackage } from './api/context.ts'
+
+import { run } from './main.ts'
+import { invoke } from './core/run/invoke.ts'
+import { createTrace } from './core/trace.ts'
+import { createLogger } from './core/run/context.ts'
+import { findPackage, createWorkspace } from './core/services/workspace.ts'
+
+export interface CliRun {
+  exitCode: number
+  stdout: string
+  stderr: string
+}
+
+export interface RunCliOptions {
+  /** 默认是当前进程的 cwd */
+  cwd?: string
+  /** 默认是空的：不受运行测试的环境影响（CI、agent 等环境变量） */
+  env?: Record<string, string | undefined>
+  /** 默认 false */
+  isTTY?: boolean
+  signal?: AbortSignal
+}
+
+/** `argv` 是命令名和参数，如 `['check', '--json']` */
+export async function runCli(argv: string[], options: RunCliOptions = {}): Promise<CliRun> {
+  const output = { stdout: '', stderr: '' }
+  const io: Io = {
+    cwd: options.cwd ?? process.cwd(),
+    env: options.env ?? {},
+    isTTY: options.isTTY ?? false,
+    signal: options.signal ?? new AbortController().signal,
+    stdout: (text) => {
+      output.stdout += text
+    },
+    stderr: (text) => {
+      output.stderr += text
+    },
+  }
+  const exitCode = await run(argv, io)
+  return { exitCode, ...output }
+}
+
+export interface RunCommandOptions {
+  /** 已经解析好的参数，键是声明里的名字；单项拿到的是组命令的参数 */
+  args?: Record<string, unknown>
+  /** 默认是当前进程的 cwd */
+  cwd?: string
+  /** 默认和 cwd 相同 */
+  root?: string
+  /** 没写的都是 false */
+  mode?: Partial<Mode>
+  signal?: AbortSignal
+  /** 假的包列表；不写时从 root 读真实的 */
+  packages?: (Partial<WorkspacePackage> & Pick<WorkspacePackage, 'dir' | 'name'>)[]
+}
+
+export interface CommandRun {
+  result: Result
+  /** `context.log` 和 console 写出的每一行 */
+  logs: string[]
+}
+
+/**
+ * 执行插件的一条命令，或一个单项（名字写全名 `组命令.单项`）。`plugin` 是调用工厂得到的，选项随它带进来：
+ * `runCommand(deploy({ target: 'staging' }), 'deploy:preview', { args: { app: 'web' } })`。
+ * `run` 抛出的异常和内核真实运行时一样，包成带 code 的报错再抛出。
+ */
+export async function runCommand(
+  plugin: Plugin,
+  name: string,
+  options: RunCommandOptions = {},
+): Promise<CommandRun> {
+  const load = findRun(plugin, name)
+  const cwd = options.cwd ?? process.cwd()
+  const root = options.root ?? cwd
+  const isDebug = options.mode?.debug ?? false
+  const logs: string[] = []
+  const io: Io = {
+    cwd,
+    env: {},
+    isTTY: false,
+    signal: options.signal ?? new AbortController().signal,
+    stdout: () => {
+      // 单个命令没有 stdout：结果就是返回值
+    },
+    stderr: (text) => {
+      logs.push(text.replace(/\n$/u, ''))
+    },
+  }
+  const packages = options.packages?.map((item) => ({
+    path: path.join(root, item.dir),
+    manifest: {},
+    scripts: {},
+    dependencies: [],
+    ...item,
+  }))
+  const workspace =
+    packages === undefined
+      ? createWorkspace(root)
+      : {
+          packages: () => Promise.resolve(packages),
+          packageOf: (file: string) => Promise.resolve(findPackage(root, packages, file)),
+        }
+  const context = {
+    // 测试里给的是解析好的值，不再按声明校验
+    args: (options.args ?? {}) as ArgumentValues,
+    options: plugin.options,
+    cwd,
+    root,
+    mode: {
+      json: false,
+      patch: false,
+      debug: false,
+      interactive: false,
+      agent: false,
+      ...options.mode,
+    },
+    log: createLogger(io, isDebug),
+    signal: io.signal,
+    workspace,
+  }
+  const runnable = {
+    name,
+    plugin: plugin.name,
+    description: '',
+    run: load,
+    options: plugin.options,
+  }
+  const { result } = await invoke(runnable, context, createTrace(false, io.stderr))
+  return { result, logs }
+}
+
+function findRun(plugin: Plugin, name: string): () => Promise<unknown> {
+  const command = plugin.commands?.[name]?.run
+  if (command !== undefined) return command
+  const separator = name.indexOf('.')
+  const item = plugin.items?.[name.slice(0, separator)]?.[name.slice(separator + 1)]?.run
+  if (separator !== -1 && item !== undefined) return item
+  const available = [
+    ...Object.entries(plugin.commands ?? {}).flatMap(([key, value]) => (value.run ? [key] : [])),
+    ...Object.entries(plugin.items ?? {}).flatMap(([group, items]) =>
+      Object.keys(items).map((key) => `${group}.${key}`),
+    ),
+  ]
+  throw new Error(
+    `插件「${plugin.name}」里没有 ${name} 这条命令或单项，可以执行的有：${available.join('、') || '（没有）'}。`,
+  )
+}

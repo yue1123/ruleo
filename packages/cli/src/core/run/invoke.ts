@@ -1,0 +1,49 @@
+/** 执行一项：加载模块、调用、检查返回值，并把各种失败归类成带 code 的 CliError */
+
+import type { Trace } from '../trace.ts'
+import type { Finished } from './outcome.ts'
+import type { ContextOf } from '../../api/context.ts'
+import type { Runnable } from '../registry/create.ts'
+import type { ArgumentValues } from '../../api/arguments.ts'
+
+import { loadHandler } from './load.ts'
+import { checkResult } from './result.ts'
+import { formatDuration } from '../trace.ts'
+import { isUsageError } from '../../api/errors.ts'
+import { CliError, cliError, errorMessage } from '../errors.ts'
+
+/** 失败时抛 CliError：普通命令让它一路抛到最外层，组命令在 group.ts 里接住、记到这一项上 */
+export async function invoke(
+  runnable: Runnable,
+  context: ContextOf<ArgumentValues, unknown>,
+  trace: Trace,
+): Promise<Finished> {
+  const { name, plugin } = runnable
+  const start = performance.now()
+  const handler = await loadHandler(runnable)
+  const loaded = performance.now()
+  trace.step(`加载 ${name} 的模块（${formatDuration(loaded - start)}）`)
+
+  let returned: unknown
+  try {
+    returned = await handler(context)
+  } catch (error) {
+    throw fromPlugin(runnable, error)
+  }
+  const result = checkResult(runnable, returned)
+  const end = performance.now()
+  trace.step(`执行 ${name}（${formatDuration(end - loaded)}）`)
+  return { name, plugin, status: result.ok ? 'ok' : 'issues', durationMs: end - start, result }
+}
+
+/** 插件抛 UsageError 是在告诉使用者怎么改，原样输出；其他异常都算插件自己出错 */
+function fromPlugin({ name, plugin }: Runnable, error: unknown): CliError {
+  if (isUsageError(error)) {
+    return new CliError(error.code ?? 'PLUGIN_USAGE', 'usage', error.message, { cause: error })
+  }
+  return cliError(
+    'PLUGIN_CRASHED',
+    `插件「${plugin}」的 ${name} 出错了，修复插件或从 ruleo.config.ts 里去掉它：${errorMessage(error)}`,
+    { cause: error },
+  )
+}

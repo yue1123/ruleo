@@ -1,0 +1,137 @@
+/** 输出阶段的纯函数：给一组执行结果，看要写出什么、退出码是几 */
+
+import { it, expect, describe } from 'vitest'
+
+import type { Outcome } from '../src/core/run/outcome.ts'
+import type { GlobalFlags } from '../src/core/reserved.ts'
+import type { RegisteredCommand } from '../src/core/registry/create.ts'
+
+import { cliError } from '../src/core/errors.ts'
+import { renderError } from '../src/core/output/error.ts'
+import { exitCodeOf } from '../src/core/output/exit-code.ts'
+import { renderOutcomes } from '../src/core/output/render.ts'
+
+const COMMAND: RegisteredCommand = {
+  name: 'check',
+  plugin: 'check',
+  description: '检查',
+  args: {},
+  options: undefined,
+  run: undefined,
+  group: true,
+  items: new Map(),
+}
+const FLAGS: GlobalFlags = { help: false, json: false, patch: false, debug: false }
+
+const passed: Outcome = {
+  name: 'check.a',
+  plugin: 'p',
+  status: 'ok',
+  durationMs: 1.4,
+  result: { ok: true, text: '报告正文\n\n', patch: 'patch-a\n' },
+}
+const found: Outcome = {
+  name: 'check.b',
+  plugin: 'p',
+  status: 'issues',
+  durationMs: 2.6,
+  result: {
+    ok: false,
+    issues: [{ message: '只有说明' }, { message: '带位置', file: 'a.ts' }],
+    patch: 'patch-b\n',
+  },
+}
+const crashed: Outcome = {
+  name: 'check.c',
+  plugin: 'q',
+  status: 'error',
+  durationMs: 3,
+  error: cliError('PLUGIN_CRASHED', '第一行是改法\n第二行是细节'),
+}
+
+describe('退出码', () => {
+  it.each([
+    [[], 0],
+    [[passed], 0],
+    [[passed, found], 1],
+    // 出错比发现问题优先
+    [[found, crashed, passed], 2],
+  ])('%#', (outcomes, expected) => {
+    expect(exitCodeOf(outcomes)).toBe(expected)
+  })
+})
+
+describe('三种输出', () => {
+  it('文字：每项一行状态，问题缩进列出，正文去掉末尾的空行，出错的项带上报错', () => {
+    expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS)).toEqual({
+      stdout:
+        '✓ check.a（p）\n报告正文\n' +
+        '✗ check.b（p）\n  - 只有说明\n  - 带位置 a.ts\n' +
+        '! check.c（q）出错了\n  第一行是改法\n  第二行是细节\n',
+      stderr: '',
+      exitCode: 2,
+    })
+  })
+
+  it('--json：每项带状态和耗时，出错的项带 error', () => {
+    const { stdout, stderr } = renderOutcomes(COMMAND, [passed, crashed], { ...FLAGS, json: true })
+    expect(stderr).toBe('')
+    expect(JSON.parse(stdout)).toEqual({
+      ok: false,
+      items: [
+        {
+          name: 'check.a',
+          plugin: 'p',
+          status: 'ok',
+          durationMs: 1,
+          ok: true,
+          text: '报告正文\n\n',
+          patch: 'patch-a\n',
+        },
+        {
+          name: 'check.c',
+          plugin: 'q',
+          status: 'error',
+          durationMs: 3,
+          ok: false,
+          error: { code: 'PLUGIN_CRASHED', kind: 'plugin', message: '第一行是改法\n第二行是细节' },
+        },
+      ],
+    })
+  })
+
+  it('--patch：stdout 只有 patch，出错的项写到 stderr', () => {
+    expect(renderOutcomes(COMMAND, [passed, crashed, found], { ...FLAGS, patch: true })).toEqual({
+      stdout: 'patch-a\npatch-b\n',
+      stderr: '第一行是改法\n第二行是细节\n',
+      exitCode: 2,
+    })
+  })
+})
+
+describe('报错', () => {
+  it('内核自己的报错只有 message；其他异常是 CLI 的问题，带堆栈', () => {
+    const known = renderError(cliError('UNKNOWN_COMMAND', '改法'), { json: false, debug: false })
+    expect(known).toEqual({ stdout: '', stderr: '改法\n', exitCode: 2 })
+
+    const unknown = renderError(new TypeError('内核写错了'), { json: true, debug: false })
+    expect(JSON.parse(unknown.stdout)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'INTERNAL',
+        kind: 'internal',
+        message: expect.stringContaining('TypeError: 内核写错了\n    at ') as string,
+      },
+    })
+  })
+
+  it('--debug 沿着 cause 把每一层的堆栈都打出来', () => {
+    const root = new Error('最里面的原因')
+    const middle = new Error('中间', { cause: root })
+    const error = cliError('PLUGIN_CRASHED', '改法', { cause: middle })
+    const { stderr } = renderError(error, { json: false, debug: true })
+    expect(stderr.startsWith('改法\n\n堆栈：\nCliError: 改法\n')).toBe(true)
+    expect(stderr).toContain('\n原因：\nError: 中间\n')
+    expect(stderr).toContain('\n原因：\nError: 最里面的原因\n')
+  })
+})

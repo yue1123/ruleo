@@ -1,0 +1,28 @@
+/** 加载 `run` 所在的模块。插件的模块只在这里加载：`--help` 和别的命令都不会碰到它 */
+
+import type { Handler } from '../../api/command.ts'
+import type { Runnable } from '../registry/create.ts'
+
+import { cliError, errorMessage } from '../errors.ts'
+
+export async function loadHandler({ name, plugin, run }: Runnable): Promise<Handler> {
+  let module: unknown
+  try {
+    module = await run()
+  } catch (error) {
+    throw cliError(
+      'PLUGIN_LOAD_FAILED',
+      `插件「${plugin}」的 ${name} 出错了，修复插件或从 ruleo.config.ts 里去掉它：${errorMessage(error)}`,
+      { cause: error },
+    )
+  }
+  const handler =
+    typeof module === 'object' && module !== null && 'run' in module ? module.run : undefined
+  if (typeof handler !== 'function') {
+    throw cliError(
+      'PLUGIN_INVALID_MODULE',
+      `插件「${plugin}」的 ${name} 加载的模块要导出 run(context) 函数，把声明里的 run 指向这样的模块。`,
+    )
+  }
+  return handler as Handler
+}

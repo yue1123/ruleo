@@ -29,6 +29,7 @@ packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility �
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/turbo-discover/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
+packages/cli/         # @ruleo/cli：命令 `repo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（目前只有内核骨架和一个空的 `check`，实施方案见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -184,6 +185,19 @@ router → pages → components → hooks → api / stores → types / utils
 - `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
 - 新工具在 `src/tools.ts` 的 `TOOLS` 加一条，并在 `test/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc
 - 根目录取「从 cwd 往上最近的、没有 `extends` 的 turbo.json」，不取最外层（worktree 嵌在主仓库里）
+
+## ruleo CLI（`packages/cli/`）
+
+- 目前只有内核骨架（内置插件只有声明组命令的 `check`），实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订
+- 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
+- `src/api/` 是插件 API，`src/index.ts` 只转发它；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
+- `check` 不是内核的特例：命令声明 `group: true` 就是组命令，执行的是各插件用 `items` 加进来的单项。新的汇总型命令（`info`、`sync`）照这个写，不要在内核里加分支
+- 参数只在 `src/core/command-line/` 里解析：`split.ts` 找命令名（命令名前面只认全局参数），`arguments.ts` 用 `node:util` 的 `parseArgs` 分词（非 strict、要 tokens，lint 拦着别处引用）后自己按声明校验。不要依赖 Node 报错的文字
+- 报错用 `cliError(code, message)`：`code` 登记在 `src/core/errors.ts` 的 `ERROR_KINDS`（同时决定归类），第一行是一句完整的修改方法。新增一种报错时在 `test/cli.test.ts` 的报错表里加一行，测试按 `code` 断言。插件的声明写错在注册时报（`registry/validate.ts`），算到插件头上
+- 插件 API 的类型：参数用 `defineArguments` 单独声明，`run` 模块用 `defineRun<typeof 声明, 选项>`，`definePlugin` 检查两边对不对得上。`src/api/command.ts` 里的函数类型按「args 的类型」参数化，不要改成按声明参数化（TypeScript 会判断不出它随声明怎么变，对不上的 `run` 不再报错）；`test/types.test.ts` 守着，由 `pnpm typecheck` 检查
+- 仓库的 lint 不允许标识符里出现 `args`、`dir` 这样的缩写（`lint:fix` 会自动改名，改出 `arguments_` 这种名字时要手动换成有意义的）：类型和函数用全称（`defineArguments`、`ArgumentsSpec`），属性名 `args`、`dir` 不受影响
+- 上下文（`src/api/context.ts`）只放内核本来就知道、或多个单项要共用一份的东西，不提供运行工具和 git 的服务。`workspace` 自己读 `pnpm-workspace.yaml`，认不出的写法改用 `pnpm ls`
+- 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例
 
 ## 创建项目（`packages/create/`）
 

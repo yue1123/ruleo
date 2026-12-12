@@ -1,0 +1,76 @@
+/**
+ * 第一步：把命令行分成「全局参数、命令名、其余」。语法固定为
+ *
+ *   repo [全局参数] <命令> [命令的参数和全局参数]
+ *
+ * 命令名是全局参数之后的第一个词。命令的参数要等查到命令、拿到它的声明才能解析，
+ * 所以命令名前面只认全局参数，其他以 - 开头的词直接报错：不去猜它带不带值。
+ */
+
+import type { GlobalFlag, GlobalFlags } from '../reserved.ts'
+
+import { closest } from './suggest.ts'
+import { cliError } from '../errors.ts'
+import { GLOBAL_FLAGS } from '../reserved.ts'
+
+/** 全局参数在命令行上的写法 → 名字 */
+const SPELLINGS = new Map<string, GlobalFlag>()
+for (const [name, { short }] of Object.entries(GLOBAL_FLAGS)) {
+  SPELLINGS.set(`--${name}`, name as GlobalFlag)
+  if (short !== undefined) SPELLINGS.set(`-${short}`, name as GlobalFlag)
+}
+
+const LONG_SPELLINGS = Object.keys(GLOBAL_FLAGS).map((name) => `--${name}`)
+
+export function noFlags(): GlobalFlags {
+  return { help: false, json: false, patch: false, debug: false }
+}
+
+export interface Split {
+  /** 写在命令名前面的全局参数 */
+  flags: GlobalFlags
+  command: string | undefined
+  /** 命令名后面的部分，原样留给下一步 */
+  rest: string[]
+}
+
+export function split(argv: string[]): Split {
+  const flags = noFlags()
+  for (const [index, word] of argv.entries()) {
+    const flag = SPELLINGS.get(word)
+    if (flag !== undefined) {
+      flags[flag] = true
+      continue
+    }
+    if (word.startsWith('-')) throw beforeCommand(word)
+    return { flags, command: word, rest: argv.slice(index + 1) }
+  }
+  return { flags, command: undefined, rest: [] }
+}
+
+function beforeCommand(word: string): Error {
+  const [name = word] = word.split('=', 1)
+  const similar = closest(name, LONG_SPELLINGS)
+  const allowed = `命令名前面只能写全局参数（${LONG_SPELLINGS.join('、')}）`
+  return cliError(
+    'OPTION_BEFORE_COMMAND',
+    similar === undefined
+      ? `把 ${name} 写到命令名后面：pnpm repo <命令> ${name}，${allowed}。`
+      : `没有 ${name} 这个全局参数，你是不是想写 ${similar}：${allowed}。`,
+  )
+}
+
+/**
+ * 不解析，直接看命令行里有没有写全局参数：报错和调试输出要用，而出错时可能还没解析到那里
+ * （配置文件写错、命令不存在）。`--` 之后的不算。
+ */
+export function peekGlobalFlags(argv: string[]): GlobalFlags {
+  const flags = noFlags()
+  const end = argv.indexOf('--')
+  const words = end === -1 ? argv : argv.slice(0, end)
+  for (const word of words) {
+    const flag = SPELLINGS.get(word)
+    if (flag !== undefined) flags[flag] = true
+  }
+  return flags
+}

@@ -1,0 +1,141 @@
+/**
+ * 插件 API 的类型：参数的声明要能一路推到 `context.args`，声明和 run 对不上要编译失败。
+ * 这里的断言由 `pnpm typecheck`（tsc）检查：每个 `@ts-expect-error` 下面一行必须真的报错，否则 tsc 失败。
+ */
+
+import { it, expectTypeOf } from 'vitest'
+
+import type { Context, ArgumentsSpec, InferArguments } from '../src/index.ts'
+
+import { defineRun, definePlugin, defineArguments } from '../src/index.ts'
+
+const deployArguments = defineArguments({
+  positionals: [
+    { name: 'app', description: '应用', required: true },
+    { name: 'region', description: '地区' },
+    { name: 'files', description: '文件', variadic: true },
+  ],
+  options: {
+    force: { type: 'boolean', description: '强制' },
+    retries: { type: 'number', default: 3, description: '重试次数' },
+    env: {
+      type: 'string',
+      required: true,
+      choices: ['staging', 'production'],
+      description: '环境',
+    },
+    tag: { type: 'string', multiple: true, description: '标签' },
+    message: { type: 'string', description: '说明' },
+  },
+})
+
+interface DeployOptions {
+  token: string
+}
+
+const deployRun = defineRun<typeof deployArguments, DeployOptions>(({ args, options }) => ({
+  ok: options.token !== '' && args.retries > 0,
+}))
+const plainRun = defineRun(() => ({ ok: true }))
+function load<Module>(module: Module) {
+  return (): Promise<Module> => Promise.resolve(module)
+}
+
+it('args 的类型从声明推出', () => {
+  expectTypeOf<InferArguments<typeof deployArguments>>().toEqualTypeOf<{
+    app: string
+    region: string | undefined
+    files: string[]
+    retries: number
+    env: 'production' | 'staging'
+    tag: string[]
+    force?: boolean
+    message?: string
+  }>()
+  expectTypeOf<Parameters<typeof deployRun>[0]>().toEqualTypeOf<
+    Context<typeof deployArguments, DeployOptions>
+  >()
+  // 没声明参数的命令，args 上什么都没有
+  expectTypeOf<keyof Parameters<typeof plainRun>[0]['args']>().toBeNever()
+})
+
+/** 这份声明对应的 args：值是假的，只取类型 */
+function valuesOf<Spec extends ArgumentsSpec>(spec: Spec): InferArguments<Spec> {
+  return spec as never
+}
+
+it('只声明了 options 或只声明了 positionals 时，另一半不会放进任意名字', () => {
+  const onlyOptions = defineArguments({
+    options: { all: { type: 'boolean', description: '全部' } },
+  })
+  expectTypeOf(valuesOf(onlyOptions)).toEqualTypeOf<{ all?: boolean }>()
+  const onlyPositionals = defineArguments({ positionals: [{ name: 'file', description: '文件' }] })
+  expectTypeOf(valuesOf(onlyPositionals)).toEqualTypeOf<{ file: string | undefined }>()
+})
+
+it('插件工厂的参数是各个 run 要求的选项', () => {
+  const deploy = definePlugin({
+    name: 'deploy',
+    apiVersion: 1,
+    commands: {
+      deploy: { description: '部署', args: deployArguments, run: load({ run: deployRun }) },
+      // 不用选项的 run 可以和用选项的放在同一个插件里
+      status: { description: '状态', run: load({ run: plainRun }) },
+      all: { description: '组命令', group: true },
+    },
+    items: {
+      all: {
+        cleanup: {
+          description: '另一个 run 要求别的选项',
+          run: load({
+            run: defineRun<Record<never, never>, { dryRun?: boolean }>(() => ({ ok: true })),
+          }),
+        },
+      },
+    },
+  })
+  expectTypeOf(deploy).parameters.toEqualTypeOf<[options: DeployOptions & { dryRun?: boolean }]>()
+  deploy({ token: 't' })
+  // @ts-expect-error 少了必填的选项
+  deploy({ dryRun: true })
+  // @ts-expect-error 选项必填，不能不传
+  deploy()
+
+  const simple = definePlugin({
+    name: 'simple',
+    apiVersion: 1,
+    commands: { status: { description: '状态', run: load({ run: plainRun }) } },
+  })
+  expectTypeOf(simple).parameters.toEqualTypeOf<[]>()
+})
+
+it('声明和 run 对不上时编译失败，报错落在 run 上', () => {
+  const otherArguments = defineArguments({
+    options: { all: { type: 'boolean', description: '全部' } },
+  })
+  definePlugin({
+    name: 'wrong',
+    apiVersion: 1,
+    commands: {
+      // @ts-expect-error run 是按 deployArguments 写的，这条命令声明的是 otherArguments
+      mismatch: { description: '参数对不上', args: otherArguments, run: load({ run: deployRun }) },
+      // @ts-expect-error run 要参数，这条命令没声明
+      missing: { description: '没声明参数', run: load({ run: deployRun }) },
+      // @ts-expect-error 返回值不是 Result
+      result: { description: '返回值不对', run: load({ run: () => ({ success: true }) }) },
+      // @ts-expect-error 模块没有导出 run
+      module: { description: '没有 run', run: load({ handler: plainRun }) },
+      // @ts-expect-error 组命令不能有 run
+      group: { description: '组命令', group: true, run: load({ run: plainRun }) },
+      // @ts-expect-error 普通命令必须有 run
+      empty: { description: '没有 run' },
+    },
+  })
+
+  defineRun<typeof deployArguments>(({ args }) => {
+    // @ts-expect-error 没声明过的参数
+    void args.nope
+    // @ts-expect-error choices 之外的值
+    return { ok: args.env === 'test' }
+  })
+})

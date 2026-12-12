@@ -1,0 +1,572 @@
+/**
+ * 整条命令行的行为：在临时项目里写 ruleo.config.ts 和 .ts 插件，在当前进程里走完整的流程
+ * （读配置 → 注册 → 解析 → 执行 → 输出）。进程外壳管的事在 process.test.ts。
+ */
+
+import path from 'node:path'
+import { it, expect, describe } from 'vitest'
+
+import { runCli } from '../src/testing.ts'
+import { API, project, HELLO_PROJECT } from './helpers.ts'
+
+interface JsonOutput {
+  ok: boolean
+  items: Record<string, unknown>[]
+  error?: { code: string; kind: string; message: string }
+}
+
+async function runJson(cwd: string, ...argv: string[]): Promise<JsonOutput & { exitCode: number }> {
+  // 写在最前面：argv 里有 -- 时，写在后面会被当成位置参数
+  const { exitCode, stdout } = await runCli(['--json', ...argv], { cwd })
+  return { ...(JSON.parse(stdout) as JsonOutput), exitCode }
+}
+
+describe('帮助', () => {
+  it('列出命令、单项和各自来自哪个插件', async () => {
+    const { exitCode, stdout, stderr } = await runCli(['--help'], { cwd: project(HELLO_PROJECT) })
+    expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
+    expect(stdout).toMatch(/^ {2}check +跑所有检查单项，汇总结果（check）$/mu)
+    expect(stdout).toMatch(/^ {4}check\.issue +总是发现一个问题（hello）$/mu)
+    expect(stdout).toMatch(/^ {2}hello:greet +打个招呼（hello）$/mu)
+  })
+
+  it('不写命令和写 --help 一样', async () => {
+    const cwd = project(HELLO_PROJECT)
+    expect(await runCli([], { cwd })).toEqual(await runCli(['--help'], { cwd }))
+  })
+
+  it('命令的帮助按声明列出位置参数、参数和它们的限制', async () => {
+    const { stdout } = await runCli(['hello:greet', '--help'], { cwd: project(HELLO_PROJECT) })
+    expect(stdout).toContain(
+      '用法：pnpm repo hello:greet <who> [<others...>] [--loud] [--times <值>] [--tone <值>] [--tag <值>] --from <值>',
+    )
+    expect(stdout).toContain('-l, --loud')
+    expect(stdout).toContain('说几遍（默认 1）')
+    expect(stdout).toContain('语气（可选值：warm、cold）')
+    expect(stdout).toContain('标签（可以写多次）')
+    expect(stdout).toContain('谁说的（必填）')
+  })
+
+  it('组命令的帮助列出单项', async () => {
+    const { stdout } = await runCli(['check', '--help'], { cwd: project(HELLO_PROJECT) })
+    expect(stdout).toContain('用法：pnpm repo check [单项...]')
+    expect(stdout).toMatch(/issue\s+总是发现一个问题（hello）/u)
+  })
+
+  it('看帮助时不校验别的参数', async () => {
+    const { exitCode } = await runCli(['hello:greet', '--nope', '--help'], {
+      cwd: project(HELLO_PROJECT),
+    })
+    expect(exitCode).toBe(0)
+  })
+
+  it('--help --json 输出结构化的命令列表', async () => {
+    const { stdout } = await runCli(['--help', '--json'], { cwd: project(HELLO_PROJECT) })
+    const { commands } = JSON.parse(stdout) as {
+      commands: { name: string; plugin: string; group: boolean; items?: { name: string }[] }[]
+    }
+    expect(commands.map((command) => [command.name, command.plugin, command.group])).toEqual([
+      ['check', 'check', true],
+      ['hello:greet', 'hello', false],
+      ['hello:context', 'hello', false],
+      ['hello:broken', 'hello', false],
+    ])
+    expect(commands[0]?.items?.map((item) => item.name)).toEqual(['check.pass', 'check.issue'])
+  })
+
+  it('没有配置文件时只有内置命令', async () => {
+    const { exitCode, stdout } = await runCli(['--help'], { cwd: project({}) })
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain('check')
+    expect(stdout).not.toContain('hello')
+  })
+})
+
+describe('执行命令', () => {
+  it('参数按声明解析：位置参数、简写、数字、多次、默认值', async () => {
+    const { exitCode, items } = await runJson(
+      project(HELLO_PROJECT),
+      'hello:greet',
+      'a',
+      'b',
+      'c',
+      '-l',
+      '--times=2',
+      '--tag',
+      'x',
+      '--tag=y',
+      '--from',
+      'me',
+    )
+    expect(exitCode).toBe(0)
+    expect(items).toEqual([
+      {
+        name: 'hello:greet',
+        plugin: 'hello',
+        status: 'ok',
+        durationMs: expect.any(Number) as number,
+        ok: true,
+        data: {
+          args: { who: 'a', others: ['b', 'c'], loud: true, times: 2, tag: ['x', 'y'], from: 'me' },
+        },
+        text: 'hi a、b、c!\nhi a、b、c!',
+      },
+    ])
+  })
+
+  it('没写的参数：有默认值的用默认值，可以写多次的是空数组，其余没有', async () => {
+    const { items } = await runJson(project(HELLO_PROJECT), 'hello:greet', 'a', '--from', 'me')
+    expect(items[0]?.data).toEqual({
+      args: { who: 'a', others: [], times: 1, tag: [], from: 'me' },
+    })
+  })
+
+  it('开关可以写成 --no-名字，-- 之后的都是位置参数', async () => {
+    const { items } = await runJson(
+      project(HELLO_PROJECT),
+      'hello:greet',
+      '--no-loud',
+      '--from=me',
+      '--',
+      'a',
+      '--loud',
+    )
+    expect(items[0]?.data).toMatchObject({ args: { who: 'a', others: ['--loud'], loud: false } })
+  })
+
+  it('全局参数写在命令名前后都行', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const before = await runCli(['--json', 'hello:greet', 'a', '--from', 'me'], { cwd })
+    expect(before.exitCode).toBe(0)
+    expect(JSON.parse(before.stdout)).toMatchObject({ ok: true })
+  })
+
+  it('文字模式：一行状态，后面是 text', async () => {
+    const { exitCode, stdout } = await runCli(['hello:greet', 'a', '--from', 'me'], {
+      cwd: project(HELLO_PROJECT),
+    })
+    expect(exitCode).toBe(0)
+    expect(stdout).toBe('✓ hello:greet（hello）\nhi a\n')
+  })
+})
+
+describe('上下文', () => {
+  const NESTED = {
+    ...HELLO_PROJECT,
+    'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+    'packages/a/package.json': JSON.stringify({ name: 'a' }),
+    'packages/a/src/keep.txt': '',
+  }
+
+  it('root 是配置文件所在的目录，cwd 是运行时所在的目录，options 是传给插件的选项', async () => {
+    const root = project(NESTED)
+    const cwd = path.join(root, 'packages/a/src')
+    const { items } = await runJson(cwd, 'hello:context')
+    expect(items[0]?.data).toEqual({
+      cwd,
+      root,
+      options: { greeting: 'hi' },
+      mode: { json: true, patch: false, debug: false, interactive: false, agent: false },
+      aborted: false,
+      packages: ['.', 'packages/a'],
+    })
+  })
+
+  it('mode：接着终端才能提问，CI 和 agent 不行', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const mode = async (
+      options: Parameters<typeof runCli>[1],
+      ...flags: string[]
+    ): Promise<unknown> => {
+      const { stdout } = await runCli(['hello:context', '--json', ...flags], { cwd, ...options })
+      return (JSON.parse(stdout) as { items: { data: { mode: unknown } }[] }).items[0]?.data.mode
+    }
+    expect(await mode({ isTTY: true })).toMatchObject({ interactive: true, agent: false })
+    expect(await mode({ isTTY: true, env: { CI: 'true' } })).toMatchObject({ interactive: false })
+    expect(await mode({ isTTY: true, env: { CLAUDECODE: '1' } })).toMatchObject({
+      interactive: false,
+      agent: true,
+    })
+    expect(await mode({ env: { RULEO_DEBUG: '1' } })).toMatchObject({ debug: true })
+
+    // --patch 时 stdout 只有 patch：context.ts 把 mode 也放进了 patch
+    const patch = await runCli(['hello:context', '--patch'], { cwd })
+    expect(JSON.parse(patch.stdout)).toMatchObject({ patch: true, json: false })
+  })
+
+  it('console 和 log 都写到 stderr，stdout 只有结果；log.debug 只在 --debug 时输出', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const quiet = await runCli(['hello:context', '--json'], { cwd })
+    expect(() => JSON.parse(quiet.stdout) as unknown).not.toThrow()
+    expect(quiet.stderr).toBe('console.log 的内容\nlog.info 的内容\n警告：log.warn 的内容\n')
+
+    const debug = await runCli(['hello:context', '--json', '--debug'], { cwd })
+    expect(() => JSON.parse(debug.stdout) as unknown).not.toThrow()
+    expect(debug.stderr).toContain('log.debug 的内容')
+  })
+
+  it('--debug 在 stderr 列出每一步：找到的配置、注册了什么、加载和执行了哪个模块', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
+    expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
+    expect(stderr).toContain('注册了 2 个插件、4 条命令')
+    expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
+    expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
+  })
+})
+
+describe('组命令', () => {
+  it('跑所有单项，发现问题时退出码 1', async () => {
+    const { exitCode, stdout } = await runCli(['check'], { cwd: project(HELLO_PROJECT) })
+    expect(exitCode).toBe(1)
+    expect(stdout).toBe(
+      '✓ check.pass（hello）\n✗ check.issue（hello）\n  - 改成 xxx a.ts:1 [demo]\n',
+    )
+  })
+
+  it('写了名字只跑写的那几个，短名和全名都行，顺序按写的来', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const one = await runJson(cwd, 'check', 'pass')
+    expect(one.exitCode).toBe(0)
+    expect(one.items.map((item) => item.name)).toEqual(['check.pass'])
+
+    const both = await runJson(cwd, 'check', 'check.issue', 'pass', 'issue')
+    expect(both.items.map((item) => [item.name, item.status])).toEqual([
+      ['check.issue', 'issues'],
+      ['check.pass', 'ok'],
+    ])
+  })
+
+  it('--patch 只输出各项给出的改法', async () => {
+    const { exitCode, stdout } = await runCli(['check', '--patch'], { cwd: project(HELLO_PROJECT) })
+    expect(exitCode).toBe(1)
+    expect(stdout).toBe('diff --git a/a.ts b/a.ts\n')
+  })
+
+  it('一项出错不影响其他项：其他项照常给出结果，退出码 2', async () => {
+    const cwd = project({
+      ...HELLO_PROJECT,
+      'ruleo.config.ts': `
+import { hello } from './hello.ts'
+const crash = { name: 'crash', apiVersion: 1, items: { check: { boom: { description: '会抛错', run: () => import('./boom.ts') } } } }
+export default { plugins: [hello({ greeting: 'hi' }), crash] }
+`,
+      'boom.ts': `export function run() { throw new Error('炸了') }`,
+    })
+    const text = await runCli(['check'], { cwd })
+    expect(text.exitCode).toBe(2)
+    expect(text.stdout).toContain('✓ check.pass（hello）')
+    expect(text.stdout).toContain(
+      '! check.boom（crash）出错了\n  插件「crash」的 check.boom 出错了',
+    )
+
+    const json = await runJson(cwd, 'check')
+    expect(json.exitCode).toBe(2)
+    expect(json.ok).toBe(false)
+    expect(json.items.map((item) => [item.name, item.status])).toEqual([
+      ['check.pass', 'ok'],
+      ['check.issue', 'issues'],
+      ['check.boom', 'error'],
+    ])
+    expect(json.items[2]?.error).toMatchObject({ code: 'PLUGIN_CRASHED', kind: 'plugin' })
+  })
+
+  it('单项拿到组命令的参数和自己插件的选项，日志带上单项的名字', async () => {
+    const cwd = project({
+      'ruleo.config.ts': `
+const group = {
+  name: 'group',
+  apiVersion: 1,
+  commands: { scan: { description: '扫描', group: true, args: { options: { depth: { type: 'number', default: 1, description: '深度' } } } } },
+}
+const one = {
+  name: 'one',
+  apiVersion: 1,
+  options: { color: 'red' },
+  items: { scan: { files: { description: '扫文件', run: async () => ({ run: ({ args, options, log }) => { log.info('开始'); return { ok: true, data: { args, options } } } }) } } },
+}
+export default { plugins: [one, group] }
+`,
+    })
+    const { exitCode, stdout, stderr } = await runCli(['scan', '--depth', '3', '--json'], { cwd })
+    expect(exitCode).toBe(0)
+    expect((JSON.parse(stdout) as JsonOutput).items[0]?.data).toEqual({
+      args: { depth: 3 },
+      options: { color: 'red' },
+    })
+    expect(stderr).toBe('[scan.files] 开始\n')
+  })
+
+  it('还没有单项时说明怎么加，退出码 0', async () => {
+    const { exitCode, stdout } = await runCli(['check'], { cwd: project({}) })
+    expect(exitCode).toBe(0)
+    expect(stdout).toBe('check 里还没有单项：插件在 items.check 里添加。\n')
+  })
+})
+
+// HELLO_PROJECT 里的 broken.ts 一加载就抛错：上面的用例能通过，说明 --help 和其他命令都没有加载它
+describe('懒加载', () => {
+  it('只有执行到的命令才加载 run 模块', async () => {
+    const { exitCode, stderr } = await runCli(['hello:broken'], { cwd: project(HELLO_PROJECT) })
+    expect(exitCode).toBe(2)
+    expect(stderr).toContain('插件「hello」的 hello:broken 出错了')
+    expect(stderr).toContain('broken.ts 被加载了')
+  })
+
+  it('命令的 --help 只读声明', async () => {
+    const { exitCode, stdout } = await runCli(['hello:broken', '--help'], {
+      cwd: project(HELLO_PROJECT),
+    })
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain('用来确认别的命令不会加载它')
+  })
+})
+
+describe('报错：退出码 2，第一行是改法，带稳定的 code', () => {
+  const PLUGIN = (body: string): Record<string, string> => ({
+    'ruleo.config.ts': `
+import { UsageError } from '${API}'
+const run = (handler) => async () => ({ run: handler })
+export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
+`,
+  })
+
+  const CASES = (
+    [
+      [
+        '命令不存在',
+        HELLO_PROJECT,
+        ['nope'],
+        'UNKNOWN_COMMAND',
+        '没有 nope 这个命令：运行 pnpm repo --help 查看所有命令。',
+      ],
+      [
+        '命令名写错时给出相近的',
+        HELLO_PROJECT,
+        ['hello:gret'],
+        'UNKNOWN_COMMAND',
+        '没有 hello:gret 这个命令，你是不是想写 hello:greet',
+      ],
+      [
+        '查看不存在的命令的帮助',
+        HELLO_PROJECT,
+        ['nope', '--help'],
+        'UNKNOWN_COMMAND',
+        '没有 nope 这个命令',
+      ],
+      [
+        '单项不存在',
+        HELLO_PROJECT,
+        ['check', 'isue'],
+        'UNKNOWN_ITEM',
+        'check 里没有 isue 这个单项，你是不是想写 issue：运行 pnpm repo check --help 查看所有单项。',
+      ],
+      [
+        '命令的参数写在了命令名前面',
+        HELLO_PROJECT,
+        ['--from', 'me', 'hello:greet', 'a'],
+        'OPTION_BEFORE_COMMAND',
+        '把 --from 写到命令名后面：pnpm repo <命令> --from',
+      ],
+      [
+        '全局参数写错',
+        HELLO_PROJECT,
+        ['--jsno', 'check'],
+        'OPTION_BEFORE_COMMAND',
+        '没有 --jsno 这个全局参数，你是不是想写 --json',
+      ],
+      [
+        '参数名写错',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--form', 'me'],
+        'UNKNOWN_OPTION',
+        'hello:greet 没有 --form 这个参数，你是不是想写 --from：运行 pnpm repo hello:greet --help 查看用法。',
+      ],
+      [
+        '缺少必填参数',
+        HELLO_PROJECT,
+        ['hello:greet', 'a'],
+        'MISSING_OPTION',
+        '缺少参数 --from：pnpm repo hello:greet --from <值>（谁说的）。',
+      ],
+      [
+        '缺少必填的位置参数',
+        HELLO_PROJECT,
+        ['hello:greet', '--from', 'me'],
+        'MISSING_ARGUMENT',
+        '缺少位置参数 <who>：pnpm repo hello:greet <who>（跟谁打招呼）。',
+      ],
+      [
+        '多了位置参数',
+        HELLO_PROJECT,
+        ['hello:context', 'b'],
+        'UNEXPECTED_ARGUMENT',
+        'hello:context 不接受「b」这样的位置参数',
+      ],
+      [
+        '带值的参数缺值',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--from'],
+        'MISSING_VALUE',
+        '参数 --from 后面要写值：pnpm repo hello:greet --from <值>（谁说的）；值以 - 开头时写成 --from=值。',
+      ],
+      [
+        '值被下一个参数顶掉',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--from', '--loud'],
+        'MISSING_VALUE',
+        '参数 --from 后面要写值',
+      ],
+      [
+        '开关带了值',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--from', 'me', '--loud=yes'],
+        'UNEXPECTED_VALUE',
+        '参数 --loud 是开关，不带值：直接写 --loud',
+      ],
+      [
+        '全局参数带了值',
+        HELLO_PROJECT,
+        ['check', '--patch=1'],
+        'UNEXPECTED_VALUE',
+        '参数 --patch 是开关，不带值',
+      ],
+      [
+        '带值的参数写成 --no-',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--no-from'],
+        'UNKNOWN_OPTION',
+        '参数 --from 不是开关，不能写成 --no-from',
+      ],
+      [
+        '数字写的不是数字',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--from', 'me', '--times', 'two'],
+        'INVALID_NUMBER',
+        '参数 --times 要写数字，现在是「two」',
+      ],
+      [
+        '不在可选值里',
+        HELLO_PROJECT,
+        ['hello:greet', 'a', '--from', 'me', '--tone', 'wram'],
+        'INVALID_CHOICE',
+        '参数 --tone 只能是 warm、cold，现在是「wram」，你是不是想写 warm',
+      ],
+      [
+        '配置没有默认导出',
+        { 'ruleo.config.ts': `export const config = {}` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '要默认导出配置',
+      ],
+      [
+        '配置文件加载失败',
+        { 'ruleo.config.ts': `throw new Error('配置里抛错')` },
+        ['--help'],
+        'CONFIG_LOAD_FAILED',
+        '里的错误后重试：配置里抛错',
+      ],
+      [
+        'plugins 里放的不是插件',
+        { 'ruleo.config.ts': `export default { plugins: [() => {}] }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        'plugins[0] 不是插件',
+      ],
+      [
+        '两个同名的插件',
+        {
+          'ruleo.config.ts': `export default { plugins: [{ name: 'p', apiVersion: 1 }, { name: 'p', apiVersion: 1 }] }`,
+        },
+        ['--help'],
+        'PLUGIN_DUPLICATE',
+        'ruleo.config.ts 里有两个名为「p」的插件，去掉重复的一个。',
+      ],
+      [
+        '插件 API 版本不兼容',
+        { 'ruleo.config.ts': `export default { plugins: [{ name: 'old', apiVersion: 0 }] }` },
+        ['--help'],
+        'PLUGIN_API_VERSION',
+        '插件「old」按插件 API 0 编写，本版 @ruleo/cli 只支持 1：把插件升级到适用于插件 API 1 的版本。',
+      ],
+      [
+        '和内置命令重名',
+        PLUGIN(`commands: { check: { description: 'x', run } }`),
+        ['--help'],
+        'COMMAND_CONFLICT',
+        '插件「p」和「check」都注册了命令 check：给其中一个换个名字。',
+      ],
+      [
+        '往不存在的命令里加单项',
+        PLUGIN(`items: { chekc: { a: { description: 'x', run: run(() => ({ ok: true })) } } }`),
+        ['--help'],
+        'ITEM_WITHOUT_GROUP',
+        '插件「p」往 chekc 里加了单项，但没有 chekc 这个命令',
+      ],
+      [
+        'run 抛出 UsageError 时原样输出，code 由插件定',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(() => { throw new UsageError('先运行 pnpm build。', { code: 'NO_DIST' }) }) } }`,
+        ),
+        ['go'],
+        'NO_DIST',
+        '先运行 pnpm build。',
+      ],
+      [
+        'run 抛出别的异常算插件出错',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(() => { throw new Error('炸了') }) } }`,
+        ),
+        ['go'],
+        'PLUGIN_CRASHED',
+        '插件「p」的 go 出错了，修复插件或从 ruleo.config.ts 里去掉它：炸了',
+      ],
+      [
+        '模块没有导出 run',
+        PLUGIN(`commands: { go: { description: 'x', run: async () => ({}) } }`),
+        ['go'],
+        'PLUGIN_INVALID_MODULE',
+        '插件「p」的 go 加载的模块要导出 run(context) 函数',
+      ],
+      [
+        'run 没有返回结果',
+        PLUGIN(`commands: { go: { description: 'x', run: run(() => undefined) } }`),
+        ['go'],
+        'PLUGIN_INVALID_RESULT',
+        '插件「p」的 go 返回值不对，返回的不是对象：run 要返回 { ok, issues?, data?, text?, patch? }。',
+      ],
+      [
+        'issues 的形状不对',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(() => ({ ok: false, issues: ['x'] })) } }`,
+        ),
+        ['go'],
+        'PLUGIN_INVALID_RESULT',
+        'issues[0].message 要是字符串',
+      ],
+    ] as const
+  ).map(([name, files, argv, code, message]) => ({ name, files, argv, code, message }))
+
+  it.each(CASES)('$name', async ({ files, argv, code, message }) => {
+    const cwd = project(files)
+    const text = await runCli([...argv], { cwd })
+    expect(text.exitCode).toBe(2)
+    expect(text.stdout).toBe('')
+    expect(text.stderr.split('\n', 1)[0]).toContain(message)
+
+    const json = await runJson(cwd, ...argv)
+    expect(json.exitCode).toBe(2)
+    expect(json).toMatchObject({ ok: false, error: { code } })
+    expect(json.error?.message).toContain(message)
+  })
+
+  it('--debug 时带上一路的原因和堆栈', async () => {
+    const cwd = project(
+      PLUGIN(`commands: { go: { description: 'x', run: run(() => { throw new Error('炸了') }) } }`),
+    )
+    const quiet = await runCli(['go'], { cwd })
+    expect(quiet.stderr.trimEnd().split('\n')).toHaveLength(1)
+    const debug = await runCli(['go', '--debug'], { cwd })
+    expect(debug.stderr).toContain('原因：\nError: 炸了\n    at ')
+  })
+})

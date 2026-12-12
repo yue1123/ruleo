@@ -1,0 +1,11 @@
+/**
+ * 插件 API 的唯一公开入口：`ruleo.config.ts`、外部插件和内置插件（`src/plugins/`）都只从这里引用。
+ * 只做转发，内容在 `src/api/`。
+ */
+
+export type { Config, Plugin } from './api/plugin.ts'
+export type { Issue, Result } from './api/command.ts'
+export type { Mode, Logger, Context, Workspace, WorkspacePackage } from './api/context.ts'
+export type { OptionSpec, ArgumentsSpec, InferArguments, PositionalSpec } from './api/arguments.ts'
+export { UsageError } from './api/errors.ts'
+export { defineRun, defineConfig, definePlugin, defineArguments } from './api/define.ts'

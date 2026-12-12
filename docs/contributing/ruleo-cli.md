@@ -36,103 +36,208 @@ flowchart LR
 
 从决策里摘出来的硬约束，每个阶段的代码评审都按这张表过一遍：
 
-| 方面         | 约束                                                                                               |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| 调用         | 装成 devDependency，一律写 `pnpm repo <命令>`（文档、skill、`AGENTS.md`、报错提示里都是）          |
-| 交互         | 没有 TTY 时不提问，缺参数直接报错                                                                  |
-| 输出         | 每个命令都有 `--json`；退出码 `0` 通过、`1` 发现问题、`2` 命令本身出错；报错第一行是一句完整的改法 |
-| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff                                           |
-| 插件能做的   | 新增命令；往内置命令里加有名字的单项。任何重名都报错                                               |
-| 插件不能做的 | 替换、删除、关闭内置命令和单项；拿到内置单项的结果去改；碰内核（输出、参数解析、加载）             |
-| 内置插件     | 放在 `src/plugins/<名字>/`，只能引用插件 API 的公开入口，彼此不互相 import                         |
-| 插件入口     | 只放声明，重的依赖在 `run` 里动态 import                                                           |
-| 依赖         | 不把 ESLint、dependency-cruiser、turbo 这些要调用的工具放进 `dependencies`，用项目里装的           |
-| 报错         | 用 `RepoError`（照 `CreateError`、`ConventionsError` 的写法），第一行是改法                        |
+| 方面         | 约束                                                                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 调用         | 装成 devDependency，一律写 `pnpm repo <命令>`（文档、skill、`AGENTS.md`、报错提示里都是）                                                                                               |
+| 交互         | 没有 TTY 时不提问，缺参数直接报错                                                                                                                                                       |
+| 输出         | 每个命令都有 `--json`；退出码 `0` 通过、`1` 发现问题、`2` 命令本身出错；报错第一行是一句完整的改法                                                                                      |
+| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff                                                                                                                                |
+| 插件能做的   | 新增命令；往内置命令里加有名字的单项。任何重名都报错                                                                                                                                    |
+| 插件不能做的 | 替换、删除、关闭内置命令和单项；拿到内置单项的结果去改；碰内核（输出、参数解析、加载）                                                                                                  |
+| 内置插件     | 放在 `src/plugins/<名字>/`，只能引用插件 API 的公开入口，彼此不互相 import                                                                                                              |
+| 插件入口     | 只放声明，重的依赖在 `run` 里动态 import                                                                                                                                                |
+| 依赖         | 不把 ESLint、dependency-cruiser、turbo 这些要调用的工具放进 `dependencies`，用项目里装的                                                                                                |
+| 报错         | 内核用 `CliError`（照 `CreateError`、`ConventionsError` 的写法；`RepoError` 过不了 unicorn 的缩写检查），第一行是改法，每种报错有稳定的 `code`；插件要告诉使用者怎么改时抛 `UsageError` |
 
 ## 包结构 {#structure}
 
 ```
 packages/cli/
 ├── src/
-│   ├── cli.ts              # 入口：读配置 → 加载插件 → 分发命令；只做组装
-│   ├── index.ts            # 插件 API 的唯一公开入口：defineConfig、definePlugin、类型
-│   ├── core/
-│   │   ├── config.ts       # 从 cwd 往上找 ruleo.config.ts 并加载
-│   │   ├── registry.ts     # 注册命令和单项，检查重名，记录每一项来自哪个插件
-│   │   ├── args.ts         # 按命令声明的 args 解析参数、生成 --help
-│   │   ├── output.ts       # 文字 / --json、退出码、来源标注
-│   │   ├── api-version.ts  # 检查插件声明的 API 版本
-│   │   ├── errors.ts       # RepoError
-│   │   └── services/       # 内核服务，经上下文交给插件
-│   │       ├── project.ts    # 识别项目：类型、用了哪些层
-│   │       ├── workspace.ts  # 列出 workspace 里的包
-│   │       ├── changed.ts    # 算这次改动影响到哪些包
-│   │       └── tools.ts      # 运行项目里装的工具和脚本
+│   ├── bin.ts              # 进程外壳：只有这里碰 process（编译缓存、写完再退出、信号、没接住的异常）
+│   ├── main.ts             # 内核入口 run(argv, io)：按顺序串起各阶段，返回退出码
+│   ├── index.ts            # 公开入口：只转发 api/
+│   ├── testing.ts          # 测试入口 @ruleo/cli/testing：runCli、runCommand，不起进程
+│   ├── api/                # 插件 API：插件和内核之间的契约，不依赖其他模块
+│   │   ├── arguments.ts    # 参数的声明，以及从声明推出的 args 类型
+│   │   ├── context.ts      # run 拿到的上下文
+│   │   ├── command.ts      # Result、Issue、run 模块的形状
+│   │   ├── plugin.ts       # 插件和配置的形状，definePlugin 检查声明用的类型
+│   │   ├── errors.ts       # UsageError
+│   │   └── define.ts       # defineConfig、definePlugin、defineArguments、defineRun
+│   ├── core/               # 内核：按执行顺序 config → registry → command-line → run → output
+│   │   ├── errors.ts       # CliError，所有报错的 code 和归类
+│   │   ├── reserved.ts     # 全局参数
+│   │   ├── io.ts           # Io：内核和进程之间的接口
+│   │   ├── trace.ts        # --debug 的输出
+│   │   ├── usage.ts        # 参数在用法里的写法，报错和帮助共用
+│   │   ├── config.ts       # 找 ruleo.config.ts 并加载、检查形状；定仓库根目录
+│   │   ├── registry/       # 插件 → 注册表
+│   │   │   ├── create.ts       # 注册命令和单项，检查重名，记录来源和选项
+│   │   │   ├── validate.ts     # 检查插件的声明，写错的算到插件头上
+│   │   │   └── api-version.ts  # 检查插件声明的 API 版本
+│   │   ├── command-line/   # argv → Invocation，只解析不执行；只有这里解析参数
+│   │   │   ├── split.ts        # 找出命令名：命令名前面只认全局参数
+│   │   │   ├── arguments.ts    # 用 parseArgs 分词，按声明逐个校验
+│   │   │   ├── parse.ts        # 串起前两步，选出组命令要跑的单项
+│   │   │   └── suggest.ts      # 名字写错时找最像的
+│   │   ├── run/            # 执行：插件的 run 模块只在这里加载
+│   │   │   ├── execute.ts      # 入口：普通命令执行自己，组命令执行选中的单项
+│   │   │   ├── invoke.ts       # 执行一项，把各种失败归类成带 code 的报错
+│   │   │   ├── load.ts         # 加载 run 所在的模块（懒加载在这里）
+│   │   │   ├── result.ts       # 检查 run 的返回值
+│   │   │   ├── group.ts        # 单项并发执行、互不影响
+│   │   │   ├── context.ts      # 建上下文
+│   │   │   ├── console.ts      # 插件运行期间把 console 改写到 stderr
+│   │   │   └── outcome.ts      # 一项的执行结果
+│   │   ├── output/         # 执行结果 → 要输出的字符串和退出码，不碰进程
+│   │   │   ├── render.ts       # 按 --json / --patch 选格式
+│   │   │   ├── text.ts、json.ts、patch.ts
+│   │   │   ├── help.ts         # --help：只读注册表里的声明
+│   │   │   ├── error.ts        # 报错，--debug 时带原因和堆栈
+│   │   │   └── exit-code.ts    # 0 通过、1 发现问题、2 命令本身出错
+│   │   └── services/       # 经上下文交给插件的服务
+│   │       └── workspace.ts    # 仓库里的包
 │   └── plugins/            # 内置插件，注册方式和外部插件完全一样
 │       ├── index.ts        # 内置插件列表
-│       ├── turbo-discover/
-│       ├── check/
+│       ├── check/          # 目前只声明组命令 check，单项在阶段 2 加
+│       ├── turbo-discover/ # 以下几个还没有
 │       ├── explain/
 │       ├── info/
 │       └── sync/
-├── skills/                 # 随包发布的 skill 源文件，由 sync 放进使用方项目
+├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目
 └── test/
 ```
 
-`core/` 和 `plugins/` 的边界用本包的依赖检查（或 `eslint.config.ts` 里的 `no-restricted-imports`）守着：`plugins/**` 只能引用 `src/index.ts`，不能引用 `core/**` 和其他插件的目录。
+一条数据流，每一步都能单独调用：
 
-## 插件 API 草案 {#plugin-api}
+```
+argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation → execute → Outcome[] → render → { stdout, stderr, 退出码 }
+```
 
-第一版只需要能写出 `turbo-discover` 和 `check` 两个内置插件，下面是起点，实现时以代码为准：
+- **只有 `bin.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号），返回退出码；测试里把 `Io` 接到内存里的字符串上，不用起进程
+- **失败是数据**。组命令里一项出错只记在它自己的 `Outcome` 上，其他单项照常给出结果；每种报错有稳定的 `code`（`core/errors.ts` 的 `ERROR_KINDS`），测试按 `code` 断言
+- **stdout 只放内核输出的那一份结果**，整个运行只写一次；日志、调试信息走 stderr
+
+依赖方向由本包 `eslint.config.ts` 守着（`import/no-restricted-paths`），报错会写明能引用哪些模块：
+
+- `CORE_DEPENDENCIES` 列出内核每个模块能引用哪些内核模块（默认拒绝：没列出的一律报错，包括还没登记的新模块）：后面的阶段不被前面的引用；`command-line` 只产出解析结果，不调用 `run`；`run` 和 `output` 不解析参数
+- `api/` 不依赖任何模块；内核从 `api/` 引用类型，不经过公开入口；`plugins/` 只能引用公开入口 `src/index.ts`
+- `bin.ts`、`main.ts`、`testing.ts` 是把各阶段串起来的入口，内核和插件都不能反过来引用它们
+- `node:util` 的 `parseArgs` 只能在 `core/command-line/` 里用（`@typescript-eslint/no-restricted-imports`；不用 `no-restricted-imports`，免得覆盖共享配置里的同名规则）
+- 新增内核模块时在 `CORE_DEPENDENCIES` 里加一行
+
+`bin.ts` 里不能静态引用内核：编译缓存要在加载内核之前打开，静态 import 会先于它执行，所以内核用 `await import('./main.ts')` 加载。
+
+## 插件 API {#plugin-api}
+
+已经实现的部分，以 `src/api/` 的代码为准。为什么是这个形状见决策的 [修订](/design/decisions/ruleo-cli#revision-kernel)。
 
 ```ts
-import { definePlugin } from '@ruleo/cli'
+// scripts/repo/deploy/index.ts：入口只有声明
+import { definePlugin, defineArguments } from '@ruleo/cli'
 
-export const example = definePlugin({
-  name: 'example',
+export interface DeployOptions {
+  registry: string
+}
+
+// 参数单独写成一个常量：命令的声明引用它，run 模块引用它的类型
+export const previewArguments = defineArguments({
+  positionals: [{ name: 'app', description: '部署哪个应用', required: true }],
+  options: {
+    env: {
+      type: 'string',
+      choices: ['staging', 'production'],
+      default: 'staging',
+      description: '目标环境',
+    },
+    'dry-run': { type: 'boolean', short: 'n', description: '只看会做什么' },
+  },
+})
+
+export const deploy = definePlugin({
+  name: 'deploy',
   apiVersion: 1,
   commands: {
-    'example:hello': {
-      description: '一句话说明',
-      args: { name: { type: 'string', required: true, description: '参数说明' } },
-      run: () => import('./hello.ts'), // 模块导出 run(context)
+    'deploy:preview': {
+      description: '把当前分支部署到预览环境',
+      args: previewArguments,
+      run: () => import('./preview.ts'), // 执行到时才加载
     },
   },
-  // 往内置命令里加单项，名字带上命令前缀
-  check: [{ name: 'check.example', description: '…', run: () => import('./check.ts') }],
+  // 往组命令里加单项：第一层是组命令的名字，第二层是单项的名字，全名是 check.i18n-keys
+  items: {
+    check: {
+      'i18n-keys': { description: '多语言文案的键是否齐全', run: () => import('./i18n-keys.ts') },
+    },
+  },
 })
 ```
 
-`run` 拿到的上下文和返回的结果：
+```ts
+// scripts/repo/deploy/preview.ts
+import type { DeployOptions, previewArguments } from './index.ts' // 只引类型，运行时不存在
+
+import { defineRun, UsageError } from '@ruleo/cli'
+
+export const run = defineRun<typeof previewArguments, DeployOptions>(
+  async ({ args, options, workspace }) => {
+    // args.app: string；args.env: 'staging' | 'production'；args['dry-run']?: boolean
+    const owner = await workspace.packageOf(args.app)
+    if (owner === undefined)
+      throw new UsageError(`${args.app} 不在仓库里，写一个 packages/ 下的目录。`)
+    return { ok: true, text: `已部署 ${owner.name} 到 ${options.registry}（${args.env}）` }
+  },
+)
+```
 
 ```ts
-interface RunContext {
-  args: Record<string, unknown>
-  cwd: string
-  project: ProjectService // 项目类型、层
-  workspace: WorkspaceService // 包列表
-  changed: ChangedService // --changed 时影响到的包
-  tools: ToolService // 运行项目里的工具
-}
+// ruleo.config.ts：工厂的参数类型来自各个 run 声明的选项
+export default defineConfig({ plugins: [deploy({ registry: 'https://registry.example' })] })
+```
 
-interface Issue {
-  message: string // 第一句是改法
-  file?: string
-  line?: number
-  rule?: string
-}
+类型由声明推出，写错在编译时报：
 
+- `context.args` 的类型从 `defineArguments` 的声明推出；`run` 指向的模块不是按这条命令的 `args` 写的，报错落在 `run` 那一行
+- 插件工厂的参数是各个 `run` 要求的选项的交集；没有 `run` 用到选项时工厂不带参数
+- 参数要单独声明成常量：声明和 `run` 写在同一个常量里、`run` 模块再反过来引用它，会成循环引用（TS7022）
+- `test/types.test.ts` 守着这些：每个 `@ts-expect-error` 下面一行必须真的报错，由 `pnpm typecheck` 检查
+
+`run` 拿到的上下文（`src/api/context.ts`）和返回的结果（`src/api/command.ts`）：
+
+| 上下文      | 是什么                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| `args`      | 声明过的参数和位置参数，都按名字取；单项拿到的是所在组命令的参数                                  |
+| `options`   | `ruleo.config.ts` 里传给这个插件的选项                                                             |
+| `cwd`       | 在哪个目录运行的                                                                                  |
+| `root`      | 仓库根目录：`ruleo.config.ts` 所在的目录                                                           |
+| `mode`      | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`                  |
+| `log`       | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字   |
+| `signal`    | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                       |
+| `workspace` | `packages()` 列出仓库里的包，`packageOf(file)` 查文件属于哪个包；第一次调用才读，一次运行只读一次 |
+
+上下文里没有运行工具和 git 的服务：插件自己用 `node:child_process` 调用，把 `signal` 传进去。收进上下文的标准是「内核本来就知道」或「多个单项要共用一份结果」。
+
+```ts
 interface Result {
-  ok: boolean
-  issues?: Issue[]
-  data?: unknown // --json 原样输出
+  ok: boolean // false 时退出码 1
+  issues?: Issue[] // 每条：message（第一句是改法）、file、line、rule
+  data?: unknown // --json 时原样输出
+  text?: string // 文字模式下的正文；不写时只有一行状态和 issues
   patch?: string // --patch 时输出的 git diff
 }
 ```
 
-内核负责把 `Result` 输出成文字或 JSON、标上来源（是哪个插件的哪一项）、决定退出码；插件抛出的异常一律当作退出码 `2`。
+内核负责把 `Result` 输出成文字或 JSON、标上来源（是哪个插件的哪一项）、决定退出码。`run` 抛出 `UsageError` 时原样输出它的 message（使用者能修的错），抛出别的异常算插件出错；两种都是退出码 `2`。
 
-扩展点第一版只开 `check`，`info`、`sync` 的扩展点在阶段 3、4 做这两个命令时再加。
+**组命令**：声明里写 `group: true`、不写 `run`，执行的是各插件用 `items` 加进来的单项。`check` 就是内置插件 `check` 声明的一个组命令，内核里没有它的特例；`info`、`sync` 需要汇总各插件的内容时照这个写。`pnpm repo check` 跑全部单项，`pnpm repo check lint typecheck` 只跑写了名字的。
+
+**插件作者能依赖的行为**（改动时同步这里和以后的「写一个插件」）：
+
+- 插件运行期间 `console.log` / `info` / `debug` 改写到 stderr，stdout 上只有内核输出的结果。管不到的：直接写 `process.stdout`、让子进程继承 stdout
+- 结果输出完进程就退出，不等插件留下的定时器和连接；要收尾的事放在 `run` 返回之前
+- 收到 Ctrl+C / SIGTERM 时触发 `context.signal`，最多等 1 秒，然后以 130 / 143 退出，不输出结果
+- `run` 返回的 Promise 一直不结束而进程没有事情可做时，报 `PLUGIN_UNFINISHED`，退出码 2
 
 ## 阶段 0：准备 {#phase-0}
 
@@ -151,7 +256,7 @@ interface Result {
 **做什么**：
 
 1. 按 [新增一个共享包](./new-package) 建 `packages/cli`：`bin` 是 `repo`，`exports` 指向 `src/index.ts`，`publishConfig` 指向 `dist/`
-2. 实现 `core/`：读配置、注册表、参数解析和 `--help`、输出、`RepoError`、API 版本检查；内核服务先只做 `workspace`
+2. 实现 `core/`：读配置、注册表、参数解析和 `--help`、输出、`CliError`、API 版本检查；内核服务先只做 `workspace`
 3. 把 `packages/turbo-discover` 的源码和测试搬进 `src/plugins/turbo-discover/`，命令变成 `pnpm repo turbo-discover`，参数不变（`--check`、`--json`、`--verbose`）
 4. 根目录的 `turbo:check`、`turbo:discover` 改成调用 `repo`，删除 `packages/turbo-discover`
 5. 顺带实现决策里提议的 `--patch`（见 [CLI 与 skill](/design/decisions/cli-skills#提议-建议和改法用-git-diff-格式输出)），这是第一个用到 `Result.patch` 的地方
@@ -160,7 +265,7 @@ interface Result {
 
 - `pnpm verify` 通过，`//#turbo:check` 调用的是 `repo`
 - `pnpm repo --help` 列出命令和来源；`pnpm repo --help --json` 输出结构化的命令列表
-- 内核的用例：命令重名、单项重名、插件 API 版本不兼容、配置文件写错时，都报 `RepoError`，退出码 `2`，第一行是改法
+- 内核的用例：命令重名、单项重名、插件 API 版本不兼容、配置文件写错时，都报 `CliError`，退出码 `2`，第一行是改法
 - 一个写在临时项目里的 `.ts` 插件能注册命令并真实运行（端到端）
 - `plugins/` 只引用公开入口的规则生效：故意引用 `core/` 时检查失败
 
@@ -177,9 +282,10 @@ interface Result {
 
 **做什么**：
 
-1. 把 verify 的各项拆成有名字的单项：`check.typecheck`、`check.lint`、`check.depcheck`、`check.knip`、`check.test`、`check.turbo`
-2. 实现内核服务 `tools`（调用项目里的脚本和工具）和 `changed`（`--changed` 时只查这次改动影响到的包，做法参考 `configs/lefthook-config/src/scripts/typecheck.sh` 的 `--filter=...{./目录}`）
-3. 打开 `check` 扩展点，外部插件可以往里加单项
+1. 把 verify 的各项拆成有名字的单项，写在内置插件 `check` 的 `items` 里：`check.typecheck`、`check.lint`、`check.depcheck`、`check.knip`、`check.test`、`check.turbo`
+2. 单项自己调用项目里的脚本和工具（上下文里没有运行工具的服务，见 [插件 API](#plugin-api)）；几个单项都要用的调用方式写成 `src/plugins/check/` 里的工具函数
+3. `--changed` 只查这次改动影响到的包：做法参考 `configs/lefthook-config/src/scripts/typecheck.sh` 的 `--filter=...{./目录}`。相对什么算改动、根目录的文件改了算不算全部受影响，在这一步定；算出来的结果多个单项共用，放进 `workspace`（如 `affected()`）
+4. 外部插件已经可以往 `check` 里加单项（组命令在内核骨架里实现了）
 
 **输出的结构化程度分两步**：
 
@@ -243,15 +349,22 @@ interface Result {
 
 ## 测试的写法 {#tests}
 
-和仓库里其他包一样，按 [在仓库里开发：测试的写法](./#testing) 真实运行：
+和仓库里其他包一样，按 [在仓库里开发：测试的写法](./#testing) 真实运行。大多数用例在进程内跑（可以打断点），只有进程外壳管的事才起进程：
 
-| 层     | 测什么                                                      | 怎么测                                     |
-| ------ | ----------------------------------------------------------- | ------------------------------------------ |
-| 内核   | 注册表重名、参数解析、输出格式、退出码、报错第一行          | 单元测试，直接调用                         |
-| 插件   | 每个内置插件的行为                                          | 用假的上下文调用 `run`，不起进程           |
-| 端到端 | 读配置、加载本地和 npm 插件、真实运行命令                   | 临时项目里真实运行 `repo`                  |
-| 守护   | 内置插件只用公开入口、插件入口不带重依赖、skill 和 CLI 一致 | 依赖检查 + 专门的测试                      |
-| 发布   | 打包后的产物和源码行为一致                                  | `package.test.ts`，照 `vite-config` 的写法 |
+| 层     | 文件                                                         | 测什么                                                                         | 怎么测                                                                 |
+| ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| 纯函数 | `command-line.test.ts`、`registry.test.ts`、`output.test.ts` | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                         | 直接调用，表格式用例，按 `code` 断言                                   |
+| 服务   | `workspace.test.ts`                                          | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包                      | 临时目录里摆出真实的目录结构                                           |
+| 进程内 | `cli.test.ts`                                                | 读配置、加载 `.ts` 插件、帮助、执行、上下文、组命令、每种报错的第一行和 `code` | `runCli(argv, { cwd })`，临时项目里真实 import                         |
+| 进程   | `process.test.ts`                                            | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存          | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件  |
+| 类型   | `types.test.ts`                                              | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                         | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查         |
+| 构建   | `build.test.ts`                                              | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                    | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）            |
+| 插件   | `testing.test.ts`，以后每个内置插件自己的用例                | 一条命令或一个单项的 `run`                                                     | `runCommand(plugin, 名字, { args, packages })`，上下文是假的，不起进程 |
+
+- 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
+- 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
+- 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
+- 阶段 5 还要加：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查
 
 ## 文档要同步的 {#docs}
 
@@ -281,9 +394,11 @@ interface Result {
 
 实施过程中要拍板的，定了以后写进决策或本页：
 
-- 参数解析用 `parseArgs` 还是引入库（阶段 0）
-- 配置用原生类型擦除还是 jiti 加载（阶段 0）
-- CLI 自己是否开启 Node 的编译缓存（实测 50 个插件从 51 ms 降到 31 ms）
+- ~~参数解析用 `parseArgs` 还是引入库（阶段 0）~~：用 `node:util` 的 `parseArgs`，但只用来分词（非 strict、要 tokens），校验自己做。原先选 citty 是为了它的 lazy command，但它列帮助时会 import 每个子命令拿说明，`--help` 等于全部加载；懒加载改由插件 API 自己做（声明随插件入口加载，`run: () => import(…)` 到执行时才加载），和用哪个解析库无关。先试过 strict 模式加「把英文报错换成中文」，后来位置参数、数字、可选值、相近名字提示、稳定的 `code` 都要自己查，而且依赖 Node 报错的文字，改成了现在的做法（见决策的 [修订](/design/decisions/ruleo-cli#revision-kernel)）。插件 API 不暴露解析库的类型，以后换库不影响插件
+- ~~配置用原生类型擦除还是 jiti 加载（阶段 0）~~：用 Node 原生类型擦除，与仓库里其他 TS 配置的约定一致（相对导入带 `.ts`、只能用可擦除语法）
+- ~~CLI 自己是否开启 Node 的编译缓存~~：开，`bin.ts` 在加载内核之前调用 `enableCompileCache()`。发布的产物带 TS 配置和插件时 `--help` 从 40 ms 降到 26 ms。仓库里直接跑 `src/bin.ts` 约 47 ms：入口本身是 TS，加载类型擦除器的十几毫秒发生在打开缓存之前，省不掉
+- `--changed` 怎么算受影响的包（阶段 2）：相对什么算改动、根目录的文件改了算不算全部受影响
+- 在 Node 22 上跑一遍测试：`fs.globSync` 的 `exclude` 数组、`module.registerHooks` 都在 `engines` 的范围内，但目前只在 Node 24.22 上跑过
 - `check` 的 `Issue` 第二步先做哪几个工具（阶段 2）
 - 规则数据从测试目录挪出来的方式：挪源码还是构建时生成（阶段 3）
 - 要不要支持声明式命令：在 `ruleo.config.ts` 里写「命令名、描述、参数 → 脚本」，不用写插件代码（参考 Rush 的 `command-line.json`）。好处是多数团队命令用不着插件 API；代价是又多一种写法

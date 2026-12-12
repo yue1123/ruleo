@@ -77,21 +77,34 @@ export default defineConfig({
 | 往内置命令里加单项 | 给 `check` 加 `check.i18n-keys` | 内置命令拆成有名字的单项（`check.lint`、`check.depcruise` …），插件可以往里加新的单项，和已有单项重名时报错 |
 
 ```ts
-// scripts/repo/deploy.ts
-import { definePlugin } from '@ruleo/cli'
+// scripts/repo/deploy/index.ts
+import { definePlugin, defineArguments } from '@ruleo/cli'
+
+export const previewArguments = defineArguments({
+  options: { env: { type: 'string', required: true, description: '目标环境' } },
+})
 
 export const deploy = definePlugin({
   name: 'deploy',
+  apiVersion: 1,
   commands: {
     'deploy:preview': {
       description: '把当前分支部署到预览环境',
-      args: { env: { type: 'string', required: true, description: '目标环境' } },
+      args: previewArguments,
       // 只声明，用到时才加载；run 只返回数据，由内核输出成文字或 JSON
-      run: () => import('./deploy-preview.ts'),
+      run: () => import('./preview.ts'),
+    },
+  },
+  // 往 check 里加单项 check.i18n-keys
+  items: {
+    check: {
+      'i18n-keys': { description: '多语言文案的键是否齐全', run: () => import('./i18n-keys.ts') },
     },
   },
 })
 ```
+
+具体的写法（参数怎么声明、`run` 模块怎么拿到类型、上下文里有什么）见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
 
 **外部插件不能改动内置插件的行为**：
 
@@ -103,12 +116,12 @@ export const deploy = definePlugin({
 
 **内核和插件的边界**：
 
-| 内核（插件改不了）                                                    | 插件（内置的和外部的一样）               |
-| --------------------------------------------------------------------- | ---------------------------------------- |
-| 读 `ruleo.config.ts`、加载插件、检查插件 API 版本                      | 每个命令、每个检查单项                   |
-| 解析参数、生成 `--help`                                               | 给 `info` / `sync` / `doctor` 提供的内容 |
-| 输出：文字 / `--json`、退出码、报错格式、每一项来自哪个插件           |                                          |
-| 共用的服务：识别项目、列出 workspace 包、算改动范围、调用项目里的工具 |                                          |
+| 内核（插件改不了）                                                        | 插件（内置的和外部的一样）               |
+| ------------------------------------------------------------------------- | ---------------------------------------- |
+| 读 `ruleo.config.ts`、加载插件、检查插件 API 版本                          | 每个命令、每个检查单项                   |
+| 解析参数、生成 `--help`                                                   | 给 `info` / `sync` / `doctor` 提供的内容 |
+| 输出：文字 / `--json`、退出码、报错格式、每一项来自哪个插件               |                                          |
+| 共用的服务：列出 workspace 包（识别项目、算改动范围等做到对应命令时再加） |                                          |
 
 输出约定放在内核，是为了让任何插件都没法破坏给 agent 的那套约定；共用的服务放在内核，经插件的上下文参数提供，是为了让插件之间不互相 import（`check` 要用项目类型时找内核，不找 `info` 插件）。
 
@@ -212,3 +225,67 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 - `explain` 需要共享包导出的数据格式
 - `risky-paths` 加上 `ruleo.config.*`
 - 实现以后这篇改为「试验中」，补上具体文件；`turbo-discover` 迁入后更新 [turbo 配置](./turbo-discover) 里的包名
+
+## 修订：重写内核骨架（2026-12-12） {#revision-kernel}
+
+第一版骨架写出来后，按「结构清晰、启动快、类型安全、懒加载、命令行健壮、好调试好测试」重新过了一遍，在临时项目里实测出一批问题（插件里没接住的异常让进程以 `1` 退出、`check` 里一项抛错其他结果全丢、大输出接管道被截断、参数声明推不出类型、只能起进程测），据此改了下面几处。上文的决策没有变的不重复。
+
+**`check` 不再是内核里的特例，而是组命令**。原来内核里写死了扩展点 `check`，它的知识散在保留名字、类型、注册表、解析、执行、帮助六处，`info`、`sync` 还要各来一遍。现在命令的声明可以写 `group: true`：它自己没有 `run`，执行的是各插件用 `items` 加进来的单项。`check` 由内置插件 `check` 声明，内核只认「组命令」这一种东西。
+
+- 外部插件也能声明自己的组命令：只是多写一个 `group: true`，不开放的话内置插件就有了外部插件没有的能力
+- `pnpm repo check` 跑全部单项，`pnpm repo check lint typecheck` 只跑写了名字的；单项并发执行、互不影响，一项出错只记在它自己头上，退出码是 `2`
+- 「不能替换、任何重名都报错」不变
+
+**参数自己校验，`parseArgs` 只用来分词**。原来用 strict 模式，再按 `code` 把英文报错换成写了改法的中文，出错的参数要从 message 的引号里取，升级 Node 可能就对不上。现在语法固定为 `repo [全局参数] <命令> [参数]`，命令名是全局参数之后的第一个词；`parseArgs` 只负责认出哪个词是参数、带不带值，校验逐个词自己做。
+
+- 位置参数、数字、可选值、必填、可以写多次都要自己查，合成一遍后每种错都有稳定的 `code` 和写明改法的报错
+- 名字写错时给出相近的（命令、参数、单项、可选值）
+- 插件的声明在注册时检查，写错的算到插件头上；原来 `type: 'number'` 会被报成使用者「参数写错了」
+- 代价：约 200 行校验代码要自己维护，`test/command-line.test.ts` 逐种写法守着
+
+**参数的类型从声明推到 `run`**。参数用 `defineArguments` 单独声明成常量，`run` 模块写 `defineRun<typeof 这个常量, 选项>`；`definePlugin` 检查每条命令的 `run` 是不是按它的 `args` 写的，并把各个 `run` 要求的选项合成工厂的参数类型。
+
+- 参数不能和命令写在同一个常量里：`run` 模块要反过来引用声明的类型，写在一起是循环引用（TS7022，实测）
+- 仓库的 lint 不允许 `args` 这样的缩写出现在标识符里，所以函数叫 `defineArguments`；声明和上下文里的属性名仍是 `args`
+- 选项经 `context.options` 交给 `run`。原来选项只在 `definePlugin` 的闭包里，懒加载的 `run` 模块拿不到，所以去掉了 `definePlugin((options) => …)` 的写法
+
+**`run` 可以返回 `text`，可以抛 `UsageError`**。原来文字模式把 `data` 打成 JSON，`turbo-discover` 那样的报告没地方放；现在 `text` 是文字模式下的正文，`data` 只给 `--json`。原来插件抛的异常一律报成「插件出错了，修复插件或去掉它」，插件没法告诉使用者「先运行 pnpm build」；现在抛 `UsageError` 时原样输出。
+
+**上下文只放内核本来就知道、或多个单项要共用一份的东西**：`args`、`options`、`cwd`、`root`、`mode`、`log`、`signal`、`workspace`。
+
+- 运行工具和 git 不放进上下文（讨论后定的）：插件自己用 `node:child_process` 调用，把 `signal` 传进去。上文「内核和插件的边界」里的「调用项目里的工具」因此不再是内核服务
+- `workspace` 自己读 `pnpm-workspace.yaml` 再按 glob 找目录。本仓库 15 个包实测：自己读 0.4 ms，`turbo query` 44 ms，`pnpm ls` 144 ms；也不要求项目装了 turbo（模板生成的项目没有）。只认 `packages` 最常见的两种写法，认不出时改用 `pnpm ls`，结果仍然是对的
+- 识别项目类型、算改动范围、写文件（`--patch` 时改成出 diff）等做到 `info`、`check --changed`、`sync` 时再加：现在加了没有使用者来检验接口
+
+**进程外壳和内核分开**。只有 `src/bin.ts` 碰 process，内核是 `run(argv, io)`，返回退出码。原来入口一 import 就执行、输出模块直接写 `process.stdout`，只能起进程测，也没法打断点。下面是在原来的骨架上实测到的行为和现在的对照：
+
+| 情况                                   | 原来                                  | 现在                                              |
+| -------------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| 插件里没接住的 rejection、定时器里抛错 | 退出码 `1`，`--json` 时 stdout 是空的 | 和其他报错一个格式，退出码 `2`                    |
+| `repo check \| head -1`                | 打印 EPIPE 的堆栈                     | 安静退出                                          |
+| 插件留下定时器                         | 进程不退出                            | 结果输出完就退出                                  |
+| 插件 `console.log`                     | `--json` 的 stdout 不再是合法的 JSON  | 运行期间改写到 stderr                             |
+| Ctrl+C                                 | 直接结束                              | 触发 `context.signal`，最多等 1 秒，以 `130` 退出 |
+
+「结果输出完就退出」带来两件要处理的事：
+
+- 要等 stdout 写完再退出。管道是异步写的，写完马上 `process.exit` 时 1 MB 的输出实测只剩 64 KB；现在在写完的回调里退出，`test/process.test.ts` 用 2 MB 的输出守着
+- `run` 返回的 Promise 一直不结束、进程又没有别的事可做时，不能当成成功：报 `PLUGIN_UNFINISHED`，退出码 `2`
+
+**调试**：`--debug`（或 `RULEO_DEBUG=1`）在 stderr 打印每一步做了什么、花了多久，报错带一路的原因和堆栈；发布的产物带 source map，堆栈指回源码。仓库里 `node --inspect-brk packages/cli/src/bin.ts <命令>` 可以直接断点。
+
+**开启编译缓存**（上文「落地前要定的」里留的一项）：`bin.ts` 在加载内核之前调用 `enableCompileCache()`。2026-12-12 在同一台机器上重新量的 `--help`（35 次取中位数）：
+
+| 情况                                           | 耗时  |
+| ---------------------------------------------- | ----- |
+| 空的 Node 进程                                 | 20 ms |
+| 发布的产物，没有配置文件                       | 25 ms |
+| 发布的产物，TS 配置加 10 条命令，关掉缓存      | 40 ms |
+| 发布的产物，TS 配置加 10 条命令                | 26 ms |
+| 仓库里直接跑 `src/bin.ts`，TS 配置加 10 条命令 | 47 ms |
+
+仓库里直接跑源码多出来的时间省不掉：入口本身是 TS，加载类型擦除器的十几毫秒发生在打开缓存之前。使用方装的是产物，不受影响。内核自己只占 3～5 ms，没有再拆成懒加载。
+
+懒加载的守护也改了做法：`test/process.test.ts` 用 Node 的加载钩子记下一次运行实际加载了哪些文件，逐条命令对照（`--help` 一个 `run` 模块都不加载，`check lint` 只加载 `lint` 的）。
+
+具体文件和测试的分层见 [实施方案](/contributing/ruleo-cli#structure)。只在 Node 24.22 上跑过，Node 22 还没有验证。
