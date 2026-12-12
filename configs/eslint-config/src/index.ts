@@ -25,7 +25,7 @@ import {
 } from './oxlint.ts'
 
 export type { Config, Options, TailwindOptions } from './types.ts'
-export { findOxlintConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from './oxlint.ts'
+export { findOxlintConfig, OXLINT_CONFIG_PATH } from './oxlint.ts'
 
 /**
  * 生成 ESLint flat config。

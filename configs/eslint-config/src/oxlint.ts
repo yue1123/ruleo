@@ -1,9 +1,9 @@
 /**
- * oxlint 分工相关：查找使用方的 .oxlintrc.json、oxlint 规则名到 ESLint 规则名的换算，
+ * oxlint 分工相关：查找使用方的 .oxlintrc.json、在 ESLint 里关掉等价规则，
  * 以及压掉 oxlint 规则的 eslint-disable 注释在 ESLint 一侧的处理。
  */
 
-import type { Linter, ESLint } from 'eslint'
+import type { Linter } from 'eslint'
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url'
 
 import type { Config } from './types.ts'
 
+import { Minimatch } from './modules.ts'
+import { ruleIdentity } from './rule-identity.ts'
 import { GLOB_VUE, GLOB_SOURCES } from './globs.ts'
-import { tseslint, Minimatch, pluginReactHooks } from './modules.ts'
 
 /**
  * 本包随包发布的 oxlint 配置（手写），路径相对本包自身，安装到任何项目里都存在。
@@ -92,74 +93,8 @@ export function anchorOxlintGlobs(
   )
 }
 
-/** oxlint 把 react-hooks 的规则放在 `react` 插件下（如 `react/rules-of-hooks`） */
-const REACT_HOOKS_RULES = new Set(Object.keys(pluginReactHooks.rules))
-
 /**
- * typescript-eslint 的"扩展规则"（与核心规则同名，如 `@typescript-eslint/no-unused-vars`）。
- * oxlint 的核心规则本身支持 TS 语法，一条 `no-unused-vars` 同时对应 ESLint 中的两个规则名。
- */
-// tseslint.plugin 的类型声明里没有 rules 字段，运行时是有的
-const TS_EXTENSION_RULES = new Set(Object.keys((tseslint.plugin as ESLint.Plugin).rules ?? {}))
-
-/**
- * oxlint 规则名 → 它在 ESLint 中对应的规则名（可能不止一个）：
- * - `typescript/no-explicit-any` → `@typescript-eslint/no-explicit-any`
- * - `react/rules-of-hooks`       → `react-hooks/rules-of-hooks`
- * - `no-unused-vars`             → `no-unused-vars` + `@typescript-eslint/no-unused-vars`
- */
-export function toEslintRuleNames(name: string): string[] {
-  const index = name.indexOf('/')
-  const prefix = index === -1 ? 'eslint' : name.slice(0, index)
-  const rule = index === -1 ? name : name.slice(index + 1)
-
-  if (prefix === 'eslint') {
-    return TS_EXTENSION_RULES.has(rule) ? [rule, `@typescript-eslint/${rule}`] : [rule]
-  }
-  if (prefix === 'typescript') return [`@typescript-eslint/${rule}`]
-  if (prefix === 'react' && REACT_HOOKS_RULES.has(rule)) return [`react-hooks/${rule}`]
-  return [name]
-}
-
-/**
- * oxlint 的 react 规则 → @eslint-react 里查同一个问题的规则。两边名字和实现都不同，`toEslintRuleNames` 换算不出来，
- * eslint-plugin-oxlint 也不知道它们重复，所以在这里登记，oxlint 执行前者时由 `equivalentRulesOff` 在 ESLint 里关掉后者。
- *
- * 逐条在同一份代码上真实运行两个工具核对过：报的是同一处问题。级别以 oxlint 为准（correctness 都是 error）。
- * 差别只有一处：oxlint 的 `no-render-return-value` 只认 `ReactDOM.render(...)`，不认具名导入的 `render(...)`；
- * 后者仍然会被 @eslint-react 的 `dom-no-render`（React 19 删除了 render）报出来。
- *
- * 值是空数组：核对过，@eslint-react 没有对应的规则。oxlint 执行的每条 react 规则都要在这里登记，
- * 升级 oxlint 多出新规则时 coverage.test.ts 会列出来，核对后补上。
- */
-export const ESLINT_REACT_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = {
-  'react/forward-ref-uses-ref': [],
-  'react/jsx-key': ['@eslint-react/no-missing-key'],
-  'react/jsx-no-duplicate-props': [],
-  'react/jsx-no-undef': [],
-  'react/jsx-props-no-spread-multi': [],
-  'react/no-children-prop': ['@eslint-react/jsx-no-children-prop'],
-  'react/no-danger-with-children': ['@eslint-react/dom-no-dangerously-set-innerhtml-with-children'],
-  'react/no-did-mount-set-state': ['@eslint-react/no-set-state-in-component-did-mount'],
-  'react/no-did-update-set-state': ['@eslint-react/no-set-state-in-component-did-update'],
-  'react/no-direct-mutation-state': ['@eslint-react/no-direct-mutation-state'],
-  'react/no-find-dom-node': ['@eslint-react/dom-no-find-dom-node'],
-  'react/no-is-mounted': [],
-  'react/no-render-return-value': ['@eslint-react/dom-no-render-return-value'],
-  'react/no-string-refs': [],
-  'react/no-this-in-sfc': [],
-  // 只查 UNSAFE_ 开头的生命周期（没开 checkAliases），对应 @eslint-react 的三条 no-unsafe-*
-  'react/no-unsafe': [
-    '@eslint-react/no-unsafe-component-will-mount',
-    '@eslint-react/no-unsafe-component-will-receive-props',
-    '@eslint-react/no-unsafe-component-will-update',
-  ],
-  'react/no-will-update-set-state': ['@eslint-react/no-set-state-in-component-will-update'],
-  'react/void-dom-elements-no-children': ['@eslint-react/dom-no-void-elements-with-children'],
-}
-
-/**
- * 对 eslint-plugin-oxlint 生成的每段配置，把其中 oxlint 执行的规则在 @eslint-react 里的对应规则也关掉（见 ESLINT_REACT_EQUIVALENTS）。
+ * 对 eslint-plugin-oxlint 生成的每段配置，把其中 oxlint 执行的规则在 @eslint-react 里的对应规则也关掉（等价规则表见 rule-identity.ts）。
  * 跟着使用方的 .oxlintrc.json 走：在 oxlint 里关掉某条 react 规则，ESLint 就继续执行对应的 @eslint-react 规则；
  * 不用 oxlint 时（`oxlint: false`）这些规则也都由 ESLint 执行。
  *
@@ -169,7 +104,7 @@ export const ESLINT_REACT_EQUIVALENTS: Readonly<Record<string, readonly string[]
 export function equivalentRulesOff(oxlintConfigs: Config[]): Config[] {
   return oxlintConfigs.flatMap((config) => {
     const equivalents = Object.keys(config.rules ?? {}).flatMap(
-      (rule) => ESLINT_REACT_EQUIVALENTS[rule] ?? [],
+      (rule) => ruleIdentity(rule).equivalents ?? [],
     )
     if (equivalents.length === 0) return []
     const { name, files, basePath } = config

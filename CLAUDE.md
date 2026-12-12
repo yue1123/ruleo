@@ -85,7 +85,7 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
   - 规则列表由 `test/rule-catalog.ts` 从规则配置计算（与快照共用 `effectiveRulesForFile`）。`rule-catalog.test.ts` 为配置中每个 `files` glob 造样例路径，保证 `REPRESENTATIVE_FILES` 覆盖了每种规则设置；失败时按提示补代表文件
   - 规则说明的中文翻译在 `test/rule-descriptions.zh.json`（记录翻译时的英文原文）。**新增规则或升级插件后**，若 `rule-catalog.test.ts` 报缺少或过期的中文说明，按报错里给出的英文原文补译或更新；插件没写英文说明的规则（`vuejs-accessibility/*`）由 ESLint 执行时也要有中文说明，条目里不写 `en`
   - 规则的正反例来自 `fixtures/examples/<id>/`：`bad*` 反例带 `// expect:` 标记，`good*` 正例零报错，并在 `test/rule-examples.ts` 的 `RULE_EXAMPLES` 中登记标题、分类和原因
-- oxlint 与 ESLint 的规则名对应关系在 `src/oxlint.ts` 的 `toEslintRuleNames`（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`）
+- oxlint 与 ESLint 的规则名换算：生产上由 eslint-plugin-oxlint 完成；`src/rule-identity.ts` 是测试用的独立对照实现（如 `react/rules-of-hooks` → `react-hooks/rules-of-hooks`），外加生产在用的等价规则表（oxlint 的 react 规则 ↔ @eslint-react 里查同一个问题的规则）。oxlint 新支持某个插件、规则名写法又不同时，`coverage.test.ts` 会失败，按提示在这里补
 
 ## 未使用代码（Knip）
 

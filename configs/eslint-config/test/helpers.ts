@@ -11,9 +11,9 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 
-import { ESLINT_REACT_EQUIVALENTS } from '../src/oxlint.ts'
+import { defineConfig, OXLINT_CONFIG_PATH } from '../src/index.ts'
+import { ruleIdentity, oxlintNameFromCode } from '../src/rule-identity.ts'
 import { PKG_ROOT, fullConfig, FIXTURES_DIR, ALL_FEATURES } from './full-config.ts'
-import { defineConfig, toEslintRuleNames, OXLINT_CONFIG_PATH } from '../src/index.ts'
 
 export { PKG_ROOT, FIXTURES_DIR } from './full-config.ts'
 export const OXLINT_BIN = path.join(PKG_ROOT, 'node_modules/.bin/oxlint')
@@ -113,14 +113,6 @@ function oxlintEnd(lines: string[], span: OxlintSpan): { endLine: number; endCol
   return { endLine: line, endColumn: column }
 }
 
-/** oxlint 输出的 `typescript(no-explicit-any)` → ESLint 规则名 `@typescript-eslint/no-explicit-any` */
-function oxlintCodeToEslintRule(code: string): string {
-  const match = /^(?<plugin>[\w-]+)\((?<rule>[\w-]+)\)$/.exec(code)
-  if (!match?.groups) return code
-  const plugin = match.groups.plugin!.replace(/^eslint-plugin-/, '')
-  return toEslintRuleNames(`${plugin}/${match.groups.rule}`)[0]!
-}
-
 /** 用本包的 oxlintrc.json 真实运行 oxlint */
 export function runOxlint(file: string): Diagnostic[] {
   const { stdout, stderr } = spawnSync(
@@ -135,7 +127,9 @@ export function runOxlint(file: string): Diagnostic[] {
     const span = d.labels[0]?.span ?? { line: 0, column: 0, length: 0 }
     return {
       tool: 'oxlint',
-      rule: d.code ? oxlintCodeToEslintRule(d.code) : `<fatal: ${d.message}>`,
+      rule: d.code
+        ? ruleIdentity(oxlintNameFromCode(d.code)).eslintNames[0]!
+        : `<fatal: ${d.message}>`,
       message: d.message,
       line: span.line,
       column: span.column,
@@ -238,8 +232,8 @@ function requiredOxlintPlugin(oxlintRule: string): string | undefined {
 export interface OxlintRule {
   name: string
   eslintNames: string[]
-  /** 其他插件里查同一个问题的规则（见 src/oxlint.ts 的 ESLINT_REACT_EQUIVALENTS），oxlint 执行它时 ESLint 关掉这些 */
-  equivalents: readonly string[]
+  /** 其他插件里查同一个问题的规则（见 src/rule-identity.ts），oxlint 执行它时 ESLint 关掉这些；`undefined` 表示还没核对过 */
+  equivalents: readonly string[] | undefined
   entry: RuleEntry
 }
 
@@ -298,12 +292,7 @@ export function oxlintRulesForFile(file: string): OxlintRule[] {
       const plugin = requiredOxlintPlugin(name)
       return isEnabled(entry) && (!plugin || plugins.has(plugin)) && !typeAware.has(name)
     })
-    .map(([name, entry]) => ({
-      name,
-      eslintNames: toEslintRuleNames(name),
-      equivalents: ESLINT_REACT_EQUIVALENTS[name] ?? [],
-      entry,
-    }))
+    .map(([name, entry]) => ({ name, ...ruleIdentity(name), entry }))
 }
 
 /** --print-config 把 override 里带选项的规则输出成 `[级别, [选项...]]`，还原成 `[级别, ...选项]` */

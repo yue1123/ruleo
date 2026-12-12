@@ -29,7 +29,7 @@ flowchart LR
 
 oxlint 的 react 规则里有 11 条和 @eslint-react 的 13 条规则查的是同一个问题，只是名字不同，比如 `react/jsx-key` 和 `@eslint-react/no-missing-key`。oxlint 执行它们时，ESLint 关掉 @eslint-react 的那条，报错里看到的是 oxlint 的规则名，级别都是 error（@eslint-react 里有几条原本是 warn）。
 
-对应关系是逐条核对过的，写在共享包的 `src/oxlint.ts`（`ESLINT_REACT_EQUIVALENTS`）。在 `.oxlintrc.json` 里把某条 react 规则交还给 ESLint，或者 [不使用 oxlint](#without-oxlint) 时，@eslint-react 的那条照常执行。
+对应关系是逐条核对过的，写在共享包的 `src/rule-identity.ts`（`ESLINT_REACT_EQUIVALENTS`）。在 `.oxlintrc.json` 里把某条 react 规则交还给 ESLint，或者 [不使用 oxlint](#without-oxlint) 时，@eslint-react 的那条照常执行。
 
 ::: info 为什么不让 oxlint 多跑一些
 给 oxlint 的这份配置是手写的，只声明「开启 correctness 一类」。oxlint 跑得少一些，换来的是调规则基本只改 `eslint.config.ts` 一处，不用操心两个工具怎么对齐。Vue 官方的 create-vue 模板也是这个做法。详见 [架构决策：Lint](/design/decisions/lint)。

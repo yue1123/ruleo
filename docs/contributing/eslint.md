@@ -83,7 +83,7 @@ configs/eslint-config/
 1. `pnpm add` 到本包的 `dependencies`（运行时要用，不能放 `devDependencies`）
 2. 在 `src/modules.ts` 引入，用 `@see` 注明源码地址
 3. 在 `src/configs/` 新建一个文件写规则，再在 `src/index.ts` 里按顺序加上
-4. 用社区通用的前缀注册插件（见 [规则集的构成](/reference/eslint/ruleset#prefix)）。oxlint 也支持这个插件、但规则名的写法不同时，在 `src/oxlint.ts` 的 `toEslintRuleNames` 里补上换算
+4. 用社区通用的前缀注册插件（见 [规则集的构成](/reference/eslint/ruleset#prefix)）。oxlint 也支持这个插件、但规则名的写法不同时，一致性测试（`coverage.test.ts`）会失败，按提示在 `src/rule-identity.ts` 里补上换算。生产上在 ESLint 里关掉 oxlint 规则的换算由 eslint-plugin-oxlint 完成，`src/rule-identity.ts` 是测试用的独立对照实现，外加生产在用的等价规则表
 5. 运行 `pnpm --filter @ruleo/eslint-config typegen` 重新生成规则类型，否则 `typegen.test.ts` 失败
 6. 按 [改一条规则](#change-rule) 的步骤更新快照、补中文说明
 
@@ -98,7 +98,7 @@ eslint-plugin-vue 会经 `NODE_PATH` 找到 `@stylistic`，生成的类型随之
 - `oxlint` 和 `eslint-plugin-oxlint` 一起升级：后者负责在 ESLint 里关掉 oxlint 的规则，两边的规则列表要对得上
 - 升级后看规则快照的 diff，确认哪些规则换了执行者
 - 多出的规则有误报，或者和 ESLint 配置冲突时，在 `oxlintrc.json` 里设为 `"off"`，并写注释说明原因
-- 多出 react 规则时，一致性测试会要求在 `src/oxlint.ts` 的 `ESLINT_REACT_EQUIVALENTS` 里登记它在 @eslint-react 里对应哪条（没有就写空数组）。核对方法：写一段违规代码，两个工具都真实跑一次，看是不是报在同一处
+- 多出 react 规则时，一致性测试会要求在 `src/rule-identity.ts` 的等价规则表（`ESLINT_REACT_EQUIVALENTS`）里登记它在 @eslint-react 里对应哪条（没有就写空数组）。核对方法：写一段违规代码，两个工具都真实跑一次，看是不是报在同一处
 
 ## 测试 {#tests}
 
