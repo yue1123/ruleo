@@ -8,6 +8,8 @@ export type Framework = 'react' | 'vue'
 export interface Layer {
   name: string
   directories: readonly string[]
+  /** 这一层放什么，一句话：`describeConfig` 原样给出，和文档里分层表的「放什么」一列保持一致 */
+  description: string
 }
 
 /** 一条分层规则：`from` 层不能引用 `to` 中的任何一层，违规时报 `comment` */
@@ -28,12 +30,70 @@ export interface RuleContext {
   httpPackage: string | undefined
 }
 
+/** 写约定时可用的路径（给人看的写法，没有转义，不是正则） */
+export interface ConventionContext {
+  /** 源码目录，如 `src` */
+  sourceDirectory: string
+  /** 某几层的目录，如 `['src/views/', 'src/pages/']` */
+  directories: (names: readonly string[]) => string[]
+  /** 请求层本地包的目录（`httpPackage` 选项），如 `packages/http`；没设置时为 undefined */
+  httpPackage: string | undefined
+}
+
+/**
+ * 分层以外的一条目录约定：哪些路径、约定是什么、由哪些规则检查。
+ * 规则本身在 `extraRules` 里；这里是把规则合起来讲成一句话，给 `describeConfig` 用
+ */
+export interface Convention {
+  /** 路径的写法，相对运行 depcruise 的目录：目录以 `/` 结尾，可以用 `*`、`<名字>` 表示任意一段 */
+  paths: readonly string[]
+  description: string
+  /** 检查这条约定的规则名：这些规则都被关掉时，`describeConfig` 不再给出这条约定 */
+  rules: readonly string[]
+}
+
 /** 一个框架的预设：层按从上到下排列，依赖只能从上往下；再加上分层以外的规则 */
 export interface FrameworkPreset {
   layers: readonly Layer[]
   rules: readonly LayerRule[]
   /** 分层以外的规则（通用依赖卫生、框架特有的约束） */
   extraRules?: (context: RuleContext) => IForbiddenRuleType[]
+  /** 分层以外的目录约定（入口、mock、页面文件等），对应 `extraRules` 里的规则 */
+  conventions?: (context: ConventionContext) => readonly Convention[]
+}
+
+/** `describeConfig` 给出的一层 */
+export interface LayerDescription {
+  name: string
+  /** 属于这一层的目录，相对运行 depcruise 的目录（通常是包根目录），如 `src/views`；有别名时不止一个 */
+  directories: string[]
+  /** 这一层放什么 */
+  description: string
+  /** 可以引用的其他层（层名，同层之间总是可以）：没有被生效的分层规则禁止的那些 */
+  canImport: string[]
+  /**
+   * 这一层被 `forbidden` 里的同名规则整条替换掉的分层规则。替换后的规则读不出含义，
+   * `canImport` 仍按原来的规则算，实际以这几条规则为准
+   */
+  customized?: string[]
+}
+
+/** `describeConfig` 给出的一条目录约定：`rules` 里只有还生效的规则 */
+export interface ConventionDescription {
+  paths: string[]
+  description: string
+  rules: string[]
+}
+
+/** 一份配置讲成数据：用的哪个预设、源码目录、分层表和目录约定 */
+export interface ConfigDescription {
+  framework: Framework
+  /** 源码目录，相对运行 depcruise 的目录（通常是包根目录），如 `src` */
+  sourceDirectory: string
+  /** 层，从上到下 */
+  layers: LayerDescription[]
+  /** 分层以外的目录约定 */
+  conventions: ConventionDescription[]
 }
 
 /** 规则的级别：`off` 关闭，其余对应 dependency-cruiser 的 severity */

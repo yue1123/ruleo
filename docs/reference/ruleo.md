@@ -13,6 +13,9 @@
     check.knip        没人用的文件、导出和依赖：根目录的 knip 脚本（check）
     check.test        测试：各包的 test 脚本（check）
     check.turbo       turbo 里声明的任务，配置和脚本实际做的事对得上（turbo-discover）
+  info                项目结构：仓库和各包的类型、分层表、目录约定（info）
+    info.project      仓库形态，每个包的目录、框架和脚本（info）
+    info.layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
 
 全局参数：
@@ -148,6 +151,140 @@
 
 `check.turbo` 的 `data` 是 `turbo-discover` 的完整结果，见 [下面](#turbo-discover)。
 
+## info {#info}
+
+```
+用法：pnpm ruleo info [单项...] [--json] [--patch] [--debug]
+```
+
+给出项目的结构，只描述、不检查：读得出来退出码就是 `0`。没有自己的参数，`[单项...]` 写了名字只看那几块。在仓库的哪个目录运行，给的都是整个仓库。
+
+| 单项           | 来自 | 给出什么                                                     | 数据从哪来                                                       |
+| -------------- | ---- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `info.project` | info | 单包还是 monorepo、有没有 turbo、包管理器、Node 版本；每个包 | 各包的 `package.json`，根目录有没有 `turbo.json`                 |
+| `info.layers`  | info | 每个配了依赖检查的包：分层表、每层的目录建了没有、目录约定   | 包的 `.dependency-cruiser.*` 和项目装的 `@ruleo/depcruise-config` |
+
+插件可以往 `info` 里加自己的单项，输出里排在内置的后面，括号里是插件名。
+
+### info.project {#info-project}
+
+```json
+{
+  "monorepo": false,
+  "turbo": false,
+  "packageManager": "pnpm@10.18.1",
+  "node": "^22.22.2 || ^24.15.0 || >=26",
+  "packages": [
+    {
+      "name": "my-app",
+      "dir": ".",
+      "framework": "vue",
+      "scripts": ["dev", "build", "typecheck", "lint", "depcheck", "test"]
+    }
+  ]
+}
+```
+
+上面是 `items[0].data`。
+
+| 字段                   | 含义                                                          |
+| ---------------------- | ------------------------------------------------------------- |
+| `monorepo`             | 除了根目录还有别的包                                          |
+| `turbo`                | 根目录有 `turbo.json` 或 `turbo.jsonc`                        |
+| `packageManager`       | 根目录 `package.json` 的 `packageManager`，没写时没有这个字段 |
+| `node`                 | 根目录 `package.json` 的 `engines.node`，没写时没有这个字段   |
+| `packages`             | 所有包，根目录排第一个，其余按目录排序                        |
+| `packages[].dir`       | 相对仓库根目录，根目录是 `.`                                  |
+| `packages[].framework` | `vue` 或 `react`，认不出时没有这个字段                        |
+| `packages[].scripts`   | `package.json` 里的脚本名                                     |
+
+框架按依赖认：
+
+| 情况                                                | 结果    |
+| --------------------------------------------------- | ------- |
+| `dependencies` 或 `peerDependencies` 里有 `vue`     | `vue`   |
+| `dependencies` 或 `peerDependencies` 里有 `react`   | `react` |
+| 只在 `devDependencies` 里有（测试样例、文档站用的） | 不算    |
+| 两个都有                                            | 不猜    |
+
+### info.layers {#info-layers}
+
+每个包目录下找 `.dependency-cruiser.{ts,mts,cts,js,mjs,cjs,json}`（按这个顺序取第一个），有的包各给一张表：
+
+```json
+{
+  "packages": [
+    {
+      "name": "my-app",
+      "dir": ".",
+      "config": ".dependency-cruiser.ts",
+      "framework": "vue",
+      "sourceDirectory": "src",
+      "layers": [
+        {
+          "name": "views",
+          "directories": [
+            { "path": "src/views", "exists": false },
+            { "path": "src/pages", "exists": true }
+          ],
+          "description": "页面，组合组件和逻辑",
+          "canImport": ["components", "composables", "stores", "api", "types", "utils"]
+        },
+        {
+          "name": "stores",
+          "directories": [{ "path": "src/stores", "exists": false }],
+          "description": "Pinia store",
+          "canImport": ["api", "types", "utils"]
+        }
+      ],
+      "conventions": [
+        {
+          "paths": ["src/mocks/"],
+          "description": "接口 mock（MSW），不属于任何一层：业务代码不能引用它，msw 只在这里和测试文件里用，它自己只能引用 api、types、utils",
+          "rules": ["not-to-mocks", "msw-only-in-mocks", "mocks-only-to-api-types-utils"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+上面是 `items[0].data`，只留了两层和一条约定。
+
+| 字段                         | 含义                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `packages`                   | 配了依赖检查的包                                                            |
+| `packages[].config`          | 读的是哪个配置文件，相对包目录                                              |
+| `packages[].framework`       | `@ruleo/depcruise-config` 的预设名（`vue`、`react`）                         |
+| `packages[].sourceDirectory` | 源码目录，相对包目录                                                        |
+| `packages[].layers`          | 层，从上到下                                                                |
+| `layers[].directories`       | 属于这一层的目录（相对包目录，有别名时不止一个），`exists` 是项目里建了没有 |
+| `layers[].description`       | 这一层放什么                                                                |
+| `layers[].canImport`         | 可以引用的其他层（层名）；同层之间总是可以                                  |
+| `layers[].customized`        | 这一层被配置里 `forbidden` 整条替换掉的分层规则，没有时不出现               |
+| `packages[].conventions`     | 分层以外的目录约定                                                          |
+| `conventions[].paths`        | 相对包目录：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段                     |
+| `conventions[].rules`        | 检查这条约定的依赖检查规则，只列还生效的                                    |
+| `skipped`                    | 没有包配依赖检查时才有，写着原因，此时 `packages` 是空的                    |
+
+- 分层和约定由 `@ruleo/depcruise-config` 的 [`describeConfig`](/reference/depcheck/common#describe) 给出，按项目**生效的**配置算：改了 `sourceDirectory`、关掉的规则都反映出来
+- `customized` 里的规则被项目换成了自己写的，`ruleo` 读不出新规则的意思：`canImport` 仍按原来的规则算，实际以那几条规则为准
+- 文字输出里，一层有几个目录名时只列建了的；都没建时全部列出，后面写「（还没建）」
+
+| 情况                                                                    | 结果                                       |
+| ----------------------------------------------------------------------- | ------------------------------------------ |
+| 没有包配依赖检查                                                        | 这一项写「跳过」和原因，退出码 `0`         |
+| 配置加载时出错                                                          | 这一项报错，`INFO_DEPCRUISE_CONFIG_FAILED` |
+| 配置不是 `defineConfig(...)` 的返回值本身（手写的、JSON、展开后重拼的） | 这一项报错，`INFO_DEPCRUISE_NOT_PRESET`    |
+| 装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                   | 这一项报错，`INFO_DEPCRUISE_OUTDATED`      |
+
+报错只影响 `info.layers` 这一项，`info.project` 照常给出，退出码是 `2`：
+
+```
+! info.layers（info）出错了
+  让 .dependency-cruiser.ts 直接导出 @ruleo/depcruise-config 的 defineConfig(...) 的返回值：info 从它读分层，手写的配置、展开后重新拼的对象读不出来。
+```
+
 ## turbo-discover {#turbo-discover}
 
 ```
@@ -167,20 +304,24 @@
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
 
-| code                                   | 什么时候                                                           |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `UNKNOWN_COMMAND`                      | 没有这个命令（会提示相近的）                                       |
-| `UNKNOWN_ITEM`                         | 组命令里没有这个单项                                               |
-| `UNKNOWN_OPTION` 等                    | 参数写错：不认识、缺值、缺必填的、值不对                           |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID` | `ruleo.config.ts` 加载失败或形状不对                                |
-| `AFFECTED_NOT_GIT`                     | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git        |
-| `AFFECTED_NO_BASE`                     | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交     |
-| `CHECK_TURBO_NOT_FOUND`                | 有 `turbo.json` 却没装 turbo                                       |
-| `CHECK_TURBO_FAILED`                   | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出 |
-| `CHECK_TOOL_NOT_FOUND`                 | 要用的命令没装（pnpm）                                             |
-| `TURBO_CONFIG_NOT_FOUND`               | `turbo-discover`：没找到 `turbo.json`                              |
-| `TURBO_NOT_FOUND`、`TURBO_FAILED`      | `turbo-discover`：没装 turbo、turbo 自己报错                       |
-| `TURBO_DISCOVER_SETTINGS`              | `package.json` 的 `turboDiscover` 字段写错                         |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它               |
+| code                                   | 什么时候                                                             |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `UNKNOWN_COMMAND`                      | 没有这个命令（会提示相近的）                                         |
+| `UNKNOWN_ITEM`                         | 组命令里没有这个单项                                                 |
+| `UNKNOWN_OPTION` 等                    | 参数写错：不认识、缺值、缺必填的、值不对                             |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID` | `ruleo.config.ts` 加载失败或形状不对                                  |
+| `AFFECTED_NOT_GIT`                     | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git          |
+| `AFFECTED_NO_BASE`                     | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交       |
+| `CHECK_TURBO_NOT_FOUND`                | 有 `turbo.json` 却没装 turbo                                         |
+| `CHECK_TURBO_FAILED`                   | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出   |
+| `CHECK_TOOL_NOT_FOUND`                 | 要用的命令没装（pnpm）                                               |
+| `TURBO_CONFIG_NOT_FOUND`               | `turbo-discover`：没找到 `turbo.json`                                |
+| `TURBO_NOT_FOUND`、`TURBO_FAILED`      | `turbo-discover`：没装 turbo、turbo 自己报错                         |
+| `TURBO_DISCOVER_SETTINGS`              | `package.json` 的 `turboDiscover` 字段写错                           |
+| `INFO_DEPCRUISE_CONFIG_FAILED`         | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错               |
+| `INFO_DEPCRUISE_NOT_PRESET`            | `info.layers`：配置不是 `defineConfig(...)` 的返回值本身             |
+| `INFO_DEPCRUISE_OUTDATED`              | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig` |
+| `INFO_DEPCRUISE_MISMATCH`              | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上  |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                 |
 
 全部的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里。

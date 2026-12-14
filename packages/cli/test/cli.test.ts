@@ -68,6 +68,7 @@ describe('帮助', () => {
     // 内置的排在前面，后面是配置里的插件
     expect(commands.map((command) => [command.name, command.plugin, command.group])).toEqual([
       ['check', 'check', true],
+      ['info', 'info', true],
       ['turbo-discover', 'turbo-discover', false],
       ['hello:greet', 'hello', false],
       ['hello:context', 'hello', false],
@@ -215,7 +216,7 @@ describe('上下文', () => {
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 3 个插件、6 条命令')
+    expect(stderr).toContain('注册了 4 个插件、7 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })

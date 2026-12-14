@@ -429,6 +429,9 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
     devDependencies:
+      '@ruleo/depcruise-config':
+        specifier: workspace:*
+        version: link:../../configs/depcruise-config
       '@ruleo/eslint-config':
         specifier: workspace:*
         version: link:../../configs/eslint-config

@@ -4,6 +4,7 @@
  */
 
 import type { Logger } from 'vite'
+import type { EditableTreeNode } from 'vue-router/unplugin'
 
 import path from 'node:path'
 import { createLogger } from 'vite'
@@ -155,11 +156,20 @@ describe('fileRoutes', () => {
           errors.push(message)
         },
       }
-      const server = await createServerIn(
+      /** vue-router 读完了内容的页面（文件名）：监听到新增或修改后，它读完文件才调 extendRoute */
+      const read: string[] = []
+      const fileRoutes = {
         root,
-        [fakeVue(), conventions({ fileRoutes: { root, ...extra } })],
-        { customLogger: logger, appType: 'custom', server: { middlewareMode: true } },
-      )
+        extendRoute(route: EditableTreeNode) {
+          read.push(path.basename(route.component ?? ''))
+        },
+        ...extra,
+      }
+      const server = await createServerIn(root, [fakeVue(), conventions({ fileRoutes })], {
+        customLogger: logger,
+        appType: 'custom',
+        server: { middlewareMode: true },
+      })
       /** 浏览器加载的路由表模块（解析成虚拟模块 \0vue-router/auto-routes）；先作废缓存，和热更新后重新请求一样 */
       const loadRoutes = async (): Promise<string> => {
         const environment = server.environments.client
@@ -172,9 +182,25 @@ describe('fileRoutes', () => {
       const WAIT = { timeout: 5000, interval: 50 }
       try {
         expect(await loadRoutes()).not.toContain('console.error')
-        // vue-router 的文件监听就绪前写入的文件收不到事件：没等到报错就再写一次
+        // vue-router 不告诉外面文件监听什么时候就绪。就绪前写入的文件被当成原来就有的：不算新增，之后重写它也只算修改，进不了路由表。
+        // 所以每次试探都写一个新页面，哪个被读到了就是就绪了；试探页面留着不删
+        let probes = 0
         await vi.waitFor(() => {
-          writeFileSync(duplicate, PAGE)
+          const isReady = read.some((file) => file.startsWith('probe-'))
+          if (!isReady) {
+            probes += 1
+            writeFileSync(path.join(root, `src/pages/probe-${probes}.vue`), PAGE)
+          }
+          expect(isReady).toBe(true)
+        }, WAIT)
+
+        // 重名的页面只写一次，等 vue-router 读完才往下走（后面要删它）：vue-router 处理新增、修改时读不到文件，
+        // 抛出的是没人接的 rejection。反复重写再马上删，最后一次修改它还没读，文件就没了
+        writeFileSync(duplicate, PAGE)
+        await vi.waitFor(() => {
+          expect(read).toContain('users-id.vue')
+        }, WAIT)
+        await vi.waitFor(() => {
           expect(errors.at(-1)).toMatch(
             /\[ruleo:file-routes] 约定式路由有重名的路由.*\nUsersId：src\/pages\/users-id\.vue、src\/pages\/users\/\[id]\.vue/,
           )

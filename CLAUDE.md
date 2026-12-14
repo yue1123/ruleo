@@ -7,6 +7,7 @@
 - `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。
 - `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
 - `pnpm ruleo turbo-discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据，`--patch` 把对 turbo.json 的改法输出成 git diff）。根目录的 `pnpm turbo:discover` / `turbo:check` 是它的别名
+- `pnpm ruleo info`：项目结构（仓库形态、每个包的框架和脚本、分层表、目录约定），`--json` 给程序读，`pnpm ruleo info layers` 只看分层
 - `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / depcheck / knip / test / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的单项。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
 - `pnpm dev`：启动开发服务器（playground/react，Vite）
 - `pnpm build`：构建所有包
@@ -29,7 +30,7 @@ configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest �
 packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check` 和 `turbo-discover`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info` 和 `turbo-discover`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -141,6 +142,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 解析条件（`src/options.ts` 的 `conditionNames`）带 `types`：msw 的 `msw/browser` 写了 `"node": null`，去掉 `types` 会解析不到
 - 测试文件不是被排除，而是 `doNotFollow`：留在依赖图里（`not-to-test` 才能发现业务代码引用测试文件），但不看它们自己的依赖
 - 每条规则的 `comment` 就是报错，要写明「应该怎么改」
+- `describeConfig(defineConfig 的返回值)` 把配置讲成数据（预设、源码目录、每层的目录 / 放什么 / 可以引用谁、分层以外的目录约定），`pnpm ruleo info` 靠它拿分层表，给的是生效的配置（`src/describe.ts`）。它读预设里的三样东西，改预设时一起维护：每层的 `description`（和 `docs/reference/depcheck/` 预设页分层表的「放什么」一列保持一致）、`rules`（算出可以引用谁）、`conventions`（每条写明由哪些规则检查，两个预设都有的在 `src/conventions.ts`）。`test/describe.test.ts` 的 `TABLES` 是独立手写的期望表，改分层时和 `layers.test.ts` 的一起改
 - `rules` 选项的规则名类型从预设推导（`src/rule-names.ts`）：新规则用 `src/rules/define.ts` 的 `defineRules` 定义，预设写成 `as const satisfies FrameworkPreset`，否则规则名退化成 `string`；改规则时同步更新 `test/rule-names.test.ts` 里独立手写的规则名清单
 - 测试（`test/`）真实运行 depcruise：`layers.test.ts` 的 `EXPECTATIONS` 是**独立手写**的期望依赖表，改分层时两边都要改；新增框架时在这里加一份。新规则至少一个「拦下」和一个「放行」用例，规则里每个例外（`pathNot` 等）都要有用例，去掉例外时测试应当失败
 - 为什么不用 ESLint 规则做分层，见 `docs/design/decisions/depcheck.md`
@@ -191,7 +193,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## ruleo CLI（`packages/cli/`，命令 `ruleo`）
 
-- 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 以后（`explain`、`info`、`sync`、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
+- 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，剩下的（`explain`、`sync`、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
 - 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档、帮助和报错里一律写 `pnpm ruleo <命令>`
 - 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往组命令里加单项（`check.turbo` 是 turbo-discover 插件加的）
 - `check` 的内置单项（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 经 turbo（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有或任务没声明时逐包 `pnpm run`；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）。单项一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
@@ -200,13 +202,14 @@ router → pages → components → hooks → api / stores → types / utils
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
 - `src/api/` 是插件 API，`src/index.ts` 只转发它；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
-- `check` 不是内核的特例：命令声明 `group: true` 就是组命令，执行的是各插件用 `items` 加进来的单项。新的汇总型命令（`info`、`sync`）照这个写，不要在内核里加分支
+- `check` 不是内核的特例：命令声明 `group: true` 就是组命令，执行的是各插件用 `items` 加进来的单项。`info` 也是这样写的，新的汇总型命令（`sync`）照这个写，不要在内核里加分支
+- `info`（`src/plugins/info/`）只描述、不检查。`info.layers` 的分层表不写在 CLI 里：加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`、调它的 `describeConfig`（`depcruise.ts`），所以 `@ruleo/depcruise-config` 只是本包的 devDependency（测试用），不能放进 `dependencies`。`--json` 里 `data` 的类型在 `types.ts`，改字段要同步 `docs/reference/ruleo.md`。按依赖认框架（`framework.ts`）先留在插件里，等有第二个使用者再提成内核服务，原因见决策的修订
 - 参数只在 `src/core/command-line/` 里解析：`split.ts` 找命令名（命令名前面只认全局参数），`arguments.ts` 用 `node:util` 的 `parseArgs` 分词（非 strict、要 tokens，lint 拦着别处引用）后自己按声明校验。不要依赖 Node 报错的文字
 - 报错用 `cliError(code, message)`：`code` 登记在 `src/core/errors.ts` 的 `ERROR_KINDS`（同时决定归类），第一行是一句完整的修改方法。新增一种报错时在 `test/cli.test.ts` 的报错表里加一行，测试按 `code` 断言。插件的声明写错在注册时报（`registry/validate.ts`），算到插件头上
 - 插件 API 的类型：参数用 `defineArguments` 单独声明，`run` 模块用 `defineRun<typeof 声明, 选项>`，`definePlugin` 检查两边对不对得上。`src/api/command.ts` 里的函数类型按「args 的类型」参数化，不要改成按声明参数化（TypeScript 会判断不出它随声明怎么变，对不上的 `run` 不再报错）；`test/types.test.ts` 守着，由 `pnpm typecheck` 检查
 - 仓库的 lint 不允许标识符里出现 `args`、`dir` 这样的缩写（`lint:fix` 会自动改名，改出 `arguments_` 这种名字时要手动换成有意义的）：类型和函数用全称（`defineArguments`、`ArgumentsSpec`），属性名 `args`、`dir` 不受影响
 - 上下文（`src/api/context.ts`）只放内核本来就知道、或多个单项要共用一份的东西，不提供运行工具和 git 的服务。`workspace` 自己读 `pnpm-workspace.yaml`，认不出的写法改用 `pnpm ls`
-- 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例。内核的用例在 `test/` 下，用测试插件自己的组命令（`hello:all`），不依赖内置单项；内置插件的用例在 `test/<插件>/` 下
+- 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例。内核的用例在 `test/` 下，用测试插件自己的组命令（`hello:all`），不依赖内置单项（`cli.test.ts` 里有两处写了内置命令的清单和数量，新增内置插件时要改）；内置插件的用例在 `test/<插件>/` 下
 
 ## 创建项目（`packages/create/`）
 

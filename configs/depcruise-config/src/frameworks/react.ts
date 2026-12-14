@@ -10,12 +10,13 @@
  * - hooks 允许是 .tsx：Context 和 Provider 常和对应的 hook 写在一起（如 hooks/useAuth.tsx）
  */
 
-import type { RuleContext, FrameworkPreset } from '../types.ts'
+import type { Convention, RuleContext, FrameworkPreset, ConventionContext } from '../types.ts'
 
 import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
+import { sharedConventions } from '../conventions.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
 import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 
@@ -67,17 +68,72 @@ function reactRules(context: RuleContext) {
   ])
 }
 
+/** 分层以外的目录约定，每条对应上面的规则；改规则时一起改 */
+function reactConventions(context: ConventionContext): Convention[] {
+  const { sourceDirectory: root, directories, httpPackage } = context
+  return [
+    ...sharedConventions(context, { entry: 'main.tsx' }),
+    {
+      paths: directories(['pages']).map((directory) => `${directory}<名字>/`),
+      description:
+        '页面按 pages/ 下的第一级名字分组：同一组里可以互相引用，不同组之间不能；多个业务共用的部分抽到 components/、hooks/ 或 utils/',
+      rules: ['pages-not-to-other-pages'],
+    },
+    {
+      paths: directories(LOGIC_LAYERS),
+      description:
+        '只放纯 TS 逻辑：不放 JSX 文件（.tsx / .jsx），也不引用 JSX 文件；Context 和 Provider 放 hooks/',
+      rules: ['no-jsx-in-logic-layers', 'logic-not-to-jsx'],
+    },
+    {
+      paths: directories(['hooks']),
+      description:
+        '@tanstack/react-query 只在这里用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx',
+      rules: ['query-only-in-hooks'],
+    },
+    httpPackage === undefined
+      ? {
+          paths: [...directories(['api']), `${root}/utils/http`, `${root}/lib/api-client`],
+          description: '请求库（axios、ky 等）只能在这里用，其他地方调用 api 层封装好的请求函数',
+          rules: ['http-client-only-in-api'],
+        }
+      : {
+          paths: [`${httpPackage}/`],
+          description:
+            '请求层的本地包：请求库（axios、ky 等）只能在这个包里用，应用里只有 api 层能引用这个包',
+          rules: ['http-client-only-in-api', 'http-package-only-in-api'],
+        },
+  ]
+}
+
 // as const 保留每条分层规则的 from / to 字面量，规则名的类型由此推导（见 rule-names.ts）
 export const react = {
+  // description 和文档里分层表的「放什么」一列（docs/reference/depcheck/react.md）保持一致
   layers: [
-    { name: 'router', directories: ['router'] },
-    { name: 'pages', directories: ['pages'] },
-    { name: 'components', directories: ['components'] },
-    { name: 'hooks', directories: ['hooks'] },
-    { name: 'api', directories: ['api', 'services'] },
-    { name: 'stores', directories: ['stores', 'store'] },
-    { name: 'types', directories: ['types'] },
-    { name: 'utils', directories: ['utils', 'lib'] },
+    { name: 'router', directories: ['router'], description: '路由表' },
+    { name: 'pages', directories: ['pages'], description: '页面，组合组件和 hooks' },
+    {
+      name: 'components',
+      directories: ['components'],
+      description: '可复用的组件，数据通过 props 传入',
+    },
+    {
+      name: 'hooks',
+      directories: ['hooks'],
+      description: '自定义 hook，业务逻辑；服务端数据用 TanStack Query 封装',
+    },
+    {
+      name: 'api',
+      directories: ['api', 'services'],
+      description: '请求函数，DTO → 领域模型的转换',
+    },
+    {
+      name: 'stores',
+      directories: ['stores', 'store'],
+      description: 'zustand store，只放客户端 UI 状态',
+    },
+    { name: 'types', directories: ['types'], description: '领域模型的类型' },
+    { name: 'utils', directories: ['utils', 'lib'], description: '纯函数' },
   ],
   rules: [
     {
@@ -131,4 +187,5 @@ export const react = {
     ...mockRules(context),
     ...reactRules(context),
   ],
+  conventions: reactConventions,
 } as const satisfies FrameworkPreset

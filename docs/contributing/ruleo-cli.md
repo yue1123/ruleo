@@ -21,14 +21,14 @@ flowchart LR
 
 阶段 1 最关键：内核和插件 API 在这一步成形，后面的命令都是往里加插件。阶段 2、3 互不依赖，可以同时做。
 
-| 阶段 | 内容                       | 状态                       |
-| ---- | -------------------------- | -------------------------- |
-| 0    | 准备                       | 已完成                     |
-| 1    | 内核 + 迁入 turbo-discover | 已完成                     |
-| 2    | check                      | 已完成（输出只做了第一步） |
-| 3    | explain + info             | 未开始                     |
-| 4    | sync + skill               | 未开始                     |
-| 5    | 插件 API 对外              | 未开始                     |
+| 阶段 | 内容                       | 状态                        |
+| ---- | -------------------------- | --------------------------- |
+| 0    | 准备                       | 已完成                      |
+| 1    | 内核 + 迁入 turbo-discover | 已完成                      |
+| 2    | check                      | 已完成（输出只做了第一步）  |
+| 3    | explain + info             | info 已完成，explain 未开始 |
+| 4    | sync + skill               | 未开始                      |
+| 5    | 插件 API 对外              | 未开始                      |
 
 ::: warning 命令叫 ruleo，不叫 repo
 原来定的命令名是 `repo`，写成 `pnpm repo <命令>`。实测跑不到我们的 CLI：pnpm 把 `repo` 当成自己的命令转给 `npm repo`（打开某个 npm 包的仓库主页），`package.json` 里写同名脚本也盖不掉。所以 bin 改成了 `ruleo`；包名 `@ruleo/cli`、配置文件 `ruleo.config.ts`、环境变量 `RULEO_DEBUG` 没有跟着改。见决策的 [修订](/design/decisions/ruleo-cli#revision-ruleo)。
@@ -123,8 +123,13 @@ packages/cli/
 │       │   ├── run.ts、check.ts # 命令和单项的 run
 │       │   ├── patch.ts        # --patch：把确定的改法做成 git diff
 │       │   └── discover.ts、classify.ts、tools.ts、evaluate.ts、report.ts …  # 发现程序本身
-│       ├── explain/        # 以下几个还没有
-│       ├── info/
+│       ├── info/           # 组命令 info 和内置的单项
+│       │   ├── index.ts        # 声明：单项 project / layers
+│       │   ├── types.ts        # --json 里每个单项的 data 的类型
+│       │   ├── project.ts、framework.ts  # info.project：仓库形态，按依赖认每个包的框架
+│       │   ├── layers.ts、depcruise.ts   # info.layers：加载包的 .dependency-cruiser.*，向项目里的 @ruleo/depcruise-config 要分层表
+│       │   └── table.ts        # 文字输出里按显示宽度对齐的表格
+│       ├── explain/        # 以下两个还没有
 │       └── sync/
 ├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
@@ -253,7 +258,7 @@ interface Result {
 
 内核负责把 `Result` 输出成文字或 JSON、标上来源（是哪个插件的哪一项）、决定退出码。`run` 抛出 `UsageError` 时原样输出它的 message（使用者能修的错），抛出别的异常算插件出错；两种都是退出码 `2`。
 
-**组命令**：声明里写 `group: true`、不写 `run`，执行的是各插件用 `items` 加进来的单项。`check` 就是内置插件 `check` 声明的一个组命令，内核里没有它的特例；`info`、`sync` 需要汇总各插件的内容时照这个写。`pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的。
+**组命令**：声明里写 `group: true`、不写 `run`，执行的是各插件用 `items` 加进来的单项。`check` 就是内置插件 `check` 声明的一个组命令，内核里没有它的特例；`info` 也是这样写的，`sync` 需要汇总各插件的内容时照这个写。`pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的。
 
 **单项读组命令的参数**：单项拿到的 `context.args` 是所在组命令的参数（`check` 的是 `--changed`）。组命令在别的插件里时不能引用它的声明，把用到的那几个按原样写成类型：
 
@@ -380,6 +385,18 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 **info**：输出项目类型、用了哪些层、分层表、目录约定，打开 `info` 扩展点。
 
+**info 已完成**（`explain` 还没开始）。定下来的做法，以及和上面的计划不一样的地方：
+
+- `info` 是组命令，内核没有改。内置两个单项：`info.project`（仓库形态和每个包）、`info.layers`（分层表和目录约定）；外部插件用 `items.info` 加自己的内容，重名报 `ITEM_CONFLICT`
+- 「用了哪些层」指架构分层：预设的每一层标出目录在项目里建了没有。create 模板的层给不了，`create-ruleo` 生成项目时不记录用了哪个模板和哪些层；等做 `add <层>` 时再定要不要记
+- 「目录约定」和分层表是同一份数据，并在 `info.layers` 里，没有单独成项
+- 分层表不在 CLI 里，也不依赖共享包：`info.layers` 加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`，调新导出的 [`describeConfig`](/reference/depcheck/common#describe)。给出的是生效的配置，改了 `sourceDirectory`、关掉的规则都算数。为此 `@ruleo/depcruise-config` 的每一层加了 `description`、预设加了 `conventions`
+- 「识别项目类型」**没有做成内核服务**，先放在插件里（`src/plugins/info/framework.ts`）：现在只有 `info.project` 一个使用者，不满足「内核本来就知道」或「多个单项要共用一份」。等 `check` 或别的插件要用时，再提成 `WorkspacePackage.framework`，它只是 `manifest` 的纯函数
+- 项目类型只有仓库形态和每个包的框架，不判断应用还是库：没有可靠的依据
+- monorepo 里不按 cwd 收窄，也没有 `--package`：在哪运行给的都是整个仓库
+- `--json` 的字段类型在 `src/plugins/info/types.ts`，没有从公开入口导出：公开入口只转发 `api/`，对外的范围留到阶段 5
+- 测试里要用 `@ruleo/depcruise-config`，所以它是 `@ruleo/cli` 的 devDependency（不是 `dependencies`）；临时项目里把它链接进 `node_modules`，和使用方装了它一样
+
 **完成标准**：
 
 - 规则目录里的每条规则都能 `explain`（测试逐条跑一遍）
@@ -430,10 +447,11 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 | 类型     | `types.test.ts`                                              | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                         | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                             |
 | 构建     | `build.test.ts`                                              | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                    | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                |
 | 插件     | `testing.test.ts`                                            | 一条命令或一个单项的 `run`                                                     | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程       |
-| 内置插件 | `test/check/`、`test/turbo-discover/`                        | 单项在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断                 | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git |
+| 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`          | 单项在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构       | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git |
 
 - 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
-- 内核的用例用测试插件自己的组命令（`HELLO_PROJECT` 的 `hello:all`），不用内置的 `check`：内置单项增减时内核的用例不用跟着改
+- 内核的用例用测试插件自己的组命令（`HELLO_PROJECT` 的 `hello:all`），不用内置的 `check`：内置单项增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
+- `test/info/` 的临时项目要装 `@ruleo/depcruise-config`：`test/info/helpers.ts` 的 `projectWithDepcruise` 把本仓库的那个包链接进临时项目的 `node_modules`，配置文件和 CLI 都从那里找到它
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
 - 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
 - 阶段 5 还要加：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查
@@ -474,4 +492,6 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 - 在 Node 22 上跑一遍测试：`fs.globSync` 的 `exclude` 数组、`module.registerHooks` 都在 `engines` 的范围内，但目前只在 Node 24.22 上跑过
 - `check` 的 `Issue` 第二步（解析成文件、行号、规则名、改法）还没做，先做哪几个工具也没定。现在单项调的是各包的脚本，拿不到工具的 JSON 输出；要做就得绕开脚本直接调工具，怎么保证和 `pnpm verify` 一致要先想清楚
 - 规则数据从测试目录挪出来的方式：挪源码还是构建时生成（阶段 3）
+- `info` 要不要给 create 模板的层：现在给不了，生成的项目里没有记录。做 `add <层>` 时一起定
+- `info` 的分层表和文档站预设页的分层表（`docs/reference/depcheck/vue.md`、`react.md`）现在是两份：前者来自预设里的数据，后者手写。要不要让文档页也读 `describeConfig`，和 `explain` 的规则数据一起考虑
 - 要不要支持声明式命令：在 `ruleo.config.ts` 里写「命令名、描述、参数 → 脚本」，不用写插件代码（参考 Rush 的 `command-line.json`）。好处是多数团队命令用不着插件 API；代价是又多一种写法

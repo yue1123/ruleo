@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
 
-> 现在有 `check` 和 `turbo-discover` 两个内置命令；`explain`、`info`、`sync` 还没做。
+> 现在有 `check`、`info` 和 `turbo-discover` 三个内置命令；`explain`、`sync` 还没做。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -16,10 +16,14 @@ pnpm ruleo <命令> --help       # 命令的参数、位置参数，组命令的
 pnpm ruleo check               # 跑全部单项：typecheck、lint、depcheck、knip、test、turbo，加上插件加进来的
 pnpm ruleo check lint test     # 只跑写了名字的单项
 pnpm ruleo check --changed     # 只查这次改动影响到的包
+pnpm ruleo info                # 项目结构：仓库形态、每个包的框架和脚本、分层表、目录约定
+pnpm ruleo info layers --json  # 只看分层，给程序读
 pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输出改法的 git diff
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的单项调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
+
+`info` 的分层表来自项目自己的 `.dependency-cruiser.*`：加载它，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，给出的是实际生效的分层，每一层标出目录建了没有。没配依赖检查的项目这一块写「跳过」。
 
 语法是 `pnpm ruleo [全局参数] <命令> [参数]`，全局参数写在命令名前后都行，命令自己的参数写在命令名后面。
 
@@ -106,6 +110,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 上下文：`args`、`options`、`cwd`、`root`、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）。运行工具和 git 由插件自己调用
 - 往 `check` 里加的单项，`args` 是 `check` 的参数：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 声明里写 `group: true`（不写 `run`）的是组命令，其他插件用 `items` 往里加单项
+- 往 `info` 里加的单项（`items: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
 
 插件能新增命令、往组命令里加单项；任何重名都报错，不能替换或关闭别人的命令和单项。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
 

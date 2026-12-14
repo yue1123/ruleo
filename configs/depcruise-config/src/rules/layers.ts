@@ -1,6 +1,6 @@
 import type { IForbiddenRuleType } from 'dependency-cruiser'
 
-import type { RuleContext, FrameworkPreset } from '../types.ts'
+import type { LayerRule, RuleContext, FrameworkPreset } from '../types.ts'
 
 import { sourceRoot, escapeRegExp, trimDirectory } from '../patterns.ts'
 
@@ -41,10 +41,15 @@ function httpPackageDirectory(value: string): string {
   return directory
 }
 
-/** 把分层定义转成 dependency-cruiser 的 forbidden 规则，规则名为 `<from>-not-to-<to...>` */
+/** 分层规则的名字：`<from>-not-to-<to...>`，和 rule-names.ts 里推导类型的方式一致 */
+export function layerRuleName(rule: Pick<LayerRule, 'from' | 'to'>): string {
+  return `${rule.from}-not-to-${rule.to.join('-')}`
+}
+
+/** 把分层定义转成 dependency-cruiser 的 forbidden 规则 */
 export function layerRules(preset: FrameworkPreset, context: RuleContext): IForbiddenRuleType[] {
   return preset.rules.map((rule) => ({
-    name: `${rule.from}-not-to-${rule.to.join('-')}`,
+    name: layerRuleName(rule),
     severity: 'error',
     comment: rule.comment,
     from: { path: context.layers([rule.from]) },

@@ -2,6 +2,8 @@
 
 `pnpm ruleo check` 一次跑完类型检查、lint、依赖检查、Knip 和测试，查的和 `pnpm verify` 是同一批，但结果是统一的一种格式，能输出 JSON，还能只查这次改动影响到的包。主要是给 agent 用的：改一次、跑一次、照着结果再改。
 
+动手之前想知道项目长什么样、代码该放哪，用 [`pnpm ruleo info`](#info)。
+
 ::: tip 生成的项目里还没有带
 `create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`：单包项目 `pnpm add -D @ruleo/cli`，monorepo 装在根目录 `pnpm add -Dw @ruleo/cli`。
 :::
@@ -161,6 +163,70 @@ flowchart LR
 - monorepo 里，根目录的同名脚本不跑：它一般是「跑全部包」的入口。例外是根目录本身就是应用的项目（没有 turbo，根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包）
 - 单项一个接一个跑，不同时起：每个工具自己就会用满 CPU
 
+## 看项目的结构 {#info}
+
+```sh
+pnpm ruleo info
+```
+
+一次给出两块：项目是什么类型，代码按什么分层。下面是一个刚生成不久的 Vue 项目：
+
+```
+✓ info.project（info）
+  单包项目，pnpm@10.18.1，Node ^22.22.2 || ^24.15.0 || >=26
+  目录  包名    框架  脚本
+  .     my-app  vue   dev build typecheck lint depcheck test
+✓ info.layers（info）
+  根目录（my-app）：vue 预设，源码目录 src，配置 .dependency-cruiser.ts
+    层           目录                                      放什么                             可以引用
+    router       src/router/                               路由表                             views components composables stores api types utils
+    views        src/pages/                                页面，组合组件和逻辑               components composables stores api types utils
+    components   src/components/（还没建）                 可复用的组件，数据通过 props 传入  composables stores types utils
+    composables  src/composables/ 或 src/hooks/（还没建）  组合式函数，业务逻辑               stores api types utils
+    stores       src/stores/（还没建）                     Pinia store                        api types utils
+    api          src/api/                                  请求函数，DTO → 领域模型的转换     types utils
+    types        src/types/（还没建）                      领域模型的类型                     （不能引用其他层）
+    utils        src/utils/（还没建）                      纯函数                             types
+    其他约定：
+      src/main.ts
+        入口文件：从它出发引用不到的文件会被报成没用的代码；只有它能加载 mocks/，而且只能在 import.meta.env.DEV 的判断里动态 import
+      src/mocks/
+        接口 mock（MSW），不属于任何一层：业务代码不能引用它，msw 只在这里和测试文件里用，它自己只能引用 api、types、utils
+      *.test.*  *.spec.*  __tests__/  src/testing/
+        测试文件：不受分层规则约束，业务代码不能引用它们
+      src/views/**/*.vue  src/pages/**/*.vue
+        页面文件：页面目录下不在 components/ 里的 .vue 都是页面（约定式路由），只能出现在路由表里，不能被其他文件 import
+      src/views/<名字>/components/  src/pages/<名字>/components/
+        页面拆出来的组件放在页面旁边的 components/ 里，只给这一组页面用：页面目录按第一级名字分组，不同组之间不能互相引用
+      src/composables/  src/hooks/  src/stores/  src/api/  src/types/  src/utils/
+        只放 TS 逻辑：不放 .vue 文件，也不引用 .vue 组件
+      src/composables/  src/hooks/
+        @tanstack/vue-query 只在这里用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx
+      src/api/  src/utils/http
+        请求库（axios、ky 等）只能在这里用，其他地方调用 api 层封装好的请求函数
+```
+
+分层表怎么读：
+
+- **层从上到下排**，「可以引用」一列写的是层名。要新写一个请求函数，找到 `api` 这一行：放 `src/api/`，只能引用 types 和 utils
+- **（还没建）** 的目录用到时再建。一层有两个目录名可选时（`composables/` 或 `hooks/`），项目里已经建了哪个就只列哪个，照着用
+- **其他约定** 是分层以外的规矩：哪个目录只能被谁引用、页面拆出来的组件放哪。每条都有依赖检查的规则守着，放错了 `pnpm ruleo check depcheck` 会报
+
+只看其中一块，把名字写在后面；加 `--json` 给程序读：
+
+```sh
+pnpm ruleo info layers
+pnpm ruleo info project --json
+```
+
+monorepo 里，`info.project` 列出所有的包，`info.layers` 给每个配了依赖检查的包各一张表。在哪个目录运行都一样，给的是整个仓库。
+
+::: info 分层表是从哪来的
+不是 `ruleo` 里写死的一份。它加载项目里的 `.dependency-cruiser.ts`，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，所以给出的是**实际生效**的分层：改了源码目录、[关掉了某条分层规则](./depcheck/customize#rules)，表里跟着变，和 `pnpm depcheck` 实际拦的一致。项目没有配依赖检查时，这一块写「跳过」。
+:::
+
+每个字段的含义、框架是怎么认的，见 [参考：ruleo 的命令](/reference/ruleo#info)。
+
 ## 加自己的检查 {#plugins}
 
 团队自己的检查可以写成插件，加进 `check`，和内置的单项一起跑、一起汇总。在项目根目录的 `ruleo.config.ts` 里注册：
@@ -172,6 +238,8 @@ import { i18n } from './scripts/repo/i18n/index.ts'
 
 export default defineConfig({ plugins: [i18n()] })
 ```
+
+`info` 也一样：团队有自己的约定要告诉 agent（多语言文案放哪、接口文档在哪），插件往 `info` 里加一块，输出里标着它来自哪个插件。
 
 插件只能新增命令和单项，不能替换、关掉内置的。插件 API 在 1.0 之前是实验性的，写法见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
 

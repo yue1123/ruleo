@@ -53,6 +53,8 @@ flowchart TD
 
 分层规则的名字形如 `components-not-to-api`，意思是「components 不能引用 api」。完整的规则名可以用 `ruleNames('react')` 查看。
 
+装了 `@ruleo/cli` 的项目里，`pnpm ruleo info layers` 给出的就是这张表，按项目实际生效的配置算（改了源码目录、关了规则都算进去），还会标出每个目录建了没有，见 [ruleo 的命令](/reference/ruleo#info)。
+
 ## React 特有的约束 {#react}
 
 ### `pages-not-to-other-pages` {#pages-not-to-other-pages}

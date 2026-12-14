@@ -11,6 +11,8 @@ import type { RuleName } from './rule-names.ts'
 import type { Framework, FrameworkPreset, DefineConfigOptions } from './types.ts'
 
 import { builtInOptions } from './options.ts'
+import { trimDirectory } from './patterns.ts'
+import { rememberOrigin } from './describe.ts'
 import { FRAMEWORKS } from './frameworks/index.ts'
 import { circularRules } from './rules/circular.ts'
 import { applyRuleSettings } from './rule-settings.ts'
@@ -23,14 +25,20 @@ export type {
   Framework,
   LayerRule,
   RuleLevel,
+  Convention,
   RuleContext,
   RuleSetting,
   RuleOverride,
   FrameworkPreset,
+  LayerDescription,
+  ConfigDescription,
+  ConventionContext,
   DefineConfigOptions,
+  ConventionDescription,
 } from './types.ts'
 
 export { builtInOptions } from './options.ts'
+export { describeConfig } from './describe.ts'
 export { FRAMEWORKS } from './frameworks/index.ts'
 
 /** 内置规则的名字，用于在 `rules` 里关闭或调整级别、在 `forbidden` 里按名字替换 */
@@ -80,16 +88,24 @@ export function defineConfig<F extends Framework, const Custom extends string = 
     )
   }
   const overridden = new Set<string | undefined>(forbidden.map((rule) => rule.name))
-  const merged = [
-    ...builtInRules(preset, sourceDirectory, httpPackage).filter(
-      (rule) => !overridden.has(rule.name),
-    ),
-    ...forbidden,
-  ]
+  const builtIn = builtInRules(preset, sourceDirectory, httpPackage)
+  const merged = [...builtIn.filter((rule) => !overridden.has(rule.name)), ...forbidden]
   // 校验规则名用全部内置规则名：没写选项、因而没有的规则（如 http-package-only-in-api），rules 里写它不报错
   const knownNames = [...ruleNames(framework), ...forbidden.map((rule) => rule.name)]
-  return {
+  const config: IConfiguration = {
     forbidden: applyRuleSettings(merged, rules, knownNames),
     options: { ...builtInOptions({ sourceDirectory, tsConfig }), ...overrides },
   }
+  // 配置里看不出用的是哪个预设，记下来给 describeConfig 用
+  rememberOrigin(config, {
+    framework,
+    sourceDirectory: trimDirectory(sourceDirectory),
+    httpPackage: httpPackage === undefined ? undefined : trimDirectory(httpPackage),
+    replaced: new Set(
+      builtIn.flatMap((rule) =>
+        rule.name !== undefined && overridden.has(rule.name) ? [rule.name] : [],
+      ),
+    ),
+  })
+  return config
 }

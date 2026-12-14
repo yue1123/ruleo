@@ -22,8 +22,10 @@ pnpm verify                                       # 改完必跑：所有包的 
 ```
 configs/depcruise-config/
 ├── src/
-│   ├── index.ts            入口：defineConfig、ruleNames
+│   ├── index.ts            入口：defineConfig、ruleNames、describeConfig
 │   ├── types.ts            公共类型
+│   ├── describe.ts         describeConfig：把配置讲成分层表和目录约定
+│   ├── conventions.ts      两个预设都有的目录约定（入口、mock、测试文件）
 │   ├── rule-names.ts       从预设推导规则名的类型（只有类型）
 │   ├── rule-settings.ts    rules 选项：按规则名关闭或改级别
 │   ├── options.ts          dependency-cruiser 的解析选项，与框架无关
@@ -50,7 +52,8 @@ configs/depcruise-config/
 
 ```ts
 layers: [
-  { name: 'views', directories: ['views', 'pages'] },   // 一层可以有多个目录名
+  // 一层可以有多个目录名；description 是这一层放什么
+  { name: 'views', directories: ['views', 'pages'], description: '页面，组合组件和逻辑' },
   // ...
 ],
 rules: [
@@ -65,6 +68,22 @@ rules: [
 `rules/layers.ts` 会把每一条转成名为 `components-not-to-api` 的规则。
 
 改了分层，要同时改 `test/layers.test.ts` 里的 `EXPECTATIONS`：那是一份**独立手写**的期望依赖表，测试会为每一对目录各写一个引用，检查报出来的违规恰好是表里禁止的那些。不从源码推导期望值，是因为那样规则写错了测试也发现不了。
+
+`test/describe.test.ts` 的 `TABLES` 是同一张表的另一份：它守着 [`describeConfig`](/reference/depcheck/common#describe) 讲出来的分层和规则实际拦的一致，改分层时一起改。
+
+## describeConfig 用到的数据 {#describe}
+
+`describeConfig` 把配置讲成数据，`pnpm ruleo info` 靠它拿分层表。它读预设里的三样东西，改预设时一起维护：
+
+| 数据       | 写在哪                                                      | 要和什么保持一致                                                         |
+| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 层的说明   | `layers` 里每一层的 `description`                           | 预设页分层表的「放什么」一列（两份都是手写的）                           |
+| 可以引用谁 | 从 `rules` 算：没有被生效的分层规则禁止的层                 | 不用单独维护                                                             |
+| 目录约定   | 预设的 `conventions`，两个预设都有的在 `src/conventions.ts` | 每条的 `rules` 写检查它的规则名；改了规则管的路径，这里的 `paths` 跟着改 |
+
+- 约定是把几条规则合起来讲成一句话，路径是给人看的写法（`src/mocks/`），不是规则里的正则
+- `defineConfig` 用到的选项记在全局的 WeakMap 里（`src/describe.ts` 开头写了为什么不是模块里的变量），所以只认 `defineConfig` 的返回值本身
+- 新增一条有目录含义的规则（某个目录只能放什么、只能被谁引用）时，在 `conventions` 里加一条或并进已有的一条；`test/describe.test.ts` 会检查写的规则名都存在
 
 ## 新增一条规则 {#add-rule}
 
@@ -104,6 +123,7 @@ rules: [
 | `react-rules.test.ts`      | React 特有的四条规则                                                                      |
 | `define-config.test.ts`    | 各个选项：`rules`（含对象写法和 `exclude`）、`forbidden`、`options`、`tsConfig`           |
 | `rule-names.test.ts`       | 规则名的类型和运行时都与清单一致；写错时报类型错误                                        |
+| `describe.test.ts`         | `describeConfig`：分层表与手写的期望一致，按生效的配置给（源码目录、关掉和替换的规则）    |
 | `package.test.ts`          | 打包后的产物能直接 import，结果与源码一致                                                 |
 
 不用内存文件系统（比如 Vitest 文档里的 memfs），是因为 dependency-cruiser 在子进程里运行，背后读文件的 TypeScript 编译器、`@vue/compiler-sfc` 都拦不住；而且只有真实的文件系统，测试才能覆盖使用方实际走的那条路径。
@@ -122,4 +142,4 @@ pnpm --filter @ruleo/depcruise-config publish
 
 必须用 `pnpm publish`，`prepack` 会自动构建，原因见 [在仓库里开发：发布](/contributing/#publish)。
 
-`test/package.test.ts` 会实际打包一次，解压后直接 import 构建产物，确认结果和源码一致。本包运行时没有依赖（dependency-cruiser 只用到类型），所以这个测试不需要联网安装。
+`test/package.test.ts` 会实际打包一次，解压后直接 import 构建产物，确认 `defineConfig` 和 `describeConfig` 的结果和源码一致。本包运行时没有依赖（dependency-cruiser 只用到类型），所以这个测试不需要联网安装。

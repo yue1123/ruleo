@@ -51,6 +51,8 @@ flowchart TD
 
 分层规则的名字形如 `components-not-to-api`，意思是「components 不能引用 api」。完整的规则名可以用 `ruleNames('vue')` 查看。
 
+装了 `@ruleo/cli` 的项目里，`pnpm ruleo info layers` 给出的就是这张表，按项目实际生效的配置算（改了源码目录、关了规则都算进去），还会标出每个目录建了没有，见 [ruleo 的命令](/reference/ruleo#info)。
+
 ## Vue 特有的约束 {#vue}
 
 页面目录按约定式路由（[vue-router 5 内置的文件路由](https://router.vuejs.org/file-based-routing/)，原 unplugin-vue-router）组织：`views/`、`pages/` 下**不在 `components/` 目录里的 `.vue` 都是页面**，一个文件对应一个访问路径；页面拆出来的组件放在页面旁边的 `components/` 目录里，由页面的 `index.vue` 拼起来：

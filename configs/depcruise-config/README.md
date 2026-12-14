@@ -75,6 +75,19 @@ defineConfig({
 
 存量代码一时改不完，用 dependency-cruiser 的 baseline 记成已知违规，只拦新增的。写法见 [定制规则](../../docs/guide/depcheck/customize.md)。
 
+## 把配置读成数据
+
+```ts
+import { defineConfig, describeConfig } from '@ruleo/depcruise-config'
+
+describeConfig(defineConfig({ framework: 'vue' }))
+// { framework: 'vue', sourceDirectory: 'src',
+//   layers: [{ name, directories, description, canImport }, …],   每层的目录、放什么、可以引用哪些层
+//   conventions: [{ paths, description, rules }, …] }             分层以外的目录约定
+```
+
+按生效的配置给出（改了 `sourceDirectory`、关了规则都算进去），只认 `defineConfig` 的返回值本身。`pnpm ruleo info` 用它拿分层表，字段见 [通用规则：describeConfig](../../docs/reference/depcheck/common.md#describe)。
+
 ## 维护
 
 目录结构、怎么加规则、测试怎么写，见 [维护本包](../../docs/contributing/depcheck.md)。

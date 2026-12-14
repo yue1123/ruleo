@@ -55,4 +55,14 @@ describe('发布产物', () => {
       source.defineConfig({ framework: 'vue', sourceDirectory: 'app' }),
     )
   })
+
+  it('产物的 describeConfig 认得产物的 defineConfig 生成的配置，结果与源码一致', async () => {
+    const entry = path.join(unpacked.directory, 'package/dist/index.mjs')
+    const built = (await import(pathToFileURL(entry).href)) as typeof source
+    for (const framework of ['vue', 'react'] as const) {
+      const description = built.describeConfig(built.defineConfig({ framework }))
+      expect(description?.layers.length).toBeGreaterThan(0)
+      expect(description).toEqual(source.describeConfig(source.defineConfig({ framework })))
+    }
+  })
 })

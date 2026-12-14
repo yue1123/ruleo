@@ -36,6 +36,7 @@
     "build": "tsdown",
     "prepack": "tsdown",
     "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "test": "vitest run"
   },
@@ -51,6 +52,7 @@
     }
   },
   "devDependencies": {
+    "@ruleo/depcruise-config": "workspace:*",
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/ts-config": "workspace:*",
     "@types/node": "^24.19.2",

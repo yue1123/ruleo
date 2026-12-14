@@ -1,7 +1,7 @@
 # ruleo CLI：常用功能收进一个命令，内置功能也用插件实现
 
 - 状态：试验中
-- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地）
+- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地；2026-12-14 修订：`info` 落地）
 
 ## 背景
 
@@ -326,3 +326,38 @@ pnpm（10.18）把一批命令原样转给 npm，`repo` 在里面。`pnpm exec r
 **`turbo-discover --patch`** 按 [CLI 与 skill](./cli-skills#提议-建议和改法用-git-diff-格式输出) 的提议实现了，有一处不同：没有用 jsonc-parser 的 `modify` 改文件。它自带的格式化会把改动处前后的行一起重排（`"dependsOn": ["^build"]` 被展开成三行），diff 里多出无关的改动；现在只用它的解析结果找位置，要加的文字自己拼。jsonc-parser 是 `@ruleo/cli` 的第一个运行时依赖，只在 `--patch` 时加载。
 
 还没做的：`explain`、`info`、`sync`、skill、插件 API 对外（阶段 3～5），以及 `check` 的逐条 Issue。只在 Node 24.22 上跑过，Node 22 还没有验证。
+
+## 修订：info 落地（2026-12-14） {#revision-info}
+
+阶段 3 里的 `info` 做完了（`explain` 还没有），具体文件见 [实施方案](/contributing/ruleo-cli#structure)。定下来的几处：
+
+**`info` 是组命令，内核没有改**。和 `check` 一样由内置插件声明 `group: true`，内置 `info.project`、`info.layers` 两个单项，外部插件用 `items` 往里加。上文「`info`、`sync` 照这个写，不要在内核里加分支」第一次被验证：组命令这一种东西够用。
+
+**分层表由 `@ruleo/depcruise-config` 导出，CLI 读项目自己的配置**。上文定了「CLI 不依赖它调用的工具，数据由共享包导出」，`info.layers` 是第一个这样做的：
+
+```mermaid
+flowchart LR
+  i["info.layers"] -->|"1. 加载"| c["包的 .dependency-cruiser.ts"]
+  i -->|"2. 从配置的位置解析"| p["项目装的<br/>@ruleo/depcruise-config"]
+  p -->|"describeConfig(配置)"| d["预设、源码目录<br/>分层表、目录约定"]
+  class d ghHit
+```
+
+- `defineConfig` 的返回值里看不出用的是哪个预设，所以它把用到的选项记下来，新导出的 `describeConfig` 按**生效的**配置讲出分层表：改了 `sourceDirectory`、在 `rules` 里关掉的分层规则都反映出来，和 `pnpm depcheck` 实际拦的一致
+- 考虑过两种更省事的做法，没有采用：只用已有的 `FRAMEWORKS` 导出再按依赖猜框架（项目改过配置时给出的表是错的）；在 CLI 里写一份分层表（会和实际规则脱节）
+- 代价：`@ruleo/depcruise-config` 的公开入口多了 `describeConfig`，预设里每一层多了 `description`、多了 `conventions`，它们和文档站预设页的分层表是两份手写的内容
+- 配置读不出来（加载失败、不是 `defineConfig` 的返回值、装的共享包太旧）时这一项报错，第一行是改法；没配依赖检查时写「跳过」，不算错
+
+**「用了哪些层」指架构分层**，不是 create 模板的层。`create-ruleo` 生成项目时不记录模板名和层，层名只存在于模板仓库里，生成后的项目查不到；而 agent 放代码时要知道的是「这一层的目录建了没有」。所以 `info.layers` 给每一层标出目录在不在。模板的层等做 `add <层>` 时再定要不要记。
+
+**「识别项目类型」没有做成内核服务**。上文写「识别项目类型……做到 `info` 时再加」，做的时候按上下文的标准（「内核本来就知道」或「多个单项要共用一份」）重新看了一遍：
+
+- 现在只有 `info.project` 一个使用者。`info.layers` 的框架来自依赖检查的配置，不靠它
+- 它只是 `manifest` 的纯函数（`dependencies` / `peerDependencies` 里有没有 `vue`、`react`），以后搬进内核不费事
+- 加进内核就成了公开 API，内核也开始认识具体的框架名
+
+所以先放在 `src/plugins/info/` 里。`check` 或外部插件要用时，再提成 `WorkspacePackage.framework`：届时有两个使用者，接口才有东西检验。这和上文「现在加了没有使用者来检验接口」是同一个理由。
+
+**项目类型只给能确定的**：单包还是 monorepo、有没有 turbo、包管理器、Node 版本要求、每个包的框架和脚本名。不判断应用还是库（没有可靠的依据）；框架只在 `devDependencies` 里出现的不算（测试样例、文档站），两个都有时不猜。
+
+还没做的：`explain`、`sync`、skill、插件 API 对外，以及 `check` 的逐条 Issue。

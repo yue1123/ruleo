@@ -11,12 +11,13 @@
  *   页面拆出来的内容放在页面旁边的 `components/` 目录里（插件要用 `exclude` 排除 `components/`）
  */
 
-import type { RuleContext, FrameworkPreset } from '../types.ts'
+import type { Convention, RuleContext, FrameworkPreset, ConventionContext } from '../types.ts'
 
 import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
+import { sharedConventions } from '../conventions.ts'
 import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 import { pageEntryRule, pageFilePattern, pageIsolationRule } from '../rules/pages.ts'
 
@@ -76,17 +77,69 @@ function vueRules(context: RuleContext) {
   ])
 }
 
+/** 分层以外的目录约定，每条对应上面的规则；改规则时一起改 */
+function vueConventions(context: ConventionContext): Convention[] {
+  const { sourceDirectory: root, directories, httpPackage } = context
+  return [
+    ...sharedConventions(context, { entry: 'main.ts' }),
+    {
+      paths: directories(['views']).map((directory) => `${directory}**/*.vue`),
+      description:
+        '页面文件：页面目录下不在 components/ 里的 .vue 都是页面（约定式路由），只能出现在路由表里，不能被其他文件 import',
+      rules: ['views-only-in-router'],
+    },
+    {
+      paths: directories(['views']).map((directory) => `${directory}<名字>/components/`),
+      description:
+        '页面拆出来的组件放在页面旁边的 components/ 里，只给这一组页面用：页面目录按第一级名字分组，不同组之间不能互相引用',
+      rules: ['views-not-to-other-views'],
+    },
+    {
+      paths: directories(LOGIC_LAYERS),
+      description: '只放 TS 逻辑：不放 .vue 文件，也不引用 .vue 组件',
+      rules: ['no-vue-in-logic-layers', 'logic-not-to-vue'],
+    },
+    {
+      paths: directories(['composables']),
+      description:
+        '@tanstack/vue-query 只在这里用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx',
+      rules: ['query-only-in-composables'],
+    },
+    httpPackage === undefined
+      ? {
+          paths: [...directories(['api']), `${root}/utils/http`],
+          description: '请求库（axios、ky 等）只能在这里用，其他地方调用 api 层封装好的请求函数',
+          rules: ['http-client-only-in-api'],
+        }
+      : {
+          paths: [`${httpPackage}/`],
+          description:
+            '请求层的本地包：请求库（axios、ky 等）只能在这个包里用，应用里只有 api 层能引用这个包',
+          rules: ['http-client-only-in-api', 'http-package-only-in-api'],
+        },
+  ]
+}
+
 // as const 保留每条分层规则的 from / to 字面量，规则名的类型由此推导（见 rule-names.ts）
 export const vue = {
+  // description 和文档里分层表的「放什么」一列（docs/reference/depcheck/vue.md）保持一致
   layers: [
-    { name: 'router', directories: ['router'] },
-    { name: 'views', directories: ['views', 'pages'] },
-    { name: 'components', directories: ['components'] },
-    { name: 'composables', directories: ['composables', 'hooks'] },
-    { name: 'stores', directories: ['stores'] },
-    { name: 'api', directories: ['api'] },
-    { name: 'types', directories: ['types'] },
-    { name: 'utils', directories: ['utils'] },
+    { name: 'router', directories: ['router'], description: '路由表' },
+    { name: 'views', directories: ['views', 'pages'], description: '页面，组合组件和逻辑' },
+    {
+      name: 'components',
+      directories: ['components'],
+      description: '可复用的组件，数据通过 props 传入',
+    },
+    {
+      name: 'composables',
+      directories: ['composables', 'hooks'],
+      description: '组合式函数，业务逻辑',
+    },
+    { name: 'stores', directories: ['stores'], description: 'Pinia store' },
+    { name: 'api', directories: ['api'], description: '请求函数，DTO → 领域模型的转换' },
+    { name: 'types', directories: ['types'], description: '领域模型的类型' },
+    { name: 'utils', directories: ['utils'], description: '纯函数' },
   ],
   rules: [
     {
@@ -141,4 +194,5 @@ export const vue = {
     ...mockRules(context),
     ...vueRules(context),
   ],
+  conventions: vueConventions,
 } as const satisfies FrameworkPreset

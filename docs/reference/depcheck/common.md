@@ -152,3 +152,64 @@ if (import.meta.env.DEV) {
 - **路径别名**：按配置的 tsconfig 的 `paths` 解析
 - **测试文件**：自己的依赖不检查（测试可以引用任何东西），但业务代码引用测试文件会报 `not-to-test`
 - **monorepo 里的其他包**：通过 workspace 引用的其他包不往下检查，由那个包自己的 depcheck 负责
+
+## 把配置读成数据：describeConfig {#describe}
+
+`defineConfig` 的返回值是 dependency-cruiser 的配置，里面只有一条条正则，看不出用的是哪个预设。要把分层表交给别的工具（`pnpm ruleo info` 就是这样拿到分层的，见 [ruleo 的命令](/reference/ruleo#info)），用 `describeConfig`：
+
+```ts
+import { defineConfig, describeConfig } from '@ruleo/depcruise-config'
+
+const config = defineConfig({ framework: 'vue' })
+const description = describeConfig(config)
+```
+
+```json
+{
+  "framework": "vue",
+  "sourceDirectory": "src",
+  "layers": [
+    {
+      "name": "components",
+      "directories": ["src/components"],
+      "description": "可复用的组件，数据通过 props 传入",
+      "canImport": ["composables", "stores", "types", "utils"]
+    }
+  ],
+  "conventions": [
+    {
+      "paths": ["src/mocks/"],
+      "description": "接口 mock（MSW），不属于任何一层：业务代码不能引用它，msw 只在这里和测试文件里用，它自己只能引用 api、types、utils",
+      "rules": ["not-to-mocks", "msw-only-in-mocks", "mocks-only-to-api-types-utils"]
+    }
+  ]
+}
+```
+
+上面只留了一层和一条约定，完整的结果里 Vue 预设有 8 层、8 条约定。
+
+| 字段                   | 含义                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| `framework`            | 用的哪个预设                                                 |
+| `sourceDirectory`      | 源码目录，相对运行 depcruise 的目录                          |
+| `layers`               | 层，从上到下                                                 |
+| `layers[].directories` | 属于这一层的目录，带着源码目录；有别名时不止一个             |
+| `layers[].description` | 这一层放什么，和预设页分层表的「放什么」一列相同             |
+| `layers[].canImport`   | 可以引用的其他层（同层之间总是可以）                         |
+| `layers[].customized`  | 这一层被 `forbidden` 整条替换掉的分层规则，没有时不出现      |
+| `conventions`          | 分层以外的目录约定：入口文件、`mocks/`、测试文件、页面文件等 |
+| `conventions[].paths`  | 约定管的路径：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段    |
+| `conventions[].rules`  | 检查这条约定的规则，只列还生效的                             |
+
+给出的是**生效的**配置，不是预设的原样：
+
+| 配置里写了                                  | 结果                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `sourceDirectory: 'app'`                    | 目录和路径都换成 `app/` 开头                                              |
+| `rules: { 'components-not-to-api': 'off' }` | components 的 `canImport` 里多出 `api`                                    |
+| 只改级别（`'warn'`）                        | 不变：还是会报，算不能引用                                                |
+| `forbidden` 里写同名规则整条替换            | 这一层多出 `customized`，列出被替换的规则名；`canImport` 仍按原来的规则算 |
+| 一条约定对应的规则都关了                    | 这条约定不再给出                                                          |
+| `httpPackage: 'packages/http'`              | 请求库的约定换成请求包的目录                                              |
+
+要传 `defineConfig` 的返回值本身。手写的配置、展开后重新拼的对象（`{ ...defineConfig(...) }`）认不出来，返回 `undefined`。
