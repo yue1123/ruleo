@@ -32,9 +32,9 @@ const FEATURES: Feature[] = [
   },
   {
     visual: 'error',
-    label: '报错',
-    title: '报错信息友好',
-    text: '每条报错的第一行都是一句完整的改法，人和 Agent 都不用猜。',
+    label: '反馈回路',
+    title: '反馈回路友好',
+    text: '每条报错的第一行都是一句完整的改法，人和 Agent 都不用猜，反馈回路友好',
     link: { text: '照着报错修', href: '/guide/depcheck/fixing' },
   },
   {
