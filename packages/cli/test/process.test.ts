@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { ProcessRun } from './helpers.ts'
 
-import { BIN, runBin, project, HELLO_PROJECT } from './helpers.ts'
+import { BIN, runBin, project, PACKAGE_ROOT, HELLO_PROJECT } from './helpers.ts'
 
 /** 每条命令的 run 直接写在配置里：这里测的是进程，不是插件的写法 */
 const PROCESS_PROJECT = {
@@ -229,8 +229,8 @@ describe('信号', () => {
 })
 
 describe('模块加载', () => {
-  /** 用 Node 的加载钩子记下这次运行加载了临时项目里的哪些文件 */
-  function loadedFiles(argv: string[]): string[] {
+  /** 用 Node 的加载钩子记下这次运行加载了临时项目里（或 `within` 目录里）的哪些文件 */
+  function loadedFiles(argv: string[], within?: string): string[] {
     const cwd = project({
       ...HELLO_PROJECT,
       'record-loads.mjs': String.raw`
@@ -252,7 +252,7 @@ registerHooks({
     })
     return readFileSync(record, 'utf8')
       .split('\n')
-      .filter((url) => url.includes(cwd))
+      .filter((url) => url.includes(within ?? cwd))
       .map((url) => path.basename(url))
       .toSorted((left, right) => left.localeCompare(right))
   }
@@ -275,6 +275,20 @@ registerHooks({
     ])
     // 参数写错时还没到执行
     expect(loadedFiles(['hello:greet'])).toEqual(declarations)
+  })
+
+  it('内置的 run：选择列表和搜索执行到时才加载，--help 只加载它的声明', () => {
+    const plugin = path.join(PACKAGE_ROOT, 'src/plugins/run/')
+    expect(loadedFiles(['--help'], plugin)).toEqual(['index.ts'])
+    expect(loadedFiles(['run', '--help'], plugin)).toEqual(['index.ts'])
+    expect(loadedFiles(['run', '--json'], plugin)).toEqual([
+      'color.ts',
+      'entries.ts',
+      'index.ts',
+      'picker.ts',
+      'run.ts',
+      'search.ts',
+    ])
   })
 
   it('开了编译缓存：内核、配置和插件的编译结果都写进缓存目录', () => {
