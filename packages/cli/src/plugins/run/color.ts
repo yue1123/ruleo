@@ -21,7 +21,7 @@ const PALETTE = [
 /** 一种样式：颜色或修饰（粗体、下划线等） */
 export type Style = Exclude<Parameters<typeof styleText>[0], unknown[]>
 
-export type Paint = (styles: Style[], text: string) => string
+type Paint = (styles: Style[], text: string) => string
 
 /** 包名的 FNV-1a 哈希取模 */
 export function packageColor(name: string): (typeof PALETTE)[number] {

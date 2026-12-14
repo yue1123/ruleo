@@ -117,11 +117,13 @@ it('没装 pnpm 时报错，第一句是改法', () => {
  * 输出退出码、计时、退出那一刻 `marker` 文件在不在、过一会儿还有没有 `leftover` 匹配的进程
  */
 const DRIVER = `
-import json, os, pty, select, subprocess, sys, time
+import fcntl, json, os, pty, select, struct, subprocess, sys, termios, time
 
 config = json.loads(sys.argv[1])
 pid, fd = pty.fork()
 if pid == 0:
+    # 新开的伪终端是 0 行 0 列，真终端都有大小：clack 按列数折行，0 列时每个字一行
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
     os.chdir(config['cwd'])
     env = {k: v for k, v in os.environ.items() if k not in ('CI', 'CLAUDECODE', 'AI_AGENT')}
     os.execve(config['argv'][0], config['argv'], env)
@@ -292,7 +294,8 @@ process.stdin.once('data', (data) => {
     const { exitCode, output } = drive(withStty('run'), [
       { wait: '运行哪个脚本' },
       { write: 'echoline' },
-      { wait: '1/2' },
+      // 搜索框里光标画成 █：等整个词都显示出来
+      { wait: 'echoline\u{2588}' },
       { write: '\r' },
       { wait: 'READ-READY' },
       { write: 'hello\r' },
@@ -300,6 +303,19 @@ process.stdin.once('data', (data) => {
     expect(exitCode, output).toBe(7)
     expect(output).toContain('$ pnpm --filter web run echoline')
     expect(output).toContain(String.raw`GOT "hello\n" tty=true`)
+    sttyUnchanged()
+  })
+
+  it('选择列表：预先填好的词直接回车，运行最匹配的脚本', () => {
+    const { exitCode, output } = drive(withStty('run', 'echo'), [
+      { wait: 'echo\u{2588}' },
+      { write: '\r' },
+      { wait: 'READ-READY' },
+      { write: 'hi\r' },
+    ])
+    expect(exitCode, output).toBe(7)
+    expect(output).toContain('$ pnpm --filter web run echoline')
+    expect(output).toContain(String.raw`GOT "hi\n" tty=true`)
     sttyUnchanged()
   })
 
