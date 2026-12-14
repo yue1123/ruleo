@@ -34,6 +34,7 @@ const FILES = {
 }
 
 interface Listed {
+  description?: string
   package: string
   dir: string
   script: string
@@ -75,6 +76,26 @@ describe('--json：列出脚本', () => {
     }
     const rootScripts = await listed(root, '.')
     expect(rootScripts.map((entry) => entry.package)).toEqual(['root', 'root'])
+  })
+
+  it('带上 ruleo.config.ts 里写的说明，没写的不带这个字段', async () => {
+    const root = workspace({
+      ...FILES,
+      'ruleo.config.ts': `export default {
+        scripts: { dev: { description: '启动开发' } },
+        packages: { tools: { scripts: { build: { description: '编译' } } } },
+      }`,
+    })
+    const scripts = await listed(root)
+    expect(scripts.map(({ script, description }) => [script, description])).toEqual([
+      ['hello', undefined],
+      ['show', undefined],
+      ['build', '编译'],
+      ['test', undefined],
+      ['dev', '启动开发'],
+      ['show', undefined],
+      ['fail', undefined],
+    ])
   })
 
   it('又写了脚本时报错：--json 只用来列出', async () => {

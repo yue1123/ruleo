@@ -6,12 +6,12 @@
  *   │ ●  root        dev
  *   │                build
  *   │ ◉  web   cwd   dev
- *   ┃                build    vite build --outDir dist
+ *   ┃                build    打包到 dist/    vite build --outDir dist
  *   │ ●  api         dev
  *
  *   ↑↓ select  ·  ⏎ run  ·  esc exit
  *
- * 按包分组，包名去掉 `@scope/`、只写在每组的第一行（滚动时可见的第一行也写），焦点的竖线用包的颜色，
+ * 有说明（ruleo.config.ts 里写的）时每行在脚本名后面显示说明。按包分组，包名去掉 `@scope/`、只写在每组的第一行（滚动时可见的第一行也写），焦点的竖线用包的颜色，
  * 命令原文只在焦点行显示。排序用 search.ts
  * 的 rank，组的顺序按组里最匹配的一个。clack 执行到这里才加载，`ruleo run --json`、`--help` 都不加载。
  */
@@ -102,6 +102,8 @@ function drawer(
   const shown = displayNames(entries)
   const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => text.length)) + tagWidth
   const total = `${entries.length} scripts`
+  const hasDescriptions = entries.some((entry) => entry.description !== undefined)
+  const scriptWidth = Math.max(...entries.map((entry) => entry.script.length))
 
   return (prompt) => {
     // 写满一行时有的终端会自动换行：少用一列
@@ -185,11 +187,26 @@ function drawer(
       : ''
     const nameWidth = isGroupStart ? shortName.length + (isCurrent ? tagWidth : 0) : 0
     const script = marked(entry.script, highlights.script, isFocused ? ['bold'] : [])
-    const head = `${bar} ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}`
-    if (!isFocused) return head
-    const room = columns - width(stripVTControlCharacters(head)) - COMMAND_GAP.length
-    const command = truncate(entry.command.replaceAll(/\s+/gu, ' '), room)
-    return command === '' ? head : `${head}${COMMAND_GAP}${paint(['dim'], command)}`
+    // 有说明时脚本名补齐到同一列，说明对齐成一列
+    const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - entry.script.length) : ''
+    let text = `${bar} ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
+    const tails = [
+      ...(entry.description === undefined
+        ? []
+        : [{ text: entry.description, positions: highlights.description }]),
+      ...(isFocused
+        ? [{ text: entry.command.replaceAll(/\s+/gu, ' '), positions: new Set<number>() }]
+        : []),
+    ]
+    for (const [index, tail] of tails.entries()) {
+      const room = columns - width(stripVTControlCharacters(text)) - COMMAND_GAP.length
+      const shown = truncate(tail.text, room)
+      if (shown === '') break
+      // 说明是灰色，命令更暗：两段挨着时分得清
+      const styles: Style[] = [index === 0 && entry.description !== undefined ? 'gray' : 'dim']
+      text += `${COMMAND_GAP}${marked(shown, tail.positions, styles)}`
+    }
+    return text
   }
 
   function packageName(entry: ScriptEntry): string {

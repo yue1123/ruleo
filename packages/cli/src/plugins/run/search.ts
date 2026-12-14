@@ -1,11 +1,11 @@
 /**
- * 搜索脚本：只看包名和脚本名，不看命令原文（实测把命令原文也算进去，命中率反而下降：
+ * 搜索脚本：看包名、脚本名和 ruleo.config.ts 里写的说明，不看命令原文（实测把命令原文也算进去，命中率反而下降：
  * 「discover」会先命中命令里写了 turbo-discover 的 turbo:check）。
  *
  * 查询按空格分词，每个词都要命中。每个词按下表最先命中的一行计分，分数加起来排序：
  *
  *   脚本名完全相同 100 > 去掉 `:`、`-` 后相同 90 > 包名完全相同（全名或去掉 `@scope/` 的短名）70
- *   > 某个词完全相同 60 > 某个词的前缀 40 > 子串 20 > 词内的子序列 10 > 整串的子序列 3
+ *   > 某个词完全相同 60 > 某个词的前缀 40 > 子串 20 > 词内的子序列 10 > 说明里的子串 5 > 整串的子序列 3
  *
  * 「词」是包名、脚本名按 `/ : @ - .` 切开的片段。分数相同时，当前目录所在的包排前面，再按原来的顺序；
  * 查询为空时就是这个顺序。
@@ -16,12 +16,15 @@ export interface ScriptEntry {
   package: { name: string; dir: string; path: string; isRoot: boolean }
   script: string
   command: string
+  /** ruleo.config.ts 里写的说明 */
+  description?: string
 }
 
 /** 匹配到的字符在包名、脚本名里的位置：选择列表用来高亮 */
 interface Highlights {
   package: ReadonlySet<number>
   script: ReadonlySet<number>
+  description: ReadonlySet<number>
 }
 
 export interface Ranked {
@@ -29,7 +32,7 @@ export interface Ranked {
   highlights: Highlights
 }
 
-type Field = 'package' | 'script'
+type Field = 'package' | 'script' | 'description'
 
 interface Word {
   field: Field
@@ -43,6 +46,7 @@ interface Target {
   /** 短名在全名里从哪儿开始：`@ruleo/cli` 是 6，没有 scope 时是 0 */
   shortStart: number
   script: string
+  description: string
   words: Word[]
 }
 
@@ -101,6 +105,16 @@ const TIERS: { score: number; find: (target: Target, token: string) => Positions
     },
   },
   {
+    // 说明是给人看的一句话，不切词、不做子序列：只认连续的一段，排在名字的各种命中之后
+    score: 5,
+    find: ({ description }, token) => {
+      const index = description.indexOf(token)
+      return index === -1
+        ? undefined
+        : span('description', codePoints(description.slice(0, index)), token)
+    },
+  },
+  {
     score: 3,
     find: ({ name, script }, token) => {
       const characters = [
@@ -145,7 +159,11 @@ function score(
   tokens: string[],
 ): { score: number; highlights: Highlights } | undefined {
   let total = 0
-  const highlights = { package: new Set<number>(), script: new Set<number>() }
+  const highlights = {
+    package: new Set<number>(),
+    script: new Set<number>(),
+    description: new Set<number>(),
+  }
   for (const token of tokens) {
     const hit = firstHit(target, token)
     if (hit === undefined) return undefined
@@ -166,7 +184,7 @@ function firstHit(
   return undefined
 }
 
-function toTarget({ package: { name }, script }: ScriptEntry): Target {
+function toTarget({ package: { name }, script, description = '' }: ScriptEntry): Target {
   const lowerName = name.toLowerCase()
   const lowerScript = script.toLowerCase()
   const words = (field: Field, text: string): Word[] =>
@@ -175,6 +193,7 @@ function toTarget({ package: { name }, script }: ScriptEntry): Target {
     name: lowerName,
     shortStart: /^@[^/]+\//u.exec(lowerName)?.[0].length ?? 0,
     script: lowerScript,
+    description: description.toLowerCase(),
     words: [...words('package', lowerName), ...words('script', lowerScript)],
   }
 }
@@ -183,8 +202,15 @@ function loose(text: string): string {
   return text.replaceAll(LOOSE, '')
 }
 
+/** 有几个码点：说明里可能有 BMP 以外的字符，高亮按码点标 */
+function codePoints(text: string): number {
+  let count = 0
+  for (const _ of text) count += 1
+  return count
+}
+
 function span(field: Field, start: number, text: string): Positions {
-  return Array.from({ length: text.length }, (_, offset) => [field, start + offset])
+  return Array.from({ length: codePoints(text) }, (_, offset) => [field, start + offset])
 }
 
 function inWord(

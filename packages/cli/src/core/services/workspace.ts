@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { globSync, existsSync, readFileSync } from 'node:fs'
 
+import type { Config } from '../../api/plugin.ts'
 import type { Affected, Workspace, WorkspacePackage } from '../../api/context.ts'
 
 import { findAffected } from './affected.ts'
@@ -25,11 +26,14 @@ const DEPENDENCY_FIELDS = [
   'optionalDependencies',
 ] as const
 
+/** ruleo.config.ts 里和包有关的设置 */
+type Settings = Pick<Config, 'scripts' | 'packages'>
+
 /** 第一次调用才读，之后都用同一份结果：同一次运行里多个单项共用 */
-export function createWorkspace(root: string): Workspace {
+export function createWorkspace(root: string, settings: Settings = {}): Workspace {
   let cached: Promise<WorkspacePackage[]> | undefined
   const packages = (): Promise<WorkspacePackage[]> => {
-    cached ??= listPackages(root)
+    cached ??= describedPackages(root, settings)
     return cached
   }
   let affected: Promise<Affected> | undefined
@@ -65,6 +69,10 @@ export function findPackage(
   return found
 }
 
+async function describedPackages(root: string, settings: Settings): Promise<WorkspacePackage[]> {
+  return withDescriptions(await listPackages(root), settings)
+}
+
 async function listPackages(root: string): Promise<WorkspacePackage[]> {
   const directories = await packageDirectories(root)
   const manifests = directories.map((directory) => ({
@@ -80,8 +88,61 @@ async function listPackages(root: string): Promise<WorkspacePackage[]> {
     path: path.join(root, directory),
     manifest,
     scripts: stringEntries(manifest.scripts),
+    descriptions: {},
     dependencies: localDependencies(manifest, names),
   }))
+}
+
+/**
+ * 填上脚本说明：这个包在 packages 里的优先，其次通用的 scripts。packages 的键可以是包名、目录或 `.`；
+ * 写了没有的包、包里没有的脚本时报错，说明不会悄悄失效
+ */
+function withDescriptions(packages: WorkspacePackage[], settings: Settings): WorkspacePackage[] {
+  const specific = new Map<WorkspacePackage, Record<string, string>>()
+  const configured = Object.entries(settings.packages ?? {})
+  for (const [key, { scripts = {} }] of configured) {
+    const owner =
+      packages.find((candidate) => candidate.name === key) ??
+      packages.find(
+        (candidate) => candidate.dir === key.replace(/^\.\/(?=.)/u, '').replace(/\/$/u, ''),
+      )
+    if (owner === undefined) {
+      throw cliError(
+        'CONFIG_INVALID',
+        `把 ruleo.config.ts 的 packages['${key}'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。`,
+      )
+    }
+    for (const script of Object.keys(scripts)) {
+      if (!Object.hasOwn(owner.scripts, script)) {
+        throw cliError(
+          'CONFIG_INVALID',
+          `去掉 ruleo.config.ts 的 packages['${key}'].scripts['${script}']，或改成 ${owner.name} 里有的脚本：${owner.name} 的 package.json 里没有这个脚本。`,
+        )
+      }
+    }
+    specific.set(owner, { ...specific.get(owner), ...descriptionsOf(scripts) })
+  }
+  const common = descriptionsOf(settings.scripts ?? {})
+  return packages.map((item) => {
+    const merged = { ...common, ...specific.get(item) }
+    const descriptions = Object.fromEntries(
+      Object.keys(item.scripts).flatMap((script) => {
+        const description = merged[script]
+        return description === undefined || description === '' ? [] : [[script, description]]
+      }),
+    )
+    return { ...item, descriptions }
+  })
+}
+
+function descriptionsOf(
+  scripts: Record<string, { description?: string } | undefined>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(scripts).flatMap(([script, settings]) =>
+      settings?.description === undefined ? [] : [[script, settings.description]],
+    ),
+  )
 }
 
 /** 包的目录（相对 root），根目录排第一个，其余按字母排序 */

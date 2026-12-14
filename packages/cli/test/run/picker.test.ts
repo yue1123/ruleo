@@ -195,6 +195,33 @@ describe('画面', () => {
     await picked
   })
 
+  it('写了说明的每行在脚本名后面显示说明，焦点行再接命令', async () => {
+    const owner = { name: 'web', dir: 'web', path: '/r/web', isRoot: false }
+    const described: ScriptEntry[] = [
+      { package: owner, script: 'dev', command: 'vite', description: '启动开发服务器' },
+      { package: owner, script: 'build', command: 'vite build', description: '打包' },
+      { package: owner, script: 'preview', command: 'vite preview' },
+    ]
+    const fake = fakeTerminal(80)
+    const picked = pickScript(described, {
+      terminal: fake.terminal,
+      query: '',
+      currentPackage: undefined,
+      signal: new AbortController().signal,
+    })
+    while (!fake.text().includes('esc exit'))
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+    expect(rows(fake.text())).toEqual([
+      '┃ ●  web   dev        启动开发服务器    vite',
+      '│          build      打包',
+      '│          preview',
+    ])
+    await press(fake.input, '\u{3}')
+    await picked
+  })
+
   it('当前目录所在的包排最前，标上 ◉ 和 cwd', async () => {
     const fake = fakeTerminal(100)
     const picked = pickScript(ENTRIES, {

@@ -68,7 +68,15 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
   trace.step(`命令 ${command.name}，仓库根目录 ${root}`)
 
   const isColored = shouldColor(io)
-  const environment = { io, cwd, root, flags, trace, workspace: createWorkspace(root), isColored }
+  const environment = {
+    io,
+    cwd,
+    root,
+    flags,
+    trace,
+    workspace: createWorkspace(root, config),
+    isColored,
+  }
   const outcomes = await execute(invocation, environment)
   return renderOutcomes(command, outcomes, flags, isColored)
 }

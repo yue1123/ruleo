@@ -319,6 +319,19 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 | `pnpm ruleo run <包> <脚本> [-- 参数…]` | 直接运行                           |
 | `pnpm ruleo run --json`                 | 列出全部脚本，写了包就只列这个包的 |
 
+想让列表里显示每个脚本是做什么的，在 `ruleo.config.ts` 里写说明。通用的按脚本名写，针对某个包的写在 `packages` 里：
+
+```ts
+import { defineConfig } from '@ruleo/cli'
+
+export default defineConfig({
+  scripts: { dev: { description: '启动开发服务器' } },
+  packages: { '@ruleo/docs': { scripts: { dev: { description: '启动文档站' } } } },
+})
+```
+
+写了说明的脚本，每行在脚本名后面显示说明，搜索时也能按说明里的字找（`启动`），只命中说明的排在命中名字的后面。写法见 [参考：脚本说明](/reference/ruleo#script-descriptions)。
+
 `<包>` 可以写包名（`@ruleo/cli`）、去掉 scope 的短名（`cli`，只有一个包叫这个名字时）、相对仓库根目录的目录（`packages/cli`）或 `.`（根目录）。
 
 没有终端（CI、agent、管道）时不打开列表，没写全包和脚本就报错：

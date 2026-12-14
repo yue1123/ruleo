@@ -128,6 +128,7 @@ export async function runCommand(
     path: path.join(root, item.dir),
     manifest: {},
     scripts: {},
+    descriptions: {},
     dependencies: [],
     ...item,
   }))

@@ -59,7 +59,47 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
       )
     }
   }
+  checkScripts(config.scripts, `${file} 的 scripts`)
+  if (config.packages !== undefined) {
+    if (!isPlainObject(config.packages)) {
+      throw cliError(
+        'CONFIG_INVALID',
+        `${file} 的 packages 要写成对象，键是包名：packages: { 'web': { scripts: { dev: { description: '…' } } } }。`,
+      )
+    }
+    for (const [name, settings] of Object.entries(config.packages)) {
+      if (!isPlainObject(settings)) {
+        throw cliError(
+          'CONFIG_INVALID',
+          `${file} 的 packages['${name}'] 要写成对象：{ scripts: { dev: { description: '…' } } }。`,
+        )
+      }
+      checkScripts(settings.scripts, `${file} 的 packages['${name}'].scripts`)
+    }
+  }
   return { config: config as Config, file }
+}
+
+/** scripts 的形状：`{ 脚本名: { description?: 字符串 } }` */
+function checkScripts(scripts: unknown, where: string): void {
+  if (scripts === undefined) return
+  if (!isPlainObject(scripts)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where} 要写成对象，键是脚本名：{ dev: { description: '启动开发服务器' } }。`,
+    )
+  }
+  for (const [script, settings] of Object.entries(scripts)) {
+    if (
+      !isPlainObject(settings) ||
+      !['string', 'undefined'].includes(typeof settings.description)
+    ) {
+      throw cliError(
+        'CONFIG_INVALID',
+        `${where}['${script}'] 要写成 { description: '…' }，description 是字符串。`,
+      )
+    }
+  }
 }
 
 /**
@@ -73,4 +113,8 @@ export function findRoot(cwd: string, configFile: string | undefined): string {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return isObject(value) && !Array.isArray(value)
 }

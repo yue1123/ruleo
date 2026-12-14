@@ -138,3 +138,28 @@ describe('高亮', () => {
     expect(highlighted(rank(ENTRIES, query)[0])).toEqual(expected)
   })
 })
+
+describe('说明', () => {
+  const owner = (name: string) => ({ name, dir: name, path: `/r/${name}`, isRoot: false })
+  const entries: ScriptEntry[] = [
+    { package: owner('web'), script: 'dev', command: 'vite', description: '启动开发服务器' },
+    { package: owner('web'), script: 'build', command: 'vite build', description: '打包到 dist' },
+    { package: owner('preview'), script: 'serve', command: 'x', description: 'Build preview' },
+  ]
+  const ids = (query: string): string[] =>
+    rank(entries, query).map(({ entry }) => `${entry.package.name}/${entry.script}`)
+
+  it('能按说明里的字搜到，不分大小写', () => {
+    expect(ids('启动')).toEqual(['web/dev'])
+    expect(ids('dist')).toEqual(['web/build'])
+  })
+
+  it('命中名字的排在只命中说明的前面', () => {
+    // preview/serve 的说明里有 build，web/build 的脚本名就是 build
+    expect(ids('build')).toEqual(['web/build', 'preview/serve'])
+  })
+
+  it('命中的字在说明里标出来', () => {
+    expect([...(rank(entries, '开发')[0]?.highlights.description ?? [])]).toEqual([2, 3])
+  })
+})

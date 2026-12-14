@@ -9,9 +9,12 @@ import { UsageError } from '../../index.ts'
 
 /** 顺序同 `workspace.packages()`：根目录第一，其余按目录排序 */
 export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
-  return packages.flatMap(({ name, dir, path: directory, scripts }) => {
+  return packages.flatMap(({ name, dir, path: directory, scripts, descriptions }) => {
     const owner = { name, dir, path: directory, isRoot: dir === '.' }
-    return Object.entries(scripts).map(([script, command]) => ({ package: owner, script, command }))
+    return Object.entries(scripts).map(([script, command]) => {
+      const description = descriptions[script]
+      return { package: owner, script, command, ...(description !== undefined && { description }) }
+    })
   })
 }
 

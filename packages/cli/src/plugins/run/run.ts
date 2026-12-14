@@ -51,11 +51,12 @@ function refuseJsonWithScript(): Promise<Result> {
 async function list({ args, workspace }: RunContext): Promise<Result> {
   const packages = await workspace.packages()
   const scope = args.package === undefined ? packages : [resolvePackage(packages, args.package)]
-  const data = toEntries(scope).map(({ package: { name, dir }, script, command }) => ({
+  const data = toEntries(scope).map(({ package: { name, dir }, script, command, description }) => ({
     package: name,
     dir,
     script,
     command,
+    description,
   }))
   return { ok: true, data }
 }
