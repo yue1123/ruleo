@@ -54,7 +54,7 @@ kanban
 
 ### 落地 cli-skills 决策 {#cli-skills}
 
-[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/contributing/ruleo-cli) 分阶段实现：`check` 和 `turbo-discover` 已经收进去了，`explain`、`info`、`sync` 和 skill 还没做。
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/contributing/ruleo-cli) 分阶段实现：`check` 和 `turbo-discover` 已经收进去了，另外加了给人用的 `run`，`explain`、`info`、`sync` 和 skill 还没做。
 
 ### 模板预置 modern-web-guidance {#modern-web-guidance}
 

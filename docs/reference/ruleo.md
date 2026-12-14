@@ -17,6 +17,7 @@
     info.project      仓库形态，每个包的目录、框架和脚本（info）
     info.layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
+  run                 列出各包的脚本，搜索、选一个运行（run）
 
 全局参数：
   -h, --help          查看用法
@@ -49,6 +50,7 @@
 - 结果只写到 stdout，整个运行写一次；日志和调试信息写到 stderr
 - 文字输出里每个单项一行状态，后面是它的正文；正文分了段（中间有空行）的，和下一项之间也空一行
 - 没有接着终端时不提问，缺参数直接报错
+- 例外是 `run` 运行脚本时：stdout 和 stdin 交给脚本，退出码是脚本的退出码，不输出状态行
 - 报错的第一行是一句完整的改法；`--json` 时报错是 `{ "ok": false, "error": { "code", "kind", "message" } }`，`code` 是稳定的
 
 ### 文字输出的颜色 {#color}
@@ -336,6 +338,53 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 报告怎么读、人工判断怎么写，见 [指南：turbo-discover](/guide/turbo)。
 
+## run {#run}
+
+```
+用法：pnpm ruleo run [<package>] [<script>] [<args...>] [--json] [--patch] [--debug]
+```
+
+| 参数        | 作用                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `<package>` | 哪个包，写法见下表；只写这一个时当作搜索词，预先填进列表的搜索框                         |
+| `<script>`  | 脚本名，要写全；写了就直接运行，不打开列表                                               |
+| `<args...>` | 传给脚本的参数，写在 `--` 后面；`--json` 这类全局参数写在 `--` 后面时也原样交给脚本      |
+| `--json`    | 列出脚本，`items[0].data` 是 `[{ package, dir, script, command }]`；写了包就只列这个包的 |
+
+| `<package>` 的写法 | 例子                    |
+| ------------------ | ----------------------- |
+| 包名               | `@ruleo/cli`             |
+| 相对根目录的目录   | `packages/cli`、`.`     |
+| 去掉 scope 的短名  | `cli`，只有一个包叫它时 |
+
+| 情况                          | 做什么                                       |
+| ----------------------------- | -------------------------------------------- |
+| `--json` 又写了脚本           | 报错 `RUN_JSON_WITH_SCRIPT`                  |
+| `--json`                      | 列出脚本                                     |
+| 写了包和脚本                  | 直接运行                                     |
+| 接着终端                      | 打开列表                                     |
+| 以上都不是（CI、agent、管道） | 报错 `RUN_NO_TERMINAL`；写了包就列出它的脚本 |
+
+运行脚本时：
+
+- 在包目录里起 `pnpm run <脚本> [参数…]`，stdin、stdout、stderr 都交给它；从仓库里哪个目录起都和 `cd 包目录 && pnpm run <脚本>` 一样，pre / post 钩子照跑
+- 先在 stderr 打一行等价的命令：子包是 `$ pnpm --filter <包名> run <脚本> [参数…]`，根目录是 `$ pnpm -w run <脚本>`（不是 monorepo 时没有 `-w`）
+- 退出码是脚本的退出码；脚本被信号结束时是 128 + 信号编号
+- 按 `Ctrl+C` 时由脚本自己处理，ruleo 等它退出；只发给 ruleo 的 SIGTERM 转给脚本
+
+列表里：
+
+| 按键                       | 作用                         |
+| -------------------------- | ---------------------------- |
+| 文字、`Backspace`          | 搜索                         |
+| `↑` `↓`、`Ctrl+P` `Ctrl+N` | 移动                         |
+| `Enter`                    | 运行选中的；没有匹配时不做事 |
+| `Esc`、`Ctrl+C`            | 取消，以 130 退出，不输出    |
+
+- 列出根目录和每个包 `package.json` 里的脚本，根目录第一，其余按目录排序；当前目录所在的包排在前面
+- 搜索只看包名和脚本名，不看命令的内容；空格隔开的每个词都要命中，按命中的方式排序（脚本名完全相同的最前）
+- 最多显示 10 行，最后一行是「匹配数/总数」；命令太长时按终端宽度截断
+
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
@@ -358,6 +407,11 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | `INFO_DEPCRUISE_OUTDATED`              | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig` |
 | `INFO_DEPCRUISE_MISMATCH`              | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上  |
 | `INFO_DEPCRUISE_BROKEN`                | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖  |
+| `RUN_UNKNOWN_PACKAGE`                  | `run`：没有这个包（会提示相近的）                                    |
+| `RUN_UNKNOWN_SCRIPT`                   | `run`：包里没有这个脚本，报错里列出能运行的                          |
+| `RUN_NO_TERMINAL`                      | `run`：没有终端（CI、agent、管道），又没写全包和脚本                 |
+| `RUN_JSON_WITH_SCRIPT`                 | `run`：`--json` 和脚本名一起写了                                     |
+| `RUN_PNPM_NOT_FOUND`                   | `run`：没装 pnpm                                                     |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                 |
 
-全部的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里。
+内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`RUN_*`）在各插件里。

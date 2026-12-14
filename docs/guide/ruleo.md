@@ -4,6 +4,8 @@
 
 动手之前想知道项目长什么样、代码该放哪，用 [`pnpm ruleo info`](#info)。
 
+另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。
+
 ::: tip 生成的项目里还没有带
 `create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`：单包项目 `pnpm add -D @ruleo/cli`，monorepo 装在根目录 `pnpm add -Dw @ruleo/cli`。
 :::
@@ -252,6 +254,70 @@ monorepo 里，`info.project` 列出所有的包，`info.layers` 给每个配了
 :::
 
 每个字段的含义、框架是怎么认的，见 [参考：ruleo 的命令](/reference/ruleo#info)。
+
+## 运行某个包的脚本 {#run}
+
+```sh
+pnpm ruleo run
+```
+
+在终端里打开一个列表，列出根目录和每个包 `package.json` 里的脚本。输入几个字搜索，回车运行：
+
+```
+? 运行哪个脚本 › cli t
+❯ @ruleo/cli                 typecheck         tsc -p tsconfig.json
+  @ruleo/cli                 test              vitest run
+  ruleo                    typecheck         turbo run typecheck
+  ruleo                    test              turbo run test
+  ruleo                    turbo:check       ruleo turbo-discover --check
+  ruleo                    turbo:discover    ruleo turbo-discover
+  @ruleo/cli                 lint:fix          oxlint --fix && eslint . --fix -…
+  ruleo                    lint              turbo run lint
+  ruleo                    format            prettier --write .
+  ruleo                    lint:fix          turbo run lint:fix
+  28/89  ↑↓ 选择，回车运行，Esc 取消
+```
+
+- 搜索只看包名和脚本名，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
+- 当前目录所在的包排在前面；每个包一种颜色，命中的字母加下划线
+- `↑` `↓`（或 `Ctrl+P` `Ctrl+N`）移动，`Esc` 或 `Ctrl+C` 取消
+
+知道要跑哪个时直接写包和脚本，不再提问。给脚本的参数写在 `--` 后面：
+
+```sh
+pnpm ruleo run cli test -- test/run/search.test.ts
+```
+
+```
+$ pnpm --filter @ruleo/cli run test test/run/search.test.ts
+
+> @ruleo/cli@0.0.0 test /…/packages/cli
+> vitest run test/run/search.test.ts
+
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+```
+
+第一行是等价的 pnpm 命令，在仓库里哪个目录都能照着敲。从哪个目录运行效果都一样：和进到那个包的目录再 `pnpm run` 完全相同，pre / post 钩子照跑，退出码就是脚本的退出码。
+
+| 写法                                   | 作用                               |
+| -------------------------------------- | ---------------------------------- |
+| `pnpm ruleo run`                        | 打开列表                           |
+| `pnpm ruleo run vue`                    | 打开列表，搜索框里预先填好 `vue`   |
+| `pnpm ruleo run <包> <脚本> [-- 参数…]` | 直接运行                           |
+| `pnpm ruleo run --json`                 | 列出全部脚本，写了包就只列这个包的 |
+
+`<包>` 可以写包名（`@ruleo/cli`）、去掉 scope 的短名（`cli`，只有一个包叫这个名字时）、相对仓库根目录的目录（`packages/cli`）或 `.`（根目录）。
+
+没有终端（CI、agent、管道）时不打开列表，没写全包和脚本就报错：
+
+```
+写上脚本名：pnpm ruleo run frame <脚本>，@ruleo/frame 的脚本有 build、prepack、typecheck、lint、lint:fix、test。
+```
+
+::: info 为什么在包目录里起 pnpm run，而不是 pnpm --filter
+实测 `pnpm --filter` 会多出 `npm_config_recursive=true`，`INIT_CWD` 也随起始目录变；进到包目录再 `pnpm run`，从哪里起都和手动 `cd` 过去一样。按 `Ctrl+C` 时由脚本自己收尾，ruleo 等它退出再退出。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-run)。
+:::
 
 ## 加自己的检查 {#plugins}
 

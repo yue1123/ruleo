@@ -34,7 +34,7 @@ flowchart LR
 原来定的命令名是 `repo`，写成 `pnpm repo <命令>`。实测跑不到我们的 CLI：pnpm 把 `repo` 当成自己的命令转给 `npm repo`（打开某个 npm 包的仓库主页），`package.json` 里写同名脚本也盖不掉。所以 bin 改成了 `ruleo`；包名 `@ruleo/cli`、配置文件 `ruleo.config.ts`、环境变量 `RULEO_DEBUG` 没有跟着改。见决策的 [修订](/design/decisions/ruleo-cli#revision-ruleo)。
 :::
 
-**这次做的**：内核、插件机制、`check`、`explain`、`info`、`sync`、`turbo-discover`，以及给 agent 的 skill。
+**这次做的**：内核、插件机制、`check`、`explain`、`info`、`sync`、`turbo-discover`，以及给 agent 的 skill。不在阶段里、另外加了的：`run`（搜索、运行各包的脚本，见 [之后的命令](#later)）。
 
 **这次不做的**：
 
@@ -131,6 +131,12 @@ packages/cli/
 │       │   ├── layout.ts       # 文字输出的排版：按显示宽度对齐的表格、折行，每行不超过 100 列
 │       │   ├── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
 │       │   └── guards.ts       # 几处都要用的小判断（isRecord、errorMessage）
+│       ├── run/            # 命令 run：列出、搜索、运行各包的脚本
+│       │   ├── index.ts        # 声明：位置参数 package、script、args
+│       │   ├── run.ts          # 按情况选做法（--json / 写了包和脚本 / 有终端 / 都不是），运行时把终端交给 pnpm run
+│       │   ├── entries.ts      # 脚本清单，<包>、<脚本> 对应哪一个，写错时的提示
+│       │   ├── picker.ts       # 选择列表（手写在 readline 上）
+│       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色
 │       ├── explain/        # 以下两个还没有
 │       └── sync/
 ├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目
@@ -143,7 +149,7 @@ packages/cli/
 argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation → execute → Outcome[] → render → { stdout, stderr, 退出码 }
 ```
 
-- **只有 `bin.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号），返回退出码；测试里把 `Io` 接到内存里的字符串上，不用起进程
+- **只有 `bin.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程
 - **失败是数据**。组命令里一项出错只记在它自己的 `Outcome` 上，其他单项照常给出结果；每种报错有稳定的 `code`（`core/errors.ts` 的 `ERROR_KINDS`），测试按 `code` 断言
 - **stdout 只放内核输出的那一份结果**，整个运行只写一次；日志、调试信息走 stderr
 
@@ -235,16 +241,18 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 
 `run` 拿到的上下文（`src/api/context.ts`）和返回的结果（`src/api/command.ts`）：
 
-| 上下文      | 是什么                                                                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `args`      | 声明过的参数和位置参数，都按名字取；单项拿到的是所在组命令的参数                                                                       |
-| `options`   | `ruleo.config.ts` 里传给这个插件的选项                                                                                                  |
-| `cwd`       | 在哪个目录运行的                                                                                                                       |
-| `root`      | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                |
-| `mode`      | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                 |
-| `log`       | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                        |
-| `signal`    | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                            |
-| `workspace` | `packages()` 列出仓库里的包，`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包；第一次调用才读，一次运行只读一次 |
+| 上下文       | 是什么                                                                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `args`       | 声明过的参数和位置参数，都按名字取；单项拿到的是所在组命令的参数                                                                                     |
+| `options`    | `ruleo.config.ts` 里传给这个插件的选项                                                                                                                |
+| `cwd`        | 在哪个目录运行的                                                                                                                                     |
+| `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                              |
+| `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                               |
+| `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                                      |
+| `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                          |
+| `workspace`  | `packages()` 列出仓库里的包，`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包；第一次调用才读，一次运行只读一次               |
+| `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原 |
+| `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                     |
 
 上下文里没有运行工具和 git 的服务：插件自己用 `node:child_process` 调用，把 `signal` 传进去。收进上下文的标准是「内核本来就知道」或「多个单项要共用一份结果」。
 
@@ -267,6 +275,7 @@ interface Result {
   data?: unknown // --json 时原样输出
   text?: string // 文字模式下的正文；不写时只有一行状态和 issues
   patch?: string // --patch 时输出的 git diff
+  exitCode?: number // 设了就按它退出（0–255），不输出状态行；组命令的单项不能设
 }
 ```
 
@@ -306,7 +315,8 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 - 插件运行期间 `console.log` / `info` / `debug` 改写到 stderr，stdout 上只有内核输出的结果。管不到的：直接写 `process.stdout`、让子进程继承 stdout
 - 结果输出完进程就退出，不等插件留下的定时器和连接；要收尾的事放在 `run` 返回之前
-- 收到 Ctrl+C / SIGTERM 时触发 `context.signal`，最多等 1 秒，然后以 130 / 143 退出，不输出结果
+- 收到 Ctrl+C / SIGTERM 时触发 `context.signal`，最多等 1 秒，然后以 130 / 143 退出，不输出结果；等待期间再收到一次就立刻退出
+- `foreground` 起的子进程运行期间不是这样：Ctrl+C 交给子进程自己处理（终端把 SIGINT 发给整个前台进程组），只发给 ruleo 的 SIGTERM 转给子进程，ruleo 等它退出；要按子进程的退出码退出就返回 `{ ok, exitCode }`
 - 内核服务（`workspace`）报的错带着自己的 `code` 和改法，经 `run` 原样往外传，不算插件出错；不用接住再包一层
 - `run` 返回的 Promise 一直不结束而进程没有事情可做时，报 `PLUGIN_UNFINISHED`，退出码 2
 
@@ -453,17 +463,18 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 和仓库里其他包一样，按 [在仓库里开发：测试的写法](./#testing) 真实运行。大多数用例在进程内跑（可以打断点），只有进程外壳管的事才起进程：
 
-| 层       | 文件                                                         | 测什么                                                                         | 怎么测                                                                                     |
-| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts` | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                         | 直接调用，表格式用例，按 `code` 断言                                                       |
-| 服务     | `workspace.test.ts`、`affected.test.ts`                      | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包    | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                            |
-| 边界     | `boundaries.test.ts`                                         | 依赖方向的 lint 规则真的会报                                                   | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                         |
-| 进程内   | `cli.test.ts`                                                | 读配置、加载 `.ts` 插件、帮助、执行、上下文、组命令、每种报错的第一行和 `code` | `runCli(argv, { cwd })`，临时项目里真实 import                                             |
-| 进程     | `process.test.ts`                                            | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存          | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                      |
-| 类型     | `types.test.ts`                                              | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                         | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                             |
-| 构建     | `build.test.ts`                                              | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                    | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                |
-| 插件     | `testing.test.ts`                                            | 一条命令或一个单项的 `run`                                                     | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程       |
-| 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`          | 单项在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构       | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git |
+| 层       | 文件                                                             | 测什么                                                                                             | 怎么测                                                                                     |
+| -------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`     | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                             | 直接调用，表格式用例，按 `code` 断言                                                       |
+| 服务     | `workspace.test.ts`、`affected.test.ts`                          | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                        | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                            |
+| 边界     | `boundaries.test.ts`                                             | 依赖方向的 lint 规则真的会报                                                                       | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                         |
+| 进程内   | `cli.test.ts`                                                    | 读配置、加载 `.ts` 插件、帮助、执行、上下文、组命令、每种报错的第一行和 `code`                     | `runCli(argv, { cwd })`，临时项目里真实 import                                             |
+| 进程     | `process.test.ts`                                                | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存                              | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                      |
+| 类型     | `types.test.ts`                                                  | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                             | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                             |
+| 构建     | `build.test.ts`                                                  | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                                        | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                |
+| 插件     | `testing.test.ts`                                                | 一条命令或一个单项的 `run`                                                                         | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程       |
+| 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`、`test/run/` | 单项在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构；`run` 的搜索、列表的按键 | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git |
+| 伪终端   | `test/run/process.test.ts`                                       | 选择列表、把终端交给子进程、Ctrl+C、stty 前后一致；和 `cd 包目录 && pnpm run` 对照                 | python3 的 `pty` 模块起会话首进程（没有 python3 时跳过）                                   |
 
 - 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
 - 内核的用例用测试插件自己的组命令（`HELLO_PROJECT` 的 `hello:all`），不用内置的 `check`：内置单项增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
@@ -486,7 +497,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 ## 之后的命令 {#later}
 
-第一版完成后按需要加，每个都是一个内置插件：
+第一版完成后按需要加，每个都是一个内置插件。`run`（列出、搜索、运行各包的脚本）已经加了，为什么那样做见决策的 [修订](/design/decisions/ruleo-cli#revision-run)：
 
 | 命令       | 做什么                                           | 什么时候值得做                       |
 | ---------- | ------------------------------------------------ | ------------------------------------ |
