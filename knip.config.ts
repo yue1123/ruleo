@@ -31,6 +31,8 @@ const config: KnipConfig = {
   ignoreUnresolved: ['vite/client', 'vitest/globals'],
   workspaces: {
     '.': {
+      // ruleo（@ruleo/cli）运行时从 cwd 往上找它并加载，Knip 没有 ruleo 的插件
+      entry: ['ruleo.config.ts'],
       ignoreDependencies: [
         // lefthook.yml 用 extends 引用 node_modules/@ruleo/lefthook-config/ 下的文件，Knip 的 lefthook 插件不跟踪 extends
         '@ruleo/lefthook-config',
