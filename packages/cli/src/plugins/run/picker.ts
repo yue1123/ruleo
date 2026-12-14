@@ -103,6 +103,8 @@ function drawer(
   const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => text.length)) + tagWidth
   const total = `${entries.length} scripts`
   const hasDescriptions = entries.some((entry) => entry.description !== undefined)
+  // 不上色时（NO_COLOR、管道）没有背景色，也就不补空格
+  const hasColor = paint(['bold'], 'x') !== 'x'
   const scriptWidth = Math.max(...entries.map((entry) => entry.script.length))
 
   return (prompt) => {
@@ -186,10 +188,24 @@ function drawer(
       ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
     const nameWidth = isGroupStart ? shortName.length + (isCurrent ? tagWidth : 0) : 0
-    const script = marked(entry.script, highlights.script, isFocused ? ['bold'] : [])
+    const script = marked(entry.script, highlights.script, isFocused ? ['bold', 'whiteBright'] : [])
     // 有说明时脚本名补齐到同一列，说明对齐成一列
     const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - entry.script.length) : ''
-    let text = `${bar} ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
+    const head = ` ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
+    const text = withTails(head, { entry, highlights }, isFocused, columns - 1)
+    if (!isFocused || !hasColor) return `${bar}${text}`
+    // 焦点行整行铺上背景色，一眼看得出选中的是哪个；竖线不铺，保持包的颜色
+    const used = width(stripVTControlCharacters(text))
+    return `${bar}${paint(['bgBlackBright'], text.padEnd(text.length + Math.max(columns - 1 - used, 0)))}`
+  }
+
+  /** 在 head 后面接说明，焦点行再接命令，放不下就截断：总宽不超过 room */
+  function withTails(
+    head: string,
+    { entry, highlights }: Ranked,
+    isFocused: boolean,
+    room: number,
+  ): string {
     const tails = [
       ...(entry.description === undefined
         ? []
@@ -198,12 +214,16 @@ function drawer(
         ? [{ text: entry.command.replaceAll(/\s+/gu, ' '), positions: new Set<number>() }]
         : []),
     ]
+    let text = head
     for (const [index, tail] of tails.entries()) {
-      const room = columns - width(stripVTControlCharacters(text)) - COMMAND_GAP.length
-      const shown = truncate(tail.text, room)
+      const shown = truncate(
+        tail.text,
+        room - width(stripVTControlCharacters(text)) - COMMAND_GAP.length,
+      )
       if (shown === '') break
-      // 说明是灰色，命令更暗：两段挨着时分得清
-      const styles: Style[] = [index === 0 && entry.description !== undefined ? 'gray' : 'dim']
+      // 说明是灰色（焦点行用正常的颜色），命令更暗：两段挨着时分得清
+      const isDescription = index === 0 && entry.description !== undefined
+      const styles: Style[] = isDescription ? (isFocused ? [] : ['gray']) : ['dim']
       text += `${COMMAND_GAP}${marked(shown, tail.positions, styles)}`
     }
     return text

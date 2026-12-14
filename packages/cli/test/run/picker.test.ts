@@ -39,7 +39,7 @@ function fakeTerminal(columns: number) {
   const terminal = { input, output } as unknown as Terminal
   /** 写出的文字，去掉颜色和光标移动 */
   const text = (): string => stripVTControlCharacters(written)
-  return { terminal, input, rawModes, text }
+  return { terminal, input, rawModes, text, raw: () => written }
 }
 
 /** 一个按键一个 tick：分开写更像真人 */
@@ -151,7 +151,11 @@ describe('按键', () => {
 /** 最后一帧里列表的行（竖线开头） */
 function rows(text: string): string[] {
   const frames = text.split('❯')
-  return (frames.at(-1) ?? '').split('\n').filter((line) => /^[│┃]/u.test(line))
+  // 焦点行铺了背景色，后面补了空格到行尾
+  return (frames.at(-1) ?? '')
+    .split('\n')
+    .filter((line) => /^[│┃]/u.test(line))
+    .map((line) => line.trimEnd())
 }
 
 describe('画面', () => {
@@ -219,6 +223,19 @@ describe('画面', () => {
       '│          preview',
     ])
     await press(fake.input, '\u{3}')
+    await picked
+  })
+
+  it('上色时焦点行整行铺背景色，别的行不铺', async () => {
+    const { input, picked, raw } = await open('lint:fix cli')
+    const frame = raw().split('❯').at(-1) ?? ''
+    const lines = frame
+      .split('\n')
+      .filter((line) => /^\S*[│┃]/u.test(stripVTControlCharacters(line)))
+    const withBackground = lines.filter((line) => line.includes('\u{1B}[100m'))
+    expect(withBackground).toHaveLength(1)
+    expect(stripVTControlCharacters(withBackground[0] ?? '')).toMatch(/^┃/u)
+    await press(input, '\u{3}')
     await picked
   })
 
