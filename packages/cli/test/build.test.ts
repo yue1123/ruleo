@@ -172,6 +172,19 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     expect(api?.directories).toEqual([{ path: 'src/api', exists: true }])
   }, 60_000)
 
+  it('run 的模块也打进了产物：能列出脚本、把终端交给脚本并按它的退出码退出', () => {
+    const cwd = workspace({ 'packages/a/package.json': packageJson('a', { fail: 'exit 3' }) })
+    const listed = run(cwd, 'run', '--json')
+    expect(listed.status).toBe(0)
+    expect(JSON.parse(listed.stdout)).toMatchObject({
+      items: [{ data: [{ package: 'a', dir: 'packages/a', script: 'fail', command: 'exit 3' }] }],
+    })
+
+    const failed = run(path.join(cwd, 'packages/a'), 'run', 'a', 'fail')
+    expect(failed.status).toBe(3)
+    expect(failed.stderr.split('\n', 1)[0]).toBe('$ pnpm --filter a run fail')
+  })
+
   it('testing 入口能在产物里用', () => {
     const cwd = project({})
     const script = path.join(cwd, 'use-testing.mjs')
