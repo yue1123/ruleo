@@ -264,23 +264,36 @@ pnpm ruleo run
 在终端里打开一个列表，列出根目录和每个包 `package.json` 里的脚本。输入几个字搜索，回车运行：
 
 ```
-? 运行哪个脚本 › cli t
-❯ @ruleo/cli                 typecheck         tsc -p tsconfig.json
-  @ruleo/cli                 test              vitest run
-  ruleo                    typecheck         turbo run typecheck
-  ruleo                    test              turbo run test
-  ruleo                    turbo:check       ruleo turbo-discover --check
-  ruleo                    turbo:discover    ruleo turbo-discover
-  @ruleo/cli                 lint:fix          oxlint --fix && eslint . --fix -…
-  ruleo                    lint              turbo run lint
-  ruleo                    format            prettier --write .
-  ruleo                    lint:fix          turbo run lint:fix
-  28/89  ↑↓ 选择，回车运行，Esc 取消
+│
+◆  运行哪个脚本
+│
+│  Search: cli t█
+│  ● @ruleo/cli                 typecheck         tsc -p tsconfig.json
+│  ○ @ruleo/cli                 test              vitest run
+│  ○ ruleo                    typecheck         turbo run typecheck
+│  ○ ruleo                    test              turbo run test
+│  ○ ruleo                    turbo:check       ruleo turbo-discover --check
+│  ○ ruleo                    turbo:discover    ruleo turbo-discover
+│  ○ @ruleo/cli                 lint:fix          oxlint --fix && eslint . --fi…
+│  ○ ruleo                    lint              turbo run lint
+│  ○ ruleo                    format            prettier --write .
+│  ...
+│  ↑/↓ to select • Enter: confirm • Type: to search
+└
 ```
 
 - 搜索只看包名和脚本名，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
 - 当前目录所在的包排在前面；每个包一种颜色，命中的字母加下划线
-- `↑` `↓`（或 `Ctrl+P` `Ctrl+N`）移动，`Esc` 或 `Ctrl+C` 取消
+- `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消
+
+回车以后列表收起，只留下选中的那一行，接着是实际运行的命令：
+
+```
+│
+◇  运行哪个脚本
+│  @ruleo/cli                 typecheck         tsc -p tsconfig.json
+$ pnpm --filter @ruleo/cli run typecheck
+```
 
 知道要跑哪个时直接写包和脚本，不再提问。给脚本的参数写在 `--` 后面：
 
