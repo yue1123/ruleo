@@ -36,23 +36,20 @@ export interface Plugin extends PluginDeclaration {
   options?: unknown
 }
 
-/** 一个脚本的设置 */
-export interface ScriptSettings {
-  /** 这个脚本做什么，`ruleo run` 的列表里显示在脚本名后面，也能搜到 */
-  description?: string
-}
-
 /** 某一个包的设置 */
 export interface PackageSettings {
-  /** 按脚本名，覆盖 `Config.scripts` 里同名的设置 */
-  scripts?: Record<string, ScriptSettings>
+  /** 这个包的脚本说明：脚本名 → 说明，覆盖 `Config.descriptions` 里同名的；写成 `''` 去掉通用的 */
+  descriptions?: Record<string, string>
 }
 
 /** `ruleo.config.ts` 的默认导出 */
 export interface Config {
   plugins?: Plugin[]
-  /** 通用的脚本设置：按脚本名，对每个包里的同名脚本都生效，如 `dev: { description: '启动开发服务器' }` */
-  scripts?: Record<string, ScriptSettings>
+  /**
+   * 通用的脚本说明：脚本名 → 说明，对每个包里的同名脚本都生效，如 `dev: '启动开发服务器'`。
+   * `ruleo run` 的列表里显示在脚本名后面，也能搜到
+   */
+  descriptions?: Record<string, string>
   /**
    * 针对某一个包的设置：键是包名、相对仓库根目录的目录或 `.`（根目录）。
    * 写了仓库里没有的包、包里没有的脚本时报错

@@ -154,7 +154,7 @@ describe('packageOf', () => {
   })
 })
 
-describe('脚本说明（ruleo.config.ts 的 scripts、packages）', () => {
+describe('脚本说明（ruleo.config.ts 的 descriptions、packages）', () => {
   const files = {
     'package.json': manifest('root', { scripts: { dev: 'turbo run dev', verify: 'turbo run x' } }),
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
@@ -164,11 +164,11 @@ describe('脚本说明（ruleo.config.ts 的 scripts、packages）', () => {
 
   it('通用的按脚本名对每个包生效，包里写的覆盖通用的；空字符串去掉通用的说明', async () => {
     const packages = await createWorkspace(project(files), {
-      scripts: { dev: { description: '启动开发' }, build: { description: '构建' }, nope: {} },
+      descriptions: { dev: '启动开发', build: '构建', nope: '没有包有这个脚本' },
       packages: {
-        '@x/web': { scripts: { dev: { description: '启动 web' } } },
-        'packages/api': { scripts: { dev: { description: '' } } },
-        '.': { scripts: { verify: { description: '全部检查' } } },
+        '@x/web': { descriptions: { dev: '启动 web' } },
+        'packages/api': { descriptions: { dev: '' } },
+        '.': { descriptions: { verify: '全部检查' } },
       },
     }).packages()
     expect(packages.map((item) => [item.name, item.descriptions])).toEqual([
@@ -186,13 +186,13 @@ describe('脚本说明（ruleo.config.ts 的 scripts、packages）', () => {
   it.each([
     [
       '写了没有的包',
-      { packages: { '@x/wbe': { scripts: {} } } },
+      { packages: { '@x/wbe': { descriptions: {} } } },
       "把 ruleo.config.ts 的 packages['@x/wbe'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。",
     ],
     [
       '写了包里没有的脚本',
-      { packages: { '@x/web': { scripts: { lint: { description: 'x' } } } } },
-      "去掉 ruleo.config.ts 的 packages['@x/web'].scripts['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
+      { packages: { '@x/web': { descriptions: { lint: 'x' } } } },
+      "去掉 ruleo.config.ts 的 packages['@x/web'].descriptions['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
     ],
   ])('%s时报错，说明不会悄悄失效', async (_, settings, message) => {
     const error = await failureOf(createWorkspace(project(files), settings).packages())

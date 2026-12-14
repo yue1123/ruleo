@@ -397,24 +397,24 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
-  scripts: {
-    dev: { description: '启动开发服务器' },
-    build: { description: '构建' },
+  descriptions: {
+    dev: '启动开发服务器',
+    build: '构建',
   },
   packages: {
-    '@ruleo/docs': { scripts: { dev: { description: '启动文档站' } } },
-    '.': { scripts: { verify: { description: '跑全部检查' } } },
+    '@ruleo/docs': { descriptions: { dev: '启动文档站' } },
+    '.': { descriptions: { verify: '跑全部检查' } },
   },
 })
 ```
 
-| 字段                                         | 作用                                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------- |
-| `scripts.<脚本名>.description`               | 通用的说明：每个包里叫这个名字的脚本都用它；没有包有这个脚本也不报错 |
-| `packages.<包>.scripts.<脚本名>.description` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                 |
-| `packages` 的键                              | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）             |
+| 字段                                  | 作用                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| `descriptions.<脚本名>`               | 通用的说明：每个包里叫这个名字的脚本都用它；没有包有这个脚本也不报错 |
+| `packages.<包>.descriptions.<脚本名>` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                 |
+| `packages` 的键                       | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）             |
 
-写错时报 `CONFIG_INVALID`：形状不对（`scripts` 的值要写成 `{ description: '…' }`）、`packages` 里写了仓库里没有的包、包里没有的脚本。后两种在用到包列表时才报（`run`、`check --changed` 等），说明不会悄悄失效。
+写错时报 `CONFIG_INVALID`：形状不对（说明要写成字符串）、`packages` 里写了仓库里没有的包、包里没有的脚本。后两种在用到包列表时才报（`run`、`check --changed` 等），说明不会悄悄失效。
 
 ## 报错 {#errors}
 

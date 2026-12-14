@@ -82,8 +82,8 @@ describe('--json：列出脚本', () => {
     const root = workspace({
       ...FILES,
       'ruleo.config.ts': `export default {
-        scripts: { dev: { description: '启动开发' } },
-        packages: { tools: { scripts: { build: { description: '编译' } } } },
+        descriptions: { dev: '启动开发' },
+        packages: { tools: { descriptions: { build: '编译' } } },
       }`,
     })
     const scripts = await listed(root)

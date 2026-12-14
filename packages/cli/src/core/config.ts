@@ -59,45 +59,39 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
       )
     }
   }
-  checkScripts(config.scripts, `${file} 的 scripts`)
+  checkDescriptions(config.descriptions, `${file} 的 descriptions`)
   if (config.packages !== undefined) {
     if (!isPlainObject(config.packages)) {
       throw cliError(
         'CONFIG_INVALID',
-        `${file} 的 packages 要写成对象，键是包名：packages: { 'web': { scripts: { dev: { description: '…' } } } }。`,
+        `${file} 的 packages 要写成对象，键是包名：packages: { 'web': { descriptions: { dev: '…' } } }。`,
       )
     }
     for (const [name, settings] of Object.entries(config.packages)) {
       if (!isPlainObject(settings)) {
         throw cliError(
           'CONFIG_INVALID',
-          `${file} 的 packages['${name}'] 要写成对象：{ scripts: { dev: { description: '…' } } }。`,
+          `${file} 的 packages['${name}'] 要写成对象：{ descriptions: { dev: '…' } }。`,
         )
       }
-      checkScripts(settings.scripts, `${file} 的 packages['${name}'].scripts`)
+      checkDescriptions(settings.descriptions, `${file} 的 packages['${name}'].descriptions`)
     }
   }
   return { config: config as Config, file }
 }
 
-/** scripts 的形状：`{ 脚本名: { description?: 字符串 } }` */
-function checkScripts(scripts: unknown, where: string): void {
-  if (scripts === undefined) return
-  if (!isPlainObject(scripts)) {
+/** descriptions 的形状：`{ 脚本名: 说明 }` */
+function checkDescriptions(descriptions: unknown, where: string): void {
+  if (descriptions === undefined) return
+  if (!isPlainObject(descriptions)) {
     throw cliError(
       'CONFIG_INVALID',
-      `${where} 要写成对象，键是脚本名：{ dev: { description: '启动开发服务器' } }。`,
+      `${where} 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。`,
     )
   }
-  for (const [script, settings] of Object.entries(scripts)) {
-    if (
-      !isPlainObject(settings) ||
-      !['string', 'undefined'].includes(typeof settings.description)
-    ) {
-      throw cliError(
-        'CONFIG_INVALID',
-        `${where}['${script}'] 要写成 { description: '…' }，description 是字符串。`,
-      )
+  for (const [script, description] of Object.entries(descriptions)) {
+    if (typeof description !== 'string') {
+      throw cliError('CONFIG_INVALID', `${where}['${script}'] 要写成字符串：脚本的说明。`)
     }
   }
 }

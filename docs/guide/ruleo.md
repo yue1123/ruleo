@@ -325,8 +325,8 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
-  scripts: { dev: { description: '启动开发服务器' } },
-  packages: { '@ruleo/docs': { scripts: { dev: { description: '启动文档站' } } } },
+  descriptions: { dev: '启动开发服务器' },
+  packages: { '@ruleo/docs': { descriptions: { dev: '启动文档站' } } },
 })
 ```
 
