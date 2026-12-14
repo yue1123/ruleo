@@ -15,7 +15,6 @@
 
 import type { ChildProcess } from 'node:child_process'
 
-import { constants } from 'node:os'
 import { spawn } from 'node:child_process'
 import { enableCompileCache } from 'node:module'
 
@@ -74,18 +73,19 @@ function exit(code: number): void {
 
 /**
  * 把终端交给子进程，等它退出。先把 ruleo 已经写的送出去：子进程直接写同一个终端，不能插到前面。
- * Windows 上 pnpm 是 .cmd，要经 cmd.exe 起（src/windows.ts），只在 Windows 上加载
+ * 怎么起、退出码怎么算和 testing.ts 共用 src/spawn.ts，用到时才加载（编译缓存要先打开）
  */
 async function foreground(
   command: string,
   parameters: string[],
   { cwd }: { cwd: string },
 ): Promise<number> {
-  let target = { command, parameters, windowsVerbatimArguments: false }
-  if (process.platform === 'win32') {
-    const { windowsTarget } = await import('./windows.ts')
-    target = windowsTarget(command, parameters, process.env)
-  }
+  const { spawnTarget, childExitCode } = await import('./spawn.ts')
+  // Windows 上找不到命令时这里就抛 ENOENT
+  const target = spawnTarget(command, parameters, {
+    platform: process.platform,
+    environment: process.env,
+  })
   return new Promise((resolve, reject) => {
     flush(() => {
       const child = spawn(target.command, target.parameters, {
@@ -100,8 +100,7 @@ async function foreground(
       })
       child.on('close', (code, signal) => {
         state.child = undefined
-        // 被信号结束时没有退出码：和 shell 一样记成 128 + 信号编号
-        resolve(code ?? 128 + (signal === null ? 0 : constants.signals[signal]))
+        resolve(childExitCode(code, signal))
       })
     })
   })

@@ -1,13 +1,15 @@
 /**
- * Windows 上起 `pnpm` 这类命令。pnpm 在 Windows 上是 `pnpm.cmd`：Node 不经 shell 起不了 .cmd（报 EINVAL），
- * 写成 `spawn('pnpm')` 又找不到（报 ENOENT）。照 cross-spawn 的做法：先按 PATH 和 PATHEXT 找到命令，
- * 找不到报 ENOENT（和别的平台一样，调用方据此提示安装）；是 .exe / .com 就直接起，
- * 是 .cmd / .bat 就交给 `cmd.exe /d /s /c "…"`，每个词按 cmd.exe 的规矩转义。
+ * 起子进程时 bin.ts（把终端交给子进程）和 testing.ts（测试里用管道）共用的两件事：
  *
- * 只由 src/bin.ts（Windows 上才加载）和 src/testing.ts 用。
+ * - Windows 上起 `pnpm` 这类命令。pnpm 在 Windows 上是 `pnpm.cmd`：Node 不经 shell 起不了 .cmd（报 EINVAL），
+ *   写成 `spawn('pnpm')` 又找不到（报 ENOENT）。照 cross-spawn 的做法：先按 PATH 和 PATHEXT 找到命令，
+ *   找不到报 ENOENT（和别的平台一样，调用方据此提示安装）；是 .exe / .com 就直接起，
+ *   是 .cmd / .bat 就交给 `cmd.exe /d /s /c "…"`，每个词按 cmd.exe 的规矩转义
+ * - 子进程的退出码：被信号结束时和 shell 一样记成 128 + 信号编号
  */
 
 import path from 'node:path'
+import { constants } from 'node:os'
 import { existsSync } from 'node:fs'
 
 export interface SpawnTarget {
@@ -17,13 +19,31 @@ export interface SpawnTarget {
   windowsVerbatimArguments: boolean
 }
 
+type Environment = Readonly<Record<string, string | undefined>>
+
 /** cmd.exe 里有特殊含义的字符，前面加 ^ 转义 */
 const META_CHARACTERS = /([ !"%&()*,;<>?[\]^`|])/gu
+
+/** 怎么起这个命令：不是 Windows 时原样起 */
+export function spawnTarget(
+  command: string,
+  parameters: string[],
+  { platform, environment }: { platform: NodeJS.Platform; environment: Environment },
+): SpawnTarget {
+  return platform === 'win32'
+    ? windowsTarget(command, parameters, environment)
+    : { command, parameters, windowsVerbatimArguments: false }
+}
+
+/** 子进程退出时 close 事件给的 code、signal 换成退出码 */
+export function childExitCode(code: number | null, signal: NodeJS.Signals | null): number {
+  return code ?? 128 + (signal === null ? 0 : constants.signals[signal])
+}
 
 export function windowsTarget(
   command: string,
   parameters: string[],
-  environment: Readonly<Record<string, string | undefined>>,
+  environment: Environment,
   isFile: (file: string) => boolean = existsSync,
 ): SpawnTarget {
   const found = locate(command, environment, isFile)
@@ -50,7 +70,7 @@ export function windowsTarget(
 /** 按 PATH 和 PATHEXT 找命令；写了路径或扩展名的按写的找 */
 function locate(
   command: string,
-  environment: Readonly<Record<string, string | undefined>>,
+  environment: Environment,
   isFile: (file: string) => boolean,
 ): string | undefined {
   const extensions = (readEnvironment(environment, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD')
@@ -75,10 +95,7 @@ function locate(
 }
 
 /** Windows 的环境变量名不分大小写（Path、PATH 都有人写） */
-function readEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-  name: string,
-): string | undefined {
+function readEnvironment(environment: Environment, name: string): string | undefined {
   const key = Object.keys(environment).find(
     (candidate) => candidate.toUpperCase() === name.toUpperCase(),
   )

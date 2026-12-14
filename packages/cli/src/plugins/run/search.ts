@@ -20,6 +20,11 @@ export interface ScriptEntry {
   description?: string
 }
 
+/** 去掉 `@scope/`：`@ruleo/cli` → `cli` */
+export function shortName(name: string): string {
+  return name.replace(/^@[^/]+\//u, '')
+}
+
 /** 匹配到的字符在包名、脚本名里的位置：选择列表用来高亮 */
 interface Highlights {
   package: ReadonlySet<number>
@@ -146,18 +151,16 @@ export function rank(
     .toLowerCase()
     .split(/\s+/u)
     .filter((token) => token !== '')
-  const matched: (Ranked & { index: number; score: number })[] = []
-  for (const [index, entry] of entries.entries()) {
+  const matched: (Ranked & { score: number })[] = []
+  for (const entry of entries) {
     const hit = score(toTarget(entry), tokens)
-    if (hit !== undefined) matched.push({ entry, index, ...hit })
+    if (hit !== undefined) matched.push({ entry, ...hit })
   }
   const priority = (entry: ScriptEntry): number => (entry.package.name === currentPackage ? 1 : 0)
+  // 排序是稳定的：分数和优先都相同时保持原来的顺序
   return matched
     .toSorted(
-      (left, right) =>
-        right.score - left.score ||
-        priority(right.entry) - priority(left.entry) ||
-        left.index - right.index,
+      (left, right) => right.score - left.score || priority(right.entry) - priority(left.entry),
     )
     .map(({ entry, highlights }) => ({ entry, highlights }))
 }
@@ -202,7 +205,7 @@ function toTarget({ package: { name }, script, description = '' }: ScriptEntry):
   )
   return {
     name: lowerName,
-    shortStart: /^@[^/]+\//u.exec(lowerName)?.[0].length ?? 0,
+    shortStart: lowerName.length - shortName(lowerName).length,
     script: lowerScript,
     description: lowered.map(({ lower }) => lower).join(''),
     descriptionOrigin: lowered.map(({ index }) => index),

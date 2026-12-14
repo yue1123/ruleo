@@ -86,7 +86,10 @@ async function describedPackages(root: string, settings: Settings): Promise<Desc
   return withScriptInfo(await listPackages(root), settings)
 }
 
-async function listPackages(root: string): Promise<WorkspacePackage[]> {
+/** 包的信息里不用读配置的部分 */
+type Listed = Omit<WorkspacePackage, 'scriptInfo'>
+
+async function listPackages(root: string): Promise<Listed[]> {
   const directories = await packageDirectories(root)
   const manifests = directories.map((directory) => ({
     directory,
@@ -101,17 +104,17 @@ async function listPackages(root: string): Promise<WorkspacePackage[]> {
     path: path.join(root, directory),
     manifest,
     scripts: stringEntries(manifest.scripts),
-    scriptInfo: {},
     dependencies: localDependencies(manifest, names),
   }))
 }
 
 /**
  * 填上脚本说明：scriptInfo.packages 里这个包的优先，其次 scriptInfo.common。包可以写包名、目录或 `.`。
- * 写了没有的包、包里没有的脚本时记进 problems，那条说明不生效
+ * 写了没有的包、包里没有的脚本时记进 problems，那条说明不生效。
+ * 说明在列表里占一行：换行和连续的空白压成一个空格，压完是空的（包括写成 `''`）就当没写
  */
-function withScriptInfo(packages: WorkspacePackage[], settings: Settings): Described {
-  const specific = new Map<WorkspacePackage, Record<string, string>>()
+function withScriptInfo(packages: Listed[], settings: Settings): Described {
+  const specific = new Map<Listed, Record<string, string>>()
   const problems: string[] = []
   const configured = Object.entries(settings.scriptInfo?.packages ?? {})
   for (const [key, descriptions] of configured) {
@@ -125,21 +128,24 @@ function withScriptInfo(packages: WorkspacePackage[], settings: Settings): Descr
       )
       continue
     }
-    const known = Object.entries(descriptions).filter(([script]) => {
-      if (Object.hasOwn(owner.scripts, script)) return true
+    const known = { ...specific.get(owner) }
+    for (const [script, description] of Object.entries(descriptions)) {
+      if (Object.hasOwn(owner.scripts, script)) {
+        known[script] = description
+        continue
+      }
       problems.push(
         `去掉 ruleo.config.ts 的 scriptInfo.packages['${key}']['${script}']，或改成 ${owner.name} 里有的脚本：${owner.name} 的 package.json 里没有这个脚本。`,
       )
-      return false
-    })
-    specific.set(owner, { ...specific.get(owner), ...Object.fromEntries(known) })
+    }
+    specific.set(owner, known)
   }
   const common = settings.scriptInfo?.common ?? {}
   const described = packages.map((item) => {
     const merged = { ...common, ...specific.get(item) }
     const scriptInfo = Object.fromEntries(
       Object.keys(item.scripts).flatMap((script) => {
-        const description = merged[script]
+        const description = merged[script]?.replaceAll(/\s+/gu, ' ').trim()
         return description === undefined || description === '' ? [] : [[script, description]]
       }),
     )

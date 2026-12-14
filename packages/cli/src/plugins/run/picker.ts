@@ -24,7 +24,7 @@ import type { Style } from './color.ts'
 import type { Terminal } from '../../index.ts'
 import type { Ranked, ScriptEntry } from './search.ts'
 
-import { rank } from './search.ts'
+import { rank, shortName } from './search.ts'
 import { painter, packageColor } from './color.ts'
 
 export interface PickOptions {
@@ -140,9 +140,9 @@ function drawer(
 
   function footer(prompt: Prompt): string {
     const hint = [
-      `${paint([], '↑↓')} ${paint(['dim'], 'select')}`,
-      `${paint([], '⏎')} ${paint(['dim'], 'run')}`,
-      `${paint([], 'esc')} ${paint(['dim'], 'exit')}`,
+      `↑↓ ${paint(['dim'], 'select')}`,
+      `⏎ ${paint(['dim'], 'run')}`,
+      `esc ${paint(['dim'], 'exit')}`,
     ].join(paint(['yellow'], '  ·  '))
     return prompt.state === 'error' ? `${paint(['yellow'], prompt.error)}  ${hint}` : hint
   }
@@ -200,25 +200,35 @@ function drawer(
     isFocused: boolean,
     room: number,
   ): string {
-    const tails = [
+    // 说明是灰色（焦点行用正常的颜色），命令更暗：两段挨着时分得清
+    const tails: { text: string; positions: ReadonlySet<number>; styles: Style[] }[] = [
       ...(entry.description === undefined
         ? []
-        : [{ text: entry.description, positions: highlights.description }]),
+        : [
+            {
+              text: entry.description,
+              positions: highlights.description,
+              styles: isFocused ? [] : (['gray'] as Style[]),
+            },
+          ]),
       ...(isFocused
-        ? [{ text: entry.command.replaceAll(/\s+/gu, ' '), positions: new Set<number>() }]
+        ? [
+            {
+              text: entry.command.replaceAll(/\s+/gu, ' '),
+              positions: new Set<number>(),
+              styles: ['dim'] as Style[],
+            },
+          ]
         : []),
     ]
     let text = head
-    for (const [index, tail] of tails.entries()) {
+    for (const { text: tail, positions, styles } of tails) {
       const shown = truncate(
-        tail.text,
+        tail,
         room - width(stripVTControlCharacters(text)) - COMMAND_GAP.length,
       )
       if (shown === '') break
-      // 说明是灰色（焦点行用正常的颜色），命令更暗：两段挨着时分得清
-      const isDescription = index === 0 && entry.description !== undefined
-      const styles: Style[] = isDescription ? (isFocused ? [] : ['gray']) : ['dim']
-      text += `${COMMAND_GAP}${marked(shown, tail.positions, styles)}`
+      text += `${COMMAND_GAP}${marked(shown, positions, styles)}`
     }
     return text
   }
@@ -228,9 +238,18 @@ function drawer(
     return paint([colorOf(entry)], shown.get(name)?.text ?? name)
   }
 
+  /** 命中的字符加下划线。连着的一段一起上色：每次重画都走这里，逐个字符上色要多上千次调用 */
   function marked(text: string, positions: ReadonlySet<number>, styles: Style[]): string {
-    return [...text]
-      .map((char, index) => paint(positions.has(index) ? [...styles, 'underline'] : styles, char))
+    if (positions.size === 0) return paint(styles, text)
+    const runs: { text: string; isHit: boolean }[] = []
+    for (const [index, char] of [...text].entries()) {
+      const isHit = positions.has(index)
+      const last = runs.at(-1)
+      if (last?.isHit === isHit) last.text += char
+      else runs.push({ text: char, isHit })
+    }
+    return runs
+      .map((run) => paint(run.isHit ? [...styles, 'underline'] : styles, run.text))
       .join('')
   }
 }
@@ -245,12 +264,11 @@ function colorOf({ package: owner }: ScriptEntry): Style {
  */
 function displayNames(entries: ScriptEntry[]): Map<string, { text: string; offset: number }> {
   const names = [...new Set(entries.map((entry) => entry.package.name))]
-  const short = (name: string): string => name.replace(/^@[^/]+\//u, '')
   const counts = new Map<string, number>()
-  for (const name of names) counts.set(short(name), (counts.get(short(name)) ?? 0) + 1)
+  for (const name of names) counts.set(shortName(name), (counts.get(shortName(name)) ?? 0) + 1)
   return new Map(
     names.map((name) => {
-      const text = counts.get(short(name)) === 1 ? short(name) : name
+      const text = counts.get(shortName(name)) === 1 ? shortName(name) : name
       return [name, { text, offset: name.length - text.length }]
     }),
   )
@@ -270,8 +288,10 @@ function truncate(text: string, room: number): string {
   if (width(text) <= room) return text
   if (room <= 1) return ''
   let kept = ''
+  let used = 0
   for (const char of text) {
-    if (width(kept) + width(char) > room - 1) break
+    used += width(char)
+    if (used > room - 1) break
     kept += char
   }
   return `${kept}…`

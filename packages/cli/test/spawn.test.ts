@@ -1,8 +1,8 @@
-/** Windows 上起 .cmd 的命令行：只拼字符串，在哪个平台都能测（真的在 Windows 上起进程没有覆盖） */
+/** 起子进程的共用部分。Windows 的命令行只拼字符串，在哪个平台都能测（真的在 Windows 上起进程没有覆盖） */
 
 import { it, expect, describe } from 'vitest'
 
-import { windowsTarget } from '../src/windows.ts'
+import { windowsTarget, childExitCode } from '../src/spawn.ts'
 
 const ENV = {
   Path: String.raw`C:\Windows;C:\pnpm`,
@@ -46,3 +46,13 @@ describe('windowsTarget', () => {
     expect(() => target(['run'], [])).toThrow(expect.objectContaining({ code: 'ENOENT' }))
   })
 })
+
+/* eslint-disable unicorn/no-null -- 子进程的 close 事件给的就是 null */
+describe('childExitCode', () => {
+  it('有退出码用退出码，被信号结束时是 128 + 信号编号', () => {
+    expect(childExitCode(3, null)).toBe(3)
+    expect(childExitCode(null, 'SIGINT')).toBe(130)
+    expect(childExitCode(null, 'SIGTERM')).toBe(143)
+  })
+})
+/* eslint-enable unicorn/no-null -- 只在这一段 */

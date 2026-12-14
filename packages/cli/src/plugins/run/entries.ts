@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { ScriptEntry } from './search.ts'
 import type { WorkspacePackage } from '../../index.ts'
 
+import { shortName } from './search.ts'
 import { UsageError } from '../../index.ts'
 
 /** 顺序同 `workspace.packages()`：根目录第一，其余按目录排序 */
@@ -12,14 +13,8 @@ export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
   return packages.flatMap(({ name, dir, path: directory, scripts, scriptInfo }) => {
     const owner = { name, dir, path: directory, isRoot: dir === '.' }
     return Object.entries(scripts).map(([script, command]) => {
-      // 说明在列表里占一行：换行和连续的空白压成一个空格
-      const description = scriptInfo[script]?.replaceAll(/\s+/gu, ' ').trim()
-      return {
-        package: owner,
-        script,
-        command,
-        ...(description !== undefined && description !== '' && { description }),
-      }
+      const description = scriptInfo[script]
+      return { package: owner, script, command, ...(description !== undefined && { description }) }
     })
   })
 }
@@ -63,11 +58,6 @@ export function resolveEntry(owner: WorkspacePackage, script: string): ScriptEnt
       : `${owner.name} 没有 ${script} 这个脚本${suggestion(script, names)}：可以运行的有 ${names.join('、')}。`,
     { code: 'RUN_UNKNOWN_SCRIPT' },
   )
-}
-
-/** `@ruleo/cli` → `cli` */
-function shortName(name: string): string {
-  return name.replace(/^@[^/]+\//u, '')
 }
 
 /**

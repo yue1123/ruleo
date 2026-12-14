@@ -6,7 +6,6 @@
  */
 
 import path from 'node:path'
-import { constants } from 'node:os'
 import { spawn } from 'node:child_process'
 
 import type { Io } from './core/io.ts'
@@ -17,10 +16,10 @@ import type { ArgumentValues } from './api/arguments.ts'
 import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
-import { windowsTarget } from './windows.ts'
 import { invoke } from './core/run/invoke.ts'
 import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
+import { spawnTarget, childExitCode } from './spawn.ts'
 import { affectedBy } from './core/services/affected.ts'
 import { findPackage, createWorkspace } from './core/services/workspace.ts'
 
@@ -45,26 +44,21 @@ export interface RunCliOptions {
 /** `argv` 是命令名和参数，如 `['check', '--json']` */
 export async function runCli(argv: string[], options: RunCliOptions = {}): Promise<CliRun> {
   const output = { stdout: '', stderr: '' }
+  const stdout = (text: string): void => {
+    output.stdout += text
+  }
+  const stderr = (text: string): void => {
+    output.stderr += text
+  }
   const io: Io = {
     cwd: options.cwd ?? process.cwd(),
     env: options.env ?? {},
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     signal: options.signal ?? new AbortController().signal,
-    stdout: (text) => {
-      output.stdout += text
-    },
-    stderr: (text) => {
-      output.stderr += text
-    },
-    foreground: pipedForeground(
-      (text) => {
-        output.stdout += text
-      },
-      (text) => {
-        output.stderr += text
-      },
-    ),
+    stdout,
+    stderr,
+    foreground: pipedForeground(stdout, stderr),
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }
@@ -187,11 +181,10 @@ function pipedForeground(
 ): Io['foreground'] {
   return (command, parameters, { cwd }) =>
     new Promise((resolve, reject) => {
-      // 和 bin.ts 一样：Windows 上经 cmd.exe 起 .cmd
-      const target =
-        process.platform === 'win32'
-          ? windowsTarget(command, parameters, process.env)
-          : { command, parameters, windowsVerbatimArguments: false }
+      const target = spawnTarget(command, parameters, {
+        platform: process.platform,
+        environment: process.env,
+      })
       const child = spawn(target.command, target.parameters, {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -201,7 +194,7 @@ function pipedForeground(
       child.stderr.setEncoding('utf8').on('data', stderr)
       child.on('error', reject)
       child.on('close', (code, signal) => {
-        resolve(code ?? 128 + (signal === null ? 0 : constants.signals[signal]))
+        resolve(childExitCode(code, signal))
       })
     })
 }

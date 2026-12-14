@@ -9,12 +9,10 @@ export const EXIT_CODE = { ok: 0, issues: 1, error: 2 } as const
  */
 export function exitCodeOf(outcomes: Outcome[]): number {
   if (outcomes.some((outcome) => outcome.status === 'error')) return EXIT_CODE.error
-  const [given] = outcomes.flatMap((outcome) =>
-    outcome.status === 'error' || outcome.result.exitCode === undefined
-      ? []
-      : [outcome.result.exitCode],
-  )
-  if (given !== undefined) return given
+  for (const outcome of outcomes) {
+    if (outcome.status !== 'error' && outcome.result.exitCode !== undefined)
+      return outcome.result.exitCode
+  }
   if (outcomes.some((outcome) => outcome.status === 'issues')) return EXIT_CODE.issues
   return EXIT_CODE.ok
 }
