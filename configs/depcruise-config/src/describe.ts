@@ -5,6 +5,7 @@
  * `defineConfig` 的返回值是 dependency-cruiser 的配置，里面看不出 framework 和 sourceDirectory，
  * 所以生成配置时把用到的选项记下来。记在 WeakMap 里，不往配置对象上加字段：dependency-cruiser 会校验配置的形状。
  * 给出的是**生效的**配置：在 `rules` 里关掉的规则不算，判断依据是配置里还有没有这条规则。
+ * 读不出含义的改动（整条替换、`exclude` 加的例外、另加的规则）不猜，标出来让读的人去看配置。
  *
  * WeakMap 挂在全局上（用 `Symbol.for` 取同一个），不是模块里的变量：读配置的工具和项目的配置文件可能各自加载了一份本包
  * （解析到的路径不同、测试框架用自己的模块加载器），各用各的 WeakMap 就互相认不出。
@@ -25,7 +26,14 @@ interface Origin {
   httpPackage: string | undefined
   /** 被 `forbidden` 里的同名规则整条替换掉的内置规则 */
   replaced: ReadonlySet<string>
+  /** 在 `rules` 里用 `exclude` 加了例外的规则 */
+  excepted: ReadonlySet<string>
+  /** `forbidden` 里另加的规则（名字不是内置的）；没写名字的记成 undefined */
+  added: readonly (string | undefined)[]
 }
+
+/** 另加的规则没写名字时，在 `extraRules` 里这样称呼它 */
+const UNNAMED = '（没写名字的规则）'
 
 const ORIGINS = Symbol.for('@ruleo/depcruise-config:origins')
 
@@ -55,7 +63,7 @@ export function rememberOrigin(config: IConfiguration, origin: Origin): void {
 export function describeConfig(config: IConfiguration): ConfigDescription | undefined {
   const origin = origins().get(config)
   if (origin === undefined) return undefined
-  const { framework, sourceDirectory, httpPackage, replaced } = origin
+  const { framework, sourceDirectory, httpPackage, replaced, excepted, added } = origin
   const preset: FrameworkPreset = FRAMEWORKS[framework]
   // 关掉的规则不在配置里；被替换的还在（换成了使用方写的那条）
   const active = new Set((config.forbidden ?? []).map((rule) => rule.name))
@@ -72,7 +80,7 @@ export function describeConfig(config: IConfiguration): ConfigDescription | unde
     )
     const customized = rules
       .map((rule) => layerRuleName(rule))
-      .filter((name) => replaced.has(name) && active.has(name))
+      .filter((name) => (replaced.has(name) || excepted.has(name)) && active.has(name))
     return {
       name: layer.name,
       directories: directoriesOf([layer.name]),
@@ -95,5 +103,16 @@ export function describeConfig(config: IConfiguration): ConfigDescription | unde
     }))
     .filter((convention) => convention.rules.length > 0)
 
-  return { framework, sourceDirectory, layers, conventions }
+  // 没写名字的规则关不掉（rules 按名字找），一定生效
+  const extraRules = added
+    .filter((name) => name === undefined || active.has(name))
+    .map((name) => name ?? UNNAMED)
+
+  return {
+    framework,
+    sourceDirectory,
+    layers,
+    conventions,
+    ...(extraRules.length > 0 && { extraRules }),
+  }
 }

@@ -81,7 +81,7 @@ function vueRules(context: RuleContext) {
 function vueConventions(context: ConventionContext): Convention[] {
   const { sourceDirectory: root, directories, httpPackage } = context
   return [
-    ...sharedConventions(context, { entry: 'main.ts' }),
+    ...sharedConventions(context),
     {
       paths: directories(['views']).map((directory) => `${directory}**/*.vue`),
       description:

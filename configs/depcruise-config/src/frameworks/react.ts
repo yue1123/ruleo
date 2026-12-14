@@ -72,7 +72,7 @@ function reactRules(context: RuleContext) {
 function reactConventions(context: ConventionContext): Convention[] {
   const { sourceDirectory: root, directories, httpPackage } = context
   return [
-    ...sharedConventions(context, { entry: 'main.tsx' }),
+    ...sharedConventions(context),
     {
       paths: directories(['pages']).map((directory) => `${directory}<名字>/`),
       description:

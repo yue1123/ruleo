@@ -31,8 +31,10 @@ export interface RunCliOptions {
   cwd?: string
   /** 默认是空的：不受运行测试的环境影响（CI、agent 等环境变量） */
   env?: Record<string, string | undefined>
-  /** 默认 false */
+  /** 默认 false。true 时可以提问（`mode.interactive`）；不影响上色 */
   isTTY?: boolean
+  /** 默认 false。true 时文字输出带颜色（`mode.color`），和 `isTTY` 分开：测交互的用例不会因此多出颜色码 */
+  stdoutIsTTY?: boolean
   signal?: AbortSignal
 }
 
@@ -43,6 +45,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     cwd: options.cwd ?? process.cwd(),
     env: options.env ?? {},
     isTTY: options.isTTY ?? false,
+    stdoutIsTTY: options.stdoutIsTTY ?? false,
     signal: options.signal ?? new AbortController().signal,
     stdout: (text) => {
       output.stdout += text
@@ -99,6 +102,7 @@ export async function runCommand(
     cwd,
     env: {},
     isTTY: false,
+    stdoutIsTTY: false,
     signal: options.signal ?? new AbortController().signal,
     stdout: () => {
       // 单个命令没有 stdout：结果就是返回值
@@ -137,6 +141,7 @@ export async function runCommand(
       debug: false,
       interactive: false,
       agent: false,
+      color: false,
       ...options.mode,
     },
     log: createLogger(io, isDebug),

@@ -100,7 +100,8 @@ describe('describeConfig：按生效的配置给', () => {
       'app/pages',
     ])
     expect(conventions.map((convention) => convention.paths)).toEqual([
-      ['app/main.ts'],
+      // 入口文件几种扩展名都算，和规则里的正则对应
+      ['app/main.{ts,tsx,js,jsx}'],
       ['app/mocks/'],
       ['*.test.*', '*.spec.*', '__tests__/', 'app/testing/'],
       ['app/views/**/*.vue', 'app/pages/**/*.vue'],
@@ -142,6 +143,45 @@ describe('describeConfig：按生效的配置给', () => {
     expect(components?.customized).toEqual(['components-not-to-api'])
     expect(components?.canImport).not.toContain('api')
     expect(layers.filter((layer) => layer.customized !== undefined)).toHaveLength(1)
+  })
+
+  it('rules 里给分层规则加了 exclude 例外：同样标出是哪条；只改级别的不标', () => {
+    const { layers } = describeOrThrow({
+      framework: 'vue',
+      rules: {
+        'components-not-to-api': { exclude: { from: ['^src/components/legacy/'] } },
+        'views-not-to-router': { severity: 'warn' },
+        // exclude 写了但是空的，等于没写
+        'components-not-to-views-router': { exclude: { from: [] } },
+      },
+    })
+    expect(layers.flatMap((layer) => layer.customized ?? [])).toEqual(['components-not-to-api'])
+    expect(layers.find((layer) => layer.name === 'components')?.canImport).not.toContain('api')
+  })
+
+  it('forbidden 里另加的规则（名字不是预设里的）：列在 extraRules 里，关掉的不列，没写名字的也算', () => {
+    const custom = {
+      severity: 'error',
+      from: { path: '^src/components' },
+      to: { path: '^src/stores' },
+    } as const
+    const description = describeOrThrow({
+      framework: 'vue',
+      forbidden: [
+        { name: 'components-not-to-stores', ...custom },
+        { name: 'turned-off', ...custom },
+        // 同名替换的是内置规则，不算另加
+        { name: 'components-not-to-api', ...custom },
+        custom,
+      ],
+      rules: { 'turned-off': 'off' },
+    })
+    expect(description.extraRules).toEqual(['components-not-to-stores', '（没写名字的规则）'])
+    // 分层表不猜另加的规则限制了什么
+    expect(description.layers.find((layer) => layer.name === 'components')?.canImport).toContain(
+      'stores',
+    )
+    expect(describeOrThrow({ framework: 'vue' })).not.toHaveProperty('extraRules')
   })
 
   it('约定对应的规则都关掉了就不再给出，关了一部分的只留还生效的', () => {

@@ -14,6 +14,11 @@ export interface Mode {
   interactive: boolean
   /** 由 agent 运行（环境变量 `AI_AGENT`、`CLAUDECODE`） */
   agent: boolean
+  /**
+   * `text` 可以带颜色：stdout 接着终端、不是 agent，也没有被 `NO_COLOR` 关掉（`FORCE_COLOR` 可以强制打开）。
+   * 是 false 时 `text` 里不能有颜色码：这时读它的是管道那头的程序或者 agent
+   */
+  color: boolean
 }
 
 /** 写到 stderr，不影响 stdout 里的结果 */

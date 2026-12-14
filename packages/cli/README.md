@@ -111,6 +111,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 往 `check` 里加的单项，`args` 是 `check` 的参数：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 声明里写 `group: true`（不写 `run`）的是组命令，其他插件用 `items` 往里加单项
 - 往 `info` 里加的单项（`items: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
+- `text` 要带颜色时看 `mode.color`：只在它是 true 时加（终端里才是），用 `node:util` 的 `styleText(…, { validateStream: false })`；管道、`--json` 和 agent 拿到的必须是纯文本
 
 插件能新增命令、往组命令里加单项；任何重名都报错，不能替换或关闭别人的命令和单项。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
 

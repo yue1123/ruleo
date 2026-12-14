@@ -2,6 +2,7 @@
  * 构建产物：发布出去的是 tsdown 打包的 dist/，入口、分块和仓库里直接跑源码时不一样。
  * 构建到临时目录后真实运行一遍，不安装依赖：唯一的运行时依赖 jsonc-parser 只有 `turbo-discover --patch` 用到，
  * 这里不测它（打包后装进临时项目的测试在实施方案的阶段 5）。
+ * `info.layers` 要读项目里装的 @ruleo/depcruise-config，那个包也按发布的形态构建一份放进临时项目。
  */
 
 import path from 'node:path'
@@ -11,6 +12,7 @@ import { it, expect, describe, beforeAll } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { project, workspace, packageJson, PACKAGE_ROOT } from './helpers.ts'
+import { EMPTY, depcruiseConfig, sharedPackageDirectory } from './info/helpers.ts'
 
 /** 构建到哪个临时目录，beforeAll 里填 */
 const build = { directory: '' }
@@ -124,6 +126,51 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     )
     expect(checked.stdout).toContain('✗ check.turbo（turbo-discover）')
   })
+
+  it('info.layers 读得出按发布形态装进项目的 @ruleo/depcruise-config', () => {
+    const cwd = project({
+      'package.json': JSON.stringify({ name: 'installed', type: 'module' }),
+      '.dependency-cruiser.ts': depcruiseConfig(`{ framework: 'vue' }`),
+      'src/api/user.ts': EMPTY,
+    })
+    // 和使用方装到的一样：tsdown 构建的 dist/，exports 是 publishConfig 里的那份（pnpm pack 会这样改写）。
+    // 不用 pnpm pack：它在共享包自己的目录里构建，和那个包的用例同时跑会互相覆盖
+    const source = sharedPackageDirectory()
+    const installed = path.join(cwd, 'node_modules/@ruleo/depcruise-config')
+    const built = spawnSync(
+      path.join(source, 'node_modules/.bin/tsdown'),
+      ['--out-dir', path.join(installed, 'dist')],
+      { cwd: source, encoding: 'utf8' },
+    )
+    if (built.status !== 0) throw new Error(`构建失败：\n${built.stdout}${built.stderr}`)
+    const manifest = JSON.parse(readFileSync(path.join(source, 'package.json'), 'utf8')) as {
+      type: string
+      publishConfig: { exports: Record<string, Record<string, string>> }
+    }
+    const { exports } = manifest.publishConfig
+    const entries = Object.values(exports['.'] ?? {})
+    for (const file of entries) {
+      expect(existsSync(path.join(installed, file)), file).toBe(true)
+    }
+    writeFileSync(
+      path.join(installed, 'package.json'),
+      JSON.stringify({ name: '@ruleo/depcruise-config', type: manifest.type, exports }),
+    )
+
+    const { status, stdout, stderr } = run(cwd, 'info', 'layers', '--json')
+    expect(stderr).toBe('')
+    expect(status).toBe(0)
+    const { items } = JSON.parse(stdout) as {
+      items: { data: { packages: { layers: { name: string; directories: unknown }[] }[] } }[]
+    }
+    expect(items[0]).toMatchObject({
+      name: 'info.layers',
+      status: 'ok',
+      data: { packages: [{ config: '.dependency-cruiser.ts', framework: 'vue' }] },
+    })
+    const api = items[0]?.data.packages[0]?.layers.find((layer) => layer.name === 'api')
+    expect(api?.directories).toEqual([{ path: 'src/api', exists: true }])
+  }, 60_000)
 
   it('testing 入口能在产物里用', () => {
     const cwd = project({})

@@ -128,7 +128,8 @@ packages/cli/
 │       │   ├── types.ts        # --json 里每个单项的 data 的类型
 │       │   ├── project.ts、framework.ts  # info.project：仓库形态，按依赖认每个包的框架
 │       │   ├── layers.ts、depcruise.ts   # info.layers：加载包的 .dependency-cruiser.*，向项目里的 @ruleo/depcruise-config 要分层表
-│       │   └── table.ts        # 文字输出里按显示宽度对齐的表格
+│       │   ├── layout.ts       # 文字输出的排版：按显示宽度对齐的表格、折行，每行不超过 100 列
+│       │   └── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
 │       ├── explain/        # 以下两个还没有
 │       └── sync/
 ├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目
@@ -239,12 +240,24 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `options`   | `ruleo.config.ts` 里传给这个插件的选项                                                                                                  |
 | `cwd`       | 在哪个目录运行的                                                                                                                       |
 | `root`      | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                |
-| `mode`      | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`                                                       |
+| `mode`      | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                 |
 | `log`       | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                        |
 | `signal`    | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                            |
 | `workspace` | `packages()` 列出仓库里的包，`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包；第一次调用才读，一次运行只读一次 |
 
 上下文里没有运行工具和 git 的服务：插件自己用 `node:child_process` 调用，把 `signal` 传进去。收进上下文的标准是「内核本来就知道」或「多个单项要共用一份结果」。
+
+`mode.color` 说的是 `text` 能不能带颜色（什么时候是 true 见 [参考](/reference/ruleo#color)）。状态行内核自己上色；正文要上色的插件照下面的写法，`mode.color` 是 false 时一个颜色码都不能有，这时读它的是管道那头的程序或者 agent：
+
+```ts
+import { styleText } from 'node:util'
+
+// validateStream: false：要不要上色内核已经判断过了，不让 Node 再去看 process.stdout（测试里它没接着终端）
+const cyan = (text: string) =>
+  mode.color ? styleText('cyan', text, { validateStream: false }) : text
+```
+
+对齐、折行按不带颜色码的文字算，颜色最后加（`src/plugins/info/layout.ts` 是这样做的）。正文里分了段（中间有空行）的，内核会在它和下一项之间也空一行。
 
 ```ts
 interface Result {
@@ -396,6 +409,8 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 - monorepo 里不按 cwd 收窄，也没有 `--package`：在哪运行给的都是整个仓库
 - `--json` 的字段类型在 `src/plugins/info/types.ts`，没有从公开入口导出：公开入口只转发 `api/`，对外的范围留到阶段 5
 - 测试里要用 `@ruleo/depcruise-config`，所以它是 `@ruleo/cli` 的 devDependency（不是 `dependencies`）；临时项目里把它链接进 `node_modules`，和使用方装了它一样
+- 文字输出拆成几张窄表（`info.project`：包、脚本；`info.layers`：分层、可以引用、其他约定），每行不超过 100 列，长的说明按词折行（中文分词用 Node 自带的 `Intl.Segmenter`）。一开始是一张四列的宽表，实际输出有一半的行超过 100 列，终端里一折行就散了。宽度是固定值，不读终端的列数：管道那头、文档里的例子看到的要和终端里一样
+- 颜色是内核加的开关（`mode.color`，`src/core/io.ts` 的 `shouldColor`），不是 `info` 自己判断：`check` 的状态行用的是同一个
 
 **完成标准**：
 

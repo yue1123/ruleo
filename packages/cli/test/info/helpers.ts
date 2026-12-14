@@ -12,8 +12,8 @@ import { project, PACKAGE_ROOT } from '../helpers.ts'
 
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'))
 
-/** 包的根目录：从入口往上找到 package.json（它的 exports 没有开放 package.json） */
-function sharedPackageDirectory(): string {
+/** 本仓库里 @ruleo/depcruise-config 的根目录：从入口往上找到 package.json（它的 exports 没有开放 package.json） */
+export function sharedPackageDirectory(): string {
   let directory = path.dirname(require.resolve('@ruleo/depcruise-config'))
   while (!existsSync(path.join(directory, 'package.json'))) directory = path.dirname(directory)
   return directory
@@ -52,4 +52,17 @@ export function fakeSharedPackage(source: string): Record<string, string> {
     }),
     [`${directory}/index.js`]: source,
   }
+}
+
+/** 终端里占几格：汉字和全角标点两格。和实现分开写的一份，用例拿它量输出的宽度 */
+export function displayWidth(line: string): number {
+  let width = 0
+  for (const character of line) {
+    width += /[\u{2E80}-\u{9FFF}\u{F900}-\u{FAFF}\u{FF00}-\u{FF60}\u{FFE0}-\u{FFE6}]/u.test(
+      character,
+    )
+      ? 2
+      : 1
+  }
+  return width
 }

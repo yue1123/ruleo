@@ -12,12 +12,12 @@ import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
 import type { Rendered } from './core/output/render.ts'
 
-import { isEnabled } from './core/io.ts'
 import { createTrace } from './core/trace.ts'
 import { execute } from './core/run/execute.ts'
 import { renderHelp } from './core/output/help.ts'
 import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { renderError } from './core/output/error.ts'
+import { isEnabled, shouldColor } from './core/io.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createRegistry } from './core/registry/create.ts'
@@ -69,7 +69,7 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
 
   const environment = { io, cwd, root, flags, trace, workspace: createWorkspace(root) }
   const outcomes = await execute(invocation, environment)
-  return renderOutcomes(command, outcomes, flags)
+  return renderOutcomes(command, outcomes, flags, shouldColor(io))
 }
 
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */

@@ -47,8 +47,26 @@
 | `2`    | 命令本身出错：参数写错、配置写错、工具没装、某个单项自己出错了 |
 
 - 结果只写到 stdout，整个运行写一次；日志和调试信息写到 stderr
+- 文字输出里每个单项一行状态，后面是它的正文；正文分了段（中间有空行）的，和下一项之间也空一行
 - 没有接着终端时不提问，缺参数直接报错
 - 报错的第一行是一句完整的改法；`--json` 时报错是 `{ "ok": false, "error": { "code", "kind", "message" } }`，`code` 是稳定的
+
+### 文字输出的颜色 {#color}
+
+文字输出在终端里带颜色，给程序读的时候是纯文本：
+
+| 情况                                               | 上不上色                                                  |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| stdout 接着终端                                    | 上                                                        |
+| stdout 接着管道，或重定向到文件                    | 不上                                                      |
+| 由 agent 运行（环境变量 `AI_AGENT`、`CLAUDECODE`） | 不上                                                      |
+| 设了 `NO_COLOR`（非空），或 `TERM=dumb`            | 不上                                                      |
+| 设了 `FORCE_COLOR`（非空）                         | 听它的：`0`、`false` 是不上，其他值是上；比上面几条都优先 |
+| `--json`、`--patch`                                | 从不上                                                    |
+
+状态行由 ruleo 上色（`✓` 绿，`✗` 和 `!` 红，名字加粗）；正文的颜色由各单项自己加，按同一个开关。
+
+agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 里，人对着终端看也是纯文本。这时设 `FORCE_COLOR=1`。
 
 ## check {#check}
 
@@ -166,6 +184,8 @@
 
 插件可以往 `info` 里加自己的单项，输出里排在内置的后面，括号里是插件名。
 
+文字输出每个单项一块，例子见 [指南](/guide/ruleo#info)。每行不超过 100 列（汉字占两列），放不下的自己折行、续行对齐，所以窄一点的终端里表格也不会散；这个宽度是固定的，不随终端变，管道那头读到的和终端里看到的是同一份。
+
 ### info.project {#info-project}
 
 ```json
@@ -251,38 +271,54 @@
 
 上面是 `items[0].data`，只留了两层和一条约定。
 
-| 字段                         | 含义                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `packages`                   | 配了依赖检查的包                                                            |
-| `packages[].config`          | 读的是哪个配置文件，相对包目录                                              |
-| `packages[].framework`       | `@ruleo/depcruise-config` 的预设名（`vue`、`react`）                         |
-| `packages[].sourceDirectory` | 源码目录，相对包目录                                                        |
-| `packages[].layers`          | 层，从上到下                                                                |
-| `layers[].directories`       | 属于这一层的目录（相对包目录，有别名时不止一个），`exists` 是项目里建了没有 |
-| `layers[].description`       | 这一层放什么                                                                |
-| `layers[].canImport`         | 可以引用的其他层（层名）；同层之间总是可以                                  |
-| `layers[].customized`        | 这一层被配置里 `forbidden` 整条替换掉的分层规则，没有时不出现               |
-| `packages[].conventions`     | 分层以外的目录约定                                                          |
-| `conventions[].paths`        | 相对包目录：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段                     |
-| `conventions[].rules`        | 检查这条约定的依赖检查规则，只列还生效的                                    |
-| `skipped`                    | 没有包配依赖检查时才有，写着原因，此时 `packages` 是空的                    |
+| 字段                         | 含义                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `packages`                   | 配了依赖检查、读得出分层的包                                                              |
+| `packages[].config`          | 读的是哪个配置文件，相对包目录                                                            |
+| `packages[].framework`       | `@ruleo/depcruise-config` 的预设名（`vue`、`react`）                                       |
+| `packages[].sourceDirectory` | 源码目录，相对包目录                                                                      |
+| `packages[].layers`          | 层，从上到下                                                                              |
+| `layers[].directories`       | 属于这一层的目录（相对包目录，有别名时不止一个），`exists` 是项目里建了没有               |
+| `layers[].description`       | 这一层放什么                                                                              |
+| `layers[].canImport`         | 可以引用的其他层（层名）；同层之间总是可以                                                |
+| `layers[].customized`        | 这一层在配置里改过的分层规则（整条替换，或加了 `exclude` 例外），没有时不出现             |
+| `packages[].conventions`     | 分层以外的目录约定                                                                        |
+| `conventions[].paths`        | 相对包目录：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段；入口文件是包里实际有的那个       |
+| `conventions[].rules`        | 检查这条约定的依赖检查规则，只列还生效的                                                  |
+| `packages[].extraRules`      | 项目在配置的 `forbidden` 里另加的规则（预设里没有的），没有时不出现                       |
+| `unreadable`                 | 配了依赖检查、但读不出分层的包：`name`、`dir`、`config` 和 `reason`（原因），没有时不出现 |
+| `skipped`                    | 没有包配依赖检查时才有，写着原因，此时 `packages` 是空的                                  |
 
 - 分层和约定由 `@ruleo/depcruise-config` 的 [`describeConfig`](/reference/depcheck/common#describe) 给出，按项目**生效的**配置算：改了 `sourceDirectory`、关掉的规则都反映出来
-- `customized` 里的规则被项目换成了自己写的，`ruleo` 读不出新规则的意思：`canImport` 仍按原来的规则算，实际以那几条规则为准
+- 读不出含义的改动不猜，标出来：`customized` 里的规则被项目换成了自己写的或加了例外，`extraRules` 是项目另加的规则。`canImport` 仍按预设的规则算，文字输出里各有一行「注意」，实际以配置为准
 - 文字输出里，一层有几个目录名时只列建了的；都没建时全部列出，后面写「（还没建）」
 
-| 情况                                                                    | 结果                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------ |
-| 没有包配依赖检查                                                        | 这一项写「跳过」和原因，退出码 `0`         |
-| 配置加载时出错                                                          | 这一项报错，`INFO_DEPCRUISE_CONFIG_FAILED` |
-| 配置不是 `defineConfig(...)` 的返回值本身（手写的、JSON、展开后重拼的） | 这一项报错，`INFO_DEPCRUISE_NOT_PRESET`    |
-| 装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                   | 这一项报错，`INFO_DEPCRUISE_OUTDATED`      |
+配置文件先找包目录下的 `.dependency-cruiser.*`；没有的话，看这个包的脚本里 `depcruise` 的 `--config`（或 `-c`）指到哪个文件。
+
+| 情况                                                                  | 结果                                                         |
+| --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 没有包配依赖检查                                                      | 这一项写「跳过」和原因，退出码 `0`                           |
+| 配置不是用 `defineConfig(...)` 生成的（手写的、JSON、展开后重新拼的） | 不算错：这个包记在 `unreadable` 里，其他包照常给，退出码 `0` |
+| 配置加载时出错                                                        | 这一项报错，`INFO_DEPCRUISE_CONFIG_FAILED`                   |
+| 装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                 | 这一项报错，`INFO_DEPCRUISE_OUTDATED`                        |
+| 装的 `@ruleo/depcruise-config` 加载不了（安装被中断、缺了依赖）        | 这一项报错，`INFO_DEPCRUISE_BROKEN`                          |
+
+手写的配置是合法的用法，读不出分层的包单独列出来：
+
+```
+✓ info.layers（info）
+
+  根目录 · my-app
+  读不出分层（.dependency-cruiser.cjs）：这份配置不是用 @ruleo/depcruise-config 的 defineConfig(...)
+  生成的（手写的、JSON、展开后重新拼的都读不出来），分层以这个文件为准
+```
 
 报错只影响 `info.layers` 这一项，`info.project` 照常给出，退出码是 `2`：
 
 ```
 ! info.layers（info）出错了
-  让 .dependency-cruiser.ts 直接导出 @ruleo/depcruise-config 的 defineConfig(...) 的返回值：info 从它读分层，手写的配置、展开后重新拼的对象读不出来。
+  修正 .dependency-cruiser.ts 里的错误后重试：info 要加载它来读分层。
+  sourceDirectory 写错了
 ```
 
 ## turbo-discover {#turbo-discover}
@@ -319,9 +355,9 @@
 | `TURBO_NOT_FOUND`、`TURBO_FAILED`      | `turbo-discover`：没装 turbo、turbo 自己报错                         |
 | `TURBO_DISCOVER_SETTINGS`              | `package.json` 的 `turboDiscover` 字段写错                           |
 | `INFO_DEPCRUISE_CONFIG_FAILED`         | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错               |
-| `INFO_DEPCRUISE_NOT_PRESET`            | `info.layers`：配置不是 `defineConfig(...)` 的返回值本身             |
 | `INFO_DEPCRUISE_OUTDATED`              | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig` |
 | `INFO_DEPCRUISE_MISMATCH`              | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上  |
+| `INFO_DEPCRUISE_BROKEN`                | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖  |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                 |
 
 全部的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里。

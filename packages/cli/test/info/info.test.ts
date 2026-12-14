@@ -4,6 +4,7 @@
  */
 
 import { it, expect, describe } from 'vitest'
+import { styleText, stripVTControlCharacters } from 'node:util'
 
 import type {
   LayerInfo,
@@ -14,7 +15,16 @@ import type {
 
 import { API, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
-import { EMPTY, depcruiseConfig, fakeSharedPackage, projectWithDepcruise } from './helpers.ts'
+import {
+  EMPTY,
+  displayWidth,
+  depcruiseConfig,
+  fakeSharedPackage,
+  projectWithDepcruise,
+} from './helpers.ts'
+
+/** 期望的颜色码照实现的做法生成：不看运行用例的进程接没接着终端 */
+const RAW = { validateStream: false }
 
 interface JsonItem<Data> {
   name: string
@@ -47,6 +57,16 @@ function summarize(layers: LayerInfo[]): [string, string, string][] {
   ])
 }
 
+/** 最宽的一行占几格 */
+function widest(text: string): number {
+  return Math.max(...text.split('\n').map((line) => displayWidth(line)))
+}
+
+/** 去掉空白：长句子折在哪里随分词，比的是内容有没有丢 */
+function squash(text: string): string {
+  return text.replaceAll(/\s+/gu, '')
+}
+
 function onlyPackage(layers: JsonItem<LayersInfo> | undefined): PackageLayers {
   const packages = layers?.data?.packages ?? []
   if (packages.length !== 1) throw new Error(`期望一个包，实际 ${String(packages.length)} 个`)
@@ -69,49 +89,70 @@ describe('单包项目', () => {
     'src/api/http.ts': EMPTY,
   }
 
-  it('文字输出：项目类型一块，分层表和目录约定一块，每块标明来源', async () => {
+  it('文字输出：每块标明来源、块之间空一行，分层拆成「分层」「可以引用」「其他约定」三块', async () => {
     const { exitCode, stdout, stderr } = await runCli(['info'], {
       cwd: projectWithDepcruise(files),
     })
     expect(stderr).toBe('')
     expect(exitCode).toBe(0)
-    expect(stdout).toBe(
+    const title = '  其他约定\n'
+    const at = stdout.indexOf(title)
+    expect(stdout.slice(0, at + title.length)).toBe(
       [
         '✓ info.project（info）',
-        '  单包项目，pnpm@10.18.1，Node >=24',
-        '  目录  包名    框架  脚本',
-        '  .     my-app  vue   dev typecheck depcheck',
+        '',
+        '  单包项目 · pnpm@10.18.1 · Node >=24',
+        '',
+        '  包',
+        '    .  my-app  vue',
+        '',
+        '  脚本',
+        '    .  dev typecheck depcheck',
+        '',
         '✓ info.layers（info）',
-        '  根目录（my-app）：vue 预设，源码目录 src，配置 .dependency-cruiser.ts',
-        '    层           目录                                      放什么                             可以引用',
-        '    router       src/router/                               路由表                             views components composables stores api types utils',
-        '    views        src/pages/                                页面，组合组件和逻辑               components composables stores api types utils',
-        '    components   src/components/（还没建）                 可复用的组件，数据通过 props 传入  composables stores types utils',
-        '    composables  src/composables/ 或 src/hooks/（还没建）  组合式函数，业务逻辑               stores api types utils',
-        '    stores       src/stores/（还没建）                     Pinia store                        api types utils',
-        '    api          src/api/                                  请求函数，DTO → 领域模型的转换     types utils',
-        '    types        src/types/（还没建）                      领域模型的类型                     （不能引用其他层）',
-        '    utils        src/utils/（还没建）                      纯函数                             types',
-        '    其他约定：',
-        '      src/main.ts',
-        '        入口文件：从它出发引用不到的文件会被报成没用的代码；只有它能加载 mocks/，而且只能在 import.meta.env.DEV 的判断里动态 import',
-        '      src/mocks/',
-        '        接口 mock（MSW），不属于任何一层：业务代码不能引用它，msw 只在这里和测试文件里用，它自己只能引用 api、types、utils',
-        '      *.test.*  *.spec.*  __tests__/  src/testing/',
-        '        测试文件：不受分层规则约束，业务代码不能引用它们',
-        '      src/views/**/*.vue  src/pages/**/*.vue',
-        '        页面文件：页面目录下不在 components/ 里的 .vue 都是页面（约定式路由），只能出现在路由表里，不能被其他文件 import',
-        '      src/views/<名字>/components/  src/pages/<名字>/components/',
-        '        页面拆出来的组件放在页面旁边的 components/ 里，只给这一组页面用：页面目录按第一级名字分组，不同组之间不能互相引用',
-        '      src/composables/  src/hooks/  src/stores/  src/api/  src/types/  src/utils/',
-        '        只放 TS 逻辑：不放 .vue 文件，也不引用 .vue 组件',
-        '      src/composables/  src/hooks/',
-        '        @tanstack/vue-query 只在这里用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx',
-        '      src/api/  src/utils/http',
-        '        请求库（axios、ky 等）只能在这里用，其他地方调用 api 层封装好的请求函数',
+        '',
+        '  根目录 · my-app',
+        '  vue 预设 · 源码目录 src · 配置 .dependency-cruiser.ts',
+        '',
+        '  分层',
+        '    router       src/router/                               路由表',
+        '    views        src/pages/                                页面，组合组件和逻辑',
+        '    components   src/components/（还没建）                 可复用的组件，数据通过 props 传入',
+        '    composables  src/composables/ 或 src/hooks/（还没建）  组合式函数，业务逻辑',
+        '    stores       src/stores/（还没建）                     Pinia store',
+        '    api          src/api/                                  请求函数，DTO → 领域模型的转换',
+        '    types        src/types/（还没建）                      领域模型的类型',
+        '    utils        src/utils/（还没建）                      纯函数',
+        '',
+        '  可以引用',
+        '    router       → views components composables stores api types utils',
+        '    views        → components composables stores api types utils',
+        '    components   → composables stores types utils',
+        '    composables  → stores api types utils',
+        '    stores       → api types utils',
+        '    api          → types utils',
+        '    types        → 不能引用其他层',
+        '    utils        → types',
+        '',
+        '  其他约定',
         '',
       ].join('\n'),
     )
+    // 其他约定：路径一行，说明缩进写在下面
+    const conventions = stdout.slice(at + title.length)
+    expect(conventions).toContain(
+      '    *.test.*  *.spec.*  __tests__/  src/testing/\n      测试文件：不受分层规则约束，业务代码不能引用它们\n',
+    )
+    expect(conventions).toContain('    src/api/  src/utils/http\n      请求库（axios、ky 等）')
+    // 长的说明折成几行，内容不丢
+    expect(conventions).toContain('    src/mocks/\n      接口 mock（MSW），不属于任何一层：')
+    expect(squash(conventions)).toContain(
+      squash(
+        '接口 mock（MSW），不属于任何一层：业务代码不能引用它，msw 只在这里和测试文件里用，它自己只能引用 api、types、utils',
+      ),
+    )
+    expect(stdout.endsWith('\n')).toBe(true)
+    expect(stdout.endsWith('\n\n')).toBe(false)
   })
 
   it('--json：每个单项有名字、来源，data 是声明过类型的结构', async () => {
@@ -176,6 +217,61 @@ describe('单包项目', () => {
     expect(stdout).not.toContain('info.layers')
   })
 
+  it('接着终端才上色；去掉颜色码以后，和不上色时一个字不差', async () => {
+    const cwd = projectWithDepcruise(files)
+    const plain = await runCli(['info'], { cwd })
+    const colored = await runCli(['info'], { cwd, stdoutIsTTY: true })
+    expect(plain.stdout).toBe(stripVTControlCharacters(plain.stdout))
+    expect(colored.stdout).not.toBe(plain.stdout)
+    expect(stripVTControlCharacters(colored.stdout)).toBe(plain.stdout)
+
+    // 小标题加粗，第一列（包的目录、层名）青色，认出来的框架绿色，还没建的目录黄色，说明变暗
+    expect(colored.stdout).toContain(`  ${styleText('bold', '分层', RAW)}\n`)
+    expect(colored.stdout).toContain(`    ${styleText('cyan', 'router', RAW)}`)
+    expect(colored.stdout).toContain(`my-app  ${styleText('green', 'vue', RAW)}\n`)
+    expect(colored.stdout).toContain(`src/components/${styleText('yellow', '（还没建）', RAW)}`)
+    expect(colored.stdout).toContain(`${styleText('dim', '路由表', RAW)}\n`)
+    expect(colored.stdout).toContain(
+      `${styleText('cyan', 'types', RAW)}        ${styleText('dim', '→ 不能引用其他层', RAW)}\n`,
+    )
+  })
+
+  it('--json 里的 text 是纯文本：接着终端也没有颜色码', async () => {
+    const { stdout } = await runCli(['info', '--json'], {
+      cwd: projectWithDepcruise(files),
+      stdoutIsTTY: true,
+    })
+    expect(stdout).toBe(stripVTControlCharacters(stdout))
+    expect(stdout).toContain('→ 不能引用其他层')
+  })
+
+  it('每行不超过 100 列：脚本多、目录都没建的时候折行，续行和那一列对齐', async () => {
+    const scripts = Object.fromEntries(
+      Array.from({ length: 24 }, (_, index) => [`script:number-${String(index)}`, 'x']),
+    )
+    const root = projectWithDepcruise({
+      'package.json': JSON.stringify({ name: 'wide', scripts, dependencies: { react: '^19.0.0' } }),
+      '.dependency-cruiser.ts': depcruiseConfig(`{ framework: 'react' }`),
+    })
+    const { stdout } = await runCli(['info'], { cwd: root })
+    expect(widest(stdout)).toBeLessThanOrEqual(100)
+    const lines = stdout.split('\n')
+
+    // 脚本折成几行，续行从脚本那一列开始
+    const first = lines.findIndex((line) => line.startsWith('    .  script:number-0 '))
+    expect(first).toBeGreaterThan(-1)
+    expect(lines[first + 1]).toMatch(/^ {7}script:number-\d+ /u)
+    expect(stdout.match(/script:number-\d+/gu)).toHaveLength(24)
+
+    // 目录都没建时「目录」那一列很宽，「放什么」放不下：折行，续行和「放什么」对齐
+    const hooks = lines.findIndex((line) => /^ {4}hooks\s+src\/hooks\/（还没建）/u.test(line))
+    const column = displayWidth(lines[hooks]!.slice(0, lines[hooks]!.indexOf('自定义 hook')))
+    expect(lines[hooks + 1]).toMatch(new RegExp(String.raw`^ {${String(column)}}\S`, 'u'))
+    expect(squash(`${lines[hooks]!}${lines[hooks + 1]!}`)).toContain(
+      squash('自定义 hook，业务逻辑；服务端数据用 TanStack Query 封装'),
+    )
+  })
+
   it('按生效的配置给：改了源码目录、关掉的分层规则、整条替换的规则都反映出来', async () => {
     const root = projectWithDepcruise({
       'package.json': JSON.stringify({ name: 'my-app', dependencies: { react: '^19.0.0' } }),
@@ -207,11 +303,109 @@ describe('单包项目', () => {
 
     const { stdout } = await runCli(['info', 'layers'], { cwd: root })
     expect(stdout).toContain(
-      '根目录（my-app）：react 预设，源码目录 app，配置 .dependency-cruiser.ts',
+      '  根目录 · my-app\n  react 预设 · 源码目录 app · 配置 .dependency-cruiser.ts\n',
     )
     expect(stdout).toMatch(/^ {4}api\s+app\/services\/\s+请求函数/mu)
+    // 关掉了 components-not-to-api：components 可以引用 api 了
+    expect(stdout).toContain('    components  → hooks api stores types utils\n')
+    expect(stdout).toContain('\n    注意：pages-not-to-router 在配置里改过（')
+    expect(squash(stdout)).toContain(
+      squash(
+        '注意：pages-not-to-router 在配置里改过（forbidden 里整条替换，或 rules 里加了 exclude 例外），对应的层实际能引用谁以配置为准。',
+      ),
+    )
+    // 没有另加规则时不多说
+    expect(described).not.toHaveProperty('extraRules')
+    expect(stdout).not.toContain('另加了规则')
+  })
+
+  it('读不出含义的改动不猜，标出来：exclude 加的例外、forbidden 里另加的规则', async () => {
+    const root = projectWithDepcruise({
+      'package.json': JSON.stringify({ name: 'my-app' }),
+      '.dependency-cruiser.ts': depcruiseConfig(`{
+  framework: 'vue',
+  rules: { 'components-not-to-api': { exclude: { from: ['^src/components/legacy/'] } } },
+  forbidden: [
+    { name: 'components-not-to-stores', severity: 'error', from: { path: '^src/components' }, to: { path: '^src/stores' } },
+  ],
+}`),
+    })
+    const { layers } = await infoJson(root, 'layers')
+    const described = onlyPackage(layers)
+    expect(described.extraRules).toEqual(['components-not-to-stores'])
+    expect(described.layers.flatMap((layer) => layer.customized ?? [])).toEqual([
+      'components-not-to-api',
+    ])
+
+    const { stdout } = await runCli(['info', 'layers'], { cwd: root })
+    expect(stdout).toContain('\n    注意：components-not-to-api 在配置里改过（')
+    expect(squash(stdout)).toContain(
+      squash(
+        '注意：配置的 forbidden 里另加了规则 components-not-to-stores，上面没有算进去，它们限制了什么以配置为准。',
+      ),
+    )
+    expect(widest(stdout)).toBeLessThanOrEqual(100)
+  })
+
+  it('入口文件写的是包里实际有的那个；一个都没有时把几种写法都列出来', async () => {
+    const config = { '.dependency-cruiser.ts': depcruiseConfig(`{ framework: 'react' }`) }
+    const manifest = { 'package.json': JSON.stringify({ name: 'my-app' }) }
+    const entryOf = async (files: Record<string, string>): Promise<string[] | undefined> => {
+      const { layers } = await infoJson(projectWithDepcruise({ ...manifest, ...config, ...files }))
+      return onlyPackage(layers).conventions[0]?.paths
+    }
+    expect(await entryOf({ 'src/main.jsx': EMPTY })).toEqual(['src/main.jsx'])
+    expect(await entryOf({ 'src/main.tsx': EMPTY })).toEqual(['src/main.tsx'])
+    expect(await entryOf({})).toEqual(['src/main.{ts,tsx,js,jsx}'])
+  })
+
+  it('配置不叫默认的名字：按 depcruise 脚本里 --config 指的文件读', async () => {
+    const root = projectWithDepcruise({
+      'package.json': JSON.stringify({
+        name: 'my-app',
+        scripts: {
+          dev: 'vite',
+          depcheck: 'depcruise src --config ./config/depcruise.ts --output-type err-long',
+        },
+      }),
+      'config/depcruise.ts': depcruiseConfig(`{ framework: 'vue' }`),
+    })
+    const { exitCode, layers } = await infoJson(root, 'layers')
+    expect(exitCode).toBe(0)
+    expect(onlyPackage(layers)).toMatchObject({ config: 'config/depcruise.ts', framework: 'vue' })
+
+    // --config 指的文件不存在：和没配一样
+    const missing = project({
+      'package.json': JSON.stringify({
+        name: 'my-app',
+        scripts: { depcheck: 'depcruise src -c=config/none.ts' },
+      }),
+    })
+    const unconfigured = await infoJson(missing, 'layers')
+    expect(unconfigured.layers?.data?.skipped).toContain('没有包配了依赖检查')
+  })
+
+  it('每行不超过 100 列：packageManager 带完整性哈希、源码目录很深的时候', async () => {
+    const hash = 'c'.repeat(128)
+    const root = projectWithDepcruise({
+      'package.json': JSON.stringify({
+        name: 'my-app',
+        packageManager: `pnpm@10.18.1+sha512.${hash}`,
+        engines: { node: '^22.22.2 || ^24.15.0 || >=26' },
+      }),
+      '.dependency-cruiser.ts': depcruiseConfig(
+        `{ framework: 'vue', sourceDirectory: 'packages/client/src' }`,
+      ),
+    })
+    const { stdout } = await runCli(['info'], { cwd: root })
+    expect(widest(stdout)).toBeLessThanOrEqual(100)
+    // 给人看的那一行不带哈希，--json 里是原值
+    expect(stdout).toContain('  单包项目 · pnpm@10.18.1 · Node ^22.22.2 || ^24.15.0 || >=26\n')
+    const { project: projectItem } = await infoJson(root)
+    expect(projectItem?.data?.packageManager).toBe(`pnpm@10.18.1+sha512.${hash}`)
+    // 「目录」一列太宽，「放什么」换到下一行写，多缩进两格
     expect(stdout).toContain(
-      '    注意：pages-not-to-router 被配置里 forbidden 的同名规则替换了，对应的层实际能引用谁以那几条规则为准。',
+      '    composables  packages/client/src/composables/ 或 packages/client/src/hooks/（还没建）\n      组合式函数，业务逻辑\n',
     )
   })
 })
@@ -268,17 +462,27 @@ describe('monorepo', () => {
     expect(stdout).toBe(
       [
         '✓ info.project（info）',
-        '  monorepo（5 个子包），Turborepo',
-        '  目录             包名       框架   脚本',
-        '  .                root       -      verify',
-        '  apps/admin       @x/admin   react  dev',
-        '  apps/site        @x/site    vue    -',
-        '  packages/bridge  @x/bridge  -      -',
-        '  packages/lint    @x/lint    -      -',
-        '  packages/ui      @x/ui      react  -',
+        '',
+        '  monorepo · 5 个子包 · Turborepo',
+        '',
+        '  包',
+        '    .                root',
+        '    apps/admin       @x/admin   react',
+        '    apps/site        @x/site    vue',
+        '    packages/bridge  @x/bridge',
+        '    packages/lint    @x/lint',
+        '    packages/ui      @x/ui      react',
+        '',
+        // 没有脚本的包不列
+        '  脚本',
+        '    .           verify',
+        '    apps/admin  dev',
         '',
       ].join('\n'),
     )
+    // 没认出框架的包那一格是空的：上色时也不留行尾的空格
+    const colored = await runCli(['info', 'project'], { cwd: create(), stdoutIsTTY: true })
+    expect(stripVTControlCharacters(colored.stdout)).toBe(stdout)
   })
 
   it('info.layers：每个配了依赖检查的包一张表，目录建没建按各自的包目录看', async () => {
@@ -299,8 +503,13 @@ describe('monorepo', () => {
     ])
 
     const { stdout } = await runCli(['info', 'layers'], { cwd: root })
-    expect(stdout).toContain('  apps/admin（@x/admin）：react 预设，源码目录 src')
-    expect(stdout).toContain('  apps/site（@x/site）：vue 预设，源码目录 src')
+    // 每个包一块，块之间空一行
+    expect(stdout).toContain(
+      '✓ info.layers（info）\n\n  apps/admin · @x/admin\n  react 预设 · 源码目录 src · 配置 .dependency-cruiser.ts\n',
+    )
+    expect(stdout).toContain(
+      '\n\n  apps/site · @x/site\n  vue 预设 · 源码目录 src · 配置 .dependency-cruiser.ts\n',
+    )
   })
 
   it('在子包目录里运行，给的还是整个仓库', async () => {
@@ -319,9 +528,12 @@ describe('没有配依赖检查', () => {
     expect(stdout).toBe(
       [
         '✓ info.project（info）',
+        '',
         '  单包项目',
-        '  目录  包名   框架  脚本',
-        '  .     plain  -     -',
+        '',
+        '  包',
+        '    .  plain',
+        '',
         '✓ info.layers（info）',
         '  跳过：没有包配了依赖检查（包目录下没有 .dependency-cruiser.*）',
         '',
@@ -335,7 +547,79 @@ describe('没有配依赖检查', () => {
   })
 })
 
-describe('依赖检查的配置读不出来：info.layers 报错，第一行是改法，info.project 照常', () => {
+describe('配置不是 @ruleo/depcruise-config 生成的：不算错，单独列出来，读得出的包照常给', () => {
+  const REASON =
+    '这份配置不是用 @ruleo/depcruise-config 的 defineConfig(...) 生成的（手写的、JSON、展开后重新拼的都读不出来），分层以这个文件为准'
+  const manifest = { 'package.json': JSON.stringify({ name: 'plain' }) }
+  const cases: [title: string, create: () => string, config: string][] = [
+    [
+      '手写的配置，项目里没装 @ruleo/depcruise-config',
+      () =>
+        project({ ...manifest, '.dependency-cruiser.mjs': `export default { forbidden: [] }\n` }),
+      '.dependency-cruiser.mjs',
+    ],
+    [
+      '把 defineConfig 的返回值展开后重新拼的对象',
+      () =>
+        projectWithDepcruise({
+          ...manifest,
+          '.dependency-cruiser.ts': `import { defineConfig } from '@ruleo/depcruise-config'\n\nexport default { ...defineConfig({ framework: 'vue' }) }\n`,
+        }),
+      '.dependency-cruiser.ts',
+    ],
+    [
+      'JSON 配置',
+      () => project({ ...manifest, '.dependency-cruiser.json': '{ "forbidden": [] }\n' }),
+      '.dependency-cruiser.json',
+    ],
+  ]
+
+  it.each(cases)('%s', async (_title, create, config) => {
+    const root = create()
+    const { exitCode, layers } = await infoJson(root)
+    expect(exitCode).toBe(0)
+    expect(layers?.status).toBe('ok')
+    expect(layers?.data).toEqual({
+      packages: [],
+      unreadable: [{ name: 'plain', dir: '.', config, reason: REASON }],
+    } satisfies LayersInfo)
+
+    const { stdout } = await runCli(['info', 'layers'], { cwd: root })
+    expect(stdout).toContain(
+      `✓ info.layers（info）\n\n  根目录 · plain\n  读不出分层（${config}）：`,
+    )
+    expect(squash(stdout)).toContain(squash(REASON))
+    expect(widest(stdout)).toBeLessThanOrEqual(100)
+  })
+
+  it('monorepo 里一个包是手写的配置：其他包的分层表照常输出', async () => {
+    const root = projectWithDepcruise(
+      {
+        'package.json': JSON.stringify({ name: 'root' }),
+        'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
+        'apps/web/package.json': JSON.stringify({ name: 'web' }),
+        'apps/web/.dependency-cruiser.ts': depcruiseConfig(`{ framework: 'vue' }`),
+        'packages/server/package.json': JSON.stringify({ name: 'server' }),
+        'packages/server/.dependency-cruiser.cjs': `module.exports = { forbidden: [] }\n`,
+      },
+      ['apps/web'],
+    )
+    const { exitCode, layers } = await infoJson(root)
+    expect(exitCode).toBe(0)
+    expect(layers?.data?.packages.map((item) => item.dir)).toEqual(['apps/web'])
+    expect(layers?.data?.unreadable).toEqual([
+      { name: 'server', dir: 'packages/server', config: '.dependency-cruiser.cjs', reason: REASON },
+    ])
+
+    const { stdout } = await runCli(['info', 'layers'], { cwd: root })
+    expect(stdout).toContain('\n  apps/web · web\n  vue 预设 · 源码目录 src')
+    expect(stdout).toContain(
+      '\n\n  packages/server · server\n  读不出分层（.dependency-cruiser.cjs）：',
+    )
+  })
+})
+
+describe('依赖检查的配置加载不了：info.layers 报错，第一行是改法，info.project 照常', () => {
   const manifest = { 'package.json': JSON.stringify({ name: 'broken' }) }
   const cases: [title: string, create: () => string, code: string, firstLine: string][] = [
     [
@@ -347,29 +631,6 @@ describe('依赖检查的配置读不出来：info.layers 报错，第一行是�
         }),
       'INFO_DEPCRUISE_CONFIG_FAILED',
       '修正 .dependency-cruiser.ts 里的错误后重试：info 要加载它来读分层。',
-    ],
-    [
-      '手写的配置，项目里没装 @ruleo/depcruise-config',
-      () =>
-        project({ ...manifest, '.dependency-cruiser.mjs': `export default { forbidden: [] }\n` }),
-      'INFO_DEPCRUISE_NOT_PRESET',
-      '让 .dependency-cruiser.mjs 直接导出 @ruleo/depcruise-config 的 defineConfig(...) 的返回值：info 从它读分层，手写的配置、展开后重新拼的对象读不出来。',
-    ],
-    [
-      '把 defineConfig 的返回值展开后重新拼的对象',
-      () =>
-        projectWithDepcruise({
-          ...manifest,
-          '.dependency-cruiser.ts': `import { defineConfig } from '@ruleo/depcruise-config'\n\nexport default { ...defineConfig({ framework: 'vue' }) }\n`,
-        }),
-      'INFO_DEPCRUISE_NOT_PRESET',
-      '让 .dependency-cruiser.ts 直接导出 @ruleo/depcruise-config 的 defineConfig(...) 的返回值：info 从它读分层，手写的配置、展开后重新拼的对象读不出来。',
-    ],
-    [
-      'JSON 配置',
-      () => project({ ...manifest, '.dependency-cruiser.json': '{ "forbidden": [] }\n' }),
-      'INFO_DEPCRUISE_NOT_PRESET',
-      '让 .dependency-cruiser.json 直接导出 @ruleo/depcruise-config 的 defineConfig(...) 的返回值：info 从它读分层，手写的配置、展开后重新拼的对象读不出来。',
     ],
     [
       '装的 @ruleo/depcruise-config 还没有 describeConfig',
@@ -394,6 +655,18 @@ describe('依赖检查的配置读不出来：info.layers 报错，第一行是�
         }),
       'INFO_DEPCRUISE_MISMATCH',
       '把 @ruleo/cli 和 @ruleo/depcruise-config 升到互相匹配的版本：.dependency-cruiser.mjs 的 describeConfig 返回的数据，这个版本的 ruleo 认不出来。',
+    ],
+    [
+      // 配置本身没引用共享包，所以配置加载得了；CLI 去加载共享包时才发现它坏了
+      '装的 @ruleo/depcruise-config 加载不了（安装被中断、缺了依赖）',
+      () =>
+        project({
+          ...manifest,
+          '.dependency-cruiser.mjs': `export default { forbidden: [] }\n`,
+          ...fakeSharedPackage(`import 'a-dependency-that-is-not-installed'\n`),
+        }),
+      'INFO_DEPCRUISE_BROKEN',
+      '重新安装依赖：pnpm install。项目里装的 @ruleo/depcruise-config 加载不了，info 读不出分层。',
     ],
   ]
 

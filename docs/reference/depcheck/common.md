@@ -188,18 +188,19 @@ const description = describeConfig(config)
 
 上面只留了一层和一条约定，完整的结果里 Vue 预设有 8 层、8 条约定。
 
-| 字段                   | 含义                                                         |
-| ---------------------- | ------------------------------------------------------------ |
-| `framework`            | 用的哪个预设                                                 |
-| `sourceDirectory`      | 源码目录，相对运行 depcruise 的目录                          |
-| `layers`               | 层，从上到下                                                 |
-| `layers[].directories` | 属于这一层的目录，带着源码目录；有别名时不止一个             |
-| `layers[].description` | 这一层放什么，和预设页分层表的「放什么」一列相同             |
-| `layers[].canImport`   | 可以引用的其他层（同层之间总是可以）                         |
-| `layers[].customized`  | 这一层被 `forbidden` 整条替换掉的分层规则，没有时不出现      |
-| `conventions`          | 分层以外的目录约定：入口文件、`mocks/`、测试文件、页面文件等 |
-| `conventions[].paths`  | 约定管的路径：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段    |
-| `conventions[].rules`  | 检查这条约定的规则，只列还生效的                             |
+| 字段                   | 含义                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `framework`            | 用的哪个预设                                                                                                                 |
+| `sourceDirectory`      | 源码目录，相对运行 depcruise 的目录                                                                                          |
+| `layers`               | 层，从上到下                                                                                                                 |
+| `layers[].directories` | 属于这一层的目录，带着源码目录；有别名时不止一个                                                                             |
+| `layers[].description` | 这一层放什么，和预设页分层表的「放什么」一列相同                                                                             |
+| `layers[].canImport`   | 可以引用的其他层（同层之间总是可以）                                                                                         |
+| `layers[].customized`  | 这一层在配置里改过的分层规则（整条替换，或加了 `exclude` 例外），没有时不出现                                                |
+| `conventions`          | 分层以外的目录约定：入口文件、`mocks/`、测试文件、页面文件等                                                                 |
+| `conventions[].paths`  | 约定管的路径：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段，`{a,b}` 表示几种写法都算（入口文件是 `src/main.{ts,tsx,js,jsx}`） |
+| `conventions[].rules`  | 检查这条约定的规则，只列还生效的                                                                                             |
+| `extraRules`           | `forbidden` 里另加的规则（名字不是预设里的），只列还生效的；没有时不出现                                                     |
 
 给出的是**生效的**配置，不是预设的原样：
 
@@ -209,6 +210,8 @@ const description = describeConfig(config)
 | `rules: { 'components-not-to-api': 'off' }` | components 的 `canImport` 里多出 `api`                                    |
 | 只改级别（`'warn'`）                        | 不变：还是会报，算不能引用                                                |
 | `forbidden` 里写同名规则整条替换            | 这一层多出 `customized`，列出被替换的规则名；`canImport` 仍按原来的规则算 |
+| `rules` 里给分层规则加了 `exclude` 例外     | 同上：这一层多出 `customized`，例外放过了什么读不出来                     |
+| `forbidden` 里另加了规则（新名字）          | 多出 `extraRules`，列出规则名；它们限制了什么读不出来，`layers` 不变      |
 | 一条约定对应的规则都关了                    | 这条约定不再给出                                                          |
 | `httpPackage: 'packages/http'`              | 请求库的约定换成请求包的目录                                              |
 

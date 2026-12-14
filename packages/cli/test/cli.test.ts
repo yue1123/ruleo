@@ -5,9 +5,13 @@
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
+import { styleText, stripVTControlCharacters } from 'node:util'
 
 import { runCli } from '../src/testing.ts'
 import { API, project, HELLO_PROJECT } from './helpers.ts'
+
+/** 期望的颜色码照内核的做法生成：不看运行用例的进程接没接着终端 */
+const RAW = { validateStream: false }
 
 interface JsonOutput {
   ok: boolean
@@ -173,7 +177,14 @@ describe('上下文', () => {
       cwd,
       root,
       options: { greeting: 'hi' },
-      mode: { json: true, patch: false, debug: false, interactive: false, agent: false },
+      mode: {
+        json: true,
+        patch: false,
+        debug: false,
+        interactive: false,
+        agent: false,
+        color: false,
+      },
       aborted: false,
       packages: ['.', 'packages/a'],
     })
@@ -219,6 +230,47 @@ describe('上下文', () => {
     expect(stderr).toContain('注册了 4 个插件、7 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
+  })
+})
+
+describe('颜色', () => {
+  /** 一条把 mode.color 写进正文的命令：看插件拿到的和状态行上的是不是一回事 */
+  const PAINT_PROJECT = {
+    'ruleo.config.ts': `
+const paint = {
+  name: 'paint',
+  apiVersion: 1,
+  commands: { paint: { description: '把 mode.color 写进正文', run: async () => ({ run: ({ mode }) => ({ ok: true, text: 'color=' + String(mode.color) }) }) } },
+}
+export default { plugins: [paint] }
+`,
+  }
+  const PLAIN = '✓ paint（paint）\ncolor=false\n'
+  const COLORED = `${styleText('green', '✓', RAW)} ${styleText('bold', 'paint', RAW)}${styleText('dim', '（paint）', RAW)}\ncolor=true\n`
+
+  it.each<[title: string, options: Parameters<typeof runCli>[1], expected: string]>([
+    ['stdout 没接着终端（管道、重定向）：不上色', {}, PLAIN],
+    ['stdout 接着终端：状态行上色，插件拿到 mode.color', { stdoutIsTTY: true }, COLORED],
+    // runCli 的 isTTY 只管能不能提问：测交互的用例不会多出颜色码
+    ['只写 isTTY：不上色', { isTTY: true }, PLAIN],
+    ['NO_COLOR：关掉', { stdoutIsTTY: true, env: { NO_COLOR: '1' } }, PLAIN],
+    ['TERM=dumb：关掉', { stdoutIsTTY: true, env: { TERM: 'dumb' } }, PLAIN],
+    ['由 agent 运行：关掉', { stdoutIsTTY: true, env: { CLAUDECODE: '1' } }, PLAIN],
+    ['FORCE_COLOR：没接着终端也上色', { env: { FORCE_COLOR: '1' } }, COLORED],
+    ['FORCE_COLOR 比 NO_COLOR 优先', { env: { FORCE_COLOR: '1', NO_COLOR: '1' } }, COLORED],
+    ['FORCE_COLOR=0：接着终端也不上色', { stdoutIsTTY: true, env: { FORCE_COLOR: '0' } }, PLAIN],
+  ])('%s', async (_title, options, expected) => {
+    const { stdout } = await runCli(['paint'], { cwd: project(PAINT_PROJECT), ...options })
+    expect(stdout).toBe(expected)
+  })
+
+  it('--json 是给程序读的：接着终端也没有颜色码，mode.color 是 false', async () => {
+    const { stdout } = await runCli(['paint', '--json'], {
+      cwd: project(PAINT_PROJECT),
+      stdoutIsTTY: true,
+    })
+    expect(stdout).toBe(stripVTControlCharacters(stdout))
+    expect(JSON.parse(stdout)).toMatchObject({ items: [{ text: 'color=false' }] })
   })
 })
 

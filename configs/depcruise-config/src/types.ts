@@ -45,7 +45,7 @@ export interface ConventionContext {
  * 规则本身在 `extraRules` 里；这里是把规则合起来讲成一句话，给 `describeConfig` 用
  */
 export interface Convention {
-  /** 路径的写法，相对运行 depcruise 的目录：目录以 `/` 结尾，可以用 `*`、`<名字>` 表示任意一段 */
+  /** 路径的写法，相对运行 depcruise 的目录：目录以 `/` 结尾，可以用 `*`、`<名字>` 表示任意一段，`{a,b}` 表示几种写法都算 */
   paths: readonly string[]
   description: string
   /** 检查这条约定的规则名：这些规则都被关掉时，`describeConfig` 不再给出这条约定 */
@@ -72,8 +72,8 @@ export interface LayerDescription {
   /** 可以引用的其他层（层名，同层之间总是可以）：没有被生效的分层规则禁止的那些 */
   canImport: string[]
   /**
-   * 这一层被 `forbidden` 里的同名规则整条替换掉的分层规则。替换后的规则读不出含义，
-   * `canImport` 仍按原来的规则算，实际以这几条规则为准
+   * 这一层在配置里改过的分层规则：被 `forbidden` 里的同名规则整条替换，或在 `rules` 里用 `exclude` 加了例外。
+   * 改过以后的含义读不出来，`canImport` 仍按原来的规则算，实际以配置为准
    */
   customized?: string[]
 }
@@ -94,6 +94,11 @@ export interface ConfigDescription {
   layers: LayerDescription[]
   /** 分层以外的目录约定 */
   conventions: ConventionDescription[]
+  /**
+   * 使用方在 `forbidden` 里另加的规则（名字不是预设里的），还生效的那些。它们限制了什么读不出来，
+   * `layers` 和 `conventions` 都没有把它们算进去
+   */
+  extraRules?: string[]
 }
 
 /** 规则的级别：`off` 关闭，其余对应 dependency-cruiser 的 severity */

@@ -54,6 +54,7 @@ const io = {
   cwd: process.cwd(),
   env: process.env,
   isTTY: process.stdin.isTTY === true && process.stdout.isTTY === true,
+  stdoutIsTTY: process.stdout.isTTY === true,
   signal: abort.signal,
   stdout: (text: string) => {
     process.stdout.write(text)

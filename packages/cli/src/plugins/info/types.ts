@@ -34,15 +34,27 @@ interface PackageInfo {
 export interface LayersInfo {
   /** 没有包配了依赖检查时写着原因，此时 `packages` 是空的 */
   skipped?: string
-  /** 配了依赖检查的包，每个一张分层表 */
+  /** 配了依赖检查、读得出分层的包，每个一张分层表 */
   packages: PackageLayers[]
+  /** 配了依赖检查、但读不出分层的包（配置不是共享包的 `defineConfig` 生成的）；没有时不写 */
+  unreadable?: UnreadablePackage[]
+}
+
+interface UnreadablePackage {
+  name: string
+  /** 相对仓库根目录，根目录是 `.` */
+  dir: string
+  /** 配置文件，相对包目录 */
+  config: string
+  /** 为什么读不出来 */
+  reason: string
 }
 
 export interface PackageLayers {
   name: string
   /** 相对仓库根目录，根目录是 `.` */
   dir: string
-  /** 读的是哪个配置文件，相对包目录 */
+  /** 读的是哪个配置文件，相对包目录：默认的文件名，或 depcruise 脚本里 `--config` 指的那个 */
   config: string
   /** `@ruleo/depcruise-config` 的预设名，现在有 `vue`、`react` */
   framework: string
@@ -52,6 +64,8 @@ export interface PackageLayers {
   layers: LayerInfo[]
   /** 分层以外的目录约定 */
   conventions: ConventionInfo[]
+  /** 项目在配置的 `forbidden` 里另加的规则（预设里没有的）：限制了什么读不出来，上面两项没有算进去；没有时不写 */
+  extraRules?: string[]
 }
 
 export interface LayerInfo {
@@ -62,12 +76,12 @@ export interface LayerInfo {
   description: string
   /** 可以引用的其他层（层名）；同层之间总是可以 */
   canImport: string[]
-  /** 这一层被项目整条替换掉的分层规则：`canImport` 仍按原来的规则算，实际以这几条规则为准 */
+  /** 这一层在配置里改过的分层规则（整条替换，或加了 `exclude` 例外）：`canImport` 仍按原来的规则算，实际以配置为准 */
   customized?: string[]
 }
 
 interface ConventionInfo {
-  /** 相对包目录：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段 */
+  /** 相对包目录：目录以 `/` 结尾，`*`、`<名字>` 表示任意一段；入口文件写的是包里实际有的那个 */
   paths: string[]
   description: string
   /** 检查这条约定的依赖检查规则 */

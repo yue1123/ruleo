@@ -6,7 +6,7 @@ import type { GlobalFlags } from '../reserved.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
 import type { Mode, Logger, ContextOf, Workspace } from '../../api/context.ts'
 
-import { isEnabled } from '../io.ts'
+import { isAgent, isEnabled, shouldColor } from '../io.ts'
 
 /** 一次运行里不变的东西 */
 export interface Environment {
@@ -19,14 +19,15 @@ export interface Environment {
 }
 
 function createMode({ io, flags, trace }: Environment): Mode {
-  // 和 @ruleo/lefthook-config 的 risky-paths 用同一组环境变量认 agent
-  const agent = isEnabled(io.env.AI_AGENT) || isEnabled(io.env.CLAUDECODE)
+  const agent = isAgent(io.env)
   return {
     json: flags.json,
     patch: flags.patch,
     debug: trace.enabled,
     interactive: io.isTTY && !agent && !isEnabled(io.env.CI),
     agent,
+    // --json / --patch 不输出 text，上色没有意义
+    color: !flags.json && !flags.patch && shouldColor(io),
   }
 }
 

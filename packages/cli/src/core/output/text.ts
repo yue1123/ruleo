@@ -1,22 +1,45 @@
-/** 文字输出：每一项一行状态，标上来自哪个插件，后面是它的问题和正文 */
+/**
+ * 文字输出：每一项一行状态，标上来自哪个插件，后面是它的问题和正文。
+ * 正文自己分了段（里面有空行）的，和下一项之间也空一行：不然下一项的状态行会贴在它最后一段后面。
+ */
+
+import { styleText } from 'node:util'
 
 import type { Outcome } from '../run/outcome.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
-export function formatText(command: RegisteredCommand, outcomes: Outcome[]): string {
+type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
+
+/** 中间有空行（末尾的换行不算） */
+const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
+
+/** `isColored`：状态行上色（✓ 绿、✗ 和 ! 红，名字加粗，来源变暗）；正文的颜色由插件自己按 `mode.color` 加 */
+export function formatText(
+  command: RegisteredCommand,
+  outcomes: Outcome[],
+  isColored = false,
+): string {
   if (command.group && outcomes.length === 0) {
     return `${command.name} 里还没有单项：插件在 items.${command.name} 里添加。\n`
   }
-  return outcomes.map((outcome) => formatOutcome(outcome)).join('')
+  // validateStream: false：要不要上色已经按 Io 判断过了，不让 Node 再去看 process.stdout
+  const paint: Paint = (format, text) =>
+    isColored ? styleText(format, text, { validateStream: false }) : text
+  const blocks = outcomes.map((outcome) => formatOutcome(outcome, paint))
+  return blocks
+    .map((block, index) =>
+      index < blocks.length - 1 && SECTIONED.test(block) ? `${block}\n` : block,
+    )
+    .join('')
 }
 
-function formatOutcome(outcome: Outcome): string {
-  const source = `${outcome.name}（${outcome.plugin}）`
+function formatOutcome(outcome: Outcome, paint: Paint): string {
+  const source = `${paint('bold', outcome.name)}${paint('dim', `（${outcome.plugin}）`)}`
   if (outcome.status === 'error') {
-    return `! ${source}出错了\n${indent(outcome.error.message)}\n`
+    return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message)}\n`
   }
   const { result } = outcome
-  const lines = [`${result.ok ? '✓' : '✗'} ${source}`]
+  const lines = [`${result.ok ? paint('green', '✓') : paint('red', '✗')} ${source}`]
   const issues = result.issues ?? []
   for (const issue of issues) {
     const location =

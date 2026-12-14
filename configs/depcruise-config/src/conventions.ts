@@ -5,14 +5,14 @@
 
 import type { Convention, ConventionContext } from './types.ts'
 
-/** `entry` 是入口文件名：Vue 的 `main.ts`、React 的 `main.tsx` */
-export function sharedConventions(
-  { sourceDirectory: root }: ConventionContext,
-  { entry }: { entry: string },
-): Convention[] {
+/**
+ * 入口文件写成几种扩展名都算：规则认的是 `main.[cm]?[jt]sx?`（patterns.ts 的 `entryFile`），不只是预设默认的那一个。
+ * 读的人（`pnpm ruleo info`）可以按项目里实际有哪个文件来写
+ */
+export function sharedConventions({ sourceDirectory: root }: ConventionContext): Convention[] {
   return [
     {
-      paths: [`${root}/${entry}`],
+      paths: [`${root}/main.{ts,tsx,js,jsx}`],
       description:
         '入口文件：从它出发引用不到的文件会被报成没用的代码；只有它能加载 mocks/，而且只能在 import.meta.env.DEV 的判断里动态 import',
       rules: ['no-unused-files', 'mocks-only-dynamic-in-entry'],

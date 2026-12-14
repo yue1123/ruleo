@@ -15,13 +15,15 @@ export interface Rendered {
   exitCode: number
 }
 
+/** `isColored` 只影响文字输出：`--json` 和 `--patch` 是给程序读的，从不上色 */
 export function renderOutcomes(
   command: RegisteredCommand,
   outcomes: Outcome[],
   flags: GlobalFlags,
+  isColored = false,
 ): Rendered {
   const exitCode = exitCodeOf(outcomes)
   if (flags.patch) return { ...formatPatch(outcomes), exitCode }
-  const stdout = flags.json ? formatJson(outcomes) : formatText(command, outcomes)
+  const stdout = flags.json ? formatJson(outcomes) : formatText(command, outcomes, isColored)
   return { stdout, stderr: '', exitCode }
 }

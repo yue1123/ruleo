@@ -1,5 +1,6 @@
 /** 输出阶段的纯函数：给一组执行结果，看要写出什么、退出码是几 */
 
+import { styleText } from 'node:util'
 import { it, expect, describe } from 'vitest'
 
 import type { Outcome } from '../src/core/run/outcome.ts'
@@ -71,6 +72,47 @@ describe('三种输出', () => {
       stderr: '',
       exitCode: 2,
     })
+  })
+
+  it('文字：正文分了段（中间有空行）的，和下一项之间也空一行；最后一项后面不加', () => {
+    const sectioned = (name: string): Outcome => ({
+      name,
+      plugin: 'p',
+      status: 'ok',
+      durationMs: 1,
+      result: { ok: true, text: '\n  第一段\n\n  第二段\n' },
+    })
+    expect(
+      renderOutcomes(COMMAND, [sectioned('info.a'), passed, sectioned('info.b')], FLAGS).stdout,
+    ).toBe(
+      '✓ info.a（p）\n\n  第一段\n\n  第二段\n' +
+        '\n' +
+        // 只有一段的正文照旧紧挨着下一项
+        '✓ check.a（p）\n报告正文\n' +
+        '✓ info.b（p）\n\n  第一段\n\n  第二段\n',
+    )
+  })
+
+  it('文字上色：只动状态行（✓ 绿、✗ 和 ! 红，名字加粗，来源变暗），问题和正文原样', () => {
+    const raw = { validateStream: false }
+    const source = (name: string, plugin: string): string =>
+      `${styleText('bold', name, raw)}${styleText('dim', `（${plugin}）`, raw)}`
+    expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS, true).stdout).toBe(
+      `${styleText('green', '✓', raw)} ${source('check.a', 'p')}\n报告正文\n` +
+        `${styleText('red', '✗', raw)} ${source('check.b', 'p')}\n  - 只有说明\n  - 带位置 a.ts\n` +
+        `${styleText('red', '!', raw)} ${source('check.c', 'q')}出错了\n  第一行是改法\n  第二行是细节\n`,
+    )
+  })
+
+  it('--json 和 --patch 从不上色', () => {
+    for (const flags of [
+      { ...FLAGS, json: true },
+      { ...FLAGS, patch: true },
+    ]) {
+      expect(renderOutcomes(COMMAND, [passed, found, crashed], flags, true)).toEqual(
+        renderOutcomes(COMMAND, [passed, found, crashed], flags),
+      )
+    }
   })
 
   it('--json：每项带状态和耗时，出错的项带 error', () => {
