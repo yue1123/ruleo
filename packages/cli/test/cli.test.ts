@@ -7,6 +7,8 @@ import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { styleText, stripVTControlCharacters } from 'node:util'
 
+import type { Terminal } from '../src/index.ts'
+
 import { runCli } from '../src/testing.ts'
 import { API, project, HELLO_PROJECT } from './helpers.ts'
 
@@ -161,6 +163,52 @@ describe('执行命令', () => {
   })
 })
 
+describe('把终端交给子进程：foreground 和 exitCode', () => {
+  // 测试里的 foreground 用管道起子进程，输出收进 stdout / stderr；真实的终端交接在 process.test.ts
+  const HANDOVER = {
+    'ruleo.config.ts': `
+const run = (handler) => async () => ({ run: handler })
+const child = (script) => run(async ({ foreground, cwd }) => {
+  const code = await foreground(process.execPath, ['-e', script], { cwd })
+  return { ok: code === 0, exitCode: code }
+})
+export default {
+  plugins: [{
+    name: 'p',
+    apiVersion: 1,
+    commands: {
+      exit3: { description: '退出码 3', run: child('console.log("子进程的 stdout"); console.error("子进程的 stderr"); process.exit(3)') },
+      killed: { description: '被信号结束', run: child('process.kill(process.pid, "SIGTERM")') },
+      note: { description: '带正文', run: run(() => ({ ok: true, exitCode: 0, text: '正文照常输出' })) },
+    },
+  }],
+}
+`,
+  }
+
+  it('按子进程的退出码退出，不输出状态行', async () => {
+    const cwd = project(HANDOVER)
+    expect(await runCli(['exit3'], { cwd })).toEqual({
+      exitCode: 3,
+      stdout: '子进程的 stdout\n',
+      stderr: '子进程的 stderr\n',
+    })
+  })
+
+  it('子进程被信号结束时，退出码是 128 + 信号编号', async () => {
+    const { exitCode, stdout } = await runCli(['killed'], { cwd: project(HANDOVER) })
+    expect({ exitCode, stdout }).toEqual({ exitCode: 143, stdout: '' })
+  })
+
+  it('设了 exitCode 时 text 照常输出', async () => {
+    expect(await runCli(['note'], { cwd: project(HANDOVER) })).toEqual({
+      exitCode: 0,
+      stdout: '正文照常输出\n',
+      stderr: '',
+    })
+  })
+})
+
 describe('上下文', () => {
   const NESTED = {
     ...HELLO_PROJECT,
@@ -187,25 +235,40 @@ describe('上下文', () => {
       },
       aborted: false,
       packages: ['.', 'packages/a'],
+      hasTerminal: false,
     })
   })
 
-  it('mode：接着终端才能提问，CI 和 agent 不行', async () => {
+  it('mode：接着终端才能提问，CI 和 agent 不行；能提问时才给 terminal', async () => {
     const cwd = project(HELLO_PROJECT)
-    const mode = async (
+    // 只看 mode，用不到流本身
+    const terminal = { input: {}, output: {} } as Terminal
+    const context = async (
       options: Parameters<typeof runCli>[1],
       ...flags: string[]
     ): Promise<unknown> => {
       const { stdout } = await runCli(['hello:context', '--json', ...flags], { cwd, ...options })
-      return (JSON.parse(stdout) as { items: { data: { mode: unknown } }[] }).items[0]?.data.mode
+      const { mode, hasTerminal } = (
+        JSON.parse(stdout) as { items: { data: { mode: object; hasTerminal: boolean } }[] }
+      ).items[0]?.data ?? { mode: {}, hasTerminal: false }
+      return { ...mode, hasTerminal }
     }
-    expect(await mode({ isTTY: true })).toMatchObject({ interactive: true, agent: false })
-    expect(await mode({ isTTY: true, env: { CI: 'true' } })).toMatchObject({ interactive: false })
-    expect(await mode({ isTTY: true, env: { CLAUDECODE: '1' } })).toMatchObject({
+    expect(await context({ terminal })).toMatchObject({
+      interactive: true,
+      agent: false,
+      hasTerminal: true,
+    })
+    expect(await context({ terminal, env: { CI: 'true' } })).toMatchObject({
+      interactive: false,
+      hasTerminal: false,
+    })
+    expect(await context({ terminal, env: { CLAUDECODE: '1' } })).toMatchObject({
       interactive: false,
       agent: true,
+      hasTerminal: false,
     })
-    expect(await mode({ env: { RULEO_DEBUG: '1' } })).toMatchObject({ debug: true })
+    expect(await context({})).toMatchObject({ interactive: false, hasTerminal: false })
+    expect(await context({ env: { RULEO_DEBUG: '1' } })).toMatchObject({ debug: true })
 
     // --patch 时 stdout 只有 patch：context.ts 把 mode 也放进了 patch
     const patch = await runCli(['hello:context', '--patch'], { cwd })
@@ -251,8 +314,12 @@ export default { plugins: [paint] }
   it.each<[title: string, options: Parameters<typeof runCli>[1], expected: string]>([
     ['stdout 没接着终端（管道、重定向）：不上色', {}, PLAIN],
     ['stdout 接着终端：状态行上色，插件拿到 mode.color', { stdoutIsTTY: true }, COLORED],
-    // runCli 的 isTTY 只管能不能提问：测交互的用例不会多出颜色码
-    ['只写 isTTY：不上色', { isTTY: true }, PLAIN],
+    // runCli 的 terminal 只管能不能提问：测交互的用例不会多出颜色码
+    [
+      '只给 terminal：不上色',
+      { terminal: { input: process.stdin, output: process.stdout } },
+      PLAIN,
+    ],
     ['NO_COLOR：关掉', { stdoutIsTTY: true, env: { NO_COLOR: '1' } }, PLAIN],
     ['TERM=dumb：关掉', { stdoutIsTTY: true, env: { TERM: 'dumb' } }, PLAIN],
     ['由 agent 运行：关掉', { stdoutIsTTY: true, env: { CLAUDECODE: '1' } }, PLAIN],
@@ -330,6 +397,28 @@ export default { plugins: [hello({ greeting: 'hi' }), crash] }
       ['hello:all.boom', 'error'],
     ])
     expect(json.items[2]?.error).toMatchObject({ code: 'PLUGIN_CRASHED', kind: 'plugin' })
+  })
+
+  it('单项不能设 exitCode：这一项算出错，其他项照常', async () => {
+    const cwd = project({
+      ...HELLO_PROJECT,
+      'ruleo.config.ts': `
+import { hello } from './hello.ts'
+const exiting = { name: 'exiting', apiVersion: 1, items: { 'hello:all': { exit: { description: '设了 exitCode', run: async () => ({ run: () => ({ ok: true, exitCode: 0 }) }) } } } }
+export default { plugins: [hello({ greeting: 'hi' }), exiting] }
+`,
+    })
+    const json = await runJson(cwd, 'hello:all')
+    expect(json.exitCode).toBe(2)
+    expect(json.items.map((item) => [item.name, item.status])).toEqual([
+      ['hello:all.pass', 'ok'],
+      ['hello:all.issue', 'issues'],
+      ['hello:all.exit', 'error'],
+    ])
+    expect(json.items[2]?.error).toMatchObject({
+      code: 'PLUGIN_INVALID_RESULT',
+      message: expect.stringContaining('exitCode 只有普通命令能设，组命令的单项不能') as string,
+    })
   })
 
   it('单项拿到组命令的参数和自己插件的选项，日志带上单项的名字', async () => {
@@ -606,7 +695,16 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         PLUGIN(`commands: { go: { description: 'x', run: run(() => undefined) } }`),
         ['go'],
         'PLUGIN_INVALID_RESULT',
-        '插件「p」的 go 返回值不对，返回的不是对象：run 要返回 { ok, issues?, data?, text?, patch? }。',
+        '插件「p」的 go 返回值不对，返回的不是对象：run 要返回 { ok, issues?, data?, text?, patch?, exitCode? }。',
+      ],
+      [
+        'exitCode 不是 0–255 的整数',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(() => ({ ok: true, exitCode: 256 })) } }`,
+        ),
+        ['go'],
+        'PLUGIN_INVALID_RESULT',
+        '插件「p」的 go 返回值不对，exitCode 要是 0–255 的整数',
       ],
       [
         'issues 的形状不对',

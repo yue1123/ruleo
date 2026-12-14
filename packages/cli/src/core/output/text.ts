@@ -39,7 +39,11 @@ function formatOutcome(outcome: Outcome, paint: Paint): string {
     return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message)}\n`
   }
   const { result } = outcome
-  const lines = [`${result.ok ? paint('green', '✓') : paint('red', '✗')} ${source}`]
+  // 设了 exitCode 的命令把终端交给过子进程（或被取消了）：输出已经在终端上，不再补一行状态
+  const lines =
+    result.exitCode === undefined
+      ? [`${result.ok ? paint('green', '✓') : paint('red', '✗')} ${source}`]
+      : []
   const issues = result.issues ?? []
   for (const issue of issues) {
     const location =
@@ -51,7 +55,7 @@ function formatOutcome(outcome: Outcome, paint: Paint): string {
   }
   const text = result.text?.trimEnd() ?? ''
   if (text !== '') lines.push(text)
-  return `${lines.join('\n')}\n`
+  return lines.length === 0 ? '' : `${lines.join('\n')}\n`
 }
 
 function indent(text: string): string {

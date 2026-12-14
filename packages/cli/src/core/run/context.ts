@@ -26,7 +26,7 @@ function createMode({ io, flags, trace, isColored }: Environment): Mode {
     json: flags.json,
     patch: flags.patch,
     debug: trace.enabled,
-    interactive: io.isTTY && !agent && !isEnabled(io.env.CI),
+    interactive: io.terminal !== undefined && !agent && !isEnabled(io.env.CI),
     agent,
     // --json 里的 text 是给程序读的，--patch 不输出 text：都不带颜色码
     color: !flags.json && !flags.patch && isColored,
@@ -55,14 +55,18 @@ export function createContext(
   target: { args: ArgumentValues; options: unknown; label?: string },
 ): ContextOf<ArgumentValues, unknown> {
   const { io, cwd, root, trace, workspace } = environment
+  const mode = createMode(environment)
   return {
     args: target.args,
     options: target.options,
     cwd,
     root,
-    mode: createMode(environment),
+    mode,
     log: createLogger(io, trace.enabled, target.label),
     signal: io.signal,
     workspace,
+    // CI 和 agent 里接着终端也不给：插件只看有没有终端，和 mode.interactive 不会对不上
+    terminal: mode.interactive ? io.terminal : undefined,
+    foreground: io.foreground,
   }
 }

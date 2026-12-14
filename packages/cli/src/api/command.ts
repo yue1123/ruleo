@@ -28,6 +28,11 @@ export interface Result {
   text?: string
   /** `--patch` 时输出的 git diff */
   patch?: string
+  /**
+   * 进程按这个退出码退出（0–255 的整数），文字模式下不输出状态行：命令把终端交给了子进程（`foreground`）、
+   * 或被使用者取消时用。只有普通命令能设，组命令的单项不能
+   */
+  exitCode?: number
 }
 
 export type Handler<Values = ArgumentValues, Options = unknown> = (

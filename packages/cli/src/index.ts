@@ -6,6 +6,15 @@
 export type { Config, Plugin } from './api/plugin.ts'
 export type { Issue, Result } from './api/command.ts'
 export type { OptionSpec, ArgumentsSpec, InferArguments, PositionalSpec } from './api/arguments.ts'
-export type { Mode, Logger, Context, Affected, Workspace, WorkspacePackage } from './api/context.ts'
+export type {
+  Mode,
+  Logger,
+  Context,
+  Affected,
+  Terminal,
+  Workspace,
+  Foreground,
+  WorkspacePackage,
+} from './api/context.ts'
 export { UsageError } from './api/errors.ts'
 export { defineRun, defineConfig, definePlugin, defineArguments } from './api/define.ts'

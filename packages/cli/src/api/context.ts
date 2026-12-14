@@ -21,6 +21,22 @@ export interface Mode {
   color: boolean
 }
 
+/** 接着的终端：stdin 和 stdout 都是终端时才有 */
+export interface Terminal {
+  input: NodeJS.ReadStream
+  output: NodeJS.WriteStream
+}
+
+/**
+ * 把终端交给子进程运行（stdio 继承），等它退出：返回它的退出码，被信号结束时是 128 + 信号编号。
+ * 子进程运行期间 Ctrl+C 和 SIGTERM 归它处理：ruleo 不触发 `signal`、不计时退出，等它收尾完
+ */
+export type Foreground = (
+  command: string,
+  parameters: string[],
+  options: { cwd: string },
+) => Promise<number>
+
 /** 写到 stderr，不影响 stdout 里的结果 */
 export interface Logger {
   info: (message: string) => void
@@ -86,6 +102,13 @@ export interface ContextOf<Values, Options> {
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */
   signal: AbortSignal
   workspace: Workspace
+  /**
+   * 可以提问的终端：只在 `mode.interactive` 时有，否则是 undefined。
+   * 用完要还原（关掉 raw mode、移除监听、pause），之后才能 `foreground`
+   */
+  terminal: Terminal | undefined
+  /** 命令要按子进程的退出码退出时，把返回值放进 Result 的 `exitCode` */
+  foreground: Foreground
 }
 
 /** `run` 拿到的上下文：`Context<typeof deployArguments, DeployOptions>` */

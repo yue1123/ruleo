@@ -50,6 +50,15 @@ const crashed: Outcome = {
   error: cliError('PLUGIN_CRASHED', '第一行是改法\n第二行是细节'),
 }
 
+/** 把终端交给了子进程的命令：退出码由它给 */
+const handedOver: Outcome = {
+  name: 'run',
+  plugin: 'run',
+  status: 'issues',
+  durationMs: 5,
+  result: { ok: false, exitCode: 7 },
+}
+
 describe('退出码', () => {
   it.each([
     [[], 0],
@@ -57,6 +66,9 @@ describe('退出码', () => {
     [[passed, found], 1],
     // 出错比发现问题优先
     [[found, crashed, passed], 2],
+    // 设了 exitCode 就用它，不按 ok 算
+    [[handedOver], 7],
+    [[{ ...handedOver, status: 'ok', result: { ok: true, exitCode: 0 } } satisfies Outcome], 0],
   ])('%#', (outcomes, expected) => {
     expect(exitCodeOf(outcomes)).toBe(expected)
   })
@@ -113,6 +125,16 @@ describe('三种输出', () => {
         renderOutcomes(COMMAND, [passed, found, crashed], flags),
       )
     }
+  })
+
+  it('文字：设了 exitCode 时没有状态行，只有正文', () => {
+    expect(renderOutcomes(COMMAND, [handedOver], FLAGS)).toEqual({
+      stdout: '',
+      stderr: '',
+      exitCode: 7,
+    })
+    const withText = { ...handedOver, result: { ok: false, exitCode: 7, text: '正文\n' } }
+    expect(renderOutcomes(COMMAND, [withText], FLAGS).stdout).toBe('正文\n')
   })
 
   it('--json：每项带状态和耗时，出错的项带 error', () => {

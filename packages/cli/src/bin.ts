@@ -7,10 +7,15 @@
  * - 没被接住的异常和 rejection 走内核的报错输出，退出码 2
  * - 下游提前关了管道（`| head`）时安静退出
  * - Ctrl+C / 被终止时触发 `context.signal`，给插件一点时间收尾
+ * - 终端交给子进程（`context.foreground`）期间，信号归子进程处理，等它收尾完再按它的退出码退出
  *
  *   pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
  */
 
+import type { ChildProcess } from 'node:child_process'
+
+import { constants } from 'node:os'
+import { spawn } from 'node:child_process'
 import { enableCompileCache } from 'node:module'
 
 const argv = process.argv.slice(2)
@@ -36,16 +41,45 @@ const state: {
   exitCode?: number
   /** 收到信号后按它退出，不用命令自己的结果 */
   signalCode?: number
+  /** 终端交给了这个子进程：它退出之前，信号都归它处理 */
+  child?: ChildProcess
 } = {}
 
-/** 等 stdout 和 stderr 里的内容都写出去再退出 */
+/** 等 stdout 和 stderr 里已经写的内容都送出去 */
+function flush(then: () => void): void {
+  process.stdout.write('', () => {
+    process.stderr.write('', then)
+  })
+}
+
 function exit(code: number): void {
   if (state.exitCode !== undefined) return
   state.exitCode = code
   process.exitCode = code
-  process.stdout.write('', () => {
-    process.stderr.write('', () => {
-      process.exit(code)
+  flush(() => {
+    process.exit(code)
+  })
+}
+
+/** 把终端交给子进程，等它退出。先把 ruleo 已经写的送出去：子进程直接写同一个终端，不能插到前面 */
+function foreground(
+  command: string,
+  parameters: string[],
+  { cwd }: { cwd: string },
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    flush(() => {
+      const child = spawn(command, parameters, { cwd, stdio: 'inherit' })
+      state.child = child
+      child.on('error', (error) => {
+        state.child = undefined
+        reject(error)
+      })
+      child.on('close', (code, signal) => {
+        state.child = undefined
+        // 被信号结束时没有退出码：和 shell 一样记成 128 + 信号编号
+        resolve(code ?? 128 + (signal === null ? 0 : constants.signals[signal]))
+      })
     })
   })
 }
@@ -53,7 +87,10 @@ function exit(code: number): void {
 const io = {
   cwd: process.cwd(),
   env: process.env,
-  isTTY: process.stdin.isTTY === true && process.stdout.isTTY === true,
+  terminal:
+    process.stdin.isTTY === true && process.stdout.isTTY === true
+      ? { input: process.stdin, output: process.stdout }
+      : undefined,
   stdoutIsTTY: process.stdout.isTTY === true,
   signal: abort.signal,
   stdout: (text: string) => {
@@ -62,6 +99,7 @@ const io = {
   stderr: (text: string) => {
     process.stderr.write(text)
   },
+  foreground,
 }
 
 function onUncaught(error: unknown): void {
@@ -80,8 +118,15 @@ process.on('uncaughtException', onUncaught)
 process.on('unhandledRejection', onUncaught)
 
 for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
-  // once：再按一次 Ctrl+C 走 Node 的默认行为，立刻结束
-  process.once(signal, () => {
+  process.on(signal, () => {
+    // 终端交给了子进程：Ctrl+C 由终端发给整个前台进程组，子进程自己收得到；SIGTERM 多半只发给了 ruleo，转给它。
+    // ruleo 不中断、不计时，等子进程收尾完再按它的退出码退出：宽限期一到就退的话，提示符会先回来，收尾的输出写在提示符后面
+    if (state.child !== undefined) {
+      if (signal === 'SIGTERM') state.child.kill('SIGTERM')
+      return
+    }
+    // 再收到一次：不再等插件收尾，立刻结束
+    if (state.signalCode !== undefined) process.exit(code)
     state.signalCode = code
     process.exitCode = code
     abort.abort()

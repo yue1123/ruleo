@@ -6,12 +6,15 @@
  */
 
 import path from 'node:path'
+import { constants } from 'node:os'
+import { spawn } from 'node:child_process'
 
 import type { Io } from './core/io.ts'
 import type { Plugin } from './api/plugin.ts'
 import type { Result } from './api/command.ts'
+import type { Role } from './core/run/result.ts'
 import type { ArgumentValues } from './api/arguments.ts'
-import type { Mode, WorkspacePackage } from './api/context.ts'
+import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
 import { invoke } from './core/run/invoke.ts'
@@ -31,9 +34,9 @@ export interface RunCliOptions {
   cwd?: string
   /** 默认是空的：不受运行测试的环境影响（CI、agent 等环境变量） */
   env?: Record<string, string | undefined>
-  /** 默认 false。true 时可以提问（`mode.interactive`）；不影响上色 */
-  isTTY?: boolean
-  /** 默认 false。true 时文字输出带颜色（`mode.color`），和 `isTTY` 分开：测交互的用例不会因此多出颜色码 */
+  /** 默认没有终端；测「接着终端」的情况时传一对流 */
+  terminal?: Terminal
+  /** 默认 false。true 时文字输出带颜色（`mode.color`），和 `terminal` 分开：测交互的用例不会因此多出颜色码 */
   stdoutIsTTY?: boolean
   signal?: AbortSignal
 }
@@ -44,7 +47,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
   const io: Io = {
     cwd: options.cwd ?? process.cwd(),
     env: options.env ?? {},
-    isTTY: options.isTTY ?? false,
+    terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     signal: options.signal ?? new AbortController().signal,
     stdout: (text) => {
@@ -53,6 +56,14 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     stderr: (text) => {
       output.stderr += text
     },
+    foreground: pipedForeground(
+      (text) => {
+        output.stdout += text
+      },
+      (text) => {
+        output.stderr += text
+      },
+    ),
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }
@@ -79,7 +90,7 @@ export interface RunCommandOptions {
 
 export interface CommandRun {
   result: Result
-  /** `context.log` 和 console 写出的每一行 */
+  /** `context.log` 和 console 写出的每一行；`foreground` 起的子进程的输出也在这里，按收到的块记 */
   logs: string[]
 }
 
@@ -93,23 +104,25 @@ export async function runCommand(
   name: string,
   options: RunCommandOptions = {},
 ): Promise<CommandRun> {
-  const load = findRun(plugin, name)
+  const { load, role } = findRun(plugin, name)
   const cwd = options.cwd ?? process.cwd()
   const root = options.root ?? cwd
   const isDebug = options.mode?.debug ?? false
   const logs: string[] = []
+  const log = (text: string): void => {
+    logs.push(text.replace(/\n$/u, ''))
+  }
   const io: Io = {
     cwd,
     env: {},
-    isTTY: false,
+    terminal: undefined,
     stdoutIsTTY: false,
     signal: options.signal ?? new AbortController().signal,
     stdout: () => {
       // 单个命令没有 stdout：结果就是返回值
     },
-    stderr: (text) => {
-      logs.push(text.replace(/\n$/u, ''))
-    },
+    stderr: log,
+    foreground: pipedForeground(log, log),
   }
   const packages = options.packages?.map((item) => ({
     path: path.join(root, item.dir),
@@ -147,6 +160,8 @@ export async function runCommand(
     log: createLogger(io, isDebug),
     signal: io.signal,
     workspace,
+    terminal: undefined,
+    foreground: io.foreground,
   }
   const runnable = {
     name,
@@ -155,16 +170,36 @@ export async function runCommand(
     run: load,
     options: plugin.options,
   }
-  const { result } = await invoke(runnable, context, createTrace(false, io.stderr))
+  const { result } = await invoke(runnable, context, createTrace(false, io.stderr), role)
   return { result, logs }
 }
 
-function findRun(plugin: Plugin, name: string): () => Promise<unknown> {
+/**
+ * 测试里没有终端可交：用管道起子进程，输出交给 `stdout` / `stderr`，退出码和真实运行时一样算。
+ * 环境变量用当前进程的（io.env 在测试里默认是空的，子进程会找不到命令）
+ */
+function pipedForeground(
+  stdout: (text: string) => void,
+  stderr: (text: string) => void,
+): Io['foreground'] {
+  return (command, parameters, { cwd }) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(command, parameters, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+      child.stdout.setEncoding('utf8').on('data', stdout)
+      child.stderr.setEncoding('utf8').on('data', stderr)
+      child.on('error', reject)
+      child.on('close', (code, signal) => {
+        resolve(code ?? 128 + (signal === null ? 0 : constants.signals[signal]))
+      })
+    })
+}
+
+function findRun(plugin: Plugin, name: string): { load: () => Promise<unknown>; role: Role } {
   const command = plugin.commands?.[name]?.run
-  if (command !== undefined) return command
+  if (command !== undefined) return { load: command, role: 'command' }
   const separator = name.indexOf('.')
   const item = plugin.items?.[name.slice(0, separator)]?.[name.slice(separator + 1)]?.run
-  if (separator !== -1 && item !== undefined) return item
+  if (separator !== -1 && item !== undefined) return { load: item, role: 'item' }
   const available = [
     ...Object.entries(plugin.commands ?? {}).flatMap(([key, value]) => (value.run ? [key] : [])),
     ...Object.entries(plugin.items ?? {}).flatMap(([group, items]) =>

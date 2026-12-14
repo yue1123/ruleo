@@ -1,5 +1,6 @@
 /** 执行一项：加载模块、调用、检查返回值，并把各种失败归类成带 code 的 CliError */
 
+import type { Role } from './result.ts'
 import type { Trace } from '../trace.ts'
 import type { Finished } from './outcome.ts'
 import type { ContextOf } from '../../api/context.ts'
@@ -17,6 +18,7 @@ export async function invoke(
   runnable: Runnable,
   context: ContextOf<ArgumentValues, unknown>,
   trace: Trace,
+  role: Role,
 ): Promise<Finished> {
   const { name, plugin } = runnable
   const start = performance.now()
@@ -30,7 +32,7 @@ export async function invoke(
   } catch (error) {
     throw fromPlugin(runnable, error)
   }
-  const result = checkResult(runnable, returned)
+  const result = checkResult(runnable, returned, role)
   const end = performance.now()
   trace.step(`执行 ${name}（${formatDuration(end - loaded)}）`)
   return { name, plugin, status: result.ok ? 'ok' : 'issues', durationMs: end - start, result }

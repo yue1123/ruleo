@@ -29,6 +29,7 @@ export function execute(plan: Plan, environment: Environment): Promise<Outcome[]
           item,
           createContext(environment, { args, options: item.options, label: item.name }),
           trace,
+          'item',
         ),
       )
     }
@@ -36,6 +37,6 @@ export function execute(plan: Plan, environment: Environment): Promise<Outcome[]
     if (run === undefined)
       throw cliError('INTERNAL', `命令 ${command.name} 没有 run，也不是组命令。`)
     const context = createContext(environment, { args, options: command.options })
-    return [await invoke({ ...command, run }, context, trace)]
+    return [await invoke({ ...command, run }, context, trace, 'command')]
   })
 }

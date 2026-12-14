@@ -50,10 +50,24 @@ export default {
           setTimeout(() => resolve({ ok: true }), 30_000)
           log.info('ready')
         })),
+        // 把终端交给子进程，按它的退出码退出
+        handover: command(async ({ foreground, cwd }) => {
+          const code = await foreground(process.execPath, ['child.mjs'], { cwd })
+          return { ok: code === 0, exitCode: code }
+        }),
       },
     },
   ],
 }
+`,
+  // 收到 SIGINT 后收尾 0.5 秒再以 5 退出；不处理 SIGTERM
+  'child.mjs': `
+process.on('SIGINT', () => {
+  console.error('收到 SIGINT')
+  setTimeout(() => { console.error('收尾完'); process.exit(5) }, 500)
+})
+setInterval(() => {}, 1000)
+console.error('ready')
 `,
 }
 
@@ -135,13 +149,23 @@ describe('插件留下的烂摊子', () => {
   })
 })
 
-/** 启动命令，等它在 stderr 打出 ready 后发信号，返回退出时的情况 */
+/**
+ * 启动命令，等它在 stderr 打出 ready 后发信号，返回退出时的情况。
+ * `group`：发给整个进程组（ruleo 和它起的子进程），和在终端里按 Ctrl+C 一样
+ */
 async function interrupt(
   cwd: string,
   command: string,
   signal: NodeJS.Signals,
+  { group = false } = {},
 ): Promise<ProcessRun & { elapsed: number }> {
-  const child = spawn(process.execPath, [BIN, command], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [BIN, command], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: group,
+  })
+  const { pid } = child
+  if (pid === undefined) throw new Error('ruleo 没有起来')
   const output = { stdout: '', stderr: '' }
   let sentAt = 0
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -154,7 +178,8 @@ async function interrupt(
     }
 
     sentAt = performance.now()
-    child.kill(signal)
+    if (group) process.kill(-pid, signal)
+    else child.kill(signal)
   })
   const status = await new Promise<number | null>((resolve) => {
     child.on('close', (code) => {
@@ -173,6 +198,26 @@ describe('信号', () => {
     expect(status).toBe(code)
     expect(stdout).toBe('')
     expect(stderr).toBe('ready\n收尾\n')
+  })
+
+  it('终端交给了子进程：Ctrl+C（发给整个进程组）由子进程处理，ruleo 等它收尾完、按它的退出码退出', async () => {
+    const { status, stdout, stderr, elapsed } = await interrupt(
+      project(PROCESS_PROJECT),
+      'handover',
+      'SIGINT',
+      { group: true },
+    )
+    expect({ status, stdout, stderr }).toEqual({
+      status: 5,
+      stdout: '',
+      stderr: 'ready\n收到 SIGINT\n收尾完\n',
+    })
+    expect(elapsed).toBeGreaterThan(450)
+  })
+
+  it('终端交给了子进程：只发给 ruleo 的 SIGTERM 转给子进程，子进程被它结束时退出码是 143', async () => {
+    const { status, stdout } = await interrupt(project(PROCESS_PROJECT), 'handover', 'SIGTERM')
+    expect({ status, stdout }).toEqual({ status: 143, stdout: '' })
   })
 
   it('插件不理会中断时，等一小会儿就强制退出', async () => {

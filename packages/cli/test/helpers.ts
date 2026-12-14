@@ -215,13 +215,13 @@ export const run = defineRun<typeof greetArguments, HelloOptions>(({ args, optio
   'context.ts': `
 import { defineRun } from '${API}'
 
-export const run = defineRun(async ({ cwd, root, mode, options, log, signal, workspace }) => {
+export const run = defineRun(async ({ cwd, root, mode, options, log, signal, workspace, terminal }) => {
   console.log('console.log 的内容')
   log.info('log.info 的内容')
   log.warn('log.warn 的内容')
   log.debug('log.debug 的内容')
   const packages = await workspace.packages()
-  const data = { cwd, root, mode, options, aborted: signal.aborted, packages: packages.map((item) => item.dir) }
+  const data = { cwd, root, mode, options, aborted: signal.aborted, packages: packages.map((item) => item.dir), hasTerminal: terminal !== undefined }
   return { ok: true, data, patch: JSON.stringify(mode) }
 })
 `,
