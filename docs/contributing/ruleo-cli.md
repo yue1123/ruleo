@@ -129,7 +129,8 @@ packages/cli/
 │       │   ├── project.ts、framework.ts  # info.project：仓库形态，按依赖认每个包的框架
 │       │   ├── layers.ts、depcruise.ts   # info.layers：加载包的 .dependency-cruiser.*，向项目里的 @ruleo/depcruise-config 要分层表
 │       │   ├── layout.ts       # 文字输出的排版：按显示宽度对齐的表格、折行，每行不超过 100 列
-│       │   └── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
+│       │   ├── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
+│       │   └── guards.ts       # 几处都要用的小判断（isRecord、errorMessage）
 │       ├── explain/        # 以下两个还没有
 │       └── sync/
 ├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目

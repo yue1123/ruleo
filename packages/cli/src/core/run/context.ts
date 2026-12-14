@@ -6,7 +6,7 @@ import type { GlobalFlags } from '../reserved.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
 import type { Mode, Logger, ContextOf, Workspace } from '../../api/context.ts'
 
-import { isAgent, isEnabled, shouldColor } from '../io.ts'
+import { isAgent, isEnabled } from '../io.ts'
 
 /** 一次运行里不变的东西 */
 export interface Environment {
@@ -16,9 +16,11 @@ export interface Environment {
   flags: GlobalFlags
   trace: Trace
   workspace: Workspace
+  /** 文字输出上不上色：一次运行只判断一次，状态行和各单项的正文用同一个结果 */
+  isColored: boolean
 }
 
-function createMode({ io, flags, trace }: Environment): Mode {
+function createMode({ io, flags, trace, isColored }: Environment): Mode {
   const agent = isAgent(io.env)
   return {
     json: flags.json,
@@ -26,8 +28,8 @@ function createMode({ io, flags, trace }: Environment): Mode {
     debug: trace.enabled,
     interactive: io.isTTY && !agent && !isEnabled(io.env.CI),
     agent,
-    // --json / --patch 不输出 text，上色没有意义
-    color: !flags.json && !flags.patch && shouldColor(io),
+    // --json 里的 text 是给程序读的，--patch 不输出 text：都不带颜色码
+    color: !flags.json && !flags.patch && isColored,
   }
 }
 

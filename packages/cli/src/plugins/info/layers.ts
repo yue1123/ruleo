@@ -12,7 +12,7 @@ import type { LayerInfo, LayersInfo, PackageLayers } from './types.ts'
 import { createStyle } from './style.ts'
 import { defineRun } from '../../index.ts'
 import { findConfigFile, describePackage } from './depcruise.ts'
-import { wrapText, wrapWords, LINE_WIDTH, formatTable } from './layout.ts'
+import { SEPARATOR, formatTable, formatWords, formatParagraph, paintSeparators } from './layout.ts'
 
 /** 配置不是共享包生成的：手写的配置是合法的用法，不算错，只是读不出分层 */
 const NOT_PRESET =
@@ -68,34 +68,33 @@ export const run = defineRun(async ({ mode, workspace }) => {
     ...unreadable.map((item) =>
       [
         ...formatHeading(item, style),
-        ...wrapText(`读不出分层（${item.config}）：${item.reason}`, LINE_WIDTH - 2).map(
-          (line) => `  ${style.muted(line)}`,
-        ),
+        ...formatParagraph(`读不出分层（${item.config}）：${item.reason}`, 2, style.muted),
       ].join('\n'),
     ),
   ]
   return { ok: true, data, text: blocks.map((block) => `\n${block}`).join('\n') }
 })
 
+/** 路径里写了几种写法的那一段：`src/main.{ts,tsx,js,jsx}` */
+const CHOICES = /\{([^{}]+)\}/u
+
 /** 路径里用 `{a,b}` 写了几种写法的（入口文件的扩展名）：包里有哪个就写哪个，都没有时原样留着 */
 function existingVariants(root: string, pattern: string): string[] {
-  const [, before, choices, after] = /^([^{}]*)\{([^{}]+)\}([^{}]*)$/u.exec(pattern) ?? []
-  if (before === undefined || choices === undefined || after === undefined) return [pattern]
+  const choices = CHOICES.exec(pattern)?.[1]?.split(',') ?? []
   const existing = choices
-    .split(',')
-    .map((choice) => `${before}${choice}${after}`)
+    .map((choice) => pattern.replace(CHOICES, () => choice))
     .filter((file) => existsSync(path.join(root, file)))
   return existing.length > 0 ? existing : [pattern]
 }
 
-const SEPARATOR = ' · '
-
 /** 一个包的第一行：目录和包名，放不下时在分隔处折行 */
 function formatHeading(item: { dir: string; name: string }, style: Style): string[] {
   const where = item.dir === '.' ? '根目录' : item.dir
-  return wrapWords([where, item.name], LINE_WIDTH - 2, SEPARATOR).map(
-    (line, index) =>
-      `  ${(index === 0 ? line.replace(where, () => style.title(where)) : line).replaceAll(SEPARATOR, () => style.muted(SEPARATOR))}`,
+  return formatWords([where, item.name], SEPARATOR, 2, (line, index) =>
+    paintSeparators(
+      index === 0 ? line.replace(where, () => style.title(where)) : line,
+      style.muted,
+    ),
   )
 }
 
@@ -112,7 +111,7 @@ function formatPackage(item: PackageLayers, style: Style): string {
   ]
   const lines = [
     ...formatHeading(item, style),
-    ...wrapWords(facts, LINE_WIDTH - 2, SEPARATOR).map((line) => `  ${style.muted(line)}`),
+    ...formatWords(facts, SEPARATOR, 2, style.muted),
     '',
     `  ${style.title('分层')}`,
     formatTable(
@@ -154,16 +153,14 @@ function formatPackage(item: PackageLayers, style: Style): string {
       `注意：配置的 forbidden 里另加了规则 ${item.extraRules.join('、')}，上面没有算进去，它们限制了什么以配置为准。`,
   ].filter((note) => note !== false)
   for (const note of notes) {
-    lines.push(...wrapText(note, LINE_WIDTH - 4).map((line) => `    ${style.warn(line)}`))
+    lines.push(...formatParagraph(note, 4, style.warn))
   }
   if (item.conventions.length > 0) {
     lines.push('', `  ${style.title('其他约定')}`)
     for (const convention of item.conventions) {
       lines.push(
-        ...wrapWords(convention.paths, LINE_WIDTH - 4, '  ').map((line) => `    ${line}`),
-        ...wrapText(convention.description, LINE_WIDTH - 6).map(
-          (line) => `      ${style.muted(line)}`,
-        ),
+        ...formatWords(convention.paths, '  ', 4),
+        ...formatParagraph(convention.description, 6, style.muted),
       )
     }
   }

@@ -11,7 +11,14 @@ const COLUMN_GAP = 2
 /** 最后一列至少要有这么宽才和前面的列写在同一行：再窄就折成一个词一行了，换到下一行写 */
 const MIN_WRAP_WIDTH = 24
 
+/** `info` 里几段事实之间的分隔符 */
+export const SEPARATOR = ' · '
+
 type Paint = (text: string) => string
+/** 给折好的一行上色；`index` 是第几行 */
+type LinePaint = (line: string, index: number) => string
+
+const asIs: LinePaint = (line) => line
 
 interface TableOptions {
   /** 每行前面空几格 */
@@ -50,13 +57,10 @@ function formatRow(
   const last = row.at(-1) ?? ''
   // 前面的列太宽，这一行剩不下多少：最后一列换到下一行写，比这一行多缩进两格
   if (LINE_WIDTH - offset < MIN_WRAP_WIDTH) {
-    const hanging = ' '.repeat(indent + COLUMN_GAP)
     const below =
       last === ''
         ? []
-        : wrapText(last, LINE_WIDTH - hanging.length).map(
-            (line) => `${hanging}${painted(line, row.length - 1)}`,
-          )
+        : formatParagraph(last, indent + COLUMN_GAP, (line) => painted(line, row.length - 1))
     return [start.trimEnd(), ...below]
   }
   return wrapText(last, LINE_WIDTH - offset).map((line, index) =>
@@ -64,12 +68,55 @@ function formatRow(
   )
 }
 
+/** 一段文字折成几行，每行前面空 `indent` 格，连缩进不超过 LINE_WIDTH */
+export function formatParagraph(text: string, indent: number, paint: LinePaint = asIs): string[] {
+  return wrapText(text, LINE_WIDTH - indent).map(
+    (line, index) => `${' '.repeat(indent)}${paint(line, index)}`,
+  )
+}
+
+/** 一串词（路径、几段事实）用 `gap` 连起来，放不下时在词之间折行；缩进和宽度同上 */
+export function formatWords(
+  words: string[],
+  gap: string,
+  indent: number,
+  paint: LinePaint = asIs,
+): string[] {
+  return wrapWords(words, LINE_WIDTH - indent, gap).map(
+    (line, index) => `${' '.repeat(indent)}${paint(line, index)}`,
+  )
+}
+
+/** 给一行里的分隔符上色，其余原样 */
+export function paintSeparators(line: string, paint: Paint): string {
+  return line.replaceAll(SEPARATOR, () => paint(SEPARATOR))
+}
+
 /** 一段文字按宽度折成几行：中文按词折（不把「引用」拆到两行），连着的半角字符（英文单词、路径、命令）不拆开，标点不落在行首 */
 export function wrapText(text: string, width: number): string[] {
+  return wrap(tokenize(text), width)
+}
+
+/** 一串词（路径、脚本名）按宽度折成几行，词之间用 `gap` 隔开 */
+export function wrapWords(words: string[], width: number, gap: string): string[] {
+  return wrap(
+    words.map((text) => ({ text, gap })),
+    width,
+  )
+}
+
+interface Token {
+  text: string
+  /** 和前一个 token 写在同一行时，中间隔着什么；折行时去掉 */
+  gap: string
+}
+
+/** 一行放不下下一个 token 就另起一行；比宽度还长的 token 自己占一行 */
+function wrap(tokens: Token[], width: number): string[] {
   const lines: string[] = []
   let line = ''
-  for (const token of tokenize(text)) {
-    const joined = line === '' ? token.text : `${line}${token.spaced ? ' ' : ''}${token.text}`
+  for (const token of tokens) {
+    const joined = line === '' ? token.text : `${line}${token.gap}${token.text}`
     if (line === '' || displayWidth(joined) <= width) {
       line = joined
     } else {
@@ -80,35 +127,21 @@ export function wrapText(text: string, width: number): string[] {
   return [...lines, line]
 }
 
-/** 一串词（路径、脚本名）按宽度折成几行，词之间用 `gap` 隔开 */
-export function wrapWords(words: string[], width: number, gap: string): string[] {
-  const lines: string[] = []
-  let line = ''
-  for (const word of words) {
-    const joined = line === '' ? word : `${line}${gap}${word}`
-    if (line === '' || displayWidth(joined) <= width) {
-      line = joined
-    } else {
-      lines.push(line)
-      line = word
-    }
-  }
-  return [...lines, line]
-}
-
-interface Token {
-  text: string
-  /** 和前一个 token 之间隔着空格：在同一行时保留一个，折行时去掉 */
-  spaced: boolean
-}
-
 /** 不能落在行首的标点：跟着前面的词走 */
 const CLOSING = new Set('，。；：、！？）」』》')
 /** 不能落在行尾的标点：跟着后面的词走 */
 const OPENING = new Set('（「『《')
 
-/** 中文分词用 Node 自带的 ICU 词典，不用装分词库 */
-const WORDS = new Intl.Segmenter('zh', { granularity: 'word' })
+/**
+ * 中文分词用 Node 自带的 ICU 词典，不用装分词库。第一次要折中文时才建：
+ * 它是进程里第一次用到 Intl，要初始化 ICU（约 7ms），只看 info.project、没有包配依赖检查的运行用不到
+ */
+const segmenter: { words?: Intl.Segmenter } = {}
+
+function segmentWords(run: string): string[] {
+  segmenter.words ??= new Intl.Segmenter('zh', { granularity: 'word' })
+  return Array.from(segmenter.words.segment(run), ({ segment }) => segment)
+}
 
 /** 可以折行的最小单位：一个中文词，或一串连着的半角字符；标点并进相邻的词 */
 function tokenize(text: string): Token[] {
@@ -125,7 +158,7 @@ function tokenize(text: string): Token[] {
       !isSpaced &&
       (CLOSING.has(piece) || OPENING.has(previous.text.at(-1) ?? ''))
     if (isAttached) previous.text += piece
-    else tokens.push({ text: piece, spaced: isSpaced })
+    else tokens.push({ text: piece, gap: isSpaced ? ' ' : '' })
     isSpaced = false
   }
   return tokens
@@ -137,7 +170,7 @@ function pieces(text: string): string[] {
   let run = ''
   const flush = (): void => {
     if (run === '') return
-    if (isWide(run)) result.push(...Array.from(WORDS.segment(run), ({ segment }) => segment))
+    if (isWide(run)) result.push(...segmentWords(run))
     else result.push(run)
     run = ''
   }

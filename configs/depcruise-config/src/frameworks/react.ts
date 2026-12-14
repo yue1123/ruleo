@@ -16,9 +16,9 @@ import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
-import { sharedConventions } from '../conventions.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
 import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
+import { queryConvention, sharedConventions, httpClientConvention } from '../conventions.ts'
 
 /** 只放纯 TS 逻辑的层；hooks 不在其中，见文件开头的说明 */
 const LOGIC_LAYERS = ['api', 'stores', 'types', 'utils']
@@ -70,7 +70,7 @@ function reactRules(context: RuleContext) {
 
 /** 分层以外的目录约定，每条对应上面的规则；改规则时一起改 */
 function reactConventions(context: ConventionContext): Convention[] {
-  const { sourceDirectory: root, directories, httpPackage } = context
+  const { sourceDirectory: root, directories } = context
   return [
     ...sharedConventions(context),
     {
@@ -85,24 +85,12 @@ function reactConventions(context: ConventionContext): Convention[] {
         '只放纯 TS 逻辑：不放 JSX 文件（.tsx / .jsx），也不引用 JSX 文件；Context 和 Provider 放 hooks/',
       rules: ['no-jsx-in-logic-layers', 'logic-not-to-jsx'],
     },
-    {
-      paths: directories(['hooks']),
-      description:
-        '@tanstack/react-query 只在这里用：把 useQuery / useMutation 封装成 useXxx，组件和页面调用 useXxx',
-      rules: ['query-only-in-hooks'],
-    },
-    httpPackage === undefined
-      ? {
-          paths: [...directories(['api']), `${root}/utils/http`, `${root}/lib/api-client`],
-          description: '请求库（axios、ky 等）只能在这里用，其他地方调用 api 层封装好的请求函数',
-          rules: ['http-client-only-in-api'],
-        }
-      : {
-          paths: [`${httpPackage}/`],
-          description:
-            '请求层的本地包：请求库（axios、ky 等）只能在这个包里用，应用里只有 api 层能引用这个包',
-          rules: ['http-client-only-in-api', 'http-package-only-in-api'],
-        },
+    queryConvention(context, {
+      layer: 'hooks',
+      packageName: '@tanstack/react-query',
+      rule: 'query-only-in-hooks',
+    }),
+    httpClientConvention(context, [`${root}/utils/http`, `${root}/lib/api-client`]),
   ]
 }
 

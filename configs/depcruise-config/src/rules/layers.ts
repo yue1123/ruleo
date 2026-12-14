@@ -15,14 +15,21 @@ export function ruleContext(
     root,
     httpPackage: httpPackage === undefined ? undefined : httpPackageDirectory(httpPackage),
     layers(names) {
-      const directories = names.flatMap((name) => {
-        const layer = preset.layers.find((candidate) => candidate.name === name)
-        if (!layer) throw new Error(`规则引用了不存在的层：${name}`)
-        return layer.directories.map((directory) => escapeRegExp(directory))
-      })
+      const directories = layerDirectories(preset, names).map((directory) =>
+        escapeRegExp(directory),
+      )
       return `^${root}/(${directories.join('|')})/`
     },
   }
+}
+
+/** 这几层的目录名（相对源码目录，有别名时不止一个），按 `names` 的顺序；层名写错时报错 */
+export function layerDirectories(preset: FrameworkPreset, names: readonly string[]): string[] {
+  return names.flatMap((name) => {
+    const layer = preset.layers.find((candidate) => candidate.name === name)
+    if (!layer) throw new Error(`规则引用了不存在的层：${name}`)
+    return layer.directories
+  })
 }
 
 /** 校验 httpPackage 选项：要写目录，不是包名 */

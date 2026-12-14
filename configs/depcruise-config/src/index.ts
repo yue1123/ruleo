@@ -8,7 +8,7 @@
 import type { IConfiguration, IForbiddenRuleType } from 'dependency-cruiser'
 
 import type { RuleName } from './rule-names.ts'
-import type { Framework, RuleSetting, FrameworkPreset, DefineConfigOptions } from './types.ts'
+import type { Framework, FrameworkPreset, DefineConfigOptions } from './types.ts'
 
 import { builtInOptions } from './options.ts'
 import { trimDirectory } from './patterns.ts'
@@ -89,7 +89,6 @@ export function defineConfig<F extends Framework, const Custom extends string = 
   }
   const overridden = new Set<string | undefined>(forbidden.map((rule) => rule.name))
   const builtIn = builtInRules(preset, sourceDirectory, httpPackage)
-  const builtInNames = new Set(builtIn.map((rule) => rule.name))
   const merged = [...builtIn.filter((rule) => !overridden.has(rule.name)), ...forbidden]
   // 校验规则名用全部内置规则名：没写选项、因而没有的规则（如 http-package-only-in-api），rules 里写它不报错
   const knownNames = [...ruleNames(framework), ...forbidden.map((rule) => rule.name)]
@@ -97,24 +96,12 @@ export function defineConfig<F extends Framework, const Custom extends string = 
     forbidden: applyRuleSettings(merged, rules, knownNames),
     options: { ...builtInOptions({ sourceDirectory, tsConfig }), ...overrides },
   }
-  // 配置里看不出用的是哪个预设，记下来给 describeConfig 用
+  // 配置里看不出用的是哪个预设、预设原样的规则是什么，记下来给 describeConfig 用
   rememberOrigin(config, {
     framework,
     sourceDirectory: trimDirectory(sourceDirectory),
     httpPackage: httpPackage === undefined ? undefined : trimDirectory(httpPackage),
-    replaced: new Set(
-      builtIn.flatMap((rule) =>
-        rule.name !== undefined && overridden.has(rule.name) ? [rule.name] : [],
-      ),
-    ),
-    excepted: new Set(
-      Object.entries<RuleSetting | undefined>(rules).flatMap(([name, setting]) => {
-        if (typeof setting !== 'object') return []
-        const { from = [], to = [] } = setting.exclude ?? {}
-        return from.length > 0 || to.length > 0 ? [name] : []
-      }),
-    ),
-    added: forbidden.flatMap((rule) => (builtInNames.has(rule.name) ? [] : [rule.name])),
+    builtIn,
   })
   return config
 }

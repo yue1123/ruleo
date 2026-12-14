@@ -4,32 +4,42 @@
  *
  * `defineConfig` 的返回值是 dependency-cruiser 的配置，里面看不出 framework 和 sourceDirectory，
  * 所以生成配置时把用到的选项记下来。记在 WeakMap 里，不往配置对象上加字段：dependency-cruiser 会校验配置的形状。
- * 给出的是**生效的**配置：在 `rules` 里关掉的规则不算，判断依据是配置里还有没有这条规则。
- * 读不出含义的改动（整条替换、`exclude` 加的例外、另加的规则）不猜，标出来让读的人去看配置。
+ * 给出的是**生效的**配置，判断依据是配置里现在的规则和预设原样的规则比出来的差别：没有了的是关掉的，
+ * 不一样的是改过的（整条替换、`exclude` 加的例外），多出来的是另加的。读不出含义的改动不猜，标出来让读的人去看配置。
  *
  * WeakMap 挂在全局上（用 `Symbol.for` 取同一个），不是模块里的变量：读配置的工具和项目的配置文件可能各自加载了一份本包
  * （解析到的路径不同、测试框架用自己的模块加载器），各用各的 WeakMap 就互相认不出。
  */
 
-import type { IConfiguration } from 'dependency-cruiser'
+import type { IConfiguration, IForbiddenRuleType } from 'dependency-cruiser'
+
+import { isDeepStrictEqual } from 'node:util'
 
 import type { Framework, FrameworkPreset, ConfigDescription, ConventionContext } from './types.ts'
 
-import { layerRuleName } from './rules/layers.ts'
 import { FRAMEWORKS } from './frameworks/index.ts'
+import { layerRuleName, layerDirectories } from './rules/layers.ts'
 
-/** 生成一份配置时用到的、从配置本身看不出来的选项 */
+/** 生成一份配置时用到的、从配置本身看不出来的东西 */
 interface Origin {
   framework: Framework
   /** 已去掉开头的 ./ 和结尾的 / */
   sourceDirectory: string
   httpPackage: string | undefined
-  /** 被 `forbidden` 里的同名规则整条替换掉的内置规则 */
-  replaced: ReadonlySet<string>
-  /** 在 `rules` 里用 `exclude` 加了例外的规则 */
-  excepted: ReadonlySet<string>
-  /** `forbidden` 里另加的规则（名字不是内置的）；没写名字的记成 undefined */
-  added: readonly (string | undefined)[]
+  /** 预设原样的规则。和配置里现在的规则一比，就知道哪条关了、哪条改过、哪些是另加的，不用另外记账 */
+  builtIn: readonly IForbiddenRuleType[]
+}
+
+/** 一条内置规则现在的样子：关了、和预设一样（只改级别也算）、改过（整条替换，或加了 exclude 例外） */
+type Status = 'off' | 'preset' | 'customized'
+
+function statusOf(preset: IForbiddenRuleType, current: IForbiddenRuleType | undefined): Status {
+  if (current === undefined) return 'off'
+  const isSame = isDeepStrictEqual(
+    { ...current, severity: undefined },
+    { ...preset, severity: undefined },
+  )
+  return isSame ? 'preset' : 'customized'
 }
 
 /** 另加的规则没写名字时，在 `extraRules` 里这样称呼它 */
@@ -63,24 +73,28 @@ export function rememberOrigin(config: IConfiguration, origin: Origin): void {
 export function describeConfig(config: IConfiguration): ConfigDescription | undefined {
   const origin = origins().get(config)
   if (origin === undefined) return undefined
-  const { framework, sourceDirectory, httpPackage, replaced, excepted, added } = origin
+  const { framework, sourceDirectory, httpPackage, builtIn } = origin
   const preset: FrameworkPreset = FRAMEWORKS[framework]
-  // 关掉的规则不在配置里；被替换的还在（换成了使用方写的那条）
-  const active = new Set((config.forbidden ?? []).map((rule) => rule.name))
+  const current = config.forbidden ?? []
+  const currentByName = new Map(current.map((rule) => [rule.name, rule]))
+  const statuses = new Map(
+    builtIn.map((rule) => [rule.name, statusOf(rule, currentByName.get(rule.name))]),
+  )
+  /** 不是这份配置里的内置规则（如没写 httpPackage 时的 http-package-only-in-api）当作关了 */
+  const isActive = (name: string): boolean => (statuses.get(name) ?? 'off') !== 'off'
   const layerNames = preset.layers.map((layer) => layer.name)
   const directoriesOf = (names: readonly string[]): string[] =>
-    preset.layers
-      .filter((layer) => names.includes(layer.name))
-      .flatMap((layer) => layer.directories.map((directory) => `${sourceDirectory}/${directory}`))
+    layerDirectories(preset, names).map((directory) => `${sourceDirectory}/${directory}`)
 
   const layers = preset.layers.map((layer) => {
-    const rules = preset.rules.filter((rule) => rule.from === layer.name)
-    const forbidden = new Set(
-      rules.filter((rule) => active.has(layerRuleName(rule))).flatMap((rule) => rule.to),
-    )
+    const rules = preset.rules
+      .filter((rule) => rule.from === layer.name)
+      .map((rule) => ({ name: layerRuleName(rule), to: rule.to }))
+      .filter((rule) => isActive(rule.name))
+    const forbidden = new Set(rules.flatMap((rule) => rule.to))
     const customized = rules
-      .map((rule) => layerRuleName(rule))
-      .filter((name) => (replaced.has(name) || excepted.has(name)) && active.has(name))
+      .map((rule) => rule.name)
+      .filter((name) => statuses.get(name) === 'customized')
     return {
       name: layer.name,
       directories: directoriesOf([layer.name]),
@@ -99,14 +113,14 @@ export function describeConfig(config: IConfiguration): ConfigDescription | unde
     .map((convention) => ({
       paths: [...convention.paths],
       description: convention.description,
-      rules: convention.rules.filter((name) => active.has(name)),
+      rules: convention.rules.filter((name) => isActive(name)),
     }))
     .filter((convention) => convention.rules.length > 0)
 
-  // 没写名字的规则关不掉（rules 按名字找），一定生效
-  const extraRules = added
-    .filter((name) => name === undefined || active.has(name))
-    .map((name) => name ?? UNNAMED)
+  // 配置里不是内置规则的那些。没写名字的规则关不掉（rules 按名字找），一定在
+  const extraRules = current
+    .filter((rule) => !statuses.has(rule.name))
+    .map((rule) => rule.name ?? UNNAMED)
 
   return {
     framework,

@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import type { WorkspacePackage } from '../../index.ts'
 
 import { UsageError } from '../../index.ts'
+import { isRecord, errorMessage } from './guards.ts'
 
 const SHARED_PACKAGE = '@ruleo/depcruise-config'
 
@@ -92,7 +93,7 @@ async function load(file: string, shown: string): Promise<unknown> {
     return module.default
   } catch (error) {
     throw new UsageError(
-      `修正 ${shown} 里的错误后重试：info 要加载它来读分层。\n${error instanceof Error ? error.message : String(error)}`,
+      `修正 ${shown} 里的错误后重试：info 要加载它来读分层。\n${errorMessage(error)}`,
       { cause: error, code: 'INFO_DEPCRUISE_CONFIG_FAILED' },
     )
   }
@@ -110,7 +111,7 @@ async function loadDescribe(
   // 装了但加载不了（安装被中断、缺依赖、exports 对不上）：不是配置的问题，重新安装
   const broken = (error: unknown): UsageError =>
     new UsageError(
-      `重新安装依赖：pnpm install。${target.dir === '.' ? '项目里' : `${target.dir} 里`}装的 ${SHARED_PACKAGE} 加载不了，info 读不出分层。\n${error instanceof Error ? error.message : String(error)}`,
+      `重新安装依赖：pnpm install。${target.dir === '.' ? '项目里' : `${target.dir} 里`}装的 ${SHARED_PACKAGE} 加载不了，info 读不出分层。\n${errorMessage(error)}`,
       { cause: error, code: 'INFO_DEPCRUISE_BROKEN' },
     )
   let entry: string
@@ -162,10 +163,6 @@ function isDescription(value: unknown): value is ConfigDescription {
         isStrings(convention.rules),
     )
   )
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function isStrings(value: unknown): value is string[] {

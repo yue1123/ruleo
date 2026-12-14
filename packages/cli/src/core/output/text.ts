@@ -17,7 +17,7 @@ const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
 export function formatText(
   command: RegisteredCommand,
   outcomes: Outcome[],
-  isColored = false,
+  isColored: boolean,
 ): string {
   if (command.group && outcomes.length === 0) {
     return `${command.name} 里还没有单项：插件在 items.${command.name} 里添加。\n`

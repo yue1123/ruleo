@@ -67,9 +67,10 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
   const root = findRoot(cwd, file)
   trace.step(`命令 ${command.name}，仓库根目录 ${root}`)
 
-  const environment = { io, cwd, root, flags, trace, workspace: createWorkspace(root) }
+  const isColored = shouldColor(io)
+  const environment = { io, cwd, root, flags, trace, workspace: createWorkspace(root), isColored }
   const outcomes = await execute(invocation, environment)
-  return renderOutcomes(command, outcomes, flags, shouldColor(io))
+  return renderOutcomes(command, outcomes, flags, isColored)
 }
 
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */

@@ -9,6 +9,8 @@
 import type { Framework } from './types.ts'
 import type { WorkspacePackage } from '../../index.ts'
 
+import { isRecord } from './guards.ts'
+
 const FRAMEWORKS: readonly Framework[] = ['vue', 'react']
 const RUNTIME_FIELDS = ['dependencies', 'peerDependencies'] as const
 
@@ -16,11 +18,7 @@ export function detectFramework({ manifest }: WorkspacePackage): Framework | und
   const found = FRAMEWORKS.filter((framework) =>
     RUNTIME_FIELDS.some((field) => {
       const dependencies = manifest[field]
-      return (
-        typeof dependencies === 'object' &&
-        dependencies !== null &&
-        Object.hasOwn(dependencies, framework)
-      )
+      return isRecord(dependencies) && Object.hasOwn(dependencies, framework)
     }),
   )
   return found.length === 1 ? found[0] : undefined

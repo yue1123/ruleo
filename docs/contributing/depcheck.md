@@ -25,7 +25,7 @@ configs/depcruise-config/
 │   ├── index.ts            入口：defineConfig、ruleNames、describeConfig
 │   ├── types.ts            公共类型
 │   ├── describe.ts         describeConfig：把配置讲成分层表和目录约定
-│   ├── conventions.ts      两个预设都有的目录约定（入口、mock、测试文件）
+│   ├── conventions.ts      两个预设都有的目录约定（入口、mock、测试文件），和只差参数的两条（查询库、请求库）
 │   ├── rule-names.ts       从预设推导规则名的类型（只有类型）
 │   ├── rule-settings.ts    rules 选项：按规则名关闭或改级别
 │   ├── options.ts          dependency-cruiser 的解析选项，与框架无关
@@ -82,7 +82,7 @@ rules: [
 | 目录约定   | 预设的 `conventions`，两个预设都有的在 `src/conventions.ts` | 每条的 `rules` 写检查它的规则名；改了规则管的路径，这里的 `paths` 跟着改 |
 
 - 约定是把几条规则合起来讲成一句话，路径是给人看的写法（`src/mocks/`），不是规则里的正则
-- `defineConfig` 用到的选项记在全局的 WeakMap 里（`src/describe.ts` 开头写了为什么不是模块里的变量），所以只认 `defineConfig` 的返回值本身
+- `defineConfig` 用到的选项和预设原样的规则记在全局的 WeakMap 里（`src/describe.ts` 开头写了为什么不是模块里的变量），所以只认 `defineConfig` 的返回值本身。哪条规则关了、改过、是另加的，不另外记：`describeConfig` 拿配置里现在的规则和预设原样的比出来
 - 新增一条有目录含义的规则（某个目录只能放什么、只能被谁引用）时，在 `conventions` 里加一条或并进已有的一条；`test/describe.test.ts` 会检查写的规则名都存在
 
 ## 新增一条规则 {#add-rule}

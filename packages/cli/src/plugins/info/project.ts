@@ -6,10 +6,11 @@ import { existsSync } from 'node:fs'
 import type { Style } from './style.ts'
 import type { ProjectInfo } from './types.ts'
 
+import { isRecord } from './guards.ts'
 import { createStyle } from './style.ts'
 import { defineRun } from '../../index.ts'
 import { detectFramework } from './framework.ts'
-import { wrapWords, LINE_WIDTH, formatTable } from './layout.ts'
+import { SEPARATOR, formatTable, formatWords, paintSeparators } from './layout.ts'
 
 const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc']
 
@@ -37,11 +38,8 @@ export const run = defineRun(async ({ root, mode, workspace }) => {
 })
 
 function nodeRange(engines: unknown): string | undefined {
-  if (typeof engines !== 'object' || engines === null || !('node' in engines)) return undefined
-  return typeof engines.node === 'string' ? engines.node : undefined
+  return isRecord(engines) && typeof engines.node === 'string' ? engines.node : undefined
 }
-
-const SEPARATOR = ' · '
 
 /** 一行概况，再是「包」「脚本」两张窄表：脚本单独一张，放在同一张表里行太长。没有脚本的包不进「脚本」表 */
 function formatProject(
@@ -59,9 +57,7 @@ function formatProject(
   ].filter((part) => part !== undefined)
   const lines = [
     '',
-    ...wrapWords(summary, LINE_WIDTH - 2, SEPARATOR).map(
-      (line) => `  ${line.replaceAll(SEPARATOR, () => style.muted(SEPARATOR))}`,
-    ),
+    ...formatWords(summary, SEPARATOR, 2, (line) => paintSeparators(line, style.muted)),
     '',
     `  ${style.title('包')}`,
     formatTable(
