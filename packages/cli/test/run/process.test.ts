@@ -292,7 +292,7 @@ process.stdin.once('data', (data) => {
 
   it('选择列表：输入查询、回车，脚本接着从终端读到整行输入，ruleo 按脚本的退出码退出', () => {
     const { exitCode, output } = drive(withStty('run'), [
-      { wait: '运行哪个脚本' },
+      { wait: 'esc exit' },
       { write: 'echoline' },
       // 搜索框里光标画成 █：等整个词都显示出来
       { wait: 'echoline\u{2588}' },
@@ -324,7 +324,7 @@ process.stdin.once('data', (data) => {
     ['Ctrl+C', '\u{3}'],
   ])('选择列表：%s 取消，退出码 130，终端设置和之前一样', (_, key) => {
     const { exitCode, output } = drive(withStty('run', 'dev'), [
-      { wait: '运行哪个脚本' },
+      { wait: 'esc exit' },
       { write: key },
     ])
     expect(exitCode, output).toBe(130)

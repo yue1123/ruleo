@@ -280,7 +280,7 @@ registerHooks({
   it('内置的 run：选择列表和搜索执行到时才加载，--help 只加载它的声明；clack 打开列表时才加载', () => {
     const plugin = path.join(PACKAGE_ROOT, 'src/plugins/run/')
     // 路径里没有 node_modules/@clack/ 的话，下面的 toEqual([]) 什么也证明不了
-    expect(import.meta.resolve('@clack/prompts')).toContain('/node_modules/@clack/')
+    expect(import.meta.resolve('@clack/core')).toContain('/node_modules/@clack/')
     for (const argv of [['--help'], ['run', '--help'], ['run', '--json']])
       expect(loadedFiles(argv, '/node_modules/@clack/')).toEqual([])
     expect(loadedFiles(['--help'], plugin)).toEqual(['index.ts'])

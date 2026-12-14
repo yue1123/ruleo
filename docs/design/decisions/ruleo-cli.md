@@ -411,7 +411,7 @@ flowchart LR
 - `Io` 和上下文的 `terminal`（stdin 和 stdout 都是终端时才有，CI 和 agent 里上下文给 `undefined`）、`foreground(命令, 参数, { cwd })`：把终端交给子进程，返回它的退出码
 - `Result.exitCode`：设了就按它退出，不输出状态行；组命令的单项不能设
 
-**选择列表用 @clack/prompts 的 autocomplete**。原型里用同样的场景（输入、回车后子进程读一行 stdin、按 Esc、按 Ctrl+C）试了四个库，和手写的对照：
+**选择列表用 clack**。原型里用同样的场景（输入、回车后子进程读一行 stdin、按 Esc、按 Ctrl+C）试了四个库，和手写的对照：
 
 | 方案             | Esc             | Ctrl+C                        | import 耗时 | 依赖    |
 | ---------------- | --------------- | ----------------------------- | ----------- | ------- |
@@ -421,13 +421,15 @@ flowchart LR
 | enquirer         | 130             | 崩溃（`ERR_USE_AFTER_CLOSE`） | 4.2 ms      | 4 个包  |
 | prompts          | 不响应，卡住    | 130                           | 5.4 ms      | 3 个包  |
 
-能用的库只有 clack。最初手写在 readline 上，按键、画 12 行、按显示宽度截断、还原 raw mode 约 300 行；它省下的只是 clack 多出的约 15 ms 加载，而 clack 只在 `ruleo run` 打开列表时动态加载（`--help`、`--json` 都不加载，pnpm 自己启动就要约 170 ms）。为这 15 ms 维护一套按键和画面，复杂度不值得，所以改用 clack。clack 只管画面和按键，接入时要注意三处：
+能用的库只有 clack。最初手写在 readline 上，按键、画 12 行、按显示宽度截断、还原 raw mode 约 300 行；它省下的只是 clack 多出的约 15 ms 加载，而 clack 只在 `ruleo run` 打开列表时动态加载（`--help`、`--json` 都不加载，pnpm 自己启动就要约 170 ms）。为这 15 ms 维护一套按键和画面，复杂度不值得，所以改用 clack。
 
-- 它自带的过滤是子串匹配，不能排序：`options` 写成函数、返回下面打分排好的结果，再写 `filter: () => true`，不然它会按子串再筛一遍
-- 没有匹配时按回车，它返回 `undefined`：用 `validate` 报「没有匹配的脚本」，列表留着
+后来要按包分组显示（包名只写在每组第一行、只有光标行显示命令），@clack/prompts 的 `autocomplete` 画面是固定的，于是换成它下面的 @clack/core：`AutocompletePrompt` 照样管按键、搜索框和还原终端，画面由 `render` 返回整帧字符串，自己画大约 100 行。依赖也少了一层（不再装 @clack/prompts）。接入时要注意三处：
+
+- 它自带的过滤是子串匹配，不能排序：`options` 写成函数、返回下面打分排好的结果；`options` 是函数时不传 `filter`，core 就不再过滤
+- 没有匹配时按回车，它给出 `undefined`：用 `validate` 报 `no matching script`，列表留着
 - 换了搜索词，它把光标留在原来那一项上（还匹配的话），输入 `cli` 回车会选中刚打开时的第一项 `ruleo prepare`：每次换词都排出新对象，它找不到原来那项，光标就回到最匹配的一个
 
-和手写的比，少了 `Ctrl+P` / `Ctrl+N` 移动和「匹配数/总数」一行，选中或取消后屏幕上留两行（选中的那一行或划掉的搜索词）；多了 readline 的编辑键（`←` `→`、`Ctrl+U` 等）。
+和手写的比，少了 `Ctrl+P` / `Ctrl+N` 移动；多了 readline 的编辑键（`←` `→`、`Ctrl+U` 等）。搜索时组的顺序按组里最匹配的一个，所以排在前面的组里可能夹着比后面的组更弱的匹配：这是分组的代价，换来的是一眼能看出脚本属于哪个包。
 
 搜索也是手写的打分：原型里先写好 16 条期望，再试 fzf、uFuzzy、fuse.js 等匹配器，只有手写打分 16 条全对，事后补写的 10 条也全对。落地时补了一档「包名完全相同」：根目录的包叫 `ruleo`，它的 `build` 原来会和 `@ruleo/cli` 的 `build` 一起排第一。搜索不看命令的内容：看了以后每种匹配器的结果都变差（"lefthook" 先命中根目录的 `prepare`）。
 

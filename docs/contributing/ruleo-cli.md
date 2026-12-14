@@ -135,7 +135,7 @@ packages/cli/
 │       │   ├── index.ts        # 声明：位置参数 package、script、args
 │       │   ├── run.ts          # 按情况选做法（--json / 写了包和脚本 / 有终端 / 都不是），运行时把终端交给 pnpm run
 │       │   ├── entries.ts      # 脚本清单，<包>、<脚本> 对应哪一个，写错时的提示
-│       │   ├── picker.ts       # 选择列表（@clack/prompts 的 autocomplete）
+│       │   ├── picker.ts       # 选择列表（@clack/core 的 AutocompletePrompt，画面自己画）
 │       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色
 │       ├── explain/        # 以下两个还没有
 │       └── sync/

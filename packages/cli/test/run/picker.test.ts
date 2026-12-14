@@ -64,8 +64,8 @@ async function open(query = '', columns = 100, signal = new AbortController().si
     currentPackage: undefined,
     signal,
   })
-  // clack 是动态 import 的：等它画出第一帧再按键
-  while (!fake.text().includes('运行哪个脚本'))
+  // clack 是动态 import 的：等它画出第一帧（最后一行是按键提示）再按键
+  while (!fake.text().includes('esc exit'))
     await new Promise((resolve) => {
       setTimeout(resolve, 5)
     })
@@ -111,7 +111,7 @@ describe('按键', () => {
       isSettled = true
     })
     await press(input, ENTER)
-    expect(text()).toContain('没有匹配的脚本')
+    expect(text()).toContain('no matching script')
     expect(isSettled).toBe(false)
     await press(input, BACKSPACE, BACKSPACE, BACKSPACE, ENTER)
     expect(idOf(await picked)).toBe('@ruleo/cli build')
@@ -148,13 +148,58 @@ describe('按键', () => {
   })
 })
 
-it('每行是包名、脚本名和命令原文，命令放不下时截断到终端宽度、补 …', async () => {
-  const { input, picked, text } = await open('lint:fix cli', 60)
-  const row = text()
-    .split('\n')
-    .find((line) => line.includes('lint:fix') && line.includes('@ruleo/cli'))
-  expect(row).toMatch(/@ruleo\/cli +lint:fix +oxlint .*…$/u)
-  expect(row).toHaveLength(59)
-  await press(input, '\u{3}')
-  await picked
+/** 最后一帧里列表的行（竖线开头） */
+function rows(text: string): string[] {
+  const frames = text.split('❯')
+  return (frames.at(-1) ?? '').split('\n').filter((line) => /^[│┃]/u.test(line))
+}
+
+describe('画面', () => {
+  it('按包分组：包名只写在每组第一行，组按组里最匹配的排', async () => {
+    const { input, picked, text } = await open('lint:fix')
+    const lines = rows(text())
+    const named = lines.filter((line) => line.includes('●'))
+    expect(named.length).toBeGreaterThan(1)
+    // 每个有包名的行后面，跟着的都是同一个包的 lint:fix
+    expect(lines.every((line) => line.includes('lint:fix'))).toBe(true)
+    expect(lines.length).toBe(named.length)
+    await press(input, '\u{3}')
+    await picked
+  })
+
+  it('只有焦点行显示命令原文，放不下时截断到终端宽度、补 …', async () => {
+    const { input, picked, text } = await open('lint:fix cli', 60)
+    const [focused, ...others] = rows(text())
+    expect(focused).toMatch(/^┃ ● {2}@ruleo\/cli +lint:fix {4}oxlint .*…$/u)
+    expect(focused).toHaveLength(59)
+    expect(others.every((line) => !line.includes('oxlint'))).toBe(true)
+    await press(input, '\u{3}')
+    await picked
+  })
+
+  it('搜索框右边是匹配数', async () => {
+    const { input, picked, text } = await open()
+    expect(text()).toMatch(new RegExp(`${ENTRIES.length} scripts`, 'u'))
+    await press(input, ...'frame')
+    expect(text()).toMatch(new RegExp(String.raw`\d+ / ${ENTRIES.length} scripts`, 'u'))
+    await press(input, '\u{3}')
+    await picked
+  })
+
+  it('当前目录所在的包排最前，标上 ◉ 和 cwd', async () => {
+    const fake = fakeTerminal(100)
+    const picked = pickScript(ENTRIES, {
+      terminal: fake.terminal,
+      query: '',
+      currentPackage: '@ruleo/frame',
+      signal: new AbortController().signal,
+    })
+    while (!fake.text().includes('esc exit'))
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+    expect(rows(fake.text())[0]).toMatch(/^┃ ◉ {2}@ruleo\/frame cwd/u)
+    await press(fake.input, '\u{3}')
+    await picked
+  })
 })
