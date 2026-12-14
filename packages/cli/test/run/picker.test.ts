@@ -151,11 +151,7 @@ describe('按键', () => {
 /** 最后一帧里列表的行（竖线开头） */
 function rows(text: string): string[] {
   const frames = text.split('❯')
-  // 焦点行铺了背景色，后面补了空格到行尾
-  return (frames.at(-1) ?? '')
-    .split('\n')
-    .filter((line) => /^[│┃]/u.test(line))
-    .map((line) => line.trimEnd())
+  return (frames.at(-1) ?? '').split('\n').filter((line) => /^[│┃]/u.test(line))
 }
 
 describe('画面', () => {
@@ -226,15 +222,17 @@ describe('画面', () => {
     await picked
   })
 
-  it('上色时焦点行整行铺背景色，别的行不铺', async () => {
+  it('上色时焦点行的脚本名用包的颜色、加粗，别的行的脚本名不上色', async () => {
     const { input, picked, raw } = await open('lint:fix cli')
     const frame = raw().split('❯').at(-1) ?? ''
     const lines = frame
       .split('\n')
       .filter((line) => /^\S*[│┃]/u.test(stripVTControlCharacters(line)))
-    const withBackground = lines.filter((line) => line.includes('\u{1B}[100m'))
-    expect(withBackground).toHaveLength(1)
-    expect(stripVTControlCharacters(withBackground[0] ?? '')).toMatch(/^┃/u)
+    const [focused, ...others] = lines
+    // 第一个转义码是竖线的颜色，脚本名的颜色和它一样
+    const barColor = /\u{1B}\[(\d+)m/u.exec(focused ?? '')?.[1]
+    expect(focused).toContain(`\u{1B}[1m\u{1B}[${barColor ?? ''}m`)
+    expect(others.every((line) => !line.includes('\u{1B}[1m'))).toBe(true)
     await press(input, '\u{3}')
     await picked
   })

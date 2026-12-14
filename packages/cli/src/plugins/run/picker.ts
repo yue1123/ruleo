@@ -103,8 +103,6 @@ function drawer(
   const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => text.length)) + tagWidth
   const total = `${entries.length} scripts`
   const hasDescriptions = entries.some((entry) => entry.description !== undefined)
-  // 不上色时（NO_COLOR、管道）没有背景色，也就不补空格
-  const hasColor = paint(['bold'], 'x') !== 'x'
   const scriptWidth = Math.max(...entries.map((entry) => entry.script.length))
 
   return (prompt) => {
@@ -175,10 +173,9 @@ function drawer(
     const owner = entry.package
     const isCurrent = owner.name === currentPackage
     const color = colorOf(entry)
-    // 焦点的竖线跟着包的颜色；根目录的灰色太淡，用亮白
-    const bar = isFocused
-      ? paint([owner.isRoot ? 'whiteBright' : color], '┃')
-      : paint(['gray'], '│')
+    // 焦点行的竖线和脚本名都用包的颜色；根目录的灰色太淡，用亮白
+    const focusColor: Style = owner.isRoot ? 'whiteBright' : color
+    const bar = isFocused ? paint([focusColor], '┃') : paint(['gray'], '│')
     const dot = isGroupStart ? paint([color], isCurrent ? '◉' : '●') : ' '
     const { text: shortName, offset } = shown.get(owner.name) ?? { text: owner.name, offset: 0 }
     const positions = new Set(
@@ -188,15 +185,12 @@ function drawer(
       ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
     const nameWidth = isGroupStart ? shortName.length + (isCurrent ? tagWidth : 0) : 0
-    const script = marked(entry.script, highlights.script, isFocused ? ['bold', 'whiteBright'] : [])
+    const script = marked(entry.script, highlights.script, isFocused ? ['bold', focusColor] : [])
     // 有说明时脚本名补齐到同一列，说明对齐成一列
     const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - entry.script.length) : ''
     const head = ` ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
     const text = withTails(head, { entry, highlights }, isFocused, columns - 1)
-    if (!isFocused || !hasColor) return `${bar}${text}`
-    // 焦点行整行铺上背景色，一眼看得出选中的是哪个；竖线不铺，保持包的颜色
-    const used = width(stripVTControlCharacters(text))
-    return `${bar}${paint(['bgBlackBright'], text.padEnd(text.length + Math.max(columns - 1 - used, 0)))}`
+    return `${bar}${text}`
   }
 
   /** 在 head 后面接说明，焦点行再接命令，放不下就截断：总宽不超过 room */
