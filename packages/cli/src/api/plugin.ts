@@ -36,25 +36,21 @@ export interface Plugin extends PluginDeclaration {
   options?: unknown
 }
 
-/** 某一个包的设置 */
-export interface PackageSettings {
-  /** 这个包的脚本说明：脚本名 → 说明，覆盖 `Config.descriptions` 里同名的；写成 `''` 去掉通用的 */
-  descriptions?: Record<string, string>
+/** 脚本说明：`ruleo run` 的列表里显示在脚本名后面，也能搜到 */
+export interface ScriptInfo {
+  /** 通用的：脚本名 → 说明，每个包里叫这个名字的脚本都用它，如 `dev: '启动开发服务器'` */
+  common?: Record<string, string>
+  /**
+   * 针对某一个包：包 → (脚本名 → 说明)，覆盖 `common` 里同名的；写成 `''` 去掉通用的。
+   * 包写包名、相对仓库根目录的目录或 `.`（根目录）；写了仓库里没有的包、包里没有的脚本时报错
+   */
+  packages?: Record<string, Record<string, string>>
 }
 
 /** `ruleo.config.ts` 的默认导出 */
 export interface Config {
   plugins?: Plugin[]
-  /**
-   * 通用的脚本说明：脚本名 → 说明，对每个包里的同名脚本都生效，如 `dev: '启动开发服务器'`。
-   * `ruleo run` 的列表里显示在脚本名后面，也能搜到
-   */
-  descriptions?: Record<string, string>
-  /**
-   * 针对某一个包的设置：键是包名、相对仓库根目录的目录或 `.`（根目录）。
-   * 写了仓库里没有的包、包里没有的脚本时报错
-   */
-  packages?: Record<string, PackageSettings>
+  scriptInfo?: ScriptInfo
 }
 
 type ArgumentsOf<Command> = Command extends { args: infer Arguments extends ArgumentsSpec }

@@ -319,14 +319,16 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 | `pnpm ruleo run <包> <脚本> [-- 参数…]` | 直接运行                           |
 | `pnpm ruleo run --json`                 | 列出全部脚本，写了包就只列这个包的 |
 
-想让列表里显示每个脚本是做什么的，在 `ruleo.config.ts` 里写说明。通用的按脚本名写，针对某个包的写在 `packages` 里：
+想让列表里显示每个脚本是做什么的，在 `ruleo.config.ts` 的 `scriptInfo` 里写说明。通用的写在 `common`，针对某个包的写在 `packages`：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
-  descriptions: { dev: '启动开发服务器' },
-  packages: { '@ruleo/docs': { descriptions: { dev: '启动文档站' } } },
+  scriptInfo: {
+    common: { dev: '启动开发服务器' },
+    packages: { '@ruleo/docs': { dev: '启动文档站' } },
+  },
 })
 ```
 

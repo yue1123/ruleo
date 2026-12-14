@@ -391,58 +391,60 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 ### 脚本说明 {#script-descriptions}
 
-在根目录的 `ruleo.config.ts` 里写脚本是做什么的，`ruleo run` 的列表里显示、能搜到，`--json` 里也带着。通用的按脚本名写，对每个包里的同名脚本都生效；针对某一个包的写在 `packages` 里，覆盖通用的：
+在根目录的 `ruleo.config.ts` 的 `scriptInfo` 里写脚本是做什么的，`ruleo run` 的列表里显示、能搜到，`--json` 里也带着。`common` 是通用的，按脚本名对每个包里的同名脚本都生效；`packages` 针对某一个包，覆盖通用的。两处都是「脚本名 → 说明」：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
-  descriptions: {
-    dev: '启动开发服务器',
-    build: '构建',
-  },
-  packages: {
-    '@ruleo/docs': { descriptions: { dev: '启动文档站' } },
-    '.': { descriptions: { verify: '跑全部检查' } },
+  scriptInfo: {
+    common: {
+      dev: '启动开发服务器',
+      build: '构建',
+    },
+    packages: {
+      '@ruleo/docs': { dev: '启动文档站' },
+      '.': { verify: '跑全部检查' },
+    },
   },
 })
 ```
 
-| 字段                                  | 作用                                                                 |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `descriptions.<脚本名>`               | 通用的说明：每个包里叫这个名字的脚本都用它；没有包有这个脚本也不报错 |
-| `packages.<包>.descriptions.<脚本名>` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                 |
-| `packages` 的键                       | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）             |
+| 字段                                | 作用                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `scriptInfo.common.<脚本名>`        | 通用的说明：每个包里叫这个名字的脚本都用它；没有包有这个脚本也不报错 |
+| `scriptInfo.packages.<包>.<脚本名>` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                 |
+| `scriptInfo.packages` 的键          | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）             |
 
-写错时报 `CONFIG_INVALID`：形状不对（说明要写成字符串）、`packages` 里写了仓库里没有的包、包里没有的脚本。后两种在用到包列表时才报（`run`、`check --changed` 等），说明不会悄悄失效。
+写错时报 `CONFIG_INVALID`：形状不对（说明要写成字符串）、`scriptInfo.packages` 里写了仓库里没有的包、包里没有的脚本。后两种在用到包列表时才报（`run`、`check --changed` 等），说明不会悄悄失效。
 
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
 
-| code                                   | 什么时候                                                             |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `UNKNOWN_COMMAND`                      | 没有这个命令（会提示相近的）                                         |
-| `UNKNOWN_ITEM`                         | 组命令里没有这个单项                                                 |
-| `UNKNOWN_OPTION` 等                    | 参数写错：不认识、缺值、缺必填的、值不对                             |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID` | `ruleo.config.ts` 加载失败或形状不对；`packages` 里写了没有的包或脚本 |
-| `AFFECTED_NOT_GIT`                     | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git          |
-| `AFFECTED_NO_BASE`                     | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交       |
-| `CHECK_TURBO_NOT_FOUND`                | 有 `turbo.json` 却没装 turbo                                         |
-| `CHECK_TURBO_FAILED`                   | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出   |
-| `CHECK_TOOL_NOT_FOUND`                 | 要用的命令没装（pnpm）                                               |
-| `TURBO_CONFIG_NOT_FOUND`               | `turbo-discover`：没找到 `turbo.json`                                |
-| `TURBO_NOT_FOUND`、`TURBO_FAILED`      | `turbo-discover`：没装 turbo、turbo 自己报错                         |
-| `TURBO_DISCOVER_SETTINGS`              | `package.json` 的 `turboDiscover` 字段写错                           |
-| `INFO_DEPCRUISE_CONFIG_FAILED`         | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错               |
-| `INFO_DEPCRUISE_OUTDATED`              | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig` |
-| `INFO_DEPCRUISE_MISMATCH`              | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上  |
-| `INFO_DEPCRUISE_BROKEN`                | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖  |
-| `RUN_UNKNOWN_PACKAGE`                  | `run`：没有这个包（会提示相近的）                                    |
-| `RUN_UNKNOWN_SCRIPT`                   | `run`：包里没有这个脚本，报错里列出能运行的                          |
-| `RUN_NO_TERMINAL`                      | `run`：没有终端（CI、agent、管道），又没写全包和脚本                 |
-| `RUN_JSON_WITH_SCRIPT`                 | `run`：`--json` 和脚本名一起写了                                     |
-| `RUN_PNPM_NOT_FOUND`                   | `run`：没装 pnpm                                                     |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                 |
+| code                                   | 什么时候                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `UNKNOWN_COMMAND`                      | 没有这个命令（会提示相近的）                                                    |
+| `UNKNOWN_ITEM`                         | 组命令里没有这个单项                                                            |
+| `UNKNOWN_OPTION` 等                    | 参数写错：不认识、缺值、缺必填的、值不对                                        |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID` | `ruleo.config.ts` 加载失败或形状不对；`scriptInfo.packages` 里写了没有的包或脚本 |
+| `AFFECTED_NOT_GIT`                     | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                     |
+| `AFFECTED_NO_BASE`                     | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                  |
+| `CHECK_TURBO_NOT_FOUND`                | 有 `turbo.json` 却没装 turbo                                                    |
+| `CHECK_TURBO_FAILED`                   | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出              |
+| `CHECK_TOOL_NOT_FOUND`                 | 要用的命令没装（pnpm）                                                          |
+| `TURBO_CONFIG_NOT_FOUND`               | `turbo-discover`：没找到 `turbo.json`                                           |
+| `TURBO_NOT_FOUND`、`TURBO_FAILED`      | `turbo-discover`：没装 turbo、turbo 自己报错                                    |
+| `TURBO_DISCOVER_SETTINGS`              | `package.json` 的 `turboDiscover` 字段写错                                      |
+| `INFO_DEPCRUISE_CONFIG_FAILED`         | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错                          |
+| `INFO_DEPCRUISE_OUTDATED`              | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`            |
+| `INFO_DEPCRUISE_MISMATCH`              | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上             |
+| `INFO_DEPCRUISE_BROKEN`                | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖             |
+| `RUN_UNKNOWN_PACKAGE`                  | `run`：没有这个包（会提示相近的）                                               |
+| `RUN_UNKNOWN_SCRIPT`                   | `run`：包里没有这个脚本，报错里列出能运行的                                     |
+| `RUN_NO_TERMINAL`                      | `run`：没有终端（CI、agent、管道），又没写全包和脚本                            |
+| `RUN_JSON_WITH_SCRIPT`                 | `run`：`--json` 和脚本名一起写了                                                |
+| `RUN_PNPM_NOT_FOUND`                   | `run`：没装 pnpm                                                                |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`         | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                            |
 
 内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`RUN_*`）在各插件里。

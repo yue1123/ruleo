@@ -59,37 +59,43 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
       )
     }
   }
-  checkDescriptions(config.descriptions, `${file} 的 descriptions`)
-  if (config.packages !== undefined) {
-    if (!isPlainObject(config.packages)) {
-      throw cliError(
-        'CONFIG_INVALID',
-        `${file} 的 packages 要写成对象，键是包名：packages: { 'web': { descriptions: { dev: '…' } } }。`,
-      )
-    }
-    for (const [name, settings] of Object.entries(config.packages)) {
-      if (!isPlainObject(settings)) {
-        throw cliError(
-          'CONFIG_INVALID',
-          `${file} 的 packages['${name}'] 要写成对象：{ descriptions: { dev: '…' } }。`,
-        )
-      }
-      checkDescriptions(settings.descriptions, `${file} 的 packages['${name}'].descriptions`)
-    }
-  }
+  checkScriptInfo(config.scriptInfo, file)
   return { config: config as Config, file }
 }
 
-/** descriptions 的形状：`{ 脚本名: 说明 }` */
-function checkDescriptions(descriptions: unknown, where: string): void {
-  if (descriptions === undefined) return
-  if (!isPlainObject(descriptions)) {
+/** scriptInfo 的形状：`{ common?: { 脚本名: 说明 }, packages?: { 包: { 脚本名: 说明 } } }` */
+function checkScriptInfo(scriptInfo: unknown, file: string): void {
+  if (scriptInfo === undefined) return
+  const where = `${file} 的 scriptInfo`
+  if (!isPlainObject(scriptInfo)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where} 要写成对象：{ common: { dev: '启动开发服务器' }, packages: { web: { dev: '…' } } }。`,
+    )
+  }
+  checkRecord(scriptInfo.common, `${where}.common`)
+  if (scriptInfo.packages === undefined) return
+  if (!isPlainObject(scriptInfo.packages)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where}.packages 要写成对象，键是包名：{ web: { dev: '启动 web' } }。`,
+    )
+  }
+  for (const [name, record] of Object.entries(scriptInfo.packages)) {
+    checkRecord(record, `${where}.packages['${name}']`)
+  }
+}
+
+/** `{ 脚本名: 说明 }` */
+function checkRecord(record: unknown, where: string): void {
+  if (record === undefined) return
+  if (!isPlainObject(record)) {
     throw cliError(
       'CONFIG_INVALID',
       `${where} 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。`,
     )
   }
-  for (const [script, description] of Object.entries(descriptions)) {
+  for (const [script, description] of Object.entries(record)) {
     if (typeof description !== 'string') {
       throw cliError('CONFIG_INVALID', `${where}['${script}'] 要写成字符串：脚本的说明。`)
     }

@@ -621,18 +621,20 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         '里的错误后重试：配置里抛错',
       ],
       [
-        '说明不是字符串',
-        { 'ruleo.config.ts': `export default { descriptions: { dev: { text: '启动' } } }` },
+        'scriptInfo 里的说明不是字符串',
+        {
+          'ruleo.config.ts': `export default { scriptInfo: { common: { dev: { text: '启动' } } } }`,
+        },
         ['--help'],
         'CONFIG_INVALID',
-        "的 descriptions['dev'] 要写成字符串：脚本的说明。",
+        "的 scriptInfo.common['dev'] 要写成字符串：脚本的说明。",
       ],
       [
-        'packages 里的值不是对象',
-        { 'ruleo.config.ts': `export default { packages: { web: true } }` },
+        'scriptInfo.packages 里的值不是对象',
+        { 'ruleo.config.ts': `export default { scriptInfo: { packages: { web: 'x' } } }` },
         ['--help'],
         'CONFIG_INVALID',
-        "的 packages['web'] 要写成对象：{ descriptions: { dev: '…' } }。",
+        "的 scriptInfo.packages['web'] 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。",
       ],
       [
         'plugins 里放的不是插件',

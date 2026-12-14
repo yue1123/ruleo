@@ -241,18 +241,18 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 
 `run` 拿到的上下文（`src/api/context.ts`）和返回的结果（`src/api/command.ts`）：
 
-| 上下文       | 是什么                                                                                                                                                                                        |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `args`       | 声明过的参数和位置参数，都按名字取；单项拿到的是所在组命令的参数                                                                                                                              |
-| `options`    | `ruleo.config.ts` 里传给这个插件的选项                                                                                                                                                         |
-| `cwd`        | 在哪个目录运行的                                                                                                                                                                              |
-| `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                                                                       |
-| `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                                                                        |
-| `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                                                                               |
-| `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                   |
-| `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `descriptions`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包；第一次调用才读，一次运行只读一次 |
-| `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                          |
-| `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                              |
+| 上下文       | 是什么                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `args`       | 声明过的参数和位置参数，都按名字取；单项拿到的是所在组命令的参数                                                                                                                            |
+| `options`    | `ruleo.config.ts` 里传给这个插件的选项                                                                                                                                                       |
+| `cwd`        | 在哪个目录运行的                                                                                                                                                                            |
+| `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                                                                     |
+| `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                                                                      |
+| `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                                                                             |
+| `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                 |
+| `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `scriptInfo`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包；第一次调用才读，一次运行只读一次 |
+| `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                        |
+| `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                            |
 
 上下文里没有运行工具和 git 的服务：插件自己用 `node:child_process` 调用，把 `signal` 传进去。收进上下文的标准是「内核本来就知道」或「多个单项要共用一份结果」。
 

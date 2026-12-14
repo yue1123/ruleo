@@ -25,7 +25,7 @@ function fakePackage(
     path: `/repo/${directory}`,
     manifest: {},
     scripts: {},
-    descriptions: {},
+    scriptInfo: {},
     dependencies,
   }
 }

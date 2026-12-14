@@ -56,10 +56,10 @@ export interface WorkspacePackage {
   manifest: Record<string, unknown>
   scripts: Record<string, string>
   /**
-   * 脚本的说明，来自 `ruleo.config.ts`：`packages` 里这个包的优先，其次通用的 `scripts`。
+   * 脚本说明：脚本名 → 说明，来自 `ruleo.config.ts` 的 `scriptInfo`（`packages` 里这个包的优先，其次 `common`）。
    * 只有写了说明的脚本，键都在 `scripts` 里
    */
-  descriptions: Record<string, string>
+  scriptInfo: Record<string, string>
   /** 用 `workspace:` 依赖了哪些本地包（包名） */
   dependencies: string[]
 }

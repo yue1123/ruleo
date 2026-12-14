@@ -154,7 +154,7 @@ describe('packageOf', () => {
   })
 })
 
-describe('脚本说明（ruleo.config.ts 的 descriptions、packages）', () => {
+describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
   const files = {
     'package.json': manifest('root', { scripts: { dev: 'turbo run dev', verify: 'turbo run x' } }),
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
@@ -164,14 +164,16 @@ describe('脚本说明（ruleo.config.ts 的 descriptions、packages）', () => 
 
   it('通用的按脚本名对每个包生效，包里写的覆盖通用的；空字符串去掉通用的说明', async () => {
     const packages = await createWorkspace(project(files), {
-      descriptions: { dev: '启动开发', build: '构建', nope: '没有包有这个脚本' },
-      packages: {
-        '@x/web': { descriptions: { dev: '启动 web' } },
-        'packages/api': { descriptions: { dev: '' } },
-        '.': { descriptions: { verify: '全部检查' } },
+      scriptInfo: {
+        common: { dev: '启动开发', build: '构建', nope: '没有包有这个脚本' },
+        packages: {
+          '@x/web': { dev: '启动 web' },
+          'packages/api': { dev: '' },
+          '.': { verify: '全部检查' },
+        },
       },
     }).packages()
-    expect(packages.map((item) => [item.name, item.descriptions])).toEqual([
+    expect(packages.map((item) => [item.name, item.scriptInfo])).toEqual([
       ['root', { dev: '启动开发', verify: '全部检查' }],
       ['@x/api', {}],
       ['@x/web', { dev: '启动 web', build: '构建' }],
@@ -180,19 +182,19 @@ describe('脚本说明（ruleo.config.ts 的 descriptions、packages）', () => 
 
   it('没有配置时都是空的', async () => {
     const packages = await createWorkspace(project(files)).packages()
-    expect(packages.every((item) => Object.keys(item.descriptions).length === 0)).toBe(true)
+    expect(packages.every((item) => Object.keys(item.scriptInfo).length === 0)).toBe(true)
   })
 
   it.each([
     [
       '写了没有的包',
-      { packages: { '@x/wbe': { descriptions: {} } } },
-      "把 ruleo.config.ts 的 packages['@x/wbe'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。",
+      { scriptInfo: { packages: { '@x/wbe': {} } } },
+      "把 ruleo.config.ts 的 scriptInfo.packages['@x/wbe'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。",
     ],
     [
       '写了包里没有的脚本',
-      { packages: { '@x/web': { descriptions: { lint: 'x' } } } },
-      "去掉 ruleo.config.ts 的 packages['@x/web'].descriptions['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
+      { scriptInfo: { packages: { '@x/web': { lint: 'x' } } } },
+      "去掉 ruleo.config.ts 的 scriptInfo.packages['@x/web']['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
     ],
   ])('%s时报错，说明不会悄悄失效', async (_, settings, message) => {
     const error = await failureOf(createWorkspace(project(files), settings).packages())
