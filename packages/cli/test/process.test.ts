@@ -95,6 +95,22 @@ describe('退出码', () => {
 })
 
 describe('输出', () => {
+  it('package.json 没写 type 时，不打印 Node 对 ruleo.config.ts 的 MODULE_TYPELESS_PACKAGE_JSON 提示，别的警告照常', () => {
+    const root = project({
+      'package.json': JSON.stringify({ name: 'fixture', private: true }),
+      'ruleo.config.ts': `
+process.emitWarning('别的警告')
+export default {
+  plugins: [{ name: 'p', apiVersion: 1, commands: { ok: { description: 'x', run: async () => ({ run: () => ({ ok: true }) }) } } }],
+}
+`,
+    })
+    const { status, stderr } = runBin(root, ['ok'])
+    expect(status).toBe(0)
+    expect(stderr).not.toContain('MODULE_TYPELESS_PACKAGE_JSON')
+    expect(stderr).toContain('别的警告')
+  })
+
   it('大输出接管道不会被截断', () => {
     const { status, stdout } = runBin(project(PROCESS_PROJECT), ['big'])
     expect(status).toBe(0)

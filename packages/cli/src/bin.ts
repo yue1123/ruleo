@@ -8,6 +8,7 @@
  * - 下游提前关了管道（`| head`）时安静退出
  * - Ctrl+C / 被终止时触发 `context.signal`，给插件一点时间收尾
  * - 终端交给子进程（`context.foreground`）期间，信号归子进程处理，等它收尾完再按它的退出码退出
+ * - 项目的 package.json 没写 "type" 时，不打印 Node 对 ruleo.config.ts 的 MODULE_TYPELESS_PACKAGE_JSON 提示
  *
  *   pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
  */
@@ -27,6 +28,16 @@ const isDebug =
 if (process.env.NODE_V8_COVERAGE === undefined) enableCompileCache()
 // 发布的产物带 source map：调试时让堆栈指回源码（只对之后加载的模块生效）
 if (isDebug) process.setSourceMapsEnabled(true)
+
+// ruleo.config.ts 和它引入的插件由 Node 原生加载。项目的 package.json 没写 "type" 时，Node 每次都提示
+// MODULE_TYPELESS_PACKAGE_JSON：配置文件本来就要写成 ESM，这条提示只是噪音，使用方也不该为它改 package.json。
+// 只拦这一条，其余的警告照常交给 Node 默认的处理（它就是 process 上已有的那个 warning 监听）
+const printWarnings = process.listeners('warning')
+process.removeAllListeners('warning')
+process.on('warning', (warning: Error & { code?: string }) => {
+  if (warning.code === 'MODULE_TYPELESS_PACKAGE_JSON') return
+  for (const print of printWarnings) print(warning)
+})
 
 const { run, reportUncaught, reportUnfinished } = await import('./main.ts')
 
