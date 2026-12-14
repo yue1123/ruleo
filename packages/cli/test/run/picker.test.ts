@@ -170,7 +170,7 @@ describe('画面', () => {
   it('只有焦点行显示命令原文，放不下时截断到终端宽度、补 …', async () => {
     const { input, picked, text } = await open('lint:fix cli', 60)
     const [focused, ...others] = rows(text())
-    expect(focused).toMatch(/^┃ ● {2}@ruleo\/cli +lint:fix {4}oxlint .*…$/u)
+    expect(focused).toMatch(/^┃ ● {2}cli +lint:fix {4}oxlint .*…$/u)
     expect(focused).toHaveLength(59)
     expect(others.every((line) => !line.includes('oxlint'))).toBe(true)
     await press(input, '\u{3}')
@@ -182,6 +182,15 @@ describe('画面', () => {
     expect(text()).toMatch(new RegExp(`${ENTRIES.length} scripts`, 'u'))
     await press(input, ...'frame')
     expect(text()).toMatch(new RegExp(String.raw`\d+ / ${ENTRIES.length} scripts`, 'u'))
+    await press(input, '\u{3}')
+    await picked
+  })
+
+  it('包名去掉 @scope/', async () => {
+    const { input, picked, text } = await open('cli lint:fix')
+    const [focused] = rows(text())
+    expect(focused).toMatch(/^┃ ● {2}cli /u)
+    expect(text()).not.toContain('@ruleo/')
     await press(input, '\u{3}')
     await picked
   })
@@ -198,7 +207,7 @@ describe('画面', () => {
       await new Promise((resolve) => {
         setTimeout(resolve, 5)
       })
-    expect(rows(fake.text())[0]).toMatch(/^┃ ◉ {2}@ruleo\/frame cwd/u)
+    expect(rows(fake.text())[0]).toMatch(/^┃ ◉ {2}frame cwd/u)
     await press(fake.input, '\u{3}')
     await picked
   })

@@ -266,31 +266,31 @@ pnpm ruleo run
 ```
 ❯ cli t█                                                        28 / 89 scripts
 
-┃ ◉  @ruleo/cli cwd                  typecheck    tsc -p tsconfig.json
-│                                   test
-│                                   lint:fix
-│ ●  ruleo                         typecheck
-│                                   test
-│                                   turbo:check
-│                                   turbo:discover
-│                                   lint
-│                                   format
-│                                   lint:fix
-│                                   lint:inspect
-│                                   lint:inspect:all
+┃ ◉  cli cwd                  typecheck    tsc -p tsconfig.json
+│                             test
+│                             lint:fix
+│ ●  ruleo                   typecheck
+│                             test
+│                             turbo:check
+│                             turbo:discover
+│                             lint
+│                             format
+│                             lint:fix
+│                             lint:inspect
+│                             lint:inspect:all
 
 ↑↓ select  ·  ⏎ run  ·  esc exit
 ```
 
 - 搜索只看包名和脚本名，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
-- 同一个包的脚本排在一起，包名只写在第一行，每个包一种颜色；当前目录所在的包排在最前，标着 `◉` 和 `cwd`，其余的组按组里最匹配的一个排
+- 同一个包的脚本排在一起，包名只写在第一行（去掉 `@scope/`），每个包一种颜色，光标的竖线也是这个颜色；当前目录所在的包排在最前，标着 `◉` 和 `cwd`，其余的组按组里最匹配的一个排
 - 命中的字母加下划线，光标所在的那一行在后面显示命令
 - `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消
 
 回车以后列表收起，只留下选中的那一行，接着是实际运行的命令：
 
 ```
-❯ @ruleo/cli typecheck
+❯ cli typecheck
 $ pnpm --filter @ruleo/cli run typecheck
 ```
 

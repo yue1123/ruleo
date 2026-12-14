@@ -11,7 +11,8 @@
  *
  *   ↑↓ select  ·  ⏎ run  ·  esc exit
  *
- * 按包分组，包名只写在每组的第一行（滚动时可见的第一行也写），命令原文只在焦点行显示。排序用 search.ts
+ * 按包分组，包名去掉 `@scope/`、只写在每组的第一行（滚动时可见的第一行也写），焦点的竖线用包的颜色，
+ * 命令原文只在焦点行显示。排序用 search.ts
  * 的 rank，组的顺序按组里最匹配的一个。clack 执行到这里才加载，`ruleo run --json`、`--help` 都不加载。
  */
 
@@ -98,7 +99,8 @@ function drawer(
 ): (prompt: Prompt) => string {
   const paint = painter(output)
   const tagWidth = currentPackage === undefined ? 0 : ' cwd'.length
-  const packageWidth = Math.max(...entries.map(({ package: { name } }) => name.length)) + tagWidth
+  const shown = displayNames(entries)
+  const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => text.length)) + tagWidth
   const total = `${entries.length} scripts`
 
   return (prompt) => {
@@ -168,13 +170,20 @@ function drawer(
   ): string {
     const owner = entry.package
     const isCurrent = owner.name === currentPackage
-    const color: Style = owner.isRoot ? 'gray' : packageColor(owner.name)
-    const bar = isFocused ? paint(['cyan'], '┃') : paint(['gray'], '│')
+    const color = colorOf(entry)
+    // 焦点的竖线跟着包的颜色；根目录的灰色太淡，用亮白
+    const bar = isFocused
+      ? paint([owner.isRoot ? 'whiteBright' : color], '┃')
+      : paint(['gray'], '│')
     const dot = isGroupStart ? paint([color], isCurrent ? '◉' : '●') : ' '
+    const { text: shortName, offset } = shown.get(owner.name) ?? { text: owner.name, offset: 0 }
+    const positions = new Set(
+      [...highlights.package].filter((index) => index >= offset).map((index) => index - offset),
+    )
     const name = isGroupStart
-      ? `${marked(owner.name, highlights.package, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
+      ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
-    const nameWidth = isGroupStart ? owner.name.length + (isCurrent ? tagWidth : 0) : 0
+    const nameWidth = isGroupStart ? shortName.length + (isCurrent ? tagWidth : 0) : 0
     const script = marked(entry.script, highlights.script, isFocused ? ['bold'] : [])
     const head = `${bar} ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}`
     if (!isFocused) return head
@@ -184,8 +193,8 @@ function drawer(
   }
 
   function packageName(entry: ScriptEntry): string {
-    const owner = entry.package
-    return paint([owner.isRoot ? 'gray' : packageColor(owner.name)], owner.name)
+    const name = entry.package.name
+    return paint([colorOf(entry)], shown.get(name)?.text ?? name)
   }
 
   function marked(text: string, positions: ReadonlySet<number>, styles: Style[]): string {
@@ -193,6 +202,27 @@ function drawer(
       .map((char, index) => paint(positions.has(index) ? [...styles, 'underline'] : styles, char))
       .join('')
   }
+}
+
+function colorOf({ package: owner }: ScriptEntry): Style {
+  return owner.isRoot ? 'gray' : packageColor(owner.name)
+}
+
+/**
+ * 列表里写的包名：去掉 `@scope/`（`@ruleo/cli` → `cli`），offset 是去掉了几个字符。
+ * 去掉以后和别的包重名时保留全名
+ */
+function displayNames(entries: ScriptEntry[]): Map<string, { text: string; offset: number }> {
+  const names = [...new Set(entries.map((entry) => entry.package.name))]
+  const short = (name: string): string => name.replace(/^@[^/]+\//u, '')
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(short(name), (counts.get(short(name)) ?? 0) + 1)
+  return new Map(
+    names.map((name) => {
+      const text = counts.get(short(name)) === 1 ? short(name) : name
+      return [name, { text, offset: name.length - text.length }]
+    }),
+  )
 }
 
 /** 东亚宽字符占两列 */
