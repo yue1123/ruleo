@@ -84,8 +84,8 @@ const config: KnipConfig = {
       // 本包为什么直接依赖它没有记录，删掉前先跑 package.test.ts（打包后真实安装运行）
       ignoreDependencies: ['postcss-scss'],
     },
-    'packages/turbo-discover': {
-      // 端到端测试按包名找到 turbo 的可执行文件（test/helpers.ts），在临时仓库里真实运行
+    'packages/cli': {
+      // 端到端测试按包名找到 turbo 的可执行文件（test/helpers.ts 的 workspace），链接进临时仓库真实运行
       ignoreDependencies: ['turbo'],
     },
   },

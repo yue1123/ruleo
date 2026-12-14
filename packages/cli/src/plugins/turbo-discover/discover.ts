@@ -15,13 +15,16 @@ import { judge, buildFixes } from './evaluate.ts'
 import { findRoot, listPackages, resolveTasks, turboConfigFile } from './turbo.ts'
 
 export interface DiscoverOptions {
-  /** 从哪个目录开始找仓库根目录，默认 `process.cwd()` */
-  cwd?: string
+  /** 从哪个目录开始往上找仓库根目录 */
+  cwd: string
+  /** 中断时让 turbo 和 tsc 一起停 */
+  signal?: AbortSignal
 }
 
-export async function discover(options: DiscoverOptions = {}): Promise<DiscoverResult> {
-  const root = findRoot(options.cwd ?? process.cwd())
-  const packages = await listPackages(root)
+export async function discover({ cwd, signal }: DiscoverOptions): Promise<DiscoverResult> {
+  const root = findRoot(cwd)
+  const target = { root, signal }
+  const packages = await listPackages(target)
   const settings = new Map(
     packages.map((workspacePackage) => {
       const file = path.join(workspacePackage.directory, 'package.json')
@@ -39,7 +42,7 @@ export async function discover(options: DiscoverOptions = {}): Promise<DiscoverR
         inspectTsconfig: (tool: string, project: string) => {
           const key = `${tool}\0${project}`
           if (!inspections.has(key))
-            inspections.set(key, inspectTsconfig(packageDirectory, tool, project))
+            inspections.set(key, inspectTsconfig(packageDirectory, tool, project, signal))
           return inspections.get(key)!
         },
         scriptOverrides: own.scripts,
@@ -62,7 +65,7 @@ export async function discover(options: DiscoverOptions = {}): Promise<DiscoverR
   const [candidates, declared] = await Promise.all([
     classified,
     resolveTasks(
-      root,
+      target,
       packages.flatMap((workspacePackage) => Object.keys(workspacePackage.scripts)),
     ),
   ])

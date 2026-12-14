@@ -45,7 +45,7 @@ flowchart LR
 - **改动一眼看得出**：配置只有几行，项目调整了哪条规则，review 时就在这几行里
 - **不用学新写法**：需要调整时，用的是各工具原生的写法，见 [调整规则](./customize)
 
-另外还有两个按需使用的包，生成的项目里没有带：`@ruleo/tailwind-utilities`（[Tailwind 工具类](./tailwind)）和 `@ruleo/turbo-discover`（[检查 monorepo 的 turbo 配置](./turbo)）。
+另外还有两个按需使用的包，生成的项目里没有带：`@ruleo/tailwind-utilities`（[Tailwind 工具类](./tailwind)）和 `@ruleo/cli`（命令 [ruleo](./ruleo)：一个命令跑完所有检查，以及 [检查 monorepo 的 turbo 配置](./turbo)）。
 
 ## 约定写成检查 {#checks}
 

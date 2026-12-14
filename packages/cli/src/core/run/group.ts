@@ -40,7 +40,7 @@ function failed({ name, plugin }: Runnable, error: unknown, durationMs: number):
   const cause =
     error instanceof CliError
       ? error
-      : cliError('INTERNAL', `repo 在执行 ${name} 时出错了：${errorMessage(error)}`, {
+      : cliError('INTERNAL', `ruleo 在执行 ${name} 时出错了：${errorMessage(error)}`, {
           cause: error,
         })
   return { name, plugin, status: 'error', durationMs, error: cause }

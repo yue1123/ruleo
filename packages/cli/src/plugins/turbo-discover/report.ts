@@ -6,7 +6,7 @@ import type { Fix, Verdict, Category, ScriptReport, DiscoverResult } from './typ
 
 import { SETTINGS_KEY, OVERRIDE_HELP } from './settings.ts'
 
-export const CATEGORY_LABELS: Record<Category, string> = {
+const CATEGORY_LABELS: Record<Category, string> = {
   build: '构建（产出文件）',
   check: '检查（不产出文件）',
   persistent: '常驻',
@@ -30,13 +30,8 @@ export function formatReport(result: DiscoverResult, options: ReportOptions = {}
   const lines: string[] = []
   const count = (verdict: Verdict) =>
     result.scripts.filter((script) => script.verdict === verdict).length
-  const suspicious = count('suspicious')
   // 第一行是一句完整的结论：编辑器、Git 弹窗往往只显示第一行
-  lines.push(
-    suspicious > 0
-      ? `turbo 配置里有 ${suspicious} 个脚本的配置和它实际做的事对不上，按下面「配置可疑」的改法修改。`
-      : `扫描了 ${result.packageCount} 个包的 ${result.scripts.length} 个脚本，turbo 配置没有发现问题。`,
-  )
+  lines.push(headline(result, count))
 
   for (const { title, verdict } of SECTIONS) {
     const reports = result.scripts.filter((script) => script.verdict === verdict)
@@ -52,6 +47,13 @@ export function formatReport(result: DiscoverResult, options: ReportOptions = {}
     for (const fix of fixes) lines.push(...describeFix(fix))
   }
 
+  if (result.fixes.some((fix) => fix.kind === 'turbo-json')) {
+    lines.push(
+      '',
+      '上面对 turbo.json 的改法可以直接拿到补丁：pnpm ruleo turbo-discover --patch > turbo.patch，再 git apply turbo.patch。',
+    )
+  }
+
   const rest = count('ok') + count('skip')
   lines.push('')
   if (options.verbose) {
@@ -64,6 +66,22 @@ export function formatReport(result: DiscoverResult, options: ReportOptions = {}
     lines.push(`其余 ${rest} 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。`)
   }
   return lines.join('\n')
+}
+
+/** 没有配置可疑的不等于没有要做的事：还有建议加入、需要人判断的脚本时，第一行要说出来 */
+function headline(result: DiscoverResult, count: (verdict: Verdict) => number): string {
+  const suspicious = count('suspicious')
+  if (suspicious > 0) {
+    return `turbo 配置里有 ${suspicious} 个脚本的配置和它实际做的事对不上，按下面「配置可疑」的改法修改。`
+  }
+  const scanned = `扫描了 ${result.packageCount} 个包的 ${result.scripts.length} 个脚本`
+  const pending = [
+    ...(count('suggest') > 0 ? [`${count('suggest')} 个脚本建议加入 turbo`] : []),
+    ...(count('unknown') > 0 ? [`${count('unknown')} 个脚本需要人判断`] : []),
+  ]
+  return pending.length === 0
+    ? `${scanned}，turbo 配置没有发现问题。`
+    : `${scanned}，没有配置可疑的；另有 ${pending.join('、')}，见下文。`
 }
 
 function describeScript(report: ScriptReport): string[] {

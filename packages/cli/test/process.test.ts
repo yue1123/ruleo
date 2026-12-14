@@ -98,7 +98,7 @@ describe('输出', () => {
   it('--debug 的信息写到 stderr，不影响 stdout 里的 JSON', () => {
     const { stdout, stderr } = runBin(project(PROCESS_PROJECT), ['ok', '--json', '--debug'])
     expect(JSON.parse(stdout)).toMatchObject({ ok: true })
-    expect(stderr).toMatch(/^\[repo +[\d.]+ms\] 进到内核，进程已经运行 [\d.]+ms/u)
+    expect(stderr).toMatch(/^\[ruleo +[\d.]+ms\] 进到内核，进程已经运行 [\d.]+ms/u)
     expect(stderr).toContain('执行 ok')
   })
 })
@@ -217,12 +217,17 @@ registerHooks({
     expect(loadedFiles(['--help'])).toEqual(declarations)
     expect(loadedFiles(['hello:greet', '--help'])).toEqual(declarations)
     expect(loadedFiles(['hello:greet', 'a', '--from', 'me'])).toEqual(['greet.ts', ...declarations])
-    expect(loadedFiles(['check', 'pass'])).toEqual([
+    expect(loadedFiles(['hello:all', 'pass'])).toEqual([
       ...declarations.slice(0, 1),
       'pass.ts',
       'ruleo.config.ts',
     ])
-    expect(loadedFiles(['check'])).toEqual(['hello.ts', 'issue.ts', 'pass.ts', 'ruleo.config.ts'])
+    expect(loadedFiles(['hello:all'])).toEqual([
+      'hello.ts',
+      'issue.ts',
+      'pass.ts',
+      'ruleo.config.ts',
+    ])
     // 参数写错时还没到执行
     expect(loadedFiles(['hello:greet'])).toEqual(declarations)
   })

@@ -1,7 +1,7 @@
 /**
  * 第一步：把命令行分成「全局参数、命令名、其余」。语法固定为
  *
- *   repo [全局参数] <命令> [命令的参数和全局参数]
+ *   ruleo [全局参数] <命令> [命令的参数和全局参数]
  *
  * 命令名是全局参数之后的第一个词。命令的参数要等查到命令、拿到它的声明才能解析，
  * 所以命令名前面只认全局参数，其他以 - 开头的词直接报错：不去猜它带不带值。
@@ -55,7 +55,7 @@ function beforeCommand(word: string): Error {
   return cliError(
     'OPTION_BEFORE_COMMAND',
     similar === undefined
-      ? `把 ${name} 写到命令名后面：pnpm repo <命令> ${name}，${allowed}。`
+      ? `把 ${name} 写到命令名后面：pnpm ruleo <命令> ${name}，${allowed}。`
       : `没有 ${name} 这个全局参数，你是不是想写 ${similar}：${allowed}。`,
   )
 }

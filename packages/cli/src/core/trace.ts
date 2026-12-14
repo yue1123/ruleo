@@ -2,7 +2,7 @@
 
 export interface Trace {
   enabled: boolean
-  /** 记一行，形如 `[repo    12.3ms] 说明` */
+  /** 记一行，形如 `[ruleo    12.3ms] 说明` */
   step: (message: string) => void
 }
 
@@ -13,7 +13,7 @@ export function createTrace(isEnabled: boolean, write: (text: string) => void): 
     step(message) {
       if (!isEnabled) return
       const elapsed = (performance.now() - start).toFixed(1).padStart(7)
-      write(`[repo ${elapsed}ms] ${message}\n`)
+      write(`[ruleo ${elapsed}ms] ${message}\n`)
     },
   }
 }

@@ -16,7 +16,7 @@
 | `@ruleo/tailwind-utilities` | CSS 里 `@import '@ruleo/tailwind-utilities'`，没有选项                             | [热区](./tailwind/hit-area)                                                                        |
 | `@ruleo/frame`              | 业务代码里 `import { frame, cancelFrame } from '@ruleo/frame'`，没有选项           | [@ruleo/frame](./frame)                                                                             |
 | `@ruleo/lefthook-config`    | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                       |
-| `@ruleo/turbo-discover`     | 命令行 `turbo-discover`                                                           | [参数](/guide/turbo#options)                                                                       |
+| `@ruleo/cli`                | 命令行 `ruleo`：`check`、`turbo-discover`                                          | [ruleo 的命令](./ruleo)、[turbo-discover 的参数](/guide/turbo#options)                               |
 | `@ruleo/create`             | 命令行 `create-ruleo`，模板仓库里的 `templates.json`                               | [create-ruleo](./create)                                                                            |
 
 ## 规则 {#rules}

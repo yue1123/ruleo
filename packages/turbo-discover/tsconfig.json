@@ -1,4 +1,0 @@
-{
-  "extends": "@ruleo/ts-config/node.json",
-  "include": ["src", "test", "eslint.config.ts", "tsdown.config.ts", "vitest.config.ts"]
-}

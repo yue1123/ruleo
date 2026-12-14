@@ -178,7 +178,11 @@ export function buildFixes(reports: ScriptReport[], turboConfig: TurboConfigLook
   const byName = new Map<string, ScriptReport[]>()
   for (const report of reports) {
     if (report.verdict === 'unknown') {
-      fixes.packageJson(report.directory, 'unknown').entries[report.script] = '<选一种>'
+      // 写成带 reason 的对象：判断多半由 agent 写进去，人 review 时要看得到理由
+      fixes.packageJson(report.directory, 'unknown').entries[report.script] = {
+        category: '<选一种>',
+        reason: '<为什么这样判断>',
+      }
     }
     if (report.package !== '//') {
       const group = byName.get(report.script)

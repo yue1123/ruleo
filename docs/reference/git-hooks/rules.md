@@ -60,6 +60,7 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 - hooks 会执行的每个工具的配置和 ignore 文件：ESLint、oxlint、stylelint、Prettier、secretlint
 - `tsconfig*.json`、`.dependency-cruiser.*`、Knip 的配置（`knip.config.*`、`knip.json`、`.knip.json` 等）
+- [ruleo CLI](/design/decisions/ruleo-cli)（`@ruleo/cli`）的配置 `ruleo.config.*`：它决定项目跑哪些团队的检查，删掉里面的一个插件就少了一批检查
 - lefthook 的配置文件（`lefthook.yml`、与它合并的 `lefthook-local.yml`，以及 lefthook 认的其他写法：`.yaml` / `.json` / `.jsonc` / `.toml`、点开头、放在 `.config/` 下）、`.claude/settings*.json`
 - pnpm 的设置 `pnpm-workspace.yaml`、`.npmrc`：依赖的 [供应链防护](/design/decisions/supply-chain) 写在这里
 - 测试快照 `__snapshots__/`

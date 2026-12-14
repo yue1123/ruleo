@@ -5,7 +5,7 @@
 
 ## 背景
 
-项目里的检查工具越来越多，分散在各个共享包里：`turbo-discover`（`@ruleo/turbo-discover`）、依赖检查（`@ruleo/depcruise-config`）、lint、样式检查、Git hooks 的 `approve`。代码主要由 agent 来写，但 agent 不知道这些工具的存在，也不知道什么时候该用哪个：
+项目里的检查工具越来越多，分散在各个共享包里：`turbo-discover`（当时是单独的包 `@ruleo/turbo-discover`）、依赖检查（`@ruleo/depcruise-config`）、lint、样式检查、Git hooks 的 `approve`。代码主要由 agent 来写，但 agent 不知道这些工具的存在，也不知道什么时候该用哪个：
 
 - 新增一个 package.json 脚本后，没有人提醒它去跑 `turbo-discover`
 - `turbo-discover` 报「需要人判断」的脚本，其实 agent 读一下脚本源码就能判断，但报告是按「人读、人改」设计的
@@ -17,11 +17,11 @@ CLAUDE.md 能写一部分，但它每次对话都整份加载，写太多会挤�
 
 分两步：
 
-1. **检查脚本收进一个 CLI**：各共享包里的检查命令（第一个是 `turbo-discover`）以子命令的形式放进同一个 CLI（形态见 [ruleo CLI](./ruleo-cli)：`@ruleo/cli`，用 `pnpm repo <命令>` 调用），命令行本身就是用法的唯一来源：
+1. **检查脚本收进一个 CLI**：各共享包里的检查命令（第一个是 `turbo-discover`）以子命令的形式放进同一个 CLI（形态见 [ruleo CLI](./ruleo-cli)：`@ruleo/cli`，用 `pnpm ruleo <命令>` 调用），命令行本身就是用法的唯一来源：
    - `--help` 写清每个参数
    - 有 `--json`，给 agent 读结构化的结果
    - 报错第一行是一句完整的修改方法（与 `ConventionsError`、lefthook `fail_text` 的约定一致）
-2. **用 skill 沉淀「什么时候用、按什么流程用」**：skill 不重复参数说明，参数以 `--help` 为准，避免 CLI 改了 skill 没跟上。skill 跟着 CLI 的版本发布，由 `pnpm repo sync` 把它放进使用方项目的 `.claude/skills/`（Claude Code 不会读 `node_modules` 里的 skill）；插件也可以附带自己的 skill
+2. **用 skill 沉淀「什么时候用、按什么流程用」**：skill 不重复参数说明，参数以 `--help` 为准，避免 CLI 改了 skill 没跟上。skill 跟着 CLI 的版本发布，由 `pnpm ruleo sync` 把它放进使用方项目的 `.claude/skills/`（Claude Code 不会读 `node_modules` 里的 skill）；插件也可以附带自己的 skill
 
 ### 待定：一个 skill 还是按场景拆
 
@@ -32,10 +32,10 @@ CLAUDE.md 能写一部分，但它每次对话都整份加载，写太多会挤�
 
 倾向两者结合：**一个总的 skill 只做索引**（「遇到什么情况 → 用哪个命令」的一张表，指向 `--help`），**需要多步判断的流程单独成 skill**。`turbo-discover` 就属于后者，它的流程是：
 
-1. 新增或修改了 package.json 的脚本后，运行 `turbo-discover --json`
+1. 新增或修改了 package.json 的脚本后，运行 `pnpm ruleo turbo-discover --json`
 2. 「需要人判断」的脚本：读脚本源码，看它写了哪些文件、写在 `src/` 还是产出目录、有没有调用网络，把判断写进该包 package.json 的 `turboDiscover`
-3. 「建议加入」「配置可疑」的脚本：照报告的改法改 turbo.json；turbo.json 属于 `risky-paths`，改完停下来把清单和理由告诉用户，由用户运行 `approve`
-4. 再运行 `turbo-discover --check`，确认问题都解决了
+3. 「建议加入」「配置可疑」的脚本：照报告的改法改 turbo.json（`--patch` 给出补丁，`git apply` 应用）；turbo.json 属于 `risky-paths`，改完停下来把清单和理由告诉用户，由用户运行 `approve`
+4. 再运行 `pnpm ruleo turbo-discover --check`，确认问题都解决了
 
 ### 提议：建议和改法用 git diff 格式输出
 
@@ -118,7 +118,17 @@ new file mode 100644
 
 ### 开工前要先做的事
 
+2026-12-13：下面两项都做完了，`turbo-discover` 也已经迁进 `@ruleo/cli`。
+
 - `turbo-discover` 的人工判断支持写原因（如 `{ "category": "side-effect", "reason": "写入 src/api/generated" }`），agent 写进去的判断，人 review 时能看到理由
 - 修正 `turbo-discover` 输出里的两处措辞，agent 会直接读这些文字：
   - 有建议时第一行仍然写「没有发现问题」
   - 命令行写了 `--outDir` 时，依据仍然写「按默认值推断」
+
+## 进展（2026-12-13）
+
+第 1 步做了一部分，这篇仍然是「提议中」，等 skill 落地再改为「已采纳」：
+
+- `turbo-discover` 和 `pnpm verify` 的各项检查已经收进 `@ruleo/cli`：`pnpm ruleo turbo-discover`、`pnpm ruleo check`，都有 `--help`、`--json`，报错第一行是改法
+- `--patch` 按上面的提议实现了：`pnpm ruleo turbo-discover --patch` 输出对 turbo.json 的改法，测试里用 `git apply` 真实应用。和提议不一样的一处：没有用 JSONC 编辑库改文件（它的格式化会把改动处前后的行一起重排），只用它找位置，文字自己拼。见 [ruleo CLI 的修订](./ruleo-cli#revision-ruleo)
+- 第 2 步（skill、`pnpm ruleo sync`）还没开始

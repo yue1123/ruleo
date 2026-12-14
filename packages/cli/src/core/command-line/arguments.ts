@@ -171,7 +171,7 @@ export function readPositionals(command: RegisteredCommand, words: string[]): Ar
     if (taken.length === 0 && positional.required === true) {
       throw cliError(
         'MISSING_ARGUMENT',
-        `缺少位置参数 ${placeholder(positional)}：pnpm repo ${command.name} ${placeholder(positional)}（${positional.description}）。`,
+        `缺少位置参数 ${placeholder(positional)}：pnpm ruleo ${command.name} ${placeholder(positional)}（${positional.description}）。`,
       )
     }
     values[positional.name] = positional.variadic === true ? taken : taken[0]
@@ -210,10 +210,10 @@ function isNumeric(option: OptionSpec, value: string): boolean {
 }
 
 function seeHelp(command: RegisteredCommand): string {
-  return `运行 pnpm repo ${command.name} --help 查看用法。`
+  return `运行 pnpm ruleo ${command.name} --help 查看用法。`
 }
 
-/** 一个参数的写法，如 `pnpm repo deploy --env <值>（部署到哪个环境）` */
+/** 一个参数的写法，如 `pnpm ruleo deploy --env <值>（部署到哪个环境）` */
 function optionUsage(command: RegisteredCommand, name: string, option: OptionSpec): string {
-  return `pnpm repo ${command.name} ${optionSyntax(name, option)}（${option.description}）`
+  return `pnpm ruleo ${command.name} ${optionSyntax(name, option)}（${option.description}）`
 }

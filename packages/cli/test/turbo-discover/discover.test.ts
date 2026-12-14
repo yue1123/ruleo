@@ -4,15 +4,15 @@
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, renameSync, realpathSync } from 'node:fs'
+import { mkdirSync, renameSync } from 'node:fs'
 
-import type { DiscoverResult } from '../src/types.ts'
+import type { DiscoverResult } from '../../src/plugins/turbo-discover/types.ts'
 
-import { discover } from '../src/discover.ts'
-import { formatReport } from '../src/report.ts'
-import { DiscoverError } from '../src/settings.ts'
-import { CLI, workspace, packageJson } from './helpers.ts'
+import { runCli } from '../../src/testing.ts'
+import { workspace, packageJson } from '../helpers.ts'
+import { discover } from '../../src/plugins/turbo-discover/discover.ts'
+import { formatReport } from '../../src/plugins/turbo-discover/report.ts'
+import { DiscoverError } from '../../src/plugins/turbo-discover/settings.ts'
 
 /** `包名#脚本名 → 结论` */
 function verdicts(result: DiscoverResult) {
@@ -109,7 +109,7 @@ describe('discover', () => {
       'packages/b/turbo.jsonc': '{\n  // 注释\n  "extends": ["//"],\n  "tasks": {}\n}\n',
     })
     const result = await discover({ cwd: path.join(root, 'packages/b') })
-    expect(result.root).toBe(realpathSync(root))
+    expect(result.root).toBe(root)
     expect(result.fixes.map((fix) => [fix.for, fix.file, fix.create])).toEqual([
       ['suspicious', 'turbo.jsonc', false],
       ['suggest', 'turbo.jsonc', false],
@@ -196,54 +196,193 @@ describe('discover', () => {
   })
 })
 
-describe('命令行', () => {
-  const runCli = (cwd: string, ...parameters: string[]) =>
-    spawnSync(process.execPath, [CLI, ...parameters], { cwd, encoding: 'utf8' })
+describe('报告的措辞', () => {
+  it('没有配置可疑的、但有建议和要判断的：第一行说出来，不写「没有发现问题」', async () => {
+    const root = workspace({
+      'packages/a/package.json': packageJson('a', { test: 'vitest run', gen: 'node gen.ts' }),
+    })
+    const report = formatReport(await discover({ cwd: root }))
+    expect(report.split('\n', 1)[0]).toBe(
+      '扫描了 2 个包的 2 个脚本，没有配置可疑的；另有 1 个脚本建议加入 turbo、1 个脚本需要人判断，见下文。',
+    )
+  })
 
-  it('--check：有配置可疑时以 1 退出，没有时以 0 退出', () => {
+  it('什么都不用改时才写「没有发现问题」', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { test: {} } },
+      'packages/a/package.json': packageJson('a', { test: 'vitest run' }),
+    })
+    const report = formatReport(await discover({ cwd: root }))
+    expect(report.split('\n', 1)[0]).toBe('扫描了 2 个包的 1 个脚本，turbo 配置没有发现问题。')
+  })
+
+  it('人工判断写了 reason：依据里带上它', async () => {
+    const root = workspace({
+      'packages/a/package.json': packageJson(
+        'a',
+        { gen: 'node gen.ts' },
+        {
+          turboDiscover: {
+            scripts: { gen: { category: 'side-effect', reason: '写入 src/generated/' } },
+          },
+        },
+      ),
+    })
+    const report = formatReport(await discover({ cwd: root }), { verbose: true })
+    expect(report).toContain(
+      '依据：package.json 的 turboDiscover.scripts 里写了它，原因：写入 src/generated/',
+    )
+  })
+
+  it('需要人判断的改法：写成带 reason 的对象', async () => {
+    const root = workspace({
+      'packages/a/package.json': packageJson('a', { gen: 'node gen.ts' }),
+    })
+    const report = formatReport(await discover({ cwd: root }))
+    expect(report).toContain('"category": "<选一种>"')
+    expect(report).toContain('"reason": "<为什么这样判断>"')
+  })
+})
+
+/** `--json` 的输出里 turbo-discover 这一项 */
+interface JsonItem {
+  name: string
+  plugin: string
+  status: string
+  data: DiscoverResult
+}
+
+describe('命令行：pnpm ruleo turbo-discover', () => {
+  const run = (cwd: string, ...parameters: string[]) =>
+    runCli(['turbo-discover', ...parameters], { cwd })
+
+  it('--check：有配置可疑时以 1 退出，没有时以 0 退出', async () => {
     const bad = workspace({
       'turbo.json': { tasks: { build: {} } },
       'packages/a/package.json': packageJson('a', { build: 'vite build' }),
     })
-    expect(runCli(bad, '--check').status).toBe(1)
-    expect(runCli(bad).status).toBe(0)
+    const checked = await run(bad, '--check')
+    expect(checked.exitCode).toBe(1)
+    // 不带 --check 只是报告
+    const reported = await run(bad)
+    expect(reported.exitCode).toBe(0)
 
     const good = workspace({
       'packages/a/package.json': packageJson('a', { test: 'vitest run', gen: 'node gen.ts' }),
     })
     // 建议加入、需要人判断都不算失败
-    expect(runCli(good, '--check').status).toBe(0)
+    const passed = await run(good, '--check')
+    expect(passed.exitCode).toBe(0)
   })
 
-  it('--json 输出完整结果', () => {
+  it('文字输出：一行状态，后面是报告；--verbose 列出每个脚本的依据', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { test: {} } },
+      'packages/a/package.json': packageJson('a', { test: 'vitest run' }),
+    })
+    const brief = await run(root)
+    expect(brief.stdout).toBe(
+      [
+        '✓ turbo-discover（turbo-discover）',
+        '扫描了 2 个包的 1 个脚本，turbo 配置没有发现问题。',
+        '',
+        '其余 1 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。',
+        '',
+      ].join('\n'),
+    )
+    const verbose = await run(root, '--verbose')
+    expect(verbose.stdout).toContain(
+      '  a#test  检查（不产出文件）\n    依据：`vitest run`：运行测试',
+    )
+  })
+
+  it('--json：data 是完整的发现结果', async () => {
     const root = workspace({ 'packages/a/package.json': packageJson('a', { test: 'vitest run' }) })
-    const output = JSON.parse(runCli(root, '--json').stdout) as DiscoverResult
-    expect(output.scripts).toEqual([
+    const { stdout } = await run(root, '--json')
+    const output = JSON.parse(stdout) as { ok: boolean; items: JsonItem[] }
+    expect(output).toMatchObject({
+      ok: true,
+      items: [{ name: 'turbo-discover', plugin: 'turbo-discover', status: 'ok' }],
+    })
+    expect(output.items[0]?.data.root).toBe(root)
+    expect(output.items[0]?.data.scripts).toEqual([
       expect.objectContaining({ script: 'test', verdict: 'suggest' }),
     ])
   })
 
-  it('turbo 本身报错时以 2 退出，第一行是说明，不输出堆栈', () => {
+  it('turbo 本身报错时以 2 退出，第一行是说明，不输出堆栈', async () => {
     const root = workspace({
       'turbo.json': '{ "tasks": { "build": ',
       'packages/a/package.json': packageJson('a', { build: 'vite build' }),
     })
-    const result = runCli(root)
-    expect(result.status).toBe(2)
+    const result = await run(root)
+    expect(result.exitCode).toBe(2)
     expect(result.stderr.split('\n', 1)[0]).toBe(
-      'turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 turbo-discover。',
+      'turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 pnpm ruleo turbo-discover。',
     )
     expect(result.stderr).not.toMatch(/^\s+at /m)
+
+    const { stdout } = await run(root, '--json')
+    expect(JSON.parse(stdout)).toMatchObject({ error: { code: 'TURBO_FAILED' } })
   })
 
-  it('配置写错时以 2 退出，只输出说明', () => {
+  it('配置写错时以 2 退出，只输出说明', async () => {
     const root = workspace({
       'packages/a/package.json': packageJson('a', {}, { turboDiscover: { other: {} } }),
     })
-    const result = runCli(root)
-    expect(result.status).toBe(2)
+    const result = await run(root)
+    expect(result.exitCode).toBe(2)
     expect(result.stderr.trim()).toBe(
       'packages/a/package.json 的 turboDiscover 只能写 scripts 和 tools，去掉 other。',
     )
+  })
+
+  it('不在 Turborepo 仓库里：以 2 退出，说明在哪里运行', async () => {
+    const root = workspace({ 'turbo.json': undefined })
+    const result = await run(root)
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr.trim()).toBe(
+      '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 pnpm ruleo turbo-discover。',
+    )
+  })
+})
+
+describe('单项 check.turbo', () => {
+  const check = (cwd: string, ...parameters: string[]) =>
+    runCli(['check', 'turbo', ...parameters], { cwd })
+
+  it('只有配置可疑算发现问题：列出是哪个脚本，后面附报告', async () => {
+    const bad = workspace({
+      'turbo.json': { tasks: { 'lint:fix': {} } },
+      'packages/a/package.json': packageJson('a', {
+        'lint:fix': 'eslint . --fix',
+        test: 'vitest run',
+      }),
+    })
+    const result = await check(bad)
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toContain('✗ check.turbo（turbo-discover）')
+    expect(result.stdout).toContain(
+      'a#lint:fix 会改源码或有副作用，但开了缓存：命中缓存时整个任务会被跳过 [turbo-discover]',
+    )
+    expect(result.stdout).toContain('配置可疑：已经在 turbo 里声明')
+  })
+
+  it('建议加入、需要人判断都不算：通过，不附报告', async () => {
+    const good = workspace({
+      'packages/a/package.json': packageJson('a', { test: 'vitest run', gen: 'node gen.ts' }),
+    })
+    expect(await check(good)).toMatchObject({
+      exitCode: 0,
+      stdout: '✓ check.turbo（turbo-discover）\n',
+    })
+  })
+
+  it('不是 Turborepo 仓库时跳过', async () => {
+    const root = workspace({ 'turbo.json': undefined })
+    expect(await check(root)).toMatchObject({
+      exitCode: 0,
+      stdout: '✓ check.turbo（turbo-discover）\n  跳过：没有 turbo.json\n',
+    })
   })
 })

@@ -1,6 +1,7 @@
 /**
  * 构建产物：发布出去的是 tsdown 打包的 dist/，入口、分块和仓库里直接跑源码时不一样。
- * 构建到临时目录后真实运行一遍（本包没有运行时依赖，不用安装）。
+ * 构建到临时目录后真实运行一遍，不安装依赖：唯一的运行时依赖 jsonc-parser 只有 `turbo-discover --patch` 用到，
+ * 这里不测它（打包后装进临时项目的测试在实施方案的阶段 5）。
  */
 
 import path from 'node:path'
@@ -9,7 +10,7 @@ import { spawnSync } from 'node:child_process'
 import { it, expect, describe, beforeAll } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { project, PACKAGE_ROOT } from './helpers.ts'
+import { project, workspace, packageJson, PACKAGE_ROOT } from './helpers.ts'
 
 /** 构建到哪个临时目录，beforeAll 里填 */
 const build = { directory: '' }
@@ -99,6 +100,29 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     const crashed = run(cwd, 'crash', '--debug')
     expect(crashed.status).toBe(2)
     expect(crashed.stderr).toMatch(/at cliError \(.*src\/core\/errors\.ts:\d+:\d+\)/u)
+  })
+
+  it('内置插件的 run 模块都打进了产物：turbo-discover 和 check 的单项能运行', () => {
+    const cwd = workspace({
+      'turbo.json': { tasks: { lint: {}, 'lint:fix': {} } },
+      'packages/a/package.json': packageJson('a', {
+        lint: `node -e "console.error('a 的 lint 报错'); process.exit(1)"`,
+        'lint:fix': 'eslint . --fix',
+      }),
+    })
+    const discovered = run(cwd, 'turbo-discover', '--check')
+    expect(discovered.status).toBe(1)
+    expect(discovered.stdout).toContain('a#lint:fix  有副作用')
+
+    const checked = run(cwd, 'check')
+    expect(checked.stderr).toBe('')
+    expect(checked.status).toBe(1)
+    expect(checked.stdout).toContain('✗ check.lint（check）')
+    expect(checked.stdout).toContain('    a 的 lint 报错')
+    expect(checked.stdout).toContain(
+      '✓ check.knip（check）\n  跳过：根目录的 package.json 没有 knip 脚本',
+    )
+    expect(checked.stdout).toContain('✗ check.turbo（turbo-discover）')
   })
 
   it('testing 入口能在产物里用', () => {

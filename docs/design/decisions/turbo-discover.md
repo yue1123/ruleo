@@ -1,7 +1,7 @@
 # turbo 配置：用发现程序按脚本实际做的事给建议，不生成 turbo.json
 
 - 状态：试验中
-- 日期：2026-11-18
+- 日期：2026-11-18（2026-12-13 修订：迁进 `@ruleo/cli`）
 
 ## 背景
 
@@ -18,7 +18,7 @@
 
 ## 决策
 
-新建 `packages/turbo-discover`（`@ruleo/turbo-discover`），提供命令 `turbo-discover`：
+新建 `packages/turbo-discover`（`@ruleo/turbo-discover`），提供命令 `turbo-discover`（现在是 `@ruleo/cli` 的内置插件，命令 `pnpm ruleo turbo-discover`，见 [修订](#revision-cli)）：
 
 1. **数据从 turbo 拿，不自己解析 turbo.json**：`turbo query` 列出所有包，`turbo run <脚本名…> --dry=json` 给出每个包**最终生效**的配置（包级 turbo.json 的覆盖已经合并好）。没声明的任务名会让 dry run 整体报错，按已知的脚本名逐个和报错比对（turbo 在非终端里按 80 列折行，长任务名会被切开，所以不从报错里截取），去掉这些名字再试一次；还失败就报错退出，不当成「全部没声明」
 2. **按命令判断每个脚本属于哪一类**：脚本按 `&&` / `;` / `|` 拆成几段，每段查工具识别表（`src/tools.ts`），按最严格的那段合并。类别：检查（缓存）、构建（缓存 + outputs）、常驻（`cache: false, persistent: true`）、有副作用（`cache: false`）、看不出来（要人判断）、不归 turbo 管（`turbo run` / `pnpm --filter` 这类入口、生命周期脚本）
@@ -50,4 +50,24 @@
 
 ## 后续
 
-计划把 `turbo-discover` 收进统一的 CLI，并用 skill 让 agent 在新增脚本后按流程使用它，见 [CLI 与 skill](./cli-skills)。
+用 skill 让 agent 在新增脚本后按流程使用它，见 [CLI 与 skill](./cli-skills)。
+
+## 修订：迁进 @ruleo/cli（2026-12-13） {#revision-cli}
+
+`turbo-discover` 收进了统一的 CLI（[ruleo CLI](./ruleo-cli)），成为 `@ruleo/cli` 的内置插件，`packages/turbo-discover` 和 `@ruleo/turbo-discover` 这个包删除。上文的判断方法没有变，变的是：
+
+| 原来                                    | 现在                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------- |
+| 命令 `turbo-discover`                   | `pnpm ruleo turbo-discover`，参数 `--check`、`--verbose`、`--json` 不变                 |
+| 代码在 `packages/turbo-discover/src/`   | `packages/cli/src/plugins/turbo-discover/`，测试在 `packages/cli/test/turbo-discover/` |
+| `--json` 整份就是发现结果               | 内核统一的形状，发现结果在 `items[0].data` 里                                          |
+| 只能单独运行                            | 同一套判断也是 `pnpm ruleo check` 的单项 `check.turbo`（只有「配置可疑」算发现问题）    |
+| 改法是「往 tasks 里加什么」的 JSON 片段 | 另有 `--patch`：把对 turbo.json 的改法输出成 git diff，`git apply` 就能应用            |
+| 人工判断只能写类别                      | 可以写成对象带上原因：`{ "category": "side-effect", "reason": "写入 src/generated/" }` |
+
+顺带改了两处措辞（agent 会直接读这些文字）：
+
+- 没有配置可疑的、但有建议加入或需要人判断的脚本时，第一行不再写「没有发现问题」，而是说出各有几个
+- 命令行写了 `--outDir` 这类参数时，依据写「产出目录是命令行的 --outDir 指定的」，不再写「按默认值推断」
+
+「代价与约束」里的文件路径相应变成 `packages/cli/src/plugins/turbo-discover/tools.ts` 和 `packages/cli/test/turbo-discover/`。

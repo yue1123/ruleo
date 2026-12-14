@@ -33,18 +33,24 @@ function turboConfigName(directory: string): string | undefined {
 }
 
 /**
- * 仓库根目录：从 cwd 往上最近的、没有 `extends` 的 turbo.json / turbo.jsonc 所在目录。
+ * 仓库根目录：从 cwd 往上最近的、没有 `extends` 的 turbo.json / turbo.jsonc 所在目录；不在 Turborepo 仓库里时是 undefined。
  * 包级 turbo.json 必须写 `extends: ["//"]`，根目录的不能写；不取最外层的，仓库可能嵌在另一个仓库里（如 git worktree）。
  */
-export function findRoot(cwd: string): string {
+export function findTurboRoot(cwd: string): string | undefined {
   for (let directory = realpathSync(cwd); ; directory = path.dirname(directory)) {
     const name = turboConfigName(directory)
     if (name && !/"extends"\s*:/.test(readFileSync(path.join(directory, name), 'utf8')))
       return directory
-    if (path.dirname(directory) === directory) break
+    if (path.dirname(directory) === directory) return undefined
   }
+}
+
+export function findRoot(cwd: string): string {
+  const root = findTurboRoot(cwd)
+  if (root !== undefined) return root
   throw new DiscoverError(
-    '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 turbo-discover。',
+    '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 pnpm ruleo turbo-discover。',
+    { code: 'TURBO_CONFIG_NOT_FOUND' },
   )
 }
 
@@ -63,8 +69,14 @@ function turboBinary(root: string): string {
   return existsSync(local) ? local : 'turbo'
 }
 
+/** 一次发现过程里调用 turbo 的地方共用：仓库根目录，以及中断信号（Ctrl+C 时让 turbo 一起停） */
+export interface TurboTarget {
+  root: string
+  signal?: AbortSignal | undefined
+}
+
 async function turbo(
-  root: string,
+  { root, signal }: TurboTarget,
   parameters: string[],
 ): Promise<{ stderr: string; stdout: string }> {
   try {
@@ -72,15 +84,14 @@ async function turbo(
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
+      signal,
     })
   } catch (error) {
     const failure = error as NodeJS.ErrnoException & { stderr?: string; stdout?: string }
     if (failure.code === 'ENOENT') {
       throw new DiscoverError(
         '没找到 turbo：在仓库根目录安装 turbo（pnpm add -Dw turbo）后再运行。',
-        {
-          cause: error,
-        },
+        { cause: error, code: 'TURBO_NOT_FOUND' },
       )
     }
     throw new TurboFailure(failure.stderr ?? '', failure.stdout ?? '')
@@ -95,7 +106,8 @@ class TurboFailure extends DiscoverError {
 
   constructor(stderr: string, stdout: string) {
     super(
-      `turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 turbo-discover。\n${stderr}${stdout}`,
+      `turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 pnpm ruleo turbo-discover。\n${stderr}${stdout}`,
+      { code: 'TURBO_FAILED' },
     )
     this.stderr = stderr
   }
@@ -111,12 +123,12 @@ interface QueryResult {
   }
 }
 
-export async function listPackages(root: string): Promise<WorkspacePackage[]> {
-  const { stdout } = await turbo(root, ['query', PACKAGES_QUERY])
+export async function listPackages(target: TurboTarget): Promise<WorkspacePackage[]> {
+  const { stdout } = await turbo(target, ['query', PACKAGES_QUERY])
   const { data } = JSON.parse(stdout) as QueryResult
   return data.packages.items.map((item) => {
     const packageJson = JSON.parse(
-      readFileSync(path.join(root, item.path, 'package.json'), 'utf8'),
+      readFileSync(path.join(target.root, item.path, 'package.json'), 'utf8'),
     ) as Record<string, unknown>
     return { directory: item.path, name: item.name, packageJson, scripts: readScripts(packageJson) }
   })
@@ -145,14 +157,14 @@ interface DryRun {
  * turbo 遇到没声明的任务名会整体报错，所以先去掉报错里列出的任务名再试一次。
  */
 export async function resolveTasks(
-  root: string,
+  target: TurboTarget,
   names: string[],
 ): Promise<Map<string, DeclaredTask>> {
   let remaining = [...new Set(names)]
   // 一次就能认出全部没声明的任务名，留一次余量；还失败说明不是任务名的问题
   for (let attempt = 0; remaining.length > 0; attempt += 1) {
     try {
-      const { stdout } = await turbo(root, ['run', ...remaining, '--dry=json'])
+      const { stdout } = await turbo(target, ['run', ...remaining, '--dry=json'])
       const dryRun = JSON.parse(stdout) as DryRun
       const tasks = new Map<string, DeclaredTask>()
       for (const task of dryRun.tasks) {

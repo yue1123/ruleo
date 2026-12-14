@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * repo 的进程外壳：只有这里碰 process。内核（main.ts）拿到的是 Io，返回退出码；这里负责
+ * ruleo 的进程外壳：只有这里碰 process。内核（main.ts）拿到的是 Io，返回退出码；这里负责
  *
  * - 先开编译缓存，再加载内核
  * - 把结果写完再退出：管道是异步写的，直接退出会截断大输出；插件留下的定时器也拖不住进程
@@ -8,7 +8,7 @@
  * - 下游提前关了管道（`| head`）时安静退出
  * - Ctrl+C / 被终止时触发 `context.signal`，给插件一点时间收尾
  *
- *   pnpm repo <命令> [参数] [--json] [--patch] [--debug]
+ *   pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
  */
 
 import { enableCompileCache } from 'node:module'
@@ -67,7 +67,7 @@ function onUncaught(error: unknown): void {
   exit(reportUncaught(error, argv, io))
 }
 
-/** 下游不读了（`repo check | head -1`）：不是错误，按已经算出的结果退出 */
+/** 下游不读了（`ruleo check | head -1`）：不是错误，按已经算出的结果退出 */
 function onStreamError(error: NodeJS.ErrnoException): void {
   if (error.code === 'EPIPE') process.exit(state.exitCode ?? 0)
   onUncaught(error)

@@ -1,6 +1,6 @@
 # Monorepo：turbo-discover
 
-项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`@ruleo/turbo-discover` 提供命令 `turbo-discover`，检查手写的对不对，并给出可以直接复制的改法。
+项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`pnpm ruleo turbo-discover`（[ruleo](./ruleo) 的一个命令，来自 `@ruleo/cli`）检查手写的对不对，并给出改法和可以直接应用的补丁。
 
 ::: tip 单包项目用不到这一页
 `create-ruleo` 生成的是单包项目，没有 turbo，`pnpm verify` 是一串 `&&`（见 [日常开发流程](./workflow#after-change)）。仓库里有了多个包、用上 Turborepo 之后再读。
@@ -95,16 +95,15 @@ flowchart LR
 装在仓库根目录，需要 `turbo` ≥ 2.11：
 
 ```sh
-pnpm add -Dw @ruleo/turbo-discover
+pnpm add -Dw @ruleo/cli
 ```
 
-在根目录的 `package.json` 里加两个脚本，并把 `turbo:check` 加进 `verify` 的任务列表：
+在根目录的 `package.json` 里加一个脚本，并把它加进 `verify` 的任务列表：
 
 ```json
 {
   "scripts": {
-    "turbo:discover": "turbo-discover",
-    "turbo:check": "turbo-discover --check",
+    "turbo:check": "ruleo turbo-discover --check",
     "verify": "turbo run typecheck lint lint:style depcheck test turbo:check --continue --output-logs=errors-only"
   }
 }
@@ -131,7 +130,7 @@ pnpm add -Dw @ruleo/turbo-discover
 }
 ```
 
-对应 `create-ruleo` 生成的项目里的脚本。之后新增脚本，跑 `pnpm turbo:discover` 看要不要加。
+对应 `create-ruleo` 生成的项目里的脚本。之后新增脚本，跑 `pnpm ruleo turbo-discover` 看要不要加。
 
 `transit` 不对应任何脚本，只是让任务的缓存跟着依赖的包变：应用直接引用 workspace 包的源码（`exports` 指向 `src/`，不预先构建）时，turbo 默认只看应用自己的文件，改了包里的源码，应用的类型检查、lint、测试照样命中缓存，给出旧的结果。`dependsOn: ["transit"]`（`transit` 自己又依赖 `^transit`）把每个依赖包的文件算进缓存的 key，包一改就重新跑。做法来自 turbo 文档的 [Dependent tasks that can be run in parallel](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks#dependent-tasks-that-can-be-run-in-parallel)。
 
@@ -142,12 +141,13 @@ pnpm add -Dw @ruleo/turbo-discover
 **新增或改了 `package.json` 里的脚本之后**跑一次：
 
 ```sh
-pnpm turbo:discover
+pnpm ruleo turbo-discover
 ```
 
 对 [前面](#why) 那份漏了 `outputs` 的 `turbo.json`，报告是这样的（仓库里只有 `apps/web` 一个包；根目录也算一个包，一共 6 个脚本）：
 
 ```
+✓ turbo-discover（turbo-discover）
 turbo 配置里有 1 个脚本的配置和它实际做的事对不上，按下面「配置可疑」的改法修改。
 
 配置可疑：已经在 turbo 里声明，但配置和脚本实际做的事对不上（1）
@@ -166,8 +166,12 @@ turbo 配置里有 1 个脚本的配置和它实际做的事对不上，按下�
       }
       注意：build 如果写在包自己的 turbo.json 里，改那里
 
+上面对 turbo.json 的改法可以直接拿到补丁：pnpm ruleo turbo-discover --patch > turbo.patch，再 git apply turbo.patch。
+
 其余 5 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。
 ```
+
+第一行的 `✓` 只表示命令跑完了：不带 `--check` 时它只是报告，发现了问题也不算失败。
 
 报告最多有三节，每节都带改法：
 
@@ -177,12 +181,45 @@ turbo 配置里有 1 个脚本的配置和它实际做的事对不上，按下�
 | 建议加入   | 检查或构建类的脚本，值得缓存但还没写进去                  | 照改法加进 `turbo.json`                 |
 | 需要人判断 | 自定义脚本（`node xxx.ts`）、不认识的工具，看不出该怎么配 | 在 `package.json` 里[写下判断](#manual) |
 
-- 只有「配置可疑」会让 `--check` 失败。另外两类的脚本没进 turbo，只是少了缓存，不会给出错误的结果
-- 第一行只说有没有「配置可疑」。写着「没有发现问题」时，下面仍可能有另外两节
+只有「配置可疑」会让 `--check` 失败。另外两类的脚本没进 turbo，只是少了缓存，不会给出错误的结果；有这两类时，报告的第一句会说各有几个。
 
-照报告里的改法改完，再跑一次：
+### 用补丁改 {#patch}
+
+「配置可疑」和「建议加入」的改法是确定的，`--patch` 把它们直接输出成 git diff，不用自己把 JSON 片段合并进文件：
+
+```sh
+pnpm ruleo turbo-discover --patch > turbo.patch
+```
+
+```diff
+diff --git a/turbo.json b/turbo.json
+--- a/turbo.json
++++ b/turbo.json
+@@ -1,6 +1,6 @@
+ {
+   "tasks": {
+-    "build": { "dependsOn": ["^build"] },
++    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+     "dev": { "cache": false, "persistent": true },
+     "lint": {}
+   }
+```
+
+看过没问题再应用：
+
+```sh
+git apply --check turbo.patch && git apply turbo.patch
+```
+
+- 只改要改的那几处，文件里的注释、缩进、键的顺序都不动
+- 包里要另放一份 `turbo.json` 时，补丁里就是新建这个文件
+- 「需要人判断」的脚本没有确定的答案，不进补丁；[写下判断](#manual) 之后再跑一次，它的改法才会出现
+- `git apply --check` 失败说明文件在扫描之后变过，重新生成一次
+
+应用之后再跑一次：
 
 ```
+✓ turbo-discover（turbo-discover）
 扫描了 2 个包的 6 个脚本，turbo 配置没有发现问题。
 
 其余 6 个脚本不需要改动（加 --verbose 查看每个脚本的判断依据）。
@@ -198,13 +235,16 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 
 ## 参数 {#options}
 
-| 参数        | 作用                                                 |
-| ----------- | ---------------------------------------------------- |
-| `--check`   | 有「配置可疑」时以 1 退出，给 `pnpm verify` 和 CI 用 |
-| `--json`    | 输出 JSON                                            |
-| `--verbose` | 列出每个脚本的类别和判断依据                         |
+| 参数        | 作用                                                                     |
+| ----------- | ------------------------------------------------------------------------ |
+| `--check`   | 有「配置可疑」时以 1 退出，给 `pnpm verify` 和 CI 用                     |
+| `--verbose` | 列出每个脚本的类别和判断依据                                             |
+| `--patch`   | 只输出对 `turbo.json` 的改法（git diff），见 [用补丁改](#patch)          |
+| `--json`    | 输出 JSON：完整的结果在 `items[0].data` 里（每个脚本的类别、结论、改法） |
 
 命令本身跑不起来时以 2 退出，第一行说明原因和怎么改：没找到 `turbo.json`（`turbo.jsonc` 也认）、没装 turbo、turbo 自己报错（如 `turbo.json` 写错）、参数或 `turboDiscover` 字段写错。
+
+同一套检查也在 `pnpm ruleo check` 里（单项 `check.turbo`），和 `--check` 一样只有「配置可疑」算失败，见 [ruleo](./ruleo)。
 
 ## 写下人工判断 {#manual}
 
@@ -214,7 +254,7 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 {
   "turboDiscover": {
     "scripts": {
-      "typegen": "side-effect",
+      "typegen": { "category": "side-effect", "reason": "写入 src/generated/" },
       "export": { "category": "build", "outputs": ["out/**"] }
     },
     "tools": { "my-generator": "check" }
@@ -232,6 +272,8 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 | `"persistent"`                              | 一直运行（dev server 等）    |
 | `"side-effect"`                             | 改源码或有其他副作用，不缓存 |
 | `"ignore"`                                  | 不归 turbo 管                |
+
+每个值都可以写成对象、带上 `reason`（`build` 本来就是对象，加一个字段）：为什么这样判断。判断多半是 agent 读了脚本之后写进去的，写上原因，review 的人不用再读一遍脚本；`--verbose` 的依据里也会带上它。
 
 ### 判断不准的情况 {#limits}
 

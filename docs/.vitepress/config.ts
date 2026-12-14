@@ -225,6 +225,7 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
         { text: '常见问题', link: 'faq', footer: 'Git hooks 常见问题' },
       ]),
       { text: 'Tailwind 工具类', link: '/guide/tailwind' },
+      { text: 'ruleo：一个命令跑检查', link: '/guide/ruleo' },
     ],
   },
   {
@@ -282,6 +283,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   },
   { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
   { text: '创建项目', items: [{ text: 'create-ruleo', link: '/reference/create' }] },
+  { text: '命令行', items: [{ text: 'ruleo 的命令', link: '/reference/ruleo' }] },
 ]
 
 const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [

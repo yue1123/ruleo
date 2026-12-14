@@ -33,7 +33,7 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
   if (command === undefined) {
     throw cliError(
       'UNKNOWN_COMMAND',
-      `没有 ${name} 这个命令${suggestion(name, registry.commands.keys())}：运行 pnpm repo --help 查看所有命令。`,
+      `没有 ${name} 这个命令${suggestion(name, registry.commands.keys())}：运行 pnpm ruleo --help 查看所有命令。`,
     )
   }
   const tokens = tokenize(command, rest)
@@ -70,7 +70,7 @@ function selectItems(command: RegisteredCommand, words: string[]): RegisteredIte
     if (item === undefined) {
       throw cliError(
         'UNKNOWN_ITEM',
-        `${command.name} 里没有 ${word} 这个单项${suggestion(shortName, command.items.keys())}：运行 pnpm repo ${command.name} --help 查看所有单项。`,
+        `${command.name} 里没有 ${word} 这个单项${suggestion(shortName, command.items.keys())}：运行 pnpm ruleo ${command.name} --help 查看所有单项。`,
       )
     }
     selected.add(item)

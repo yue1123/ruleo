@@ -36,8 +36,12 @@ export async function invoke(
   return { name, plugin, status: result.ok ? 'ok' : 'issues', durationMs: end - start, result }
 }
 
-/** 插件抛 UsageError 是在告诉使用者怎么改，原样输出；其他异常都算插件自己出错 */
+/**
+ * 插件抛 UsageError 是在告诉使用者怎么改，原样输出；其他异常都算插件自己出错。
+ * 内核服务（经上下文调用的 workspace）报的错不是插件的错：已经带着 code 和改法，原样往外传。
+ */
 function fromPlugin({ name, plugin }: Runnable, error: unknown): CliError {
+  if (error instanceof CliError) return error
   if (isUsageError(error)) {
     return new CliError(error.code ?? 'PLUGIN_USAGE', 'usage', error.message, { cause: error })
   }

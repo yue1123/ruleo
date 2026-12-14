@@ -1,14 +1,14 @@
 {
   "name": "@ruleo/cli",
   "version": "0.0.0",
-  "description": "repo：项目里常用的检查和说明收进一个命令，内置功能和团队的命令都用插件实现",
+  "description": "ruleo：项目里常用的检查和说明收进一个命令，内置功能和团队的命令都用插件实现",
   "type": "module",
   "files": [
     "dist",
     "README.md"
   ],
   "bin": {
-    "repo": "./src/bin.ts"
+    "ruleo": "./src/bin.ts"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -16,7 +16,7 @@
   },
   "publishConfig": {
     "bin": {
-      "repo": "./dist/bin.mjs"
+      "ruleo": "./dist/bin.mjs"
     },
     "exports": {
       ".": {
@@ -36,9 +36,19 @@
     "build": "tsdown",
     "prepack": "tsdown",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "peerDependencies": {
+    "turbo": "^2.11.0"
+  },
+  "peerDependenciesMeta": {
+    "turbo": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@ruleo/eslint-config": "workspace:*",
@@ -47,6 +57,7 @@
     "eslint": "^10.14.0",
     "oxlint": "^1.90.0",
     "tsdown": "^0.23.7",
+    "turbo": "^2.11.11",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"
   }

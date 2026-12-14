@@ -291,7 +291,9 @@ describe('risky-paths：不算关键改动的新增文件', () => {
     'packages/new/.eslintignore',
     'packages/new/lefthook.yml',
     'packages/new/.secretlintrc.json',
-  ])('新包里新增的 ignore 文件、hooks 配置仍然拦下：%s', async (file) => {
+    // ruleo CLI 的配置决定跑哪些团队的检查，不是随新包带来的工具配置
+    'packages/new/ruleo.config.ts',
+  ])('新包里新增的 ignore 文件、hooks 配置、ruleo CLI 的配置仍然拦下：%s', async (file) => {
     const repository = await workspace()
     await stageNewPackage(repository)
     expect(await checkAdded(repository, [file])).toBe(1)

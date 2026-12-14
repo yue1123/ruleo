@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { parseScript } from '../src/shell.ts'
+import { parseScript } from '../../src/plugins/turbo-discover/shell.ts'
 
 function argvOf(script: string) {
   const parsed = parseScript(script)

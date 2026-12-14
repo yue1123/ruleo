@@ -26,7 +26,7 @@ describe('帮助', () => {
     const { exitCode, stdout, stderr } = await runCli(['--help'], { cwd: project(HELLO_PROJECT) })
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
     expect(stdout).toMatch(/^ {2}check +跑所有检查单项，汇总结果（check）$/mu)
-    expect(stdout).toMatch(/^ {4}check\.issue +总是发现一个问题（hello）$/mu)
+    expect(stdout).toMatch(/^ {4}hello:all\.issue +总是发现一个问题（hello）$/mu)
     expect(stdout).toMatch(/^ {2}hello:greet +打个招呼（hello）$/mu)
   })
 
@@ -38,7 +38,7 @@ describe('帮助', () => {
   it('命令的帮助按声明列出位置参数、参数和它们的限制', async () => {
     const { stdout } = await runCli(['hello:greet', '--help'], { cwd: project(HELLO_PROJECT) })
     expect(stdout).toContain(
-      '用法：pnpm repo hello:greet <who> [<others...>] [--loud] [--times <值>] [--tone <值>] [--tag <值>] --from <值>',
+      '用法：pnpm ruleo hello:greet <who> [<others...>] [--loud] [--times <值>] [--tone <值>] [--tag <值>] --from <值>',
     )
     expect(stdout).toContain('-l, --loud')
     expect(stdout).toContain('说几遍（默认 1）')
@@ -48,8 +48,8 @@ describe('帮助', () => {
   })
 
   it('组命令的帮助列出单项', async () => {
-    const { stdout } = await runCli(['check', '--help'], { cwd: project(HELLO_PROJECT) })
-    expect(stdout).toContain('用法：pnpm repo check [单项...]')
+    const { stdout } = await runCli(['hello:all', '--help'], { cwd: project(HELLO_PROJECT) })
+    expect(stdout).toContain('用法：pnpm ruleo hello:all [单项...]')
     expect(stdout).toMatch(/issue\s+总是发现一个问题（hello）/u)
   })
 
@@ -65,13 +65,19 @@ describe('帮助', () => {
     const { commands } = JSON.parse(stdout) as {
       commands: { name: string; plugin: string; group: boolean; items?: { name: string }[] }[]
     }
+    // 内置的排在前面，后面是配置里的插件
     expect(commands.map((command) => [command.name, command.plugin, command.group])).toEqual([
       ['check', 'check', true],
+      ['turbo-discover', 'turbo-discover', false],
       ['hello:greet', 'hello', false],
       ['hello:context', 'hello', false],
       ['hello:broken', 'hello', false],
+      ['hello:all', 'hello', true],
     ])
-    expect(commands[0]?.items?.map((item) => item.name)).toEqual(['check.pass', 'check.issue'])
+    expect(commands.at(-1)?.items?.map((item) => item.name)).toEqual([
+      'hello:all.pass',
+      'hello:all.issue',
+    ])
   })
 
   it('没有配置文件时只有内置命令', async () => {
@@ -209,7 +215,7 @@ describe('上下文', () => {
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 2 个插件、4 条命令')
+    expect(stderr).toContain('注册了 3 个插件、6 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
@@ -217,28 +223,30 @@ describe('上下文', () => {
 
 describe('组命令', () => {
   it('跑所有单项，发现问题时退出码 1', async () => {
-    const { exitCode, stdout } = await runCli(['check'], { cwd: project(HELLO_PROJECT) })
+    const { exitCode, stdout } = await runCli(['hello:all'], { cwd: project(HELLO_PROJECT) })
     expect(exitCode).toBe(1)
     expect(stdout).toBe(
-      '✓ check.pass（hello）\n✗ check.issue（hello）\n  - 改成 xxx a.ts:1 [demo]\n',
+      '✓ hello:all.pass（hello）\n✗ hello:all.issue（hello）\n  - 改成 xxx a.ts:1 [demo]\n',
     )
   })
 
   it('写了名字只跑写的那几个，短名和全名都行，顺序按写的来', async () => {
     const cwd = project(HELLO_PROJECT)
-    const one = await runJson(cwd, 'check', 'pass')
+    const one = await runJson(cwd, 'hello:all', 'pass')
     expect(one.exitCode).toBe(0)
-    expect(one.items.map((item) => item.name)).toEqual(['check.pass'])
+    expect(one.items.map((item) => item.name)).toEqual(['hello:all.pass'])
 
-    const both = await runJson(cwd, 'check', 'check.issue', 'pass', 'issue')
+    const both = await runJson(cwd, 'hello:all', 'hello:all.issue', 'pass', 'issue')
     expect(both.items.map((item) => [item.name, item.status])).toEqual([
-      ['check.issue', 'issues'],
-      ['check.pass', 'ok'],
+      ['hello:all.issue', 'issues'],
+      ['hello:all.pass', 'ok'],
     ])
   })
 
   it('--patch 只输出各项给出的改法', async () => {
-    const { exitCode, stdout } = await runCli(['check', '--patch'], { cwd: project(HELLO_PROJECT) })
+    const { exitCode, stdout } = await runCli(['hello:all', '--patch'], {
+      cwd: project(HELLO_PROJECT),
+    })
     expect(exitCode).toBe(1)
     expect(stdout).toBe('diff --git a/a.ts b/a.ts\n')
   })
@@ -248,25 +256,25 @@ describe('组命令', () => {
       ...HELLO_PROJECT,
       'ruleo.config.ts': `
 import { hello } from './hello.ts'
-const crash = { name: 'crash', apiVersion: 1, items: { check: { boom: { description: '会抛错', run: () => import('./boom.ts') } } } }
+const crash = { name: 'crash', apiVersion: 1, items: { 'hello:all': { boom: { description: '会抛错', run: () => import('./boom.ts') } } } }
 export default { plugins: [hello({ greeting: 'hi' }), crash] }
 `,
       'boom.ts': `export function run() { throw new Error('炸了') }`,
     })
-    const text = await runCli(['check'], { cwd })
+    const text = await runCli(['hello:all'], { cwd })
     expect(text.exitCode).toBe(2)
-    expect(text.stdout).toContain('✓ check.pass（hello）')
+    expect(text.stdout).toContain('✓ hello:all.pass（hello）')
     expect(text.stdout).toContain(
-      '! check.boom（crash）出错了\n  插件「crash」的 check.boom 出错了',
+      '! hello:all.boom（crash）出错了\n  插件「crash」的 hello:all.boom 出错了',
     )
 
-    const json = await runJson(cwd, 'check')
+    const json = await runJson(cwd, 'hello:all')
     expect(json.exitCode).toBe(2)
     expect(json.ok).toBe(false)
     expect(json.items.map((item) => [item.name, item.status])).toEqual([
-      ['check.pass', 'ok'],
-      ['check.issue', 'issues'],
-      ['check.boom', 'error'],
+      ['hello:all.pass', 'ok'],
+      ['hello:all.issue', 'issues'],
+      ['hello:all.boom', 'error'],
     ])
     expect(json.items[2]?.error).toMatchObject({ code: 'PLUGIN_CRASHED', kind: 'plugin' })
   })
@@ -298,9 +306,12 @@ export default { plugins: [one, group] }
   })
 
   it('还没有单项时说明怎么加，退出码 0', async () => {
-    const { exitCode, stdout } = await runCli(['check'], { cwd: project({}) })
+    const cwd = project({
+      'ruleo.config.ts': `export default { plugins: [{ name: 'p', apiVersion: 1, commands: { audit: { description: '审查', group: true } } }] }`,
+    })
+    const { exitCode, stdout } = await runCli(['audit'], { cwd })
     expect(exitCode).toBe(0)
-    expect(stdout).toBe('check 里还没有单项：插件在 items.check 里添加。\n')
+    expect(stdout).toBe('audit 里还没有单项：插件在 items.audit 里添加。\n')
   })
 })
 
@@ -338,7 +349,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         HELLO_PROJECT,
         ['nope'],
         'UNKNOWN_COMMAND',
-        '没有 nope 这个命令：运行 pnpm repo --help 查看所有命令。',
+        '没有 nope 这个命令：运行 pnpm ruleo --help 查看所有命令。',
       ],
       [
         '命令名写错时给出相近的',
@@ -357,16 +368,16 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
       [
         '单项不存在',
         HELLO_PROJECT,
-        ['check', 'isue'],
+        ['hello:all', 'isue'],
         'UNKNOWN_ITEM',
-        'check 里没有 isue 这个单项，你是不是想写 issue：运行 pnpm repo check --help 查看所有单项。',
+        'hello:all 里没有 isue 这个单项，你是不是想写 issue：运行 pnpm ruleo hello:all --help 查看所有单项。',
       ],
       [
         '命令的参数写在了命令名前面',
         HELLO_PROJECT,
         ['--from', 'me', 'hello:greet', 'a'],
         'OPTION_BEFORE_COMMAND',
-        '把 --from 写到命令名后面：pnpm repo <命令> --from',
+        '把 --from 写到命令名后面：pnpm ruleo <命令> --from',
       ],
       [
         '全局参数写错',
@@ -380,21 +391,21 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         HELLO_PROJECT,
         ['hello:greet', 'a', '--form', 'me'],
         'UNKNOWN_OPTION',
-        'hello:greet 没有 --form 这个参数，你是不是想写 --from：运行 pnpm repo hello:greet --help 查看用法。',
+        'hello:greet 没有 --form 这个参数，你是不是想写 --from：运行 pnpm ruleo hello:greet --help 查看用法。',
       ],
       [
         '缺少必填参数',
         HELLO_PROJECT,
         ['hello:greet', 'a'],
         'MISSING_OPTION',
-        '缺少参数 --from：pnpm repo hello:greet --from <值>（谁说的）。',
+        '缺少参数 --from：pnpm ruleo hello:greet --from <值>（谁说的）。',
       ],
       [
         '缺少必填的位置参数',
         HELLO_PROJECT,
         ['hello:greet', '--from', 'me'],
         'MISSING_ARGUMENT',
-        '缺少位置参数 <who>：pnpm repo hello:greet <who>（跟谁打招呼）。',
+        '缺少位置参数 <who>：pnpm ruleo hello:greet <who>（跟谁打招呼）。',
       ],
       [
         '多了位置参数',
@@ -408,7 +419,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         HELLO_PROJECT,
         ['hello:greet', 'a', '--from'],
         'MISSING_VALUE',
-        '参数 --from 后面要写值：pnpm repo hello:greet --from <值>（谁说的）；值以 - 开头时写成 --from=值。',
+        '参数 --from 后面要写值：pnpm ruleo hello:greet --from <值>（谁说的）；值以 - 开头时写成 --from=值。',
       ],
       [
         '值被下一个参数顶掉',
@@ -511,6 +522,15 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['go'],
         'NO_DIST',
         '先运行 pnpm build。',
+      ],
+      [
+        '内核服务报的错原样输出，不算插件出错',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(async ({ workspace }) => ({ ok: true, data: await workspace.affected() })) } }`,
+        ),
+        ['go'],
+        'AFFECTED_NOT_GIT',
+        '在有提交的 git 仓库里才能算出这次改动了什么',
       ],
       [
         'run 抛出别的异常算插件出错',

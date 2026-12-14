@@ -1,7 +1,7 @@
 # ruleo CLI：常用功能收进一个命令，内置功能也用插件实现
 
-- 状态：提议中
-- 日期：2026-12-12
+- 状态：试验中
+- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地）
 
 ## 背景
 
@@ -11,11 +11,11 @@
 
 ## 决策
 
-### 一个 CLI：`@ruleo/cli`，命令 `repo`
+### 一个 CLI：`@ruleo/cli`，命令 `ruleo`
 
-- 包名 `@ruleo/cli`，命令 `repo`，作为 devDependency 装进项目，版本跟着共享包一起锁住
-- 一律用 `pnpm repo <命令>` 调用：`node_modules/.bin` 不在 PATH 里，而且 Google 管理 Android 源码的工具也叫 `repo`，直接敲 `repo` 可能调到它。skill 和 `AGENTS.md` 里的写法也照这个
-- `create-ruleo` 仍然是单独的命令：它在项目还不存在时用 `pnpm create` 临时运行一次，而 `repo` 的其他命令要和项目里装的共享包版本一致，两者的安装方式不同
+- 包名 `@ruleo/cli`，命令 `ruleo`（原来定的是 `repo`，为什么改见 [修订](#revision-ruleo)），作为 devDependency 装进项目，版本跟着共享包一起锁住
+- 一律用 `pnpm ruleo <命令>` 调用：`node_modules/.bin` 不在 PATH 里，直接敲 `ruleo` 找不到。skill 和 `AGENTS.md` 里的写法也照这个
+- `create-ruleo` 仍然是单独的命令：它在项目还不存在时用 `pnpm create` 临时运行一次，而 `ruleo` 的命令要和项目里装的共享包版本一致，两者的安装方式不同
 
 ### 什么功能收进 CLI
 
@@ -180,7 +180,7 @@ export const deploy = definePlugin({
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **公开 API 会被内置功能撑大**：内置插件只能用公开入口，它需要的每个能力都成了公开 API，要按 semver 维护 | 1.0 前标为实验性的；内置插件想要一个外部插件不该有的能力时，先怀疑是设计问题，而不是给它开后门       |
 | **前期更慢**：写第一个命令之前要先有注册机制                                                            | 不先设计完整的 API。先用最小的 API 写 `turbo-discover` 和 `check` 两个内置插件，再从里面抽出公开 API |
-| **多一层间接**：找 `check` 的实现要经过注册表，报错栈也多一层                                           | 一个插件一个目录，目录名就是命令名；`pnpm repo --help --json` 列出每个命令来自哪个插件               |
+| **多一层间接**：找 `check` 的实现要经过注册表，报错栈也多一层                                           | 一个插件一个目录，目录名就是命令名；`pnpm ruleo --help --json` 列出每个命令来自哪个插件               |
 | **插件之间容易互相依赖**：`sync` 要收集所有插件的说明，`check` 要用项目类型                             | 共用的能力做成内核服务，经上下文提供；插件之间不互相 import，由依赖检查守着                          |
 | **启动变慢**：每次调用都要加载所有插件                                                                  | 插件机制本身每个插件约 0.2 ms，可以忽略；要防的是插件在顶层引入重依赖，见下文「启动开销」            |
 
@@ -192,7 +192,7 @@ export const deploy = definePlugin({
 
 ### 启动开销
 
-2026-12-12 在本机实测（Node 24.22、M3 Pro，文件缓存已热，每种情况跑 30 次取中位数）。模拟的是 `repo --help`：加载 `ruleo.config.ts` → 注册每个插件的一条命令和一个检查单项 → 输出命令列表，`run` 都是动态 import，没有执行。
+2026-12-12 在本机实测（Node 24.22、M3 Pro，文件缓存已热，每种情况跑 30 次取中位数）。模拟的是 `ruleo --help`：加载 `ruleo.config.ts` → 注册每个插件的一条命令和一个检查单项 → 输出命令列表，`run` 都是动态 import，没有执行。
 
 | 情况                                            | 耗时   |
 | ----------------------------------------------- | ------ |
@@ -212,7 +212,7 @@ export const deploy = definePlugin({
 - **插件机制本身可以忽略**：每多一个插件约 0.2 ms，50 个插件只多 11 ms
 - **TS 配置有约 18 ms 的固定开销**，是第一次类型擦除的成本，和插件数量无关；jiti 有磁盘缓存，结果差不多，所以选哪种方式加载配置不看性能。开启编译缓存后 50 个插件降到 31 ms，落地时评估 CLI 自己开启它
 - **要防的是插件在顶层引入重依赖**：一个 `typescript` 就多 100 ms，而且每次调用都要付。所以有「插件入口只放声明」这条约束
-- **最大的固定开销是 `pnpm exec`**，约 130 ms，比 50 个插件加起来还多。`check` 本身要跑 ESLint、tsc，几秒起步，这些都感觉不到；`info`、`explain`、`--help` 这类快命令算上 pnpm 约 200 ms，相对 agent 每一步思考的几秒也不影响节奏，所以仍然统一用 `pnpm repo` 调用
+- **最大的固定开销是 `pnpm exec`**，约 130 ms，比 50 个插件加起来还多。`check` 本身要跑 ESLint、tsc，几秒起步，这些都感觉不到；`info`、`explain`、`--help` 这类快命令算上 pnpm 约 200 ms，相对 agent 每一步思考的几秒也不影响节奏，所以仍然统一用 `pnpm ruleo` 调用
 
 Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：加载插件入口后，检查实际加载了哪些模块，不能出现只有 `run` 才用得到的依赖。比较模块列表比计时稳定，不会因为机器快慢而时过时不过。
 
@@ -233,7 +233,7 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 **`check` 不再是内核里的特例，而是组命令**。原来内核里写死了扩展点 `check`，它的知识散在保留名字、类型、注册表、解析、执行、帮助六处，`info`、`sync` 还要各来一遍。现在命令的声明可以写 `group: true`：它自己没有 `run`，执行的是各插件用 `items` 加进来的单项。`check` 由内置插件 `check` 声明，内核只认「组命令」这一种东西。
 
 - 外部插件也能声明自己的组命令：只是多写一个 `group: true`，不开放的话内置插件就有了外部插件没有的能力
-- `pnpm repo check` 跑全部单项，`pnpm repo check lint typecheck` 只跑写了名字的；单项并发执行、互不影响，一项出错只记在它自己头上，退出码是 `2`
+- `pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的；单项并发执行、互不影响，一项出错只记在它自己头上，退出码是 `2`
 - 「不能替换、任何重名都报错」不变
 
 **参数自己校验，`parseArgs` 只用来分词**。原来用 strict 模式，再按 `code` 把英文报错换成写了改法的中文，出错的参数要从 message 的引号里取，升级 Node 可能就对不上。现在语法固定为 `repo [全局参数] <命令> [参数]`，命令名是全局参数之后的第一个词；`parseArgs` 只负责认出哪个词是参数、带不带值，校验逐个词自己做。
@@ -262,7 +262,7 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 | 情况                                   | 原来                                  | 现在                                              |
 | -------------------------------------- | ------------------------------------- | ------------------------------------------------- |
 | 插件里没接住的 rejection、定时器里抛错 | 退出码 `1`，`--json` 时 stdout 是空的 | 和其他报错一个格式，退出码 `2`                    |
-| `repo check \| head -1`                | 打印 EPIPE 的堆栈                     | 安静退出                                          |
+| `ruleo check \| head -1`                | 打印 EPIPE 的堆栈                     | 安静退出                                          |
 | 插件留下定时器                         | 进程不退出                            | 结果输出完就退出                                  |
 | 插件 `console.log`                     | `--json` 的 stdout 不再是合法的 JSON  | 运行期间改写到 stderr                             |
 | Ctrl+C                                 | 直接结束                              | 触发 `context.signal`，最多等 1 秒，以 `130` 退出 |
@@ -289,3 +289,40 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 懒加载的守护也改了做法：`test/process.test.ts` 用 Node 的加载钩子记下一次运行实际加载了哪些文件，逐条命令对照（`--help` 一个 `run` 模块都不加载，`check lint` 只加载 `lint` 的）。
 
 具体文件和测试的分层见 [实施方案](/contributing/ruleo-cli#structure)。只在 Node 24.22 上跑过，Node 22 还没有验证。
+
+## 修订：命令改名为 ruleo，check 和 turbo-discover 落地（2026-12-13） {#revision-ruleo}
+
+实施方案的阶段 0～2 做完了（具体文件见 [实施方案](/contributing/ruleo-cli#structure)）：`turbo-discover` 迁成内置插件、原来的包删除，`check` 有了六个单项和 `--changed`。过程中定下和改掉的几处：
+
+**命令名从 `repo` 改成 `ruleo`**。原来的决策写「一律用 `pnpm repo <命令>` 调用」，落地时实测跑不到我们的 CLI：
+
+| 写法                                                 | 实际运行的                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm repo --help`                                   | `npm repo` 的帮助（Open package repository page in the browser） |
+| `pnpm repo turbo-discover`                           | `npm repo turbo-discover`：去 npm 查名为 turbo-discover 的包     |
+| `package.json` 里加 `"repo": "…"` 脚本再 `pnpm repo` | 还是 `npm repo`，脚本盖不掉它                                    |
+| `pnpm exec repo --help`、脚本里写 `repo …`           | 我们的 CLI                                                       |
+
+pnpm（10.18）把一批命令原样转给 npm，`repo` 在里面。`pnpm exec repo` 能用，但留着这个名字，谁照习惯敲了 `pnpm repo check`，npm 就会去查名为 check 的包，所以换名字。
+
+- 只换了 bin：包名 `@ruleo/cli`、配置文件 `ruleo.config.ts`、环境变量 `RULEO_DEBUG` 没有跟着改，这几个不经过 pnpm 的命令解析
+- 上文和其他文档里的命令都已经换成 `pnpm ruleo`
+- 以后正式定名（`@ruleo` 这个 scope 也是占位的）时，名字不能和 pnpm 自己的命令、它转给 npm 的命令重名；定之前用 `pnpm <名字> --help` 试一次
+
+**`check.turbo` 由 turbo-discover 插件提供**，不写在内置插件 `check` 里。内置插件之间不互相引用，`check` 调不到发现程序；turbo-discover 插件用 `items` 往 `check` 里加一个单项，和外部插件加单项走的是同一条路。这条约束现在有 lint 规则守着（按 `src/plugins/` 下的目录生成）。
+
+**`check` 的单项调用各包的同名脚本**，不直接调工具：有 turbo.json 时经 turbo（没变的包命中缓存），没有时逐包 `pnpm run`。这样「`check` 的结果和 `pnpm verify` 一致」是自然成立的，代价是拿不到工具的结构化输出：现在每个单项给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 Issue 留到以后。
+
+**`--changed` 的范围**（上文「落地前要定的」里留的一项），由内核服务 `workspace.affected()` 算一次、各单项共用：
+
+- 改动 = 当前分支从主分支分叉之后的全部改动：分支上的提交、未提交的改动、未跟踪的文件。提交之后再跑不会变成什么都不查；在主分支上就只剩未提交的
+- 影响到的包 = 改动所在的包，加上依赖它们的包
+- 不属于任何子包的文件（lockfile、turbo.json、根目录的工具配置）改了，所有包都算受影响，只有 `*.md` 例外
+
+第三条比 turbo 宽。2026-12-13 实测 `turbo run --affected`（2.11）：改动的范围和上面第一条相同，但根目录的文件里只有 `turbo.json` 算影响全部，改 `.oxlintrc.json`、`pnpm-lock.yaml`、`package.json` 都只算根目录自己，而 lint 任务的输入里明明有 `.oxlintrc.json`。`--changed` 说通过、完整检查却失败，比多查几个包更糟；有 turbo 的仓库里没变的包直接命中缓存，多查的成本很低。也因为这个差别，范围自己算，不交给 turbo；没有 turbo 的项目（模板生成的）本来也要能算。
+
+**内核服务报的错原样往外传**。`workspace.affected()` 在不是 git 仓库的地方报 `AFFECTED_NOT_GIT`，这个错是从插件的 `run` 里抛出来的；原来所有从 `run` 里出来的非 `UsageError` 都算「插件出错了，修复插件或去掉它」，现在内核自己的报错保留原来的 `code` 和改法。
+
+**`turbo-discover --patch`** 按 [CLI 与 skill](./cli-skills#提议-建议和改法用-git-diff-格式输出) 的提议实现了，有一处不同：没有用 jsonc-parser 的 `modify` 改文件。它自带的格式化会把改动处前后的行一起重排（`"dependsOn": ["^build"]` 被展开成三行），diff 里多出无关的改动；现在只用它的解析结果找位置，要加的文字自己拼。jsonc-parser 是 `@ruleo/cli` 的第一个运行时依赖，只在 `--patch` 时加载。
+
+还没做的：`explain`、`info`、`sync`、skill、插件 API 对外（阶段 3～5），以及 `check` 的逐条 Issue。只在 Node 24.22 上跑过，Node 22 还没有验证。

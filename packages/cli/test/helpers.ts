@@ -9,9 +9,10 @@
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterAll } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
-import { rmSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { spawnSync, execFileSync } from 'node:child_process'
+import { rmSync, mkdirSync, symlinkSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const BIN = path.join(PACKAGE_ROOT, 'src/bin.ts')
@@ -36,6 +37,83 @@ export function project(files: Record<string, string>): string {
     writeFileSync(target, content)
   }
   return root
+}
+
+const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'))
+/** 真实的包目录（pnpm 的 .bin 是相对路径的 shell 脚本，不能直接链接） */
+function packageDirectory(name: string): string {
+  return path.dirname(realpathSync(require.resolve(`${name}/package.json`)))
+}
+
+/** `undefined` 表示不写这个文件（去掉默认的根目录文件） */
+type FileContent = Record<string, unknown> | string | undefined
+
+/**
+ * 建一个 pnpm + turbo 的临时仓库，链接本包安装的 turbo 和 typescript，可以在里面真实运行它们。
+ * `packages/*` 是工作区，根目录 turbo.json 默认为空（传 `'turbo.json': undefined` 就是没有 turbo 的仓库）。
+ * `files` 的键是相对路径，对象会写成 JSON。返回仓库根目录的真实路径。
+ */
+export function workspace(files: Record<string, FileContent>): string {
+  const allFiles: Record<string, FileContent> = {
+    'package.json': { name: 'root', packageManager: 'pnpm@10.18.1', private: true },
+    'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
+    'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+    'turbo.json': { tasks: {} },
+    // 临时仓库要提交进 git 时，不带上链接进来的工具和 turbo 的缓存
+    '.gitignore': 'node_modules\n.turbo\n',
+    ...files,
+  }
+  const root = project(
+    Object.fromEntries(
+      Object.entries(allFiles).flatMap(([file, content]) => {
+        if (content === undefined) return []
+        const text =
+          typeof content === 'string' ? content : `${JSON.stringify(content, undefined, 2)}\n`
+        return [[file, text]]
+      }),
+    ),
+  )
+  mkdirSync(path.join(root, 'node_modules/.bin'), { recursive: true })
+  for (const [name, bin] of [
+    ['turbo', 'bin/turbo'],
+    ['typescript', 'bin/tsc'],
+  ] as const) {
+    const directory = packageDirectory(name)
+    symlinkSync(directory, path.join(root, 'node_modules', name))
+    symlinkSync(path.join(directory, bin), path.join(root, 'node_modules/.bin', path.basename(bin)))
+  }
+  return root
+}
+
+/** 一个包的 package.json */
+export function packageJson(
+  name: string,
+  scripts: Record<string, string>,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { name, scripts, ...extra }
+}
+
+/** 在临时仓库里运行 git：不受机器上的 git 配置影响（用户名、签名、hooks） */
+export function git(cwd: string, ...parameters: string[]): string {
+  const settings = ['user.name=test', 'user.email=test@example.com', 'commit.gpgsign=false']
+  return execFileSync(
+    'git',
+    [
+      ...settings.flatMap((setting) => ['-c', setting]),
+      '-c',
+      'core.hooksPath=/dev/null',
+      ...parameters,
+    ],
+    { cwd, encoding: 'utf8', stdio: 'pipe' },
+  )
+}
+
+/** 把临时目录变成 git 仓库，现有的文件提交到 main */
+export function commitAll(cwd: string, message = 'init'): void {
+  git(cwd, 'init', '--quiet', '--initial-branch=main')
+  git(cwd, 'add', '--all')
+  git(cwd, 'commit', '--quiet', '--message', message)
 }
 
 /** 等 Promise 失败，拿到它抛出的东西；没失败时是 undefined */
@@ -69,7 +147,10 @@ export function runBin(
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
-/** 一个什么都有的插件：带各种参数的命令、往 check 里加的单项、用到选项的命令 */
+/**
+ * 一个什么都有的插件：带各种参数的命令、用到选项的命令、自己的组命令 hello:all 和里面的两个单项。
+ * 用自己的组命令而不是内置的 check：内核的用例不该随内置单项的增减而变（往 check 里加单项在 test/check/ 里测）
+ */
 export const HELLO_PROJECT = {
   'package.json': JSON.stringify({ name: 'fixture', private: true, type: 'module' }),
   'ruleo.config.ts': `
@@ -110,9 +191,10 @@ export const hello = definePlugin({
       description: '模块一加载就抛错，用来确认别的命令不会加载它',
       run: () => import('./broken.ts'),
     },
+    'hello:all': { description: '跑 hello 的全部单项', group: true },
   },
   items: {
-    check: {
+    'hello:all': {
       pass: { description: '总是通过', run: () => import('./pass.ts') },
       issue: { description: '总是发现一个问题', run: () => import('./issue.ts') },
     },

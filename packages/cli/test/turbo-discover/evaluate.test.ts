@@ -5,10 +5,15 @@
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 
-import type { Candidate } from '../src/evaluate.ts'
-import type { Verdict, Category, ScriptReport, DeclaredTask } from '../src/types.ts'
+import type { Candidate } from '../../src/plugins/turbo-discover/evaluate.ts'
+import type {
+  Verdict,
+  Category,
+  ScriptReport,
+  DeclaredTask,
+} from '../../src/plugins/turbo-discover/types.ts'
 
-import { judge, buildFixes } from '../src/evaluate.ts'
+import { judge, buildFixes } from '../../src/plugins/turbo-discover/evaluate.ts'
 
 function candidate(
   category: Category,
@@ -118,7 +123,7 @@ describe('buildFixes', () => {
     ])
     expect(fixes.find((fix) => fix.for === 'unknown')).toEqual(
       expect.objectContaining({
-        entries: { gen: '<选一种>' },
+        entries: { gen: { category: '<选一种>', reason: '<为什么这样判断>' } },
         file: 'packages/e/package.json',
         kind: 'package-json',
       }),

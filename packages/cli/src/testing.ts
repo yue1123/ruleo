@@ -17,6 +17,7 @@ import { run } from './main.ts'
 import { invoke } from './core/run/invoke.ts'
 import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
+import { affectedBy } from './core/services/affected.ts'
 import { findPackage, createWorkspace } from './core/services/workspace.ts'
 
 export interface CliRun {
@@ -66,6 +67,11 @@ export interface RunCommandOptions {
   signal?: AbortSignal
   /** 假的包列表；不写时从 root 读真实的 */
   packages?: (Partial<WorkspacePackage> & Pick<WorkspacePackage, 'dir' | 'name'>)[]
+  /**
+   * 假的「这次改动的文件」（相对 root），和 `packages` 一起用：`workspace.affected()` 按它算影响到的包，不碰 git。
+   * 不写时 `affected()` 当作什么都没改
+   */
+  changedFiles?: string[]
 }
 
 export interface CommandRun {
@@ -114,6 +120,10 @@ export async function runCommand(
       : {
           packages: () => Promise.resolve(packages),
           packageOf: (file: string) => Promise.resolve(findPackage(root, packages, file)),
+          affected: () => {
+            const files = options.changedFiles ?? []
+            return Promise.resolve({ base: 'HEAD', files, ...affectedBy(packages, files) })
+          },
         }
   const context = {
     // 测试里给的是解析好的值，不再按声明校验

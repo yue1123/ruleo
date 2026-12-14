@@ -11,8 +11,9 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { globSync, existsSync, readFileSync } from 'node:fs'
 
-import type { Workspace, WorkspacePackage } from '../../api/context.ts'
+import type { Affected, Workspace, WorkspacePackage } from '../../api/context.ts'
 
+import { findAffected } from './affected.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
@@ -31,9 +32,15 @@ export function createWorkspace(root: string): Workspace {
     cached ??= listPackages(root)
     return cached
   }
+  let affected: Promise<Affected> | undefined
+  const computeAffected = async (): Promise<Affected> => findAffected(root, await packages())
   return {
     packages,
     packageOf: async (file) => findPackage(root, await packages(), file),
+    affected: () => {
+      affected ??= computeAffected()
+      return affected
+    },
   }
 }
 

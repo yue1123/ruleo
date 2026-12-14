@@ -6,7 +6,8 @@
 
 - `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。
 - `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
-- `pnpm turbo:discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据）
+- `pnpm ruleo turbo-discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据，`--patch` 把对 turbo.json 的改法输出成 git diff）。根目录的 `pnpm turbo:discover` / `turbo:check` 是它的别名
+- `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / depcheck / knip / test / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的单项。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
 - `pnpm dev`：启动开发服务器（playground/react，Vite）
 - `pnpm build`：构建所有包
 - `pnpm lint:fix`：自动修复（import 排序等大部分问题可自动修复，先跑它再手动改）
@@ -27,9 +28,8 @@ configs/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + �
 configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest 默认值 testing），只补缺省值、违反约定直接报错
 packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
-packages/turbo-discover/ # turbo-discover：扫描所有包的脚本，建议哪些进 turbo、检查 turbo.json 配错的任务
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
-packages/cli/         # @ruleo/cli：命令 `repo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（目前只有内核骨架和一个空的 `check`，实施方案见 `docs/contributing/ruleo-cli.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check` 和 `turbo-discover`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -177,18 +177,27 @@ router → pages → components → hooks → api / stores → types / utils
 - `@ruleo/eslint-config` 默认禁止直接调 `requestAnimationFrame` / `cancelAnimationFrame`（`src/configs/project.ts`），本包只对 `src/loop.ts` 关掉；文档站首页的 canvas 动画在文件里写了 `eslint-disable` 和原因
 - 维护说明在 `docs/contributing/frame.md`，用法在 `docs/reference/frame.md`
 
-## turbo 配置的发现程序（`packages/turbo-discover/`）
+## turbo 配置的发现程序（`packages/cli/src/plugins/turbo-discover/`）
 
+- `@ruleo/cli` 的内置插件，命令 `pnpm ruleo turbo-discover`，同一套判断也作为单项 `check.turbo` 加进 `check`（原来的 `@ruleo/turbo-discover` 包已经删除）
 - `turbo-discover` 按命令判断每个脚本的类别（检查 / 构建 / 常驻 / 有副作用 / 看不出来 / 不归 turbo 管），再和 `turbo run --dry=json` 给出的实际配置对照。**不生成 turbo.json**，只给建议和可复制的改法，原因见 `docs/design/decisions/turbo-discover.md`
 - 数据都从 turbo 拿（`turbo query`、`--dry=json`），不要自己解析 turbo.json
-- 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `configs/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`
+- 「需要人判断」的脚本，判断后写进它所在包 package.json 的 `turboDiscover.scripts`（如 `configs/eslint-config` 的 `typegen: "side-effect"`）；不认识的工具写 `turboDiscover.tools`。值可以写成对象带上 `reason`（`{ "category": "side-effect", "reason": "…" }`），review 时看得到理由
 - `--check` 只在「配置可疑」时失败，已接进 `pnpm verify`（根目录任务 `//#turbo:check`，不缓存）
-- 新工具在 `src/tools.ts` 的 `TOOLS` 加一条，并在 `test/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc
+- `--patch`（`patch.ts`）只放确定的改法：在原文上改（jsonc-parser 只用来找位置，文字自己拼，它自带的格式化会把无关的行一起重排），diff 由 `git diff --no-index` 生成；`test/turbo-discover/patch.test.ts` 用 `git apply` 真实应用
+- 新工具在 `tools.ts` 的 `TOOLS` 加一条，并在 `packages/cli/test/turbo-discover/tools.test.ts` 加用例；端到端测试在临时仓库里真实运行 turbo 和 tsc（`test/helpers.ts` 的 `workspace`）
+- 报错用 `DiscoverError`（继承插件 API 的 `UsageError`，带 `code`）：使用者自己能修的，内核原样输出
 - 根目录取「从 cwd 往上最近的、没有 `extends` 的 turbo.json」，不取最外层（worktree 嵌在主仓库里）
 
-## ruleo CLI（`packages/cli/`）
+## ruleo CLI（`packages/cli/`，命令 `ruleo`）
 
-- 目前只有内核骨架（内置插件只有声明组命令的 `check`），实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订
+- 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 以后（`explain`、`info`、`sync`、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
+- 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档、帮助和报错里一律写 `pnpm ruleo <命令>`
+- 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往组命令里加单项（`check.turbo` 是 turbo-discover 插件加的）
+- `check` 的内置单项（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 经 turbo（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有或任务没声明时逐包 `pnpm run`；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）。单项一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
+- `check --changed` 的范围由内核服务 `workspace.affected()` 算（`src/core/services/affected.ts`），各单项共用一份：改动 = 当前分支从主分支（origin/HEAD，其次 main、master）分叉后的提交 + 未提交的改动 + 未跟踪的文件；影响到的包 = 改动所在的包 + 依赖它们的包；不属于任何子包的文件改了算所有包受影响，只有 `*.md` 例外。改规则时先改 `test/affected.test.ts`
+- 内核服务抛的 `CliError` 经插件的 `run` 原样往外传（`core/run/invoke.ts`），不算插件出错
+- `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
 - `src/api/` 是插件 API，`src/index.ts` 只转发它；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
 - `check` 不是内核的特例：命令声明 `group: true` 就是组命令，执行的是各插件用 `items` 加进来的单项。新的汇总型命令（`info`、`sync`）照这个写，不要在内核里加分支
@@ -197,7 +206,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 插件 API 的类型：参数用 `defineArguments` 单独声明，`run` 模块用 `defineRun<typeof 声明, 选项>`，`definePlugin` 检查两边对不对得上。`src/api/command.ts` 里的函数类型按「args 的类型」参数化，不要改成按声明参数化（TypeScript 会判断不出它随声明怎么变，对不上的 `run` 不再报错）；`test/types.test.ts` 守着，由 `pnpm typecheck` 检查
 - 仓库的 lint 不允许标识符里出现 `args`、`dir` 这样的缩写（`lint:fix` 会自动改名，改出 `arguments_` 这种名字时要手动换成有意义的）：类型和函数用全称（`defineArguments`、`ArgumentsSpec`），属性名 `args`、`dir` 不受影响
 - 上下文（`src/api/context.ts`）只放内核本来就知道、或多个单项要共用一份的东西，不提供运行工具和 git 的服务。`workspace` 自己读 `pnpm-workspace.yaml`，认不出的写法改用 `pnpm ls`
-- 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例
+- 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例。内核的用例在 `test/` 下，用测试插件自己的组命令（`hello:all`），不依赖内置单项；内置插件的用例在 `test/<插件>/` 下
 
 ## 创建项目（`packages/create/`）
 
@@ -219,7 +228,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`configs/eslint-config/**/*.ts`）：
   - 每个包有两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型）；`tsconfig.node.json` 管配置文件（Node）
-  - `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `create`、`depcruise-config`、`stylelint-config`、`turbo-discover`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
+  - `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `cli`、`create`、`depcruise-config`、`stylelint-config`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7

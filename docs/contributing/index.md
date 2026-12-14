@@ -17,7 +17,7 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 | `configs/vite-config/`         | 共享 Vite 约定：插件 `conventions()`                                              |
 | `configs/lefthook-config/`     | 共享 Git hooks 配置                                                               |
 | `packages/create/`             | `create-ruleo`：从模板仓库拉取模板，按层组合出新项目                               |
-| `packages/turbo-discover/`     | `turbo-discover`：检查各包脚本该不该进 turbo、turbo.json 有没有配错               |
+| `packages/cli/`                | `ruleo`：检查和说明收进一个命令（`check`、`turbo-discover`），内置功能都是插件     |
 | `packages/frame/`              | 逐帧执行的调度器（运行时包）                                                      |
 | `packages/tailwind-utilities/` | Tailwind CSS v4 工具类（纯 CSS）                                                  |
 | `docs/`                        | 本文档站（VitePress）                                                             |
@@ -39,7 +39,8 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 ```sh
 pnpm verify                            # 改完代码必须跑：typecheck + lint + depcheck + knip + test + turbo:check
 pnpm lint:fix                          # 自动修复 import 排序等大部分 lint 问题，先跑它再手动改
-pnpm turbo:discover                    # 新增或改了 package.json 脚本后跑，报告哪些脚本该进 turbo
+pnpm ruleo turbo-discover               # 新增或改了 package.json 脚本后跑，报告哪些脚本该进 turbo
+pnpm ruleo check --changed              # 只查这次改动影响到的包（和 verify 查的是同一批）
 pnpm docs:dev                          # 启动文档站开发服务器
 pnpm docs:build                        # 构建文档站
 pnpm --filter @ruleo/eslint-config test # 只跑一个包的某个脚本

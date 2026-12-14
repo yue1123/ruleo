@@ -34,6 +34,7 @@ export async function inspectTsconfig(
   packageDirectory: string,
   tool: string,
   project: string,
+  signal?: AbortSignal,
 ): Promise<TsconfigInspection> {
   const binary = findBinary(packageDirectory, tool)
   if (!binary) return { error: `没找到 ${tool}，先安装依赖` }
@@ -42,6 +43,7 @@ export async function inspectTsconfig(
     const { stdout } = await run(binary, ['-p', project, '--showConfig'], {
       cwd: packageDirectory,
       encoding: 'utf8',
+      signal,
     })
     config = JSON.parse(stdout) as ShownConfig
   } catch (error) {

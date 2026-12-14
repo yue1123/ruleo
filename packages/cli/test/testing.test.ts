@@ -59,6 +59,16 @@ const release = definePlugin({
             }),
           }),
       },
+      changed: {
+        description: '这次改动影响到哪些包',
+        run: () =>
+          Promise.resolve({
+            run: defineRun(async ({ workspace }) => {
+              const { all, files, packages } = await workspace.affected()
+              return { ok: true, data: { all, files, packages: packages.map((item) => item.name) } }
+            }),
+          }),
+      },
     },
   },
 })
@@ -106,6 +116,28 @@ describe('runCommand', () => {
     expect(result).toEqual({ ok: true, data: ['root', '@x/ui'] })
   })
 
+  it('changedFiles：假的改动文件，workspace.affected() 按真实的规则算影响到的包，不碰 git', async () => {
+    const packages = [...PACKAGES, { name: 'app', dir: 'apps/app', dependencies: ['@x/ui'] }]
+    const changed = async (changedFiles?: string[]) => {
+      const { result } = await runCommand(plugin, 'check.changed', {
+        packages,
+        ...(changedFiles !== undefined && { changedFiles }),
+      })
+      return result.data
+    }
+    expect(await changed(['packages/ui/src/button.ts'])).toEqual({
+      all: false,
+      files: ['packages/ui/src/button.ts'],
+      packages: ['@x/ui', 'app'],
+    })
+    expect(await changed(['pnpm-lock.yaml'])).toMatchObject({
+      all: true,
+      packages: ['root', '@x/ui', 'app'],
+    })
+    // 不写时当作什么都没改
+    expect(await changed()).toEqual({ all: false, files: [], packages: [] })
+  })
+
   it('run 抛的错和真实运行时一样归类：UsageError 保留自己的 code，返回值不对算插件出错', async () => {
     const outside = await failureOf(
       runCommand(plugin, 'publish', {
@@ -123,7 +155,7 @@ describe('runCommand', () => {
 
   it('名字不对时列出可以执行的', async () => {
     await expect(runCommand(plugin, 'publsh')).rejects.toThrow(
-      '插件「release」里没有 publsh 这条命令或单项，可以执行的有：publish、broken、check.versions。',
+      '插件「release」里没有 publsh 这条命令或单项，可以执行的有：publish、broken、check.versions、check.changed。',
     )
   })
 })

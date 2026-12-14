@@ -31,7 +31,7 @@
 共享包越来越多，`packages/` 里配置预设（ts / eslint / stylelint / depcruise / lefthook / vite）和命令行工具、运行时包混在一起，看目录分不出哪些是在配置文件里引用的。改为：
 
 - `configs/`：配置预设，使用方在 `eslint.config.ts`、`tsconfig.json`、`vite.config.ts`、`lefthook.yml` 这类配置文件里引用，包名统一 `@ruleo/xxx-config`
-- `packages/`：其他共享包，包括命令行工具 `create`、`turbo-discover` 和进产物的 `frame`、`tailwind-utilities`
+- `packages/`：其他共享包，包括命令行工具 `create`、`turbo-discover`（后来并进了 `cli`，见 [turbo 配置](./turbo-discover#revision-cli)）和进产物的 `frame`、`tailwind-utilities`
 - 名字带 `-config` 却不是配置的两个包同时改名：`@ruleo/turbo-config` → `@ruleo/turbo-discover`（包名和命令名一致），`@ruleo/tailwind-config` → `@ruleo/tailwind-utilities`（v4 下它是一组 `@utility` 工具类，会编译进产物）
 - 目录名和包名去掉 `@ruleo/` 后保持相同，按包名搜索能直接找到目录
 - `apps/` 改名为 `playground/`，下面按框架分成 `vue/` 和 `react/`（包名 `@ruleo/playground-vue`、`@ruleo/playground-react`）：里面的应用不是要交付的产品，只用来试用和验证共享包、模板，叫 `apps` 容易被当成主业务应用。共享包按 Vue / React 两套提供预设（依赖检查的两个预设、ESLint 的 `vue` / `react` 开关），改了哪套就到对应的目录里试

@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { readdirSync } from 'node:fs'
 
 import { defineConfig } from '@ruleo/eslint-config'
 
@@ -49,6 +50,21 @@ const coreZones = Object.entries(CORE_DEPENDENCIES).map(([target, allowed]) => (
   message: `${target} 只能引用 ${[...allowed, 'src/api/'].join('、')}：内核各模块的依赖方向见本包 eslint.config.ts 的 CORE_DEPENDENCIES。`,
 }))
 
+/**
+ * 内置插件一个目录一个，彼此不互相引用：共用的能力做成内核服务、经 run 的上下文提供，
+ * 一个插件要用另一个插件的功能时（check 里的 turbo），由那个插件往组命令里加单项。
+ */
+const pluginZones = readdirSync(path.join(import.meta.dirname, 'src/plugins'), {
+  withFileTypes: true,
+})
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => ({
+    target: `src/plugins/${name}`,
+    from: 'src/plugins',
+    except: [`./${name}`],
+    message: `内置插件之间不互相引用：src/plugins/${name} 只能引用自己目录里的文件和公开入口 src/index.ts。`,
+  }))
+
 export default defineConfig(
   {
     tsconfigRootDir: import.meta.dirname,
@@ -82,6 +98,7 @@ export default defineConfig(
                 '内核从 src/api/ 引用类型，不经过公开入口 src/index.ts，也不认识具体的插件。',
             },
             ...coreZones,
+            ...pluginZones,
           ],
         },
       ],

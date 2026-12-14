@@ -38,12 +38,29 @@ export interface WorkspacePackage {
   dependencies: string[]
 }
 
+/**
+ * 这次改动影响到的范围。改动 = 当前分支从主分支分叉之后的全部改动：
+ * 分支上的提交、未提交的改动、未跟踪的文件。
+ */
+export interface Affected {
+  /** 和哪个提交比的：当前分支从主分支（origin/HEAD，其次 main、master）分叉的地方 */
+  base: string
+  /** 改动的文件，相对仓库根目录，用 `/` 分隔；删除的文件也在里面 */
+  files: string[]
+  /** 影响到的包：改动的文件所在的包，加上依赖它们的包；顺序同 `packages()` */
+  packages: WorkspacePackage[]
+  /** 改了不属于任何子包的文件（`*.md` 除外）：说不清影响谁，所有包都算受影响 */
+  all: boolean
+}
+
 /** 仓库里的包。第一次调用才读，一次运行只读一次，多个单项共用 */
 export interface Workspace {
   /** 所有包，根目录排第一个，其余按目录排序；不是 monorepo 时只有根目录 */
   packages: () => Promise<WorkspacePackage[]>
   /** 文件属于哪个包；相对路径按仓库根目录算，不在仓库里时是 undefined */
   packageOf: (file: string) => Promise<WorkspacePackage | undefined>
+  /** 这次改动影响到哪些包（要在 git 仓库里）：只查改动的部分时用，各单项算出来的范围一致 */
+  affected: () => Promise<Affected>
 }
 
 /**

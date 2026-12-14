@@ -59,7 +59,7 @@ const GLOBAL_USAGE = Object.keys(GLOBAL_FLAGS)
   .join(' ')
 
 function formatOverview(entries: HelpEntry[]): string {
-  const lines = [`用法：pnpm repo <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
+  const lines = [`用法：pnpm ruleo <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
   for (const entry of entries) {
     lines.push(row(entry.name, `${entry.description}（${entry.plugin}）`))
     const items = entry.items ?? []
@@ -71,7 +71,7 @@ function formatOverview(entries: HelpEntry[]): string {
   for (const [name, { short, description }] of Object.entries(GLOBAL_FLAGS)) {
     lines.push(row(`${short === undefined ? '' : `-${short}, `}--${name}`, description))
   }
-  lines.push('', '运行 pnpm repo <命令> --help 查看命令的参数。')
+  lines.push('', '运行 pnpm ruleo <命令> --help 查看命令的参数。')
   return `${lines.join('\n')}\n`
 }
 
@@ -79,7 +79,7 @@ function formatCommand(entry: HelpEntry): string {
   const options = Object.entries(entry.args.options)
   const { positionals } = entry.args
   const usage = [
-    `pnpm repo ${entry.name}`,
+    `pnpm ruleo ${entry.name}`,
     ...(entry.group ? ['[单项...]'] : []),
     ...positionals.map((positional) =>
       positional.required === true ? placeholder(positional) : `[${placeholder(positional)}]`,

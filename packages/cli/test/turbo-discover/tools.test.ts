@@ -4,7 +4,7 @@
 
 import { it, expect, describe } from 'vitest'
 
-import type { TsconfigInspection } from '../src/tools.ts'
+import type { TsconfigInspection } from '../../src/plugins/turbo-discover/tools.ts'
 
 import { classify, categoryOf } from './helpers.ts'
 
@@ -65,9 +65,12 @@ describe('按命令分类', () => {
     ['tsc --build', 'unknown', []],
     ['rollup -c', 'unknown', []],
     ['my-tool', 'unknown', []],
+    ['ruleo deploy:preview web', 'unknown', []],
     ['vite build --outDir ../out', 'unknown', []],
     // 不归 turbo 管
     ['turbo run build', 'skip', []],
+    ['ruleo turbo-discover --check', 'skip', []],
+    ['ruleo check --changed', 'skip', []],
     ['pnpm --filter web build', 'skip', []],
     ['pnpm -r test', 'skip', []],
     ['echo done', 'skip', []],
@@ -89,6 +92,26 @@ describe('按命令分类', () => {
     ]) {
       expect(await categoryOf(command), command).toBe('build')
     }
+  })
+})
+
+describe('产出目录的依据：写明是命令行指定的，还是按默认值推断的', () => {
+  it.each([
+    ['vite build', '按 vite 默认的 dist 推断'],
+    ['vite build --outDir out', '产出目录是命令行的 --outDir 指定的'],
+    ['vite build --outDir=out', '产出目录是命令行的 --outDir 指定的'],
+    ['vitepress build docs --outDir out', '产出目录是命令行的 --outDir 指定的'],
+    ['tsdown', '按 tsdown 默认的 dist 推断'],
+    ['tsdown -d lib', '产出目录是命令行的 -d 指定的'],
+    ['tsup --out-dir lib', '产出目录是命令行的 --out-dir 指定的'],
+    ['webpack --output-path build', '产出目录是命令行的 --output-path 指定的'],
+    ['storybook build -o public', '产出目录是命令行的 -o 指定的'],
+    ['tsc --outDir lib', '产出目录是命令行的 --outDir 指定的'],
+  ])('%s：%s', async (command, expected) => {
+    const { reasons } = await classify(command)
+    expect(reasons).toHaveLength(1)
+    expect(reasons[0]).toContain(expected)
+    if (expected.includes('命令行')) expect(reasons[0]).not.toContain('默认')
   })
 })
 

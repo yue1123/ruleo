@@ -475,6 +475,8 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     'oxlint.config.ts',
     'knip.config.ts',
     'apps/web/.knip.json',
+    'ruleo.config.ts',
+    'apps/web/ruleo.config.mjs',
     'pnpm-workspace.yaml',
     '.npmrc',
   ])('通用关键路径 %s：agent 提交被拦下', async (file) => {
@@ -511,11 +513,12 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(firstLine(result)).toBe(`本次更改了以下关键配置，需要人工确认：${file}`)
   })
 
-  it('使用方加的关键路径生效，不在 glob 内的文件（同一个包里的测试、名字带 knip 的文档）不受影响', async () => {
+  it('使用方加的关键路径生效，不在 glob 内的文件（同一个包里的测试、名字带 knip 或 repo 的文档）不受影响', async () => {
     const repository = await TemporaryRepository.create({ config: LOCAL_PATHS })
     await repository.write('packages/hooks/test/a.test.ts', 'it("a", () => {})\n')
     await repository.write('docs/knip.md', '# Knip\n')
-    await repository.stage('packages/hooks/test/a.test.ts', 'docs/knip.md')
+    await repository.write('docs/ruleo-cli.md', '# ruleo CLI\n')
+    await repository.stage('packages/hooks/test/a.test.ts', 'docs/knip.md', 'docs/ruleo-cli.md')
     const passed = await repository.commit('test: a', AGENT_ENV)
     expect(passed.status, passed.output).toBe(0)
 
@@ -540,6 +543,28 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(approved).toContain('tsconfig.json')
     const result = await repository.commit('chore: config', AGENT_ENV)
     expect(result.status, result.output).toBe(0)
+  })
+
+  it('agent 删掉 ruleo.config.ts 里的一个插件：提交被拦下，用户 approve 后通过', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('ruleo.config.ts', 'export default { plugins: ["team-a", "team-b"] };\n')
+    await repository.stage('ruleo.config.ts')
+    await repository.commit('chore: ruleo cli', NO_HOOKS)
+
+    // ruleo.config.ts 决定项目跑哪些团队的检查：少一个插件就少一批检查
+    const withoutTeamB = 'export default { plugins: ["team-a"] };\n'
+    await repository.write('ruleo.config.ts', withoutTeamB)
+    await repository.stage('ruleo.config.ts')
+    const blocked = await repository.commit('chore: plugins', AGENT_ENV)
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(blocked.output).toMatch(failedJob('risky-paths'))
+    expect(firstLine(blocked)).toBe('本次更改了以下关键配置，需要人工确认：ruleo.config.ts')
+
+    const approved = await outputOf(repository.script('risky-paths', ['approve']))
+    expect(approved).toContain('  ruleo.config.ts（+1 -1）')
+    const result = await repository.commit('chore: plugins', AGENT_ENV)
+    expect(result.status, result.output).toBe(0)
+    expect(await repository.committed('ruleo.config.ts')).toBe(withoutTeamB)
   })
 
   it('agent 新建包：包里新增的 tsconfig、lint 配置和快照放行，ignore 文件仍然拦下', async () => {

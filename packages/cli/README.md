@@ -1,21 +1,27 @@
 # @ruleo/cli
 
-`repo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，为什么这样设计见文档站的「架构决策 → ruleo CLI」（源文件 [`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
+`ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
 
-> 目前只有内核骨架：内置的只有一个空的 `check`，单项由插件加进来。
+> 现在有 `check` 和 `turbo-discover` 两个内置命令；`explain`、`info`、`sync` 还没做。
+>
+> 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
 ## 使用
 
-装成 devDependency，一律用 `pnpm repo <命令>` 调用：
+装成 devDependency，一律用 `pnpm ruleo <命令>` 调用：
 
 ```sh
-pnpm repo --help              # 命令列表和每个命令来自哪个插件，加 --json 输出结构化的列表
-pnpm repo <命令> --help       # 命令的参数、位置参数，组命令的单项
-pnpm repo check               # 跑各插件加进 check 的全部单项
-pnpm repo check lint i18n     # 只跑写了名字的单项
+pnpm ruleo --help              # 命令列表和每个命令来自哪个插件，加 --json 输出结构化的列表
+pnpm ruleo <命令> --help       # 命令的参数、位置参数，组命令的单项
+pnpm ruleo check               # 跑全部单项：typecheck、lint、depcheck、knip、test、turbo，加上插件加进来的
+pnpm ruleo check lint test     # 只跑写了名字的单项
+pnpm ruleo check --changed     # 只查这次改动影响到的包
+pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输出改法的 git diff
 ```
 
-语法是 `pnpm repo [全局参数] <命令> [参数]`，全局参数写在命令名前后都行，命令自己的参数写在命令名后面。
+`package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的单项调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
+
+语法是 `pnpm ruleo [全局参数] <命令> [参数]`，全局参数写在命令名前后都行，命令自己的参数写在命令名后面。
 
 | 全局参数       | 作用                                                       |
 | -------------- | ---------------------------------------------------------- |
@@ -97,7 +103,8 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 参数用 `defineArguments` 单独声明，`context.args` 的类型从它推出；`run` 指向的模块和声明对不上时编译失败
 - 传给插件工厂的选项经 `context.options` 交给 `run`
 - `run` 返回 `{ ok, issues?, data?, text?, patch? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`
-- 上下文：`args`、`options`、`cwd`、`root`、`mode`、`log`、`signal`、`workspace`。运行工具和 git 由插件自己调用
+- 上下文：`args`、`options`、`cwd`、`root`、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）。运行工具和 git 由插件自己调用
+- 往 `check` 里加的单项，`args` 是 `check` 的参数：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 声明里写 `group: true`（不写 `run`）的是组命令，其他插件用 `items` 往里加单项
 
 插件能新增命令、往组命令里加单项；任何重名都报错，不能替换或关闭别人的命令和单项。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
@@ -115,6 +122,8 @@ const { result, logs } = await runCommand(
     args: { app: 'packages/web', env: 'staging' },
     root: '/repo',
     packages: [{ name: '@x/web', dir: 'packages/web' }],
+    // 假的「这次改动的文件」：workspace.affected() 按它算，不碰 git
+    changedFiles: ['packages/web/src/main.ts'],
   },
 )
 

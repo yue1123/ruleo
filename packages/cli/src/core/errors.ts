@@ -17,6 +17,10 @@ const ERROR_KINDS = {
   UNEXPECTED_ARGUMENT: 'usage',
   /** 插件抛出的 UsageError 没写 code 时用它 */
   PLUGIN_USAGE: 'usage',
+  /** 要算这次改动了什么，但不在 git 仓库里（或还没有提交、没装 git） */
+  AFFECTED_NOT_GIT: 'usage',
+  /** 找不到主分支，或当前分支和它没有共同的提交 */
+  AFFECTED_NO_BASE: 'usage',
 
   CONFIG_LOAD_FAILED: 'config',
   CONFIG_INVALID: 'config',

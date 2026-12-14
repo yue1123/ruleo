@@ -101,7 +101,7 @@ oxlint 用仓库根目录的 `.oxlintrc.json`，包里不用另写。
 新增或改了 `package.json` 的脚本后运行：
 
 ```sh
-pnpm turbo:discover
+pnpm ruleo turbo-discover
 ```
 
 它会报告哪些脚本该进 turbo、怎么配。`typecheck`、`lint`、`test` 已经在根目录 `turbo.json` 里定义，通常不用改；任务需要额外的输入时（比如测试依赖仓库根目录的某个文件），在包里加一个 `turbo.json`，用 `"extends": ["//"]` 继承根目录的配置，参照 `configs/eslint-config/turbo.json`。报告里「需要人判断」的脚本，判断后写进本包 `package.json` 的 `turboDiscover`，写法见 [turbo-discover](/guide/turbo)。

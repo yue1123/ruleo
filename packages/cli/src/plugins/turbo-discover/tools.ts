@@ -1,8 +1,9 @@
 /**
  * 工具识别表：按命令和参数判断一段命令属于哪一类（类别的含义见 `types.ts` 的 `Category`）。
  *
- * 新增工具时在 `TOOLS` 里加一条，并在 `test/tools.test.ts` 里加用例。
- * 产出目录按工具的默认值推断；工具的配置文件改过产出目录时，以实际为准（报告里会写明是按默认值推断的）。
+ * 新增工具时在 `TOOLS` 里加一条，并在 `test/turbo-discover/tools.test.ts` 里加用例。
+ * 产出目录：命令行写了就用写的；没写时按工具的默认值推断，工具的配置文件改过产出目录时以实际为准。
+ * 依据里会写明是哪一种（见 `buildOutput`）。
  */
 
 import path from 'node:path'
@@ -131,6 +132,22 @@ function buildTo(directory: string, reason: string, extraOutputs: string[] = [])
   return result('build', `${reason}，产出 ${glob}`, [glob, ...extraOutputs])
 }
 
+/**
+ * 产出目录可以在命令行上指定的构建：写了就用写的，没写用工具的默认目录。
+ * 依据里写明是哪一种：默认值是推断的，配置文件可能改过；命令行写的是确定的。
+ */
+function buildOutput(
+  invocation: Invocation,
+  options: { flags: string[]; fallback: string; action: string; inferred: string },
+): Classification {
+  const { flags, fallback, action, inferred } = options
+  const directory = flagValue(invocation, ...flags)
+  const used = flags.find((flag) => hasFlag(invocation, flag)) ?? flags[0] ?? ''
+  return directory === undefined
+    ? buildTo(fallback, `${action}（${inferred}）`)
+    : buildTo(directory, `${action}（产出目录是命令行的 ${used} 指定的）`)
+}
+
 const check = (reason = '只做检查，不产出文件'): Classification => result('check', reason)
 const persistent = (reason: string): Classification => result('persistent', `${reason}，会一直运行`)
 const sideEffect = (reason: string): Classification => result('side-effect', reason)
@@ -163,7 +180,7 @@ const typescript: ToolRule = async (invocation, context) => {
   }
   if (hasFlag(invocation, '--noEmit')) return check('带了 --noEmit，只做类型检查')
   const outDirectory = flagValue(invocation, '--outDir')
-  if (outDirectory) return buildTo(outDirectory, '编译')
+  if (outDirectory) return buildTo(outDirectory, '编译（产出目录是命令行的 --outDir 指定的）')
   const project = flagValue(invocation, '--project', '-p') ?? 'tsconfig.json'
   const inspection = await context.inspectTsconfig(invocation.tool, project)
   if ('error' in inspection)
@@ -209,10 +226,12 @@ const TOOLS: Record<string, ToolRule> = {
     const command = positional(invocation)
     if (command === 'build') {
       if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
-      return buildTo(
-        flagValue(invocation, '--outDir') ?? 'dist',
-        '构建（按 vite 默认的 dist 推断，vite.config 改过 build.outDir 时以实际为准）',
-      )
+      return buildOutput(invocation, {
+        flags: ['--outDir'],
+        fallback: 'dist',
+        action: '构建',
+        inferred: '按 vite 默认的 dist 推断，vite.config 改过 build.outDir 时以实际为准',
+      })
     }
     if (command === 'optimize') return sideEffect('预构建依赖，写入 node_modules')
     return developmentServer(command)
@@ -221,23 +240,30 @@ const TOOLS: Record<string, ToolRule> = {
     const command = positional(invocation)
     if (command !== 'build') return developmentServer(command, ['preview', 'serve'])
     const root = positional(invocation, 1) ?? '.'
-    const outDirectory =
-      flagValue(invocation, '--outDir') ?? path.posix.join(root, '.vitepress/dist')
-    return buildTo(outDirectory, '构建文档站（按 vitepress 默认的 .vitepress/dist 推断）')
+    return buildOutput(invocation, {
+      flags: ['--outDir'],
+      fallback: path.posix.join(root, '.vitepress/dist'),
+      action: '构建文档站',
+      inferred: '按 vitepress 默认的 .vitepress/dist 推断',
+    })
   },
   tsdown: (invocation) => {
     if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
-    return buildTo(
-      flagValue(invocation, '--out-dir', '-d') ?? 'dist',
-      '打包（按 tsdown 默认的 dist 推断，tsdown.config 改过 outDir 时以实际为准）',
-    )
+    return buildOutput(invocation, {
+      flags: ['--out-dir', '-d'],
+      fallback: 'dist',
+      action: '打包',
+      inferred: '按 tsdown 默认的 dist 推断，tsdown.config 改过 outDir 时以实际为准',
+    })
   },
   tsup: (invocation) => {
     if (hasFlag(invocation, '--watch')) return persistent('监听模式')
-    return buildTo(
-      flagValue(invocation, '--out-dir', '-d') ?? 'dist',
-      '打包（按 tsup 默认的 dist 推断）',
-    )
+    return buildOutput(invocation, {
+      flags: ['--out-dir', '-d'],
+      fallback: 'dist',
+      action: '打包',
+      inferred: '按 tsup 默认的 dist 推断',
+    })
   },
   tsc: typescript,
   'vue-tsc': typescript,
@@ -245,10 +271,12 @@ const TOOLS: Record<string, ToolRule> = {
     const command = positional(invocation)
     if (command === 'serve' || hasFlag(invocation, '--watch', '-w'))
       return persistent('开发服务器或监听模式')
-    return buildTo(
-      flagValue(invocation, '--output-path', '-o') ?? 'dist',
-      '构建（按 webpack 默认的 dist 推断）',
-    )
+    return buildOutput(invocation, {
+      flags: ['--output-path', '-o'],
+      fallback: 'dist',
+      action: '构建',
+      inferred: '按 webpack 默认的 dist 推断',
+    })
   },
   rollup: (invocation) => {
     if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
@@ -280,19 +308,23 @@ const TOOLS: Record<string, ToolRule> = {
   storybook: (invocation) => {
     const command = positional(invocation)
     if (command === 'build') {
-      return buildTo(
-        flagValue(invocation, '--output-dir', '-o') ?? 'storybook-static',
-        '构建 Storybook',
-      )
+      return buildOutput(invocation, {
+        flags: ['--output-dir', '-o'],
+        fallback: 'storybook-static',
+        action: '构建 Storybook',
+        inferred: '按 storybook 默认的 storybook-static 推断',
+      })
     }
     return persistent('Storybook 开发服务器')
   },
   'config-inspector': (invocation) => {
     if (positional(invocation) === 'build') {
-      return buildTo(
-        flagValue(invocation, '--outDir') ?? '.eslint-config-inspector',
-        '生成静态页面',
-      )
+      return buildOutput(invocation, {
+        flags: ['--outDir'],
+        fallback: '.eslint-config-inspector',
+        action: '生成静态页面',
+        inferred: '按 config-inspector 默认的 .eslint-config-inspector 推断',
+      })
     }
     return persistent('本地查看服务')
   },
@@ -322,7 +354,13 @@ const TOOLS: Record<string, ToolRule> = {
   attw: checkOnly,
   secretlint: checkOnly,
   'size-limit': checkOnly,
-  'turbo-discover': () => result('skip', '检查整个仓库的 turbo 配置，不按包缓存'),
+  ruleo: (invocation) => {
+    const command = positional(invocation)
+    if (command === 'turbo-discover') return result('skip', '检查整个仓库的 turbo 配置，不按包缓存')
+    if (command === 'check') return result('skip', '由 ruleo 调度各项检查，那些检查各自判断')
+    const subject = command === undefined ? 'ruleo' : `ruleo ${command}`
+    return result('unknown', `看不出 ${subject} 会不会产出文件或修改源码`)
+  },
   lefthook: (invocation) => {
     const command = positional(invocation)
     if (['dump', 'validate', 'version'].includes(command ?? '')) return check()
