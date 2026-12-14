@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, beforeAll } from 'vitest'
 
-import { BIN, workspace, packageJson } from '../helpers.ts'
+import { BIN, runBin, workspace, packageJson } from '../helpers.ts'
 
 /** 打印 cwd、npm_* / INIT_CWD 和去重后的 PATH（pnpm 会重复加同一个目录，只看第一次出现的顺序） */
 const PROBE = `
@@ -100,6 +100,15 @@ describe('从哪个目录运行都一样', () => {
       )
     },
   )
+})
+
+it('没装 pnpm 时报错，第一句是改法', () => {
+  const cwd = workspace({ 'packages/a/package.json': packageJson('a', { show: 'echo a' }) })
+  const { status, stdout, stderr } = runBin(cwd, ['run', 'a', 'show'], {
+    env: { PATH: path.join(cwd, 'no-such-directory') },
+  })
+  expect({ status, stdout }).toEqual({ status: 2, stdout: '' })
+  expect(stderr).toBe('$ pnpm --filter a run show\n先安装 pnpm：ruleo run 用它运行脚本。\n')
 })
 
 /**
