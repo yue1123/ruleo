@@ -47,6 +47,8 @@ interface Target {
   shortStart: number
   script: string
   description: string
+  /** 小写的说明里第几个码点来自原文的第几个码点：有的字符转小写后变成两个码点（İ → i̇） */
+  descriptionOrigin: number[]
   words: Word[]
 }
 
@@ -107,16 +109,22 @@ const TIERS: { score: number; find: (target: Target, token: string) => Positions
   {
     // 说明是给人看的一句话，不切词、不做子序列：只认连续的一段，排在名字的各种命中之后
     score: 5,
-    find: ({ description }, token) => {
+    find: ({ description, descriptionOrigin }, token) => {
       const index = description.indexOf(token)
-      return index === -1
-        ? undefined
-        : span('description', codePoints(description.slice(0, index)), token)
+      if (index === -1) return
+      const lowered = span('description', codePoints(description.slice(0, index)), token)
+      // 高亮标在原文上：换回原文里的位置，同一个原文字符只标一次
+      const origins = new Set(
+        lowered.map(([, position]) => descriptionOrigin[position] ?? position),
+      )
+      return Array.from(origins, (position): [Field, number] => ['description', position])
     },
   },
   {
     score: 3,
     find: ({ name, script }, token) => {
+      // 只有 `:`、`-` 的词去掉这两个字符就空了，空串是任何串的子序列：不算命中
+      if (loose(token) === '') return
       const characters = [
         ...[...name].map((char, index): [string, Field, number] => [char, 'package', index]),
         ...[...script].map((char, index): [string, Field, number] => [char, 'script', index]),
@@ -189,11 +197,15 @@ function toTarget({ package: { name }, script, description = '' }: ScriptEntry):
   const lowerScript = script.toLowerCase()
   const words = (field: Field, text: string): Word[] =>
     Array.from(text.matchAll(WORD), (match) => ({ field, start: match.index, text: match[0] }))
+  const lowered = [...description].flatMap((char, index) =>
+    [...char.toLowerCase()].map((lower) => ({ lower, index })),
+  )
   return {
     name: lowerName,
     shortStart: /^@[^/]+\//u.exec(lowerName)?.[0].length ?? 0,
     script: lowerScript,
-    description: description.toLowerCase(),
+    description: lowered.map(({ lower }) => lower).join(''),
+    descriptionOrigin: lowered.map(({ index }) => index),
     words: [...words('package', lowerName), ...words('script', lowerScript)],
   }
 }

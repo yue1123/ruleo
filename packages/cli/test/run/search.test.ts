@@ -139,6 +139,14 @@ describe('高亮', () => {
   })
 })
 
+describe('只有 : 或 - 的词', () => {
+  it('只留下脚本名里有这个字符的，不是全部都算命中', () => {
+    const results = rank(ENTRIES, ':').map(({ entry }) => entry.script)
+    expect(results.length).toBeGreaterThan(0)
+    expect(results.every((script) => script.includes(':'))).toBe(true)
+  })
+})
+
 describe('说明', () => {
   const owner = (name: string) => ({ name, dir: name, path: `/r/${name}`, isRoot: false })
   const entries: ScriptEntry[] = [
@@ -157,6 +165,14 @@ describe('说明', () => {
   it('命中名字的排在只命中说明的前面', () => {
     // preview/serve 的说明里有 build，web/build 的脚本名就是 build
     expect(ids('build')).toEqual(['web/build', 'preview/serve'])
+  })
+
+  it('转小写后变长的字符不让高亮错位：标在原文的位置上', () => {
+    const special: ScriptEntry[] = [
+      { package: owner('x'), script: 'deploy', command: 'd', description: 'İstanbul 部署' },
+    ]
+    expect([...(rank(special, '部署')[0]?.highlights.description ?? [])]).toEqual([9, 10])
+    expect([...(rank(special, 'i̇s')[0]?.highlights.description ?? [])]).toEqual([0, 1])
   })
 
   it('命中的字在说明里标出来', () => {

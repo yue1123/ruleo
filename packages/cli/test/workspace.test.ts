@@ -188,17 +188,41 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
   it.each([
     [
       '写了没有的包',
-      { scriptInfo: { packages: { '@x/wbe': {} } } },
+      { scriptInfo: { packages: { '@x/wbe': { dev: 'x' } } } },
       "把 ruleo.config.ts 的 scriptInfo.packages['@x/wbe'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。",
+      {},
     ],
     [
       '写了包里没有的脚本',
-      { scriptInfo: { packages: { '@x/web': { lint: 'x' } } } },
+      { scriptInfo: { packages: { '@x/web': { lint: 'x', dev: '启动 web' } } } },
       "去掉 ruleo.config.ts 的 scriptInfo.packages['@x/web']['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
+      { dev: '启动 web' },
     ],
-  ])('%s时报错，说明不会悄悄失效', async (_, settings, message) => {
-    const error = await failureOf(createWorkspace(project(files), settings).packages())
-    expect(error).toBeInstanceOf(CliError)
-    expect(error).toMatchObject({ code: 'CONFIG_INVALID', message })
+  ])(
+    '%s时记成问题，packages() 照常给出、对得上的说明照常生效',
+    async (_, settings, message, webInfo) => {
+      const workspace = createWorkspace(project(files), settings)
+      const packages = await workspace.packages()
+      expect(packages.map((item) => item.name)).toEqual(['root', '@x/api', '@x/web'])
+      expect(await workspace.scriptInfoProblems()).toEqual([message])
+      expect(packages.find((item) => item.name === '@x/web')?.scriptInfo).toEqual(webInfo)
+    },
+  )
+
+  it.each([String.raw`packages\web`, './packages/web/', 'packages/api/../web'])(
+    '目录写成 %s 也认得出',
+    async (key) => {
+      const workspace = createWorkspace(project(files), {
+        scriptInfo: { packages: { [key]: { dev: '启动 web' } } },
+      })
+      const packages = await workspace.packages()
+      const web = packages.find((item) => item.name === '@x/web')
+      expect(web?.scriptInfo).toEqual({ dev: '启动 web' })
+      expect(await workspace.scriptInfoProblems()).toEqual([])
+    },
+  )
+
+  it('没有问题时是空的', async () => {
+    expect(await createWorkspace(project(files)).scriptInfoProblems()).toEqual([])
   })
 })

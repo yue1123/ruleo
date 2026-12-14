@@ -10,7 +10,6 @@ import type { runArguments } from './index.ts'
 import type { ScriptEntry } from './search.ts'
 import type { Result, Context } from '../../index.ts'
 
-import { painter } from './color.ts'
 import { pickScript } from './picker.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { toEntries, findPackage, resolveEntry, resolvePackage } from './entries.ts'
@@ -36,7 +35,10 @@ const SITUATIONS: Situation[] = [
   { when: ({ terminal }) => terminal !== undefined, handle: pick },
 ]
 
-export const run = defineRun<typeof runArguments>((context) => {
+export const run = defineRun<typeof runArguments>(async (context) => {
+  // 对不上的说明只是不显示，不挡着运行脚本
+  const problems = await context.workspace.scriptInfoProblems()
+  for (const problem of problems) context.log.warn(problem)
   const situation = SITUATIONS.find(({ when }) => when(context))
   // 都不成立：没有终端（CI、agent、管道）又没写全包和脚本
   return (situation?.handle ?? refuseWithoutTerminal)(context)
@@ -102,14 +104,15 @@ async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<R
  * `isWorkspace`：不是 monorepo 时根目录不能写 `pnpm -w`
  */
 async function execute(
-  { args, log, terminal, foreground }: RunContext,
+  { args, log, foreground }: RunContext,
   { package: owner, script }: ScriptEntry,
   isWorkspace: boolean,
 ): Promise<Result> {
   // pnpm 10 把脚本名后面的词原样交给脚本，`--` 也不例外：这里再加 `--`，脚本就会收到它
   const target = owner.isRoot ? (isWorkspace ? ['-w'] : []) : ['--filter', owner.name]
   const line = `$ ${['pnpm', ...target, 'run', script, ...args.args].map((word) => quote(word)).join(' ')}`
-  log.info(terminal === undefined ? line : painter(terminal.output)(['dim'], line))
+  // 不上色：这行写到 stderr，接着终端的是 stdout，stderr 可能被重定向到文件
+  log.info(line)
   try {
     const code = await foreground('pnpm', ['run', script, ...args.args], { cwd: owner.path })
     return { ok: code === 0, exitCode: code }

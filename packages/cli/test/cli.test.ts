@@ -630,6 +630,13 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         "的 scriptInfo.common['dev'] 要写成字符串：脚本的说明。",
       ],
       [
+        'scriptInfo 里写了 common、packages 以外的键',
+        { 'ruleo.config.ts': `export default { scriptInfo: { package: { web: {} } } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 scriptInfo.package 改成 common 或 packages：scriptInfo 只认这两个键。',
+      ],
+      [
         'scriptInfo.packages 里的值不是对象',
         { 'ruleo.config.ts': `export default { scriptInfo: { packages: { web: 'x' } } }` },
         ['--help'],

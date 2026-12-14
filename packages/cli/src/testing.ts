@@ -17,6 +17,7 @@ import type { ArgumentValues } from './api/arguments.ts'
 import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
+import { windowsTarget } from './windows.ts'
 import { invoke } from './core/run/invoke.ts'
 import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
@@ -142,6 +143,7 @@ export async function runCommand(
             const files = options.changedFiles ?? []
             return Promise.resolve({ base: 'HEAD', files, ...affectedBy(packages, files) })
           },
+          scriptInfoProblems: () => Promise.resolve([]),
         }
   const context = {
     // 测试里给的是解析好的值，不再按声明校验
@@ -185,7 +187,16 @@ function pipedForeground(
 ): Io['foreground'] {
   return (command, parameters, { cwd }) =>
     new Promise((resolve, reject) => {
-      const child = spawn(command, parameters, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+      // 和 bin.ts 一样：Windows 上经 cmd.exe 起 .cmd
+      const target =
+        process.platform === 'win32'
+          ? windowsTarget(command, parameters, process.env)
+          : { command, parameters, windowsVerbatimArguments: false }
+      const child = spawn(target.command, target.parameters, {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsVerbatimArguments: target.windowsVerbatimArguments,
+      })
       child.stdout.setEncoding('utf8').on('data', stdout)
       child.stderr.setEncoding('utf8').on('data', stderr)
       child.on('error', reject)

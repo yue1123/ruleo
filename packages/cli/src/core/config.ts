@@ -63,6 +63,8 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   return { config: config as Config, file }
 }
 
+const SCRIPT_INFO_KEYS = new Set(['common', 'packages'])
+
 /** scriptInfo 的形状：`{ common?: { 脚本名: 说明 }, packages?: { 包: { 脚本名: 说明 } } }` */
 function checkScriptInfo(scriptInfo: unknown, file: string): void {
   if (scriptInfo === undefined) return
@@ -71,6 +73,14 @@ function checkScriptInfo(scriptInfo: unknown, file: string): void {
     throw cliError(
       'CONFIG_INVALID',
       `${where} 要写成对象：{ common: { dev: '启动开发服务器' }, packages: { web: { dev: '…' } } }。`,
+    )
+  }
+  // 键名写错（package、Common）时说明会整段不生效，不能悄悄放过
+  const unknown = Object.keys(scriptInfo).find((key) => !SCRIPT_INFO_KEYS.has(key))
+  if (unknown !== undefined) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `把 ${where}.${unknown} 改成 common 或 packages：scriptInfo 只认这两个键。`,
     )
   }
   checkRecord(scriptInfo.common, `${where}.common`)

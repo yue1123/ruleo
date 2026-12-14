@@ -31,10 +31,14 @@ type Settings = Pick<Config, 'scriptInfo'>
 
 /** 第一次调用才读，之后都用同一份结果：同一次运行里多个单项共用 */
 export function createWorkspace(root: string, settings: Settings = {}): Workspace {
-  let cached: Promise<WorkspacePackage[]> | undefined
-  const packages = (): Promise<WorkspacePackage[]> => {
+  let cached: Promise<Described> | undefined
+  const described = (): Promise<Described> => {
     cached ??= describedPackages(root, settings)
     return cached
+  }
+  const packages = async (): Promise<WorkspacePackage[]> => {
+    const { packages: found } = await described()
+    return found
   }
   let affected: Promise<Affected> | undefined
   const computeAffected = async (): Promise<Affected> => findAffected(root, await packages())
@@ -44,6 +48,10 @@ export function createWorkspace(root: string, settings: Settings = {}): Workspac
     affected: () => {
       affected ??= computeAffected()
       return affected
+    },
+    scriptInfoProblems: async () => {
+      const { problems } = await described()
+      return problems
     },
   }
 }
@@ -69,7 +77,12 @@ export function findPackage(
   return found
 }
 
-async function describedPackages(root: string, settings: Settings): Promise<WorkspacePackage[]> {
+interface Described {
+  packages: WorkspacePackage[]
+  problems: string[]
+}
+
+async function describedPackages(root: string, settings: Settings): Promise<Described> {
   return withScriptInfo(await listPackages(root), settings)
 }
 
@@ -94,36 +107,35 @@ async function listPackages(root: string): Promise<WorkspacePackage[]> {
 }
 
 /**
- * 填上脚本说明：scriptInfo.packages 里这个包的优先，其次 scriptInfo.common。包可以写包名、目录或 `.`；
- * 写了没有的包、包里没有的脚本时报错，说明不会悄悄失效
+ * 填上脚本说明：scriptInfo.packages 里这个包的优先，其次 scriptInfo.common。包可以写包名、目录或 `.`。
+ * 写了没有的包、包里没有的脚本时记进 problems，那条说明不生效
  */
-function withScriptInfo(packages: WorkspacePackage[], settings: Settings): WorkspacePackage[] {
+function withScriptInfo(packages: WorkspacePackage[], settings: Settings): Described {
   const specific = new Map<WorkspacePackage, Record<string, string>>()
+  const problems: string[] = []
   const configured = Object.entries(settings.scriptInfo?.packages ?? {})
   for (const [key, descriptions] of configured) {
+    const directory = path.posix.normalize(key.replaceAll('\\', '/')).replace(/(?<=.)\/$/u, '')
     const owner =
       packages.find((candidate) => candidate.name === key) ??
-      packages.find(
-        (candidate) => candidate.dir === key.replace(/^\.\/(?=.)/u, '').replace(/\/$/u, ''),
-      )
+      packages.find((candidate) => candidate.dir === directory)
     if (owner === undefined) {
-      throw cliError(
-        'CONFIG_INVALID',
+      problems.push(
         `把 ruleo.config.ts 的 scriptInfo.packages['${key}'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。`,
       )
+      continue
     }
-    for (const script of Object.keys(descriptions)) {
-      if (!Object.hasOwn(owner.scripts, script)) {
-        throw cliError(
-          'CONFIG_INVALID',
-          `去掉 ruleo.config.ts 的 scriptInfo.packages['${key}']['${script}']，或改成 ${owner.name} 里有的脚本：${owner.name} 的 package.json 里没有这个脚本。`,
-        )
-      }
-    }
-    specific.set(owner, { ...specific.get(owner), ...descriptions })
+    const known = Object.entries(descriptions).filter(([script]) => {
+      if (Object.hasOwn(owner.scripts, script)) return true
+      problems.push(
+        `去掉 ruleo.config.ts 的 scriptInfo.packages['${key}']['${script}']，或改成 ${owner.name} 里有的脚本：${owner.name} 的 package.json 里没有这个脚本。`,
+      )
+      return false
+    })
+    specific.set(owner, { ...specific.get(owner), ...Object.fromEntries(known) })
   }
   const common = settings.scriptInfo?.common ?? {}
-  return packages.map((item) => {
+  const described = packages.map((item) => {
     const merged = { ...common, ...specific.get(item) }
     const scriptInfo = Object.fromEntries(
       Object.keys(item.scripts).flatMap((script) => {
@@ -133,6 +145,7 @@ function withScriptInfo(packages: WorkspacePackage[], settings: Settings): Works
     )
     return { ...item, scriptInfo }
   })
+  return { packages: described, problems }
 }
 
 /** 包的目录（相对 root），根目录排第一个，其余按字母排序 */

@@ -12,8 +12,14 @@ export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
   return packages.flatMap(({ name, dir, path: directory, scripts, scriptInfo }) => {
     const owner = { name, dir, path: directory, isRoot: dir === '.' }
     return Object.entries(scripts).map(([script, command]) => {
-      const description = scriptInfo[script]
-      return { package: owner, script, command, ...(description !== undefined && { description }) }
+      // 说明在列表里占一行：换行和连续的空白压成一个空格
+      const description = scriptInfo[script]?.replaceAll(/\s+/gu, ' ').trim()
+      return {
+        package: owner,
+        script,
+        command,
+        ...(description !== undefined && description !== '' && { description }),
+      }
     })
   })
 }

@@ -81,10 +81,10 @@ describe('--json：列出脚本', () => {
   it('带上 ruleo.config.ts 里写的说明，没写的不带这个字段', async () => {
     const root = workspace({
       ...FILES,
-      'ruleo.config.ts': `export default {
+      'ruleo.config.ts': String.raw`export default {
         scriptInfo: {
           common: { dev: '启动开发' },
-          packages: { tools: { build: '编译' } },
+          packages: { tools: { build: '编译\n  输出到 dist  ' } },
         },
       }`,
     })
@@ -92,12 +92,27 @@ describe('--json：列出脚本', () => {
     expect(scripts.map(({ script, description }) => [script, description])).toEqual([
       ['hello', undefined],
       ['show', undefined],
-      ['build', '编译'],
+      // 换行和连续的空白压成一个空格：列表里一个脚本占一行
+      ['build', '编译 输出到 dist'],
       ['test', undefined],
       ['dev', '启动开发'],
       ['show', undefined],
       ['fail', undefined],
     ])
+  })
+
+  it('scriptInfo 对不上时打警告，照常列出、照常运行', async () => {
+    const root = workspace({
+      ...FILES,
+      'ruleo.config.ts': `export default { scriptInfo: { packages: { tools: { gone: '删掉了' } } } }`,
+    })
+    const listedRun = await runCli(['run', '--json'], { cwd: root })
+    expect(listedRun.exitCode).toBe(0)
+    expect(listedRun.stderr).toContain(
+      "警告：去掉 ruleo.config.ts 的 scriptInfo.packages['tools']['gone']",
+    )
+    const ran = await runCli(['run', 'web', 'show'], { cwd: root })
+    expect(ran.exitCode).toBe(0)
   })
 
   it('又写了脚本时报错：--json 只用来列出', async () => {

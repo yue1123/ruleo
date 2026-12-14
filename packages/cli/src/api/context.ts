@@ -87,6 +87,11 @@ export interface Workspace {
   packageOf: (file: string) => Promise<WorkspacePackage | undefined>
   /** 这次改动影响到哪些包（要在 git 仓库里）：只查改动的部分时用，各单项算出来的范围一致 */
   affected: () => Promise<Affected>
+  /**
+   * `ruleo.config.ts` 的 `scriptInfo` 里对不上的地方（写了没有的包、包里没有的脚本），每条第一句是改法。
+   * 对不上的说明不生效，但不让 `packages()` 失败：别的命令照常运行，由用到说明的命令（`ruleo run`）提示
+   */
+  scriptInfoProblems: () => Promise<string[]>
 }
 
 /**

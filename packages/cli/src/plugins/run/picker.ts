@@ -100,10 +100,10 @@ function drawer(
   const paint = painter(output)
   const tagWidth = currentPackage === undefined ? 0 : ' cwd'.length
   const shown = displayNames(entries)
-  const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => text.length)) + tagWidth
+  const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => width(text))) + tagWidth
   const total = `${entries.length} scripts`
   const hasDescriptions = entries.some((entry) => entry.description !== undefined)
-  const scriptWidth = Math.max(...entries.map((entry) => entry.script.length))
+  const scriptWidth = Math.max(...entries.map((entry) => width(entry.script)))
 
   return (prompt) => {
     // 写满一行时有的终端会自动换行：少用一列
@@ -184,10 +184,10 @@ function drawer(
     const name = isGroupStart
       ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
-    const nameWidth = isGroupStart ? shortName.length + (isCurrent ? tagWidth : 0) : 0
+    const nameWidth = isGroupStart ? width(shortName) + (isCurrent ? tagWidth : 0) : 0
     const script = marked(entry.script, highlights.script, isFocused ? ['bold', focusColor] : [])
     // 有说明时脚本名补齐到同一列，说明对齐成一列
-    const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - entry.script.length) : ''
+    const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - width(entry.script)) : ''
     const head = ` ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
     const text = withTails(head, { entry, highlights }, isFocused, columns - 1)
     return `${bar}${text}`

@@ -42,7 +42,7 @@ export interface ScriptInfo {
   common?: Record<string, string>
   /**
    * 针对某一个包：包 → (脚本名 → 说明)，覆盖 `common` 里同名的；写成 `''` 去掉通用的。
-   * 包写包名、相对仓库根目录的目录或 `.`（根目录）；写了仓库里没有的包、包里没有的脚本时报错
+   * 包写包名、相对仓库根目录的目录或 `.`（根目录）；写了仓库里没有的包、包里没有的脚本时那条不生效，`ruleo run` 打警告
    */
   packages?: Record<string, Record<string, string>>
 }

@@ -222,6 +222,28 @@ describe('画面', () => {
     await picked
   })
 
+  it('脚本名里有宽字符时，说明那一列照样对齐', async () => {
+    const owner = { name: 'web', dir: 'web', path: '/r/web', isRoot: false }
+    const described: ScriptEntry[] = [
+      { package: owner, script: '构建', command: 'b', description: '甲' },
+      { package: owner, script: 'dev', command: 'd', description: '乙' },
+    ]
+    const fake = fakeTerminal(80)
+    const picked = pickScript(described, {
+      terminal: fake.terminal,
+      query: '',
+      currentPackage: undefined,
+      signal: new AbortController().signal,
+    })
+    while (!fake.text().includes('esc exit'))
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+    expect(rows(fake.text())).toEqual(['┃ ●  web   构建    甲    b', '│          dev     乙'])
+    await press(fake.input, '\u{3}')
+    await picked
+  })
+
   it('上色时焦点行的脚本名用包的颜色、加粗，别的行的脚本名不上色', async () => {
     const { input, picked, raw } = await open('lint:fix cli')
     const frame = raw().split('❯').at(-1) ?? ''
