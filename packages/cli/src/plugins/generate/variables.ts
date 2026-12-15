@@ -35,10 +35,11 @@ export function resolveVariables(
   ])
   for (const [key, option] of Object.entries(generator.options)) {
     const value = given.get(key) ?? option.default
-    if (value === undefined && option.required === true) {
+    // 空值也算没写：多半是脚本里的变量没有值，照着生成会得到缺内容的代码
+    if (option.required === true && (value === undefined || value.trim() === '')) {
       throw generateError(
         'MISSING_OPTION',
-        `加上 --set ${key}=<值>（${option.description}）：生成器 ${generator.generator} 的 ${key} 是必填的。`,
+        `加上 --set ${key}=<值>（${option.description}）：生成器 ${generator.generator} 的 ${key} 是必填的${value === undefined ? '' : '，不能是空的'}。`,
       )
     }
     variables.set(key, value ?? '')

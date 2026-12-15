@@ -4,6 +4,7 @@
  */
 
 import path from 'node:path'
+import { symlinkSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
 import { runCli } from '../../src/testing.ts'
@@ -23,6 +24,8 @@ interface Case {
   cwd?: string
   /** 覆盖默认生成器仓库里的文件 */
   repo?: Record<string, Record<string, unknown> | string | undefined>
+  /** 在生成器仓库的这个位置放一个符号链接 */
+  link?: string
   /** 不写 generate.source */
   noSource?: true
   code: string
@@ -127,6 +130,34 @@ const CASES: Case[] = [
     message: '加上 --set api=<值>（用到的接口模块）：生成器 page 的 api 是必填的。',
   },
   {
+    name: '必填的选项写成空的',
+    argv: ['page', 'users/[id]', '--set', 'api= '],
+    code: 'GENERATE_MISSING_OPTION',
+    message: '加上 --set api=<值>（用到的接口模块）：生成器 page 的 api 是必填的，不能是空的。',
+  },
+  {
+    name: '写到仓库根目录的生成器又写了 --package',
+    argv: ['package', 'utils', '--package', '@x/web'],
+    code: 'GENERATE_PACKAGE_UNUSED',
+    message: '去掉 --package @x/web：生成器 package 写到仓库根目录，不选包。',
+  },
+  {
+    name: 'monorepo 的根目录不是应用时要写 --package，不悄悄写到根目录',
+    argv: ['api', 'user'],
+    cwd: '.',
+    code: 'GENERATE_NO_PACKAGE',
+    message:
+      '加上 --package <包名或目录>，或到包的目录里运行：当前目录不属于任何子包，根目录的 dependencies / peerDependencies 里也认不出框架，不像是应用。确实要写到根目录时用 --package .。',
+  },
+  {
+    name: '渲染出的路径只差大小写',
+    argv: ['api', 'user'],
+    repo: { 'generators/api/src/api/User.ts': '' },
+    code: 'GENERATE_INVALID_PATH',
+    message:
+      '换一个名字或 --set 的值，或在模板仓库里改文件名：packages/web/src/api/user.ts（generators/api/src/api/__name__.ts.template）和 packages/web/src/api/User.ts（generators/api/src/api/User.ts）只差大小写，在不区分大小写的文件系统上会互相覆盖，把其中一个改名。',
+  },
+  {
     name: '--set 的值让路径跑到基准目录外面',
     argv: ['doc', 'a', '--set', 'folder=..'],
     repo: {
@@ -200,6 +231,15 @@ const CASES: Case[] = [
     repo: { [VUE_TEMPLATE]: '<% if (title) { %><h1><%= title %></h1><% } %>\n' },
     code: 'GENERATE_TEMPLATE_INVALID',
     message: `在模板仓库里把 ${VUE_TEMPLATE} 第 1 行的 <% if (title) { %> 改成 <%= 变量 %>：模板只认这一种写法，不支持逻辑。`,
+  },
+
+  {
+    name: '模板目录里有符号链接',
+    argv: ['api', 'user'],
+    link: 'generators/api/src/link.ts',
+    code: 'GENERATE_TEMPLATE_INVALID',
+    message:
+      '在模板仓库里修正 generators/api/：生成器 api 里的 src/link.ts 是符号链接，生成项目时不会复制符号链接，换成普通文件。',
   },
 
   // 模板仓库：generators.json
@@ -294,6 +334,19 @@ const CASES: Case[] = [
       '在模板仓库里把 generators.json 的 generators.page.options.layout.default 改成 choices 里的值（a、b），或去掉 default。',
   },
   {
+    name: '有 choices，default 和 required 都没写',
+    argv: [],
+    repo: {
+      'generators.json': withPage({
+        ...PAGE,
+        options: { layout: { description: '布局', choices: ['a', 'b'] } },
+      }),
+    },
+    code: 'GENERATE_MANIFEST_INVALID',
+    message:
+      '在模板仓库里给 generators.json 的 generators.page.options.layout 加上 default 或 "required": true：有 choices 时两个都没写，不写 --set 就会得到 choices 以外的空值。',
+  },
+  {
     name: '必填的选项又写了默认值',
     argv: [],
     repo: {
@@ -319,11 +372,16 @@ const CASES: Case[] = [
 ]
 
 describe('报错：第一句是改法', () => {
-  it.each(CASES)('$name', async ({ argv, cwd = 'packages/web', repo, noSource, code, message }) => {
-    const source = noSource === true ? undefined : templateRepository(repo)
-    const directory = path.join(appProject(source), cwd)
-    await expectError(directory, argv, code, message)
-  })
+  it.each(CASES)(
+    '$name',
+    async ({ argv, cwd = 'packages/web', repo, link, noSource, code, message }) => {
+      const repository = templateRepository(repo)
+      if (link !== undefined) symlinkSync('nowhere', path.join(repository, link))
+      const source = noSource === true ? undefined : repository
+      const directory = path.join(appProject(source), cwd)
+      await expectError(directory, argv, code, message)
+    },
+  )
 
   it('没写名字的报错里带上这个生成器的完整用法', async () => {
     const directory = path.join(appProject(templateRepository()), 'packages/web')

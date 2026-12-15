@@ -27,8 +27,12 @@ export type GenerateErrorCode =
   // 调用方：目标包
   | 'UNKNOWN_PACKAGE'
   | 'NO_PACKAGE'
+  | 'PACKAGE_UNUSED'
   | 'NO_FRAMEWORK'
   | 'FRAMEWORK_UNSUPPORTED'
+  // 写文件、输出补丁
+  | 'WRITE_FAILED'
+  | 'PATCH_BINARY'
 
 export function generateError(
   code: GenerateErrorCode,

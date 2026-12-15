@@ -179,6 +179,11 @@ function readOption(key: string, value: unknown, parent: string): GeneratorOptio
   if (required === true && fallback !== undefined) {
     throw invalid(`在模板仓库里去掉 ${where} 的 default 或 required：必填的选项用不到默认值。`)
   }
+  if (choices !== undefined && fallback === undefined && required !== true) {
+    throw invalid(
+      `在模板仓库里给 ${where} 加上 default 或 "required": true：有 choices 时两个都没写，不写 --set 就会得到 choices 以外的空值。`,
+    )
+  }
   if (fallback !== undefined && choices !== undefined && !choices.includes(fallback)) {
     throw invalid(
       `在模板仓库里把 ${where}.default 改成 choices 里的值（${choices.join('、')}），或去掉 default。`,

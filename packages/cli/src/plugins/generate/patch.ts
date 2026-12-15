@@ -5,6 +5,8 @@
 
 import type { RenderedFile } from './plan.ts'
 
+import { generateError } from './errors.ts'
+
 const NO_FINAL_NEWLINE = String.raw`\ No newline at end of file`
 
 export function createPatch(files: readonly RenderedFile[]): string {
@@ -12,6 +14,9 @@ export function createPatch(files: readonly RenderedFile[]): string {
 }
 
 function newFileDiff({ path, content }: RenderedFile): string {
+  if (typeof content !== 'string') {
+    throw generateError('PATCH_BINARY', `去掉 --patch 直接生成：${path} 不是文本文件，放不进补丁。`)
+  }
   const header = `diff --git a/${path} b/${path}\nnew file mode 100644\n`
   // 和 git 一样：空文件只有文件头，没有内容的那几行
   if (content === '') return header

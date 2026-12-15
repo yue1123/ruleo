@@ -2,7 +2,8 @@
  * ruleo.config.ts 的 generate.names：项目给生成器的名字加的规则，在列表和生成之前合进生成器的声明。
  * 叠加在模板仓库的规则上，名字两边都要符合（项目只能收紧）；之后的代码只认合并好的 `NameSpec`。
  *
- * 形状内核已经校验过；这里查的是它和模板仓库对不上的地方：写了没有的生成器（规则会悄悄不生效）、
+ * 形状内核已经校验过；这里查的是它和模板仓库对不上的地方：写了没有的生成器（规则会悄悄不生效，
+ * 临时换了 --source 时不算错，由 run.ts 提醒）、
  * 例子不符合规则（agent 照着例子写会被拒绝）。
  */
 
@@ -13,22 +14,19 @@ import type { NameSpec, Generator } from './types.ts'
 import { nameProblem } from './names.ts'
 import { generateError } from './errors.ts'
 
-/** 没写 names 时原样返回 */
-export function withProjectNames(
-  manifest: Manifest,
-  rules: Readonly<Record<string, NameRule>> | undefined,
-): Manifest {
+type NameRules = Readonly<Record<string, NameRule>>
+
+/** 写了规则、模板仓库里却没有的生成器 */
+export function unknownGenerators(manifest: Manifest, rules: NameRules = {}): string[] {
+  const known = new Set(manifest.generators.map((generator) => generator.generator))
+  return Object.keys(rules).filter((key) => !known.has(key))
+}
+
+/** 没写 names 时原样返回；没有的生成器的规则不管 */
+export function withProjectNames(manifest: Manifest, rules: NameRules | undefined): Manifest {
   if (rules === undefined) return manifest
   // Map 而不是对象：生成器名是 constructor 这样的写法时不会找到原型上的东西
   const byGenerator = new Map(Object.entries(rules))
-  const known = manifest.generators.map((generator) => generator.generator)
-  const unknown = Object.keys(rules).find((key) => !known.includes(key))
-  if (unknown !== undefined) {
-    throw generateError(
-      'CONFIG_INVALID',
-      `把 ruleo.config.ts 的 generate.names.${unknown} 换成 ${known.join('、')} 中的一个：模板仓库里没有这个生成器。`,
-    )
-  }
   return {
     generators: manifest.generators.map((generator) => {
       const rule = byGenerator.get(generator.generator)

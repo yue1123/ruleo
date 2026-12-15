@@ -431,9 +431,6 @@ importers:
       '@ruleo/create':
         specifier: workspace:*
         version: link:../create
-      es-toolkit:
-        specifier: ^1.53.2
-        version: 1.53.2
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1

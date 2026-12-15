@@ -4,9 +4,10 @@
  */
 
 import path from 'node:path'
+import { userInfo } from 'node:os'
 import { it, expect, describe } from 'vitest'
-import { rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { styleText, stripVTControlCharacters } from 'node:util'
+import { rmSync, chmodSync, mkdirSync, symlinkSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
 import { git, project, commitAll } from '../helpers.ts'
@@ -153,6 +154,73 @@ describe('生成', () => {
     expect(readFile(root, 'packages/web/packages/date-utils/package.json')).toBeUndefined()
   })
 
+  it('根目录本身是应用（认得出框架）时，在根目录运行就写到根目录；不是应用时可以写 --package .', async () => {
+    const repository = templateRepository()
+    const app = appProject(repository, {
+      'package.json': { name: 'app', dependencies: { vue: '^3.5.0', '@x/lib': 'workspace:*' } },
+    })
+    await generateJson(app, 'store', 'cart')
+    expect(readFile(app, 'src/stores/cart.ts')).toBeDefined()
+
+    const root = appProject(repository)
+    await generateJson(root, 'api', 'user', '--package', '.')
+    expect(readFile(root, 'src/api/user.ts')).toBeDefined()
+  })
+
+  it('名字里的数字留在词里：目录名和包名一致', async () => {
+    const { root } = setup()
+    await generateJson(root, 'package', 'i18n')
+    expect(readFile(root, 'packages/i18n/package.json')).toBe('{ "name": "@x/i18n" }\n')
+  })
+
+  it('__tests__ 这类约定的目录名不是变量，原样保留', async () => {
+    const repository = templateRepository({
+      'generators/api/src/api/__tests__/__name__.test.ts': '',
+      'generators/api/src/api/__mocks__/__name__.ts': '',
+    })
+    const library = path.join(appProject(repository), 'packages/lib')
+    const { data } = await generateJson(library, 'api', 'user')
+    expect(data).toMatchObject({
+      files: [
+        { path: 'packages/lib/src/api/__mocks__/user.ts' },
+        { path: 'packages/lib/src/api/user.ts' },
+        { path: 'packages/lib/src/api/__tests__/user.test.ts' },
+      ],
+    })
+  })
+
+  it('不是 UTF-8 的文件（图片）按字节复制，重复运行时算相同；--patch 放不下，报错', async () => {
+    const repository = templateRepository()
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x3c, 0x25])
+    writeFileSync(path.join(repository, 'generators/api/src/api/logo.png'), bytes)
+    const root = appProject(repository)
+    const library = path.join(root, 'packages/lib')
+    const patch = await runCli(['generate', 'api', 'user', '--patch'], { cwd: library })
+    expect({ exitCode: patch.exitCode, stdout: patch.stdout }).toEqual({ exitCode: 2, stdout: '' })
+    expect(patch.stderr.split('\n', 1)[0]).toBe(
+      '去掉 --patch 直接生成：packages/lib/src/api/logo.png 不是文本文件，放不进补丁。',
+    )
+    await generateJson(library, 'api', 'user')
+    expect(readFileSync(path.join(library, 'src/api/logo.png')).equals(bytes)).toBe(true)
+    const again = await generateJson(library, 'api', 'user')
+    expect(again.data).toMatchObject({ files: [{ status: 'unchanged' }, { status: 'unchanged' }] })
+    writeFileSync(path.join(library, 'src/api/logo.png'), Buffer.from([0xfe]))
+    const changed = await generateJson(library, 'api', 'user')
+    expect(changed.exitCode).toBe(1)
+  })
+
+  it('模板目录里的 .DS_Store、node_modules 不生成', async () => {
+    const repository = templateRepository({
+      'generators/api/.DS_Store': 'x',
+      'generators/api/node_modules/a/index.js': 'x',
+    })
+    const library = path.join(appProject(repository), 'packages/lib')
+    const { data } = await generateJson(library, 'api', 'user')
+    expect((data as { files: unknown[] }).files).toEqual([
+      { path: 'packages/lib/src/api/user.ts', status: 'create' },
+    ])
+  })
+
   it('directory 是名字去掉最后一段；只有一段时是空的，放进路径会拼出空的段而报错', async () => {
     const repository = templateRepository({
       'generators/api/src/pages/__directory__/components/__name__.ts':
@@ -243,6 +311,53 @@ describe('已有的文件', () => {
     expect(directory.data).toMatchObject({
       files: [{ path: 'packages/web/src/stores/cart.ts', status: 'conflict' }],
     })
+  })
+})
+
+describe('已有的东西挡住了要写的路径', () => {
+  it('上级路径是文件：算冲突，指出是哪个，一个文件都不写', async () => {
+    const { root, web } = setup()
+    const blocker = 'packages/web/src/pages/users'
+    mkdirSync(path.join(root, 'packages/web/src/pages'), { recursive: true })
+    writeFileSync(path.join(root, blocker), '')
+    const { exitCode, data, issues } = await generateJson(
+      web,
+      'page',
+      'users/list/a',
+      '--set',
+      'api=x',
+    )
+    expect(exitCode).toBe(1)
+    expect(data).toMatchObject({ files: [{ status: 'conflict' }, { status: 'conflict' }] })
+    expect(issues?.[0]).toEqual({
+      message: `换一个名字，或先挪走 ${blocker}：它不是目录，这个文件放不进去。`,
+      file: 'packages/web/src/pages/users/list/a.test.ts',
+    })
+  })
+
+  it('同名的失效符号链接：算冲突；上级目录是指向目录的符号链接时照常写', async () => {
+    const { root, web } = setup()
+    mkdirSync(path.join(root, 'packages/web/src'))
+    mkdirSync(path.join(root, 'shared'))
+    symlinkSync('../../../shared', path.join(root, 'packages/web/src/stores'))
+    symlinkSync('nowhere', path.join(root, 'shared/cart.ts'))
+    const { exitCode, data } = await generateJson(web, 'store', 'cart')
+    expect(exitCode).toBe(1)
+    expect(data).toMatchObject({ files: [{ status: 'conflict' }] })
+    await generateJson(web, 'store', 'order')
+    expect(readFile(root, 'shared/order.ts')).toBeDefined()
+  })
+
+  // root 用户不受权限限制
+  it.skipIf(userInfo().uid === 0)('写不进去（没有权限）：报使用者能修的错', async () => {
+    const { root, web } = setup()
+    const directory = path.join(root, 'packages/web/src/stores')
+    mkdirSync(directory, { recursive: true })
+    chmodSync(directory, 0o555)
+    const { exitCode, error } = await generateJson(web, 'store', 'cart')
+    chmodSync(directory, 0o755)
+    expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_WRITE_FAILED' })
+    expect(error?.message).toContain('检查 packages/web/src/stores/cart.ts 能不能写')
   })
 })
 

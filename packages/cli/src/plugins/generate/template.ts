@@ -5,11 +5,12 @@
  *   （`<% if`、`<%-`）报错：不支持逻辑，模板就是目标文件本来的样子。不用 `{{ }}`（和 Vue 模板的插值冲突），
  *   也不用 `[[ ]]`（和 vue-router 的可选参数冲突）
  * - 变量后面可以接一个变换：`name.pascal`、`path.kebab`
+ * - 测试工具约定的目录名 `__tests__`、`__mocks__` 等原样保留；其他 `__x__` 都当成变量，拼错时才报得出来
+ * - 不是 UTF-8 的文件（图片、字体）内容原样复制，只换路径
  * - 用到没定义的变量、不认识的变换时报错，指出文件和占位符：这是模板仓库的问题，模板仓库的 CI 应该拦下
  */
 
-import { camelCase, kebabCase, pascalCase, constantCase } from 'es-toolkit/string'
-
+import { TRANSFORMS } from './case.ts'
 import { generateError } from './errors.ts'
 
 /** 模板里能用的变量：`path`、`name`、`directory` 和生成器的每个选项 */
@@ -21,20 +22,15 @@ export interface TemplateFile {
   path: string
   /** 相对模板仓库根目录：报错时指给模板作者 */
   source: string
-  content: string
+  /** 文本是字符串；不是 UTF-8 的文件是原来的字节 */
+  content: string | Buffer
 }
-
-/** Map 而不是对象：`.constructor` 这样的写法不会找到原型上的东西 */
-const TRANSFORMS = new Map<string, (text: string) => string>([
-  ['pascal', pascalCase],
-  ['camel', camelCase],
-  ['kebab', kebabCase],
-  ['constant', constantCase],
-])
 
 /** 变量名，后面可以接一个 `.变换` */
 const EXPRESSION = String.raw`[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z]+)?`
 const PATH_PLACEHOLDER = new RegExp(`__(${EXPRESSION})__`, 'gu')
+/** 写成 `__x__` 但不是变量的目录名（Jest、Vitest 的约定）；声明了同名的选项时还是变量 */
+const LITERAL_NAMES = new Set(['tests', 'mocks', 'snapshots', 'fixtures'])
 /** 每个 `<%` 都匹配到；后面不是完整的 `<%= 变量 %>` 时只匹配这两个字符，没有捕获组 */
 const CONTENT_PLACEHOLDER = new RegExp(String.raw`<%(?:=[ \t]*(${EXPRESSION})[ \t]*%>)?`, 'gu')
 const TEMPLATE_SUFFIX = '.template'
@@ -43,17 +39,23 @@ const TEMPLATE_SUFFIX = '.template'
 export function renderTemplate(
   file: TemplateFile,
   variables: Variables,
-): { path: string; content: string } {
+): { path: string; content: string | Buffer } {
   const name = file.path.endsWith(TEMPLATE_SUFFIX)
     ? file.path.slice(0, -TEMPLATE_SUFFIX.length)
     : file.path
   const renderedPath = name.replaceAll(PATH_PLACEHOLDER, (placeholder, expression: string) =>
-    evaluate(expression, variables, `${file.source} 的文件名里的 ${placeholder}`),
+    LITERAL_NAMES.has(expression) && !variables.has(expression)
+      ? placeholder
+      : evaluate(expression, variables, `${file.source} 的文件名里的 ${placeholder}`),
   )
-  return { path: renderedPath, content: renderContent(file, variables) }
+  const { source, content } = file
+  return {
+    path: renderedPath,
+    content: typeof content === 'string' ? renderContent(content, source, variables) : content,
+  }
 }
 
-function renderContent({ content, source }: TemplateFile, variables: Variables): string {
+function renderContent(content: string, source: string, variables: Variables): string {
   return content.replaceAll(
     CONTENT_PLACEHOLDER,
     (placeholder, expression: string | undefined, start: number) => {

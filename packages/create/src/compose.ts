@@ -41,13 +41,10 @@ export function composeTemplate(
   const packageJsons = new Map<string, Record<string, unknown>>()
   const merger = new JsonMerger()
   const paths = new PathRegistry()
-  // git 输出的文件名是 NFC，macOS 上 readdir 读到的可能是 NFD，统一成 NFC 再比较
-  const included = includedFiles && new Set([...includedFiles].map((file) => file.normalize('NFC')))
 
   for (const { label, prefix } of sources) {
     const directory = path.join(root, prefix)
-    for (const file of listFiles(directory, label).toSorted(compareStrings)) {
-      if (included && !included.has(`${prefix}/${file}`.normalize('NFC'))) continue
+    for (const file of listTemplateFiles(root, prefix, label, includedFiles)) {
       const previous = paths.add(file, label)
       const content = readFileSync(path.join(directory, file))
       if (path.posix.basename(file) === PACKAGE_JSON) {
@@ -74,7 +71,7 @@ interface PathEntry {
 }
 
 /** 记下每个文件和它的各级目录来自哪一处，查出写入时会撞上的路径 */
-class PathRegistry {
+export class PathRegistry {
   /** 键是转成小写的路径 */
   private readonly entries = new Map<string, PathEntry>()
 
@@ -110,6 +107,23 @@ class PathRegistry {
  * 直接读本地工作区时它们可能混在模板目录里，按 git 拉取时一般不会有，跳过它们两种方式的结果才一致。
  */
 const SKIPPED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'node_modules', '.git'])
+
+/**
+ * 模板仓库的 `prefix` 目录下的模板文件，路径相对这个目录（用 / 分隔），按码点排序：跳过杂物，
+ * 只要 `includedFiles` 里有的（含义见 composeTemplate），遇到符号链接报错（`label` 说明是哪一处的）
+ */
+export function listTemplateFiles(
+  root: string,
+  prefix: string,
+  label: string,
+  includedFiles?: ReadonlySet<string>,
+): string[] {
+  // git 输出的文件名是 NFC，macOS 上 readdir 读到的可能是 NFD，统一成 NFC 再比较
+  const included = includedFiles && new Set([...includedFiles].map((file) => file.normalize('NFC')))
+  return listFiles(path.join(root, prefix), label)
+    .filter((file) => included?.has(`${prefix}/${file}`.normalize('NFC')) ?? true)
+    .toSorted(compareStrings)
+}
 
 /** 目录下所有文件的相对路径（用 / 分隔），不排序；遇到符号链接报错 */
 function listFiles(directory: string, label: string, prefix = ''): string[] {

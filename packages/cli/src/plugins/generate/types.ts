@@ -8,7 +8,7 @@ import type { Framework } from '../../index.ts'
 /** 生成器的一个选项，值都是字符串，命令行上写成 `--set 选项=值` */
 export interface GeneratorOption {
   description: string
-  /** 只接受这几个值 */
+  /** 只接受这几个值；写了它时 default 和 required 一定有一个 */
   choices?: string[]
   /** 没写 `--set` 时的值；没有默认值、也不是必填的选项，值是空字符串 */
   default?: string

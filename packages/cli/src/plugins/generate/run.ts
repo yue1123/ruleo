@@ -7,17 +7,17 @@
  */
 
 import path from 'node:path'
-import { statSync, mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { statSync, lstatSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import type { FetchedSource } from '@ruleo/create'
 
-import { CreateError, fetchSource, DEFAULT_SOURCE } from '@ruleo/create'
+import { CreateError, fetchSource, DEFAULT_SOURCE, listTemplateFiles } from '@ruleo/create'
 
 import type { Manifest } from './manifest.ts'
-import type { RenderedFile } from './plan.ts'
 import type { TemplateFile } from './template.ts'
 import type { generateArguments } from './index.ts'
-import type { ListData, Generator, FileStatus, GenerateData } from './types.ts'
+import type { PlannedFile, RenderedFile } from './plan.ts'
+import type { ListData, Generator, GenerateData } from './types.ts'
 import type { Result, Context, Framework, WorkspacePackage } from '../../index.ts'
 
 import { renderFiles } from './plan.ts'
@@ -25,8 +25,8 @@ import { createPatch } from './patch.ts'
 import { defineRun } from '../../index.ts'
 import { generateError } from './errors.ts'
 import { resolveVariables } from './variables.ts'
-import { withProjectNames } from './project-names.ts'
 import { readManifest, MANIFEST_FILE } from './manifest.ts'
+import { withProjectNames, unknownGenerators } from './project-names.ts'
 import {
   PLAIN,
   formatList,
@@ -45,10 +45,7 @@ const NOTHING_WRITTEN = '有冲突，这次一个文件都没写。'
 export const run = defineRun<typeof generateArguments>(async (context) => {
   const fetched = fetchTemplates(context)
   try {
-    const manifest = withProjectNames(
-      readManifest(fetched.directory),
-      context.config.generate?.names,
-    )
+    const manifest = applyProjectNames(readManifest(fetched.directory), context)
     const { generator: name } = context.args
     if (name === undefined) return list(manifest, fetched, context)
     // await 在 try 里：拉取的临时目录要等读完模板才删
@@ -57,6 +54,28 @@ export const run = defineRun<typeof generateArguments>(async (context) => {
     fetched.cleanup()
   }
 })
+
+/**
+ * 合进项目的名字规则。规则里有模板仓库没有的生成器时报错（多半是写错了）；临时换了 --source 时只提醒：
+ * 规则是照配置里的仓库写的，换一个仓库对不上很正常，照着报错去改反而会改坏配置
+ */
+function applyProjectNames(manifest: Manifest, { args, config, log }: GenerateContext): Manifest {
+  const rules = config.generate?.names
+  const unknown = unknownGenerators(manifest, rules)
+  if (args.source === undefined && unknown[0] !== undefined) {
+    const known = manifest.generators.map((generator) => generator.generator)
+    throw generateError(
+      'CONFIG_INVALID',
+      `把 ruleo.config.ts 的 generate.names.${unknown[0]} 换成 ${known.join('、')} 中的一个：模板仓库里没有这个生成器。`,
+    )
+  }
+  for (const name of unknown) {
+    log.warn(
+      `ruleo.config.ts 的 generate.names.${name} 这次不生效：--source 指定的模板仓库里没有这个生成器。`,
+    )
+  }
+  return withProjectNames(manifest, rules)
+}
 
 function list(manifest: Manifest, fetched: FetchedSource, { mode }: GenerateContext): Result {
   const data: ListData = { source: fetched.description, generators: manifest.generators }
@@ -81,8 +100,12 @@ async function generate(
   }
   const variables = resolveVariables(generator, args.name, args.set)
   const target = await chooseTarget(context, generator)
-  const rendered = renderFiles(readTemplates(fetched, target.directory), variables, target.base)
-  const planned = rendered.map((file) => ({ ...file, status: fileStatus(root, file) }))
+  const rendered = renderFiles(
+    readTemplates(fetched, generator.generator, target.directory),
+    variables,
+    target.base,
+  )
+  const planned = rendered.map((file) => planFile(root, file))
   const data: GenerateData = {
     generator: generator.generator,
     ...(target.framework !== undefined && { framework: target.framework }),
@@ -92,7 +115,7 @@ async function generate(
 
   const conflicts = planned.filter((file) => file.status === 'conflict')
   if (conflicts.length > 0) {
-    const issues = conflicts.map((file) => ({ message: CONFLICT, file: file.path }))
+    const issues = conflicts.map((file) => ({ message: conflictMessage(file), file: file.path }))
     // --patch 只输出补丁，issues 不出现：冲突写到 stderr，不然只看到一个空的补丁和退出码 1
     if (mode.patch) {
       for (const issue of issues) log.warn(`${issue.file}  ${issue.message}`)
@@ -103,13 +126,29 @@ async function generate(
   const created = planned.filter((file) => file.status === 'create')
   if (mode.patch)
     return { ok: true, data, ...(created.length > 0 && { patch: createPatch(created) }) }
-  for (const file of created) {
-    const absolute = path.join(root, file.path)
+  for (const file of created) writeNewFile(root, file)
+  return { ok: true, data, text: formatFiles(planned, createStyle(mode.color)) }
+}
+
+function conflictMessage({ blockedBy }: PlannedFile): string {
+  return blockedBy === undefined
+    ? CONFLICT
+    : `换一个名字，或先挪走 ${blockedBy}：它不是目录，这个文件放不进去。`
+}
+
+function writeNewFile(root: string, file: RenderedFile): void {
+  const absolute = path.join(root, file.path)
+  try {
     mkdirSync(path.dirname(absolute), { recursive: true })
     // wx：算完计划之后才出现的同名文件也不覆盖
     writeFileSync(absolute, file.content, { flag: 'wx' })
+  } catch (error) {
+    throw generateError(
+      'WRITE_FAILED',
+      `检查 ${file.path} 能不能写（目录权限、磁盘空间），修好后再运行一次：写入失败，排在它前面的文件已经写好，再运行时会跳过。\n${String(error)}`,
+      error,
+    )
   }
-  return { ok: true, data, text: formatFiles(planned, createStyle(mode.color)) }
 }
 
 /** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
@@ -158,7 +197,14 @@ interface Target {
 }
 
 async function chooseTarget(context: GenerateContext, generator: Generator): Promise<Target> {
-  if (generator.base === 'root') return { base: '.', directory: generator.files }
+  if (generator.base === 'root') {
+    const { package: unused } = context.args
+    if (unused === undefined) return { base: '.', directory: generator.files }
+    throw generateError(
+      'PACKAGE_UNUSED',
+      `去掉 --package ${unused}：生成器 ${generator.generator} 写到仓库根目录，不选包。`,
+    )
+  }
   const owner = await targetPackage(context)
   if ('files' in generator) return { base: owner.dir, directory: generator.files }
   const versions = Object.keys(generator.frameworks).join('、')
@@ -179,14 +225,24 @@ async function chooseTarget(context: GenerateContext, generator: Generator): Pro
   return { base: owner.dir, directory, framework }
 }
 
-/** --package 写包名或相对仓库根目录的目录；没写时是当前目录所在的包 */
+/**
+ * --package 写包名或相对仓库根目录的目录；没写时是当前目录所在的包。
+ * monorepo 的根目录只有本身是应用（认得出框架）时才默认选它：agent 常在根目录运行，不能悄悄写到根目录的 src/
+ */
 async function targetPackage({ args, cwd, workspace }: GenerateContext): Promise<WorkspacePackage> {
   if (args.package === undefined) {
     const owner = await workspace.packageOf(cwd)
-    if (owner !== undefined) return owner
+    if (owner === undefined) {
+      throw generateError(
+        'NO_PACKAGE',
+        '加上 --package <包名或目录>，或到包的目录里运行：当前目录不属于任何包（仓库根目录也没有 package.json）。',
+      )
+    }
+    const { length: count } = await workspace.packages()
+    if (count === 1 || owner.dir !== '.' || owner.framework !== undefined) return owner
     throw generateError(
       'NO_PACKAGE',
-      '加上 --package <包名或目录>，或到包的目录里运行：当前目录不属于任何包（仓库根目录也没有 package.json）。',
+      '加上 --package <包名或目录>，或到包的目录里运行：当前目录不属于任何子包，根目录的 dependencies / peerDependencies 里也认不出框架，不像是应用。确实要写到根目录时用 --package .。',
     )
   }
   const input = args.package
@@ -202,24 +258,13 @@ async function targetPackage({ args, cwd, workspace }: GenerateContext): Promise
   )
 }
 
-/**
- * 模板目录里的全部文件，按路径排序。读本地 git 仓库的工作区时只读没被 .gitignore 忽略的（`fetched.files`），
- * 和按 git 拉取的结果一致
- */
-function readTemplates(fetched: FetchedSource, directory: string): TemplateFile[] {
-  const absolute = path.join(fetched.directory, directory)
-  // git 给出的文件名是 NFC，macOS 上 readdir 读到的可能是 NFD：统一成 NFC 再比较
-  const included =
-    fetched.files === undefined
-      ? undefined
-      : new Set([...fetched.files].map((file) => file.normalize('NFC')))
-  const files = readdirSync(absolute, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(absolute, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
-    )
-    .filter((file) => included?.has(`${directory}/${file}`.normalize('NFC')) ?? true)
-    .toSorted((left, right) => compareStrings(left, right))
+/** 模板目录里的全部文件，怎么列（跳过哪些、按什么排序）和 create-ruleo 一致 */
+function readTemplates(
+  fetched: FetchedSource,
+  generator: string,
+  directory: string,
+): TemplateFile[] {
+  const files = listTemplates(fetched, generator, directory)
   if (files.length === 0) {
     throw generateError(
       'TEMPLATE_INVALID',
@@ -229,21 +274,55 @@ function readTemplates(fetched: FetchedSource, directory: string): TemplateFile[
   return files.map((file) => ({
     path: file,
     source: `${directory}/${file}`,
-    content: readFileSync(path.join(absolute, file), 'utf8'),
+    content: decode(readFileSync(path.join(fetched.directory, directory, file))),
   }))
 }
 
-/** 不存在 → 新建；是内容相同的文件 → 不动；其他（内容不同、是目录）→ 冲突 */
-function fileStatus(root: string, file: RenderedFile): FileStatus {
-  const absolute = path.join(root, file.path)
-  const stats = statSync(absolute, { throwIfNoEntry: false })
-  if (stats === undefined) return 'create'
-  const isSame = stats.isFile() && readFileSync(absolute, 'utf8') === file.content
-  return isSame ? 'unchanged' : 'conflict'
+function listTemplates(fetched: FetchedSource, generator: string, directory: string): string[] {
+  try {
+    return listTemplateFiles(fetched.directory, directory, `生成器 ${generator}`, fetched.files)
+  } catch (error) {
+    if (!(error instanceof CreateError)) throw error
+    throw generateError(
+      'TEMPLATE_INVALID',
+      `在模板仓库里修正 ${directory}/：${error.message}`,
+      error,
+    )
+  }
 }
 
-/** 按码点比较：结果不随机器的语言环境变 */
-function compareStrings(left: string, right: string): number {
-  if (left === right) return 0
-  return left < right ? -1 : 1
+/** 不是合法的 UTF-8 时原样返回字节；BOM 留着，写出去才和模板一样 */
+function decode(content: Buffer): string | Buffer {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content)
+  } catch {
+    return content
+  }
+}
+
+/**
+ * 不存在 → 新建；是内容相同的文件 → 不动；其他 → 冲突：内容不同、是目录、是失效的符号链接，
+ * 或者上级路径不是目录（写到它才失败的话，前面的文件已经写出去了）
+ */
+function planFile(root: string, file: RenderedFile): PlannedFile {
+  const segments = file.path.split('/')
+  for (let count = 1; count < segments.length; count++) {
+    const parent = segments.slice(0, count).join('/')
+    const kind = kindOf(path.join(root, parent))
+    if (kind === 'missing') return { ...file, status: 'create' }
+    if (kind !== 'directory') return { ...file, status: 'conflict', blockedBy: parent }
+  }
+  const absolute = path.join(root, file.path)
+  const kind = kindOf(absolute)
+  if (kind === 'missing') return { ...file, status: 'create' }
+  const isSame = kind === 'file' && readFileSync(absolute).equals(Buffer.from(file.content))
+  return { ...file, status: isSame ? 'unchanged' : 'conflict' }
+}
+
+/** 符号链接看它指向的东西；指向的东西不存在时是 other，不是 missing：那里写不了新文件 */
+function kindOf(absolute: string): 'missing' | 'directory' | 'file' | 'other' {
+  const stats = statSync(absolute, { throwIfNoEntry: false })
+  if (stats?.isDirectory()) return 'directory'
+  if (stats?.isFile()) return 'file'
+  return lstatSync(absolute, { throwIfNoEntry: false }) === undefined ? 'missing' : 'other'
 }

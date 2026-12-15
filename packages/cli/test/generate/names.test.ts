@@ -152,6 +152,29 @@ it('names 里写了模板仓库里没有的生成器：列表和生成都报错'
   await expectError(web, ['api', 'user-profile'], 'GENERATE_CONFIG_INVALID', message)
 })
 
+it('临时换了 --source：新仓库里没有的生成器的规则不生效，只提醒；有的照样生效', async () => {
+  const other = templateRepository({
+    'generators.json': {
+      schemaVersion: 1,
+      generators: {
+        store: { ...MANIFEST.generators.api, name: { description: '名', example: 'a' } },
+      },
+    },
+  })
+  const web = webWith({
+    page: TWO_SEGMENTS,
+    store: { pattern: '[a-z]+', description: '只有小写字母' },
+  })
+  const { exitCode, stdout, stderr } = await runCli(['generate', '--source', other], { cwd: web })
+  expect(exitCode).toBe(0)
+  expect(stdout).toContain('    项目  只有小写字母（ruleo.config.ts）')
+  expect(stderr).toContain(
+    'ruleo.config.ts 的 generate.names.page 这次不生效：--source 指定的模板仓库里没有这个生成器。',
+  )
+  const strict = await generateJson(web, 'store', 'A1', '--source', other)
+  expect(strict.error?.code).toBe('GENERATE_INVALID_NAME')
+})
+
 describe('列表', () => {
   it('文字：名字下面一行是项目加的规则，标明来自 ruleo.config.ts', async () => {
     const { stdout } = await runCli(['generate'], { cwd: webWith({ page: TWO_SEGMENTS }) })
