@@ -4,6 +4,7 @@
  *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
+ *   pnpm ruleo ai push [文件]        把你改过的、新建的 rules 和 skills 推到团队仓库的一个新分支
  *   pnpm ruleo ai approve            看过团队的 hook 以后同意它：没同意的、改过内容的都不写进工具
  *   pnpm ruleo ai auto-sync <on|off> 会话开始时自动在后台 pull，默认关
  *   pnpm ruleo ai role <角色>       选角色：团队仓库 roles/<角色>/ 下的只给选了它的人
@@ -105,6 +106,22 @@ export const autoSyncArguments = defineArguments({
   },
 })
 
+export const pushArguments = defineArguments({
+  positionals: [
+    {
+      name: 'files',
+      description: '推哪些文件或目录；不写时是改过的全部，新建的要写出来',
+      variadic: true,
+    },
+  ],
+  options: {
+    scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' },
+    message: { type: 'string', short: 'm', description: '提交信息；不写时列出改了哪些文件' },
+    yes: { type: 'boolean', short: 'y', description: '不提问，直接推；没有终端时必须写' },
+    'dry-run': { type: 'boolean', description: '只列出会推什么，不推' },
+  },
+})
+
 export const pinArguments = defineArguments({
   positionals: [
     { name: 'ref', description: '团队仓库的分支、tag 或提交号（至少 7 位）', required: true },
@@ -171,6 +188,11 @@ export const ai = definePlugin({
           description: '不拉取，列出和团队仓库还差什么；有差别时退出码 1',
           args: statusArguments,
           run: () => import('./status.ts'),
+        },
+        push: {
+          description: '把改过的、新建的 rules 和 skills 推到团队仓库的新分支',
+          args: pushArguments,
+          run: () => import('./push.ts'),
         },
         approve: {
           description: '看团队的 hook 会执行什么，同意以后 pull 才写进工具',

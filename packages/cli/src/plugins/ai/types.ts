@@ -65,6 +65,23 @@ interface ApprovalJson {
   approved: boolean
 }
 
+export interface PushJson {
+  /** 合并到团队仓库的哪个分支 */
+  target: string
+  /** 推成了哪个新分支、哪个提交；没有推时没有 */
+  branch?: string
+  commit?: string
+  /** 建合并请求的网页；认不出平台时没有 */
+  url?: string
+  files: {
+    /** 本地的位置，写法和 changes 的 path 一样 */
+    path: string
+    /** 在团队仓库里的位置 */
+    origin: string
+    action: 'add' | 'update'
+  }[]
+}
+
 export interface AiJson {
   action:
     | 'approve'
@@ -73,6 +90,7 @@ export interface AiJson {
     | 'install'
     | 'pin'
     | 'pull'
+    | 'push'
     | 'role'
     | 'status'
     | 'uninstall'
@@ -82,6 +100,8 @@ export interface AiJson {
   /** install、uninstall 只处理了这些工具；全部卸载时没有 */
   only?: ToolId[]
   scopes: AiScopeJson[]
+  /** push 推了什么；别的子命令没有 */
+  push?: PushJson
   /** approve 处理了哪些 hook；别的子命令没有 */
   hooks?: ApprovalJson[]
 }

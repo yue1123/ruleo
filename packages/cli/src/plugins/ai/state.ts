@@ -7,6 +7,7 @@
  *     state.json                   账本：写过哪些文件（哈希）、哪些 MCP 条目、哪些文件是 ruleo 新建的
  *     team-repo/                   团队仓库的克隆
  *     last-sync.json               上次拉取的时间，自动同步据此决定要不要再拉
+ *     pushes.json                  推回过团队的内容，免得重复推
  *   auto-sync.sh、ruleo-path        自动同步的入口，和 ruleo 现在的位置
  *   auto-sync.log                  自动同步的日志
  *   lock                           会写文件的子命令同一时间只跑一个

@@ -18,20 +18,31 @@ const execute = promisify(execFile)
 /** 运行 git 要用到上下文里的哪些 */
 export type GitContext = Pick<Context, 'env' | 'signal'>
 
-async function git(cwd: string, parameters: string[], context: GitContext): Promise<string> {
+/** 输出去掉首尾空白；要原样的用 gitBytes */
+export async function git(cwd: string, parameters: string[], context: GitContext): Promise<string> {
+  const output = await gitBytes(cwd, parameters, context)
+  return output.toString('utf8').trim()
+}
+
+export async function gitBytes(
+  cwd: string,
+  parameters: string[],
+  context: GitContext,
+): Promise<Buffer> {
   const { stdout } = await execute('git', parameters, {
     cwd,
+    encoding: 'buffer',
     signal: context.signal,
     // 拉不下来就报错，不在 agent 和 CI 里停下来等人输密码
     env: { ...context.env, GIT_TERMINAL_PROMPT: '0' },
     maxBuffer: 16 * 1024 * 1024,
   })
-  return stdout.trim()
+  return stdout
 }
 
-function failure(error: unknown): string {
-  const { stderr, message } = error as { stderr?: string; message: string }
-  const detail = stderr?.trim() ?? ''
+export function failure(error: unknown): string {
+  const { stderr, message } = error as { stderr?: Buffer; message: string }
+  const detail = stderr?.toString('utf8').trim() ?? ''
   return detail === '' ? message : detail
 }
 
@@ -65,7 +76,10 @@ export interface Pin {
 }
 
 /** 拉下远端的全部分支和 tag；失败时返回原因 */
-async function fetchAll(directory: string, context: GitContext): Promise<string | undefined> {
+export async function fetchAll(
+  directory: string,
+  context: GitContext,
+): Promise<string | undefined> {
   try {
     const heads = '+refs/heads/*:refs/remotes/origin/*'
     const parameters = ['fetch', '--quiet', '--prune', '--tags', '--force', 'origin', heads]
@@ -78,7 +92,7 @@ async function fetchAll(directory: string, context: GitContext): Promise<string 
 }
 
 /** 一个 git 对象名对应的提交；没有时 undefined */
-async function commitOf(
+export async function commitOf(
   directory: string,
   name: string,
   context: GitContext,
@@ -141,7 +155,7 @@ async function resolveReference(
     : { ref: reference, kind: 'commit', commit }
 }
 
-function referenceNotFound(reference: string): UsageError {
+export function referenceNotFound(reference: string): UsageError {
   return new UsageError(
     `换成团队仓库里有的分支、tag 或提交号（至少 7 位）：找不到 ${reference}，原来的内容没有动。`,
     { code: 'AI_REF_NOT_FOUND' },
@@ -267,8 +281,8 @@ export async function compareFiles(
     return await git(path.dirname(after), [...parameters, '--', before, after], context)
   } catch (error) {
     // 有差别时退出码是 1，结果照样在 stdout 里
-    const { code, stdout } = error as { code?: unknown; stdout?: string }
-    if (code === 1 && stdout !== undefined) return stdout.trim()
+    const { code, stdout } = error as { code?: unknown; stdout?: Buffer }
+    if (code === 1 && stdout !== undefined) return stdout.toString('utf8').trim()
     throw error
   }
 }

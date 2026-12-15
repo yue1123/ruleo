@@ -37,23 +37,31 @@ export interface RenderedRule {
   content: string
 }
 
+const EXTENSIONS: Record<RuleFormat, string> = {
+  verbatim: '.md',
+  cursor: '.mdc',
+  copilot: '.instructions.md',
+  antigravity: '.md',
+}
+
 export function renderRule(format: RuleFormat, rule: TeamRule): RenderedRule {
   const isScoped = rule.paths.length > 0
+  const fileName = `${rule.name}${EXTENSIONS[format]}`
   switch (format) {
     case 'verbatim': {
-      return { fileName: `${rule.name}.md`, content: withNewline(rule.source) }
+      return { fileName, content: withNewline(rule.source) }
     }
     case 'cursor': {
       const header = isScoped
         ? [`globs: ${JSON.stringify(rule.paths.join(', '))}`, 'alwaysApply: false']
         : ['alwaysApply: true']
-      return { fileName: `${rule.name}.mdc`, content: document(header, rule.body) }
+      return { fileName, content: document(header, rule.body) }
     }
     case 'copilot': {
       // 不加引号的 `**/*.ts` 在 YAML 里是别名，会解析失败
       const applyTo = JSON.stringify(isScoped ? rule.paths.join(',') : '**')
       return {
-        fileName: `${rule.name}.instructions.md`,
+        fileName,
         content: document([`applyTo: ${applyTo}`], rule.body),
       }
     }
@@ -64,9 +72,16 @@ export function renderRule(format: RuleFormat, rule: TeamRule): RenderedRule {
             `description: ${JSON.stringify(`Applies when reading or editing files matching ${rule.paths.join(', ')}`)}`,
           ]
         : ['trigger: always_on']
-      return { fileName: `${rule.name}.md`, content: document(header, rule.body) }
+      return { fileName, content: document(header, rule.body) }
     }
   }
+}
+
+/** 规则目录里的文件名 → 规则的名字；不是这种格式的规则文件时 undefined */
+export function ruleNameOf(format: RuleFormat, fileName: string): string | undefined {
+  const extension = EXTENSIONS[format]
+  const name = fileName.slice(0, -extension.length)
+  return fileName.endsWith(extension) && /^[\w.-]+$/u.test(name) ? name : undefined
 }
 
 function document(header: string[], body: string): string {

@@ -18,9 +18,9 @@ import { rm, mkdir, rmdir, readFile, writeFile } from 'node:fs/promises'
 import type { McpServer } from './mcp.ts'
 import type { TeamHook } from './hooks.ts'
 import type { TeamContent } from './team.ts'
-import type { ToolId, McpFormat } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 import type { HookEntry, HookMerge } from './hook-file.ts'
+import type { ToolId, McpFormat, RuleFormat } from './tools.ts'
 
 import { TOOLS } from './tools.ts'
 import { compare } from './compare.ts'
@@ -69,9 +69,18 @@ export interface Change {
   isOutdated?: boolean
 }
 
-interface DesiredCopy {
+/** 一个副本是从团队仓库的哪个文件来的：推回团队时反着找 */
+interface CopySource {
+  /** 在团队仓库里的位置 */
+  origin: string
+  /** 规则转换成了哪种格式；skill 的文件是原样复制的，没有 */
+  format?: RuleFormat
+}
+
+export interface DesiredCopy {
   content: Buffer
   tools: Set<ToolId>
+  source: CopySource
 }
 
 interface DesiredMcp {
@@ -119,9 +128,10 @@ export function emptyDesired(): Desired {
 export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLocation): Desired {
   const desired = emptyDesired()
   const at = (relative: string) => path.join(location.base, relative)
-  const addCopy = (file: string, content: Buffer, tool: ToolId) => {
+  const addCopy = (file: string, content: Buffer, tool: ToolId, source: CopySource) => {
     const existing = desired.copies.get(file)
-    if (existing === undefined) desired.copies.set(file, { content, tools: new Set([tool]) })
+    if (existing === undefined)
+      desired.copies.set(file, { content, tools: new Set([tool]), source })
     else existing.tools.add(tool)
   }
   for (const tool of tools) {
@@ -130,7 +140,8 @@ export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLo
     if (rules?.channel === 'directory') {
       for (const rule of team.rules) {
         const { fileName, content } = renderRule(rules.format, rule)
-        addCopy(path.join(at(rules.directory), fileName), Buffer.from(content), tool)
+        const source = { origin: rule.origin, format: rules.format }
+        addCopy(path.join(at(rules.directory), fileName), Buffer.from(content), tool, source)
       }
     } else if (rules?.channel === 'agents-md') {
       desired.blocks.set(at(rules.file), { block: rulesBlock(team.rules), tools: [tool] })
@@ -139,7 +150,8 @@ export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLo
     if (skills !== undefined) {
       for (const skill of team.skills) {
         for (const [relative, content] of skill.files) {
-          addCopy(path.join(at(skills), skill.name, ...relative.split('/')), content, tool)
+          const file = path.join(at(skills), skill.name, ...relative.split('/'))
+          addCopy(file, content, tool, { origin: `${skill.origin}/${relative}` })
         }
       }
     }
@@ -212,7 +224,7 @@ interface Planning extends PlanInput {
 
 const MISSING = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
 
-async function readMaybe(file: string): Promise<Buffer | undefined> {
+export async function readMaybe(file: string): Promise<Buffer | undefined> {
   try {
     return await readFile(file)
   } catch (error) {
@@ -226,7 +238,7 @@ async function readText(file: string): Promise<string | undefined> {
   return content?.toString('utf8')
 }
 
-function sha(content: Buffer | string): string {
+export function sha(content: Buffer | string): string {
   return createHash('sha256').update(content).digest('hex')
 }
 

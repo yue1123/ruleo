@@ -18,6 +18,7 @@ import { TOOLS } from './tools.ts'
 import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
 import { confirm } from './prompt.ts'
+import { visible } from './visible.ts'
 import { readState } from './state.ts'
 import { compareFiles } from './git.ts'
 import { distribute } from './roles.ts'
@@ -135,14 +136,6 @@ async function pendingHooks(context: AiContext, scope: ConnectedScope): Promise<
     pending.push({ hook, repo: config.repo, details: lines.join('\n') })
   }
   return pending
-}
-
-/** 控制字符写成看得见的样子：不能让内容里的转义序列在终端里把自己藏起来 */
-function visible(text: string): string {
-  return text.replaceAll(/[^\P{Cc}\n\t]/gu, (char) => {
-    const code = char.codePointAt(0) ?? 0
-    return String.raw`\x${code.toString(16).padStart(2, '0')}`
-  })
 }
 
 /** 写了名字（可以带 @版本）的只处理它们 */
