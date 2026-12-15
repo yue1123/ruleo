@@ -9,6 +9,8 @@ export type GenerateErrorCode =
   // 调用方：来源
   | 'NO_SOURCE'
   | 'FETCH_FAILED'
+  // 调用方：ruleo.config.ts 的 generate.names 和模板仓库对不上
+  | 'CONFIG_INVALID'
   // 模板仓库：generators.json、模板文件
   | 'MANIFEST_INVALID'
   | 'TEMPLATE_INVALID'

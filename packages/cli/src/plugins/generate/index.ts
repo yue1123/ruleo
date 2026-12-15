@@ -7,7 +7,8 @@
  *   pnpm ruleo generate <生成器> <名字> --patch             不写文件，输出新文件的 git diff
  *
  * 生成器和 create-ruleo 的项目模板在同一个模板仓库里。从哪个仓库拉：--source / --ref，其次 ruleo.config.ts 的
- * generate，最后是 @ruleo/create 默认的模板仓库。入口只放声明：拉取和渲染执行到时才加载。
+ * generate，最后是 @ruleo/create 默认的模板仓库。项目可以在 ruleo.config.ts 的 generate.names 里给生成器的名字
+ * 加规则，叠加在模板仓库的规则上。入口只放声明：拉取和渲染执行到时才加载。
  */
 
 import { definePlugin, defineArguments } from '../../index.ts'

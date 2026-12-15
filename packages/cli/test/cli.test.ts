@@ -675,7 +675,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         { 'ruleo.config.ts': `export default { generate: { src: './templates' } }` },
         ['--help'],
         'CONFIG_INVALID',
-        '的 generate.src 改成 source 或 ref：generate 只认这两个键。',
+        '的 generate.src 改成 source、ref 或 names：generate 只认这三个键。',
       ],
       [
         'generate 不是对象',
@@ -697,6 +697,81 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['--help'],
         'CONFIG_INVALID',
         '的 generate.ref 要写成非空的字符串：分支、tag 或 commit。',
+      ],
+      [
+        'generate.names 不是对象',
+        { 'ruleo.config.ts': `export default { generate: { names: [] } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        "的 generate.names 要写成对象，键是生成器名：{ component: { pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰' } }。",
+      ],
+      [
+        'generate.names 里有空的键',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { '': { pattern: 'a', description: 'b' } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names 里空的键换成生成器名，如 component：键是 ruleo generate 的生成器名。',
+      ],
+      [
+        'generate.names 里的规则不是对象',
+        { 'ruleo.config.ts': `export default { generate: { names: { page: '[a-z]+' } } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        "的 generate.names.page 要写成对象：{ pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰', example: 'UserCard' }。",
+      ],
+      [
+        '名字规则里多余的键',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { page: { pattern: 'a', description: 'b', regex: 'c' } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.regex 改成 pattern、description、example 中的一个：名字规则只认这几个键。',
+      ],
+      [
+        '名字规则缺 pattern',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { page: { description: 'b' } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.pattern 要写成非空的字符串：正则，对整个名字匹配，如 [A-Z][A-Za-z0-9]*。',
+      ],
+      [
+        '名字规则缺 description',
+        { 'ruleo.config.ts': `export default { generate: { names: { page: { pattern: 'a' } } } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.description 要写成非空的字符串：名字怎么写，报错和生成器列表里给人和 agent 看。',
+      ],
+      [
+        '名字规则的 description 是空字符串',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { page: { pattern: 'a', description: ' ' } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.description 要写成非空的字符串',
+      ],
+      [
+        '名字规则的 pattern 按 u 模式不是合法的正则（不带 u 时 a{ 是合法的）',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { page: { pattern: 'a{', description: 'b' } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.pattern：它不是合法的正则（按 u 模式解析）。',
+      ],
+      [
+        '名字规则的 example 不是字符串',
+        {
+          'ruleo.config.ts': `export default { generate: { names: { page: { pattern: 'a', description: 'b', example: 1 } } } }`,
+        },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.names.page.example 要写成非空的字符串：一个符合规则的名字，生成器的用法照着它写。',
       ],
       [
         'plugins 里放的不是插件',

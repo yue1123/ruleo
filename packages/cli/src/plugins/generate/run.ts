@@ -1,5 +1,6 @@
 /**
- * `pnpm ruleo generate`：拉取模板仓库 → 读 generators.json → 列出生成器，或算出要生成的文件再写入（`--patch` 时输出补丁）。
+ * `pnpm ruleo generate`：拉取模板仓库 → 读 generators.json，合进 ruleo.config.ts 的名字规则 → 列出生成器，
+ * 或算出要生成的文件再写入（`--patch` 时输出补丁）。
  *
  * 读、写文件和拉取都在这里，算哪些文件、每个怎么处理在 plan.ts（纯函数）。默认只写新文件：
  * 已存在且内容相同的跳过，内容不同的算冲突，有冲突时一个文件都不写，所以重复运行总是收敛到同一个结果。
@@ -24,6 +25,7 @@ import { defineRun } from '../../index.ts'
 import { generateError } from './errors.ts'
 import { resolveVariables } from './variables.ts'
 import { planFiles, renderFiles } from './plan.ts'
+import { withProjectNames } from './project-names.ts'
 import { readManifest, MANIFEST_FILE } from './manifest.ts'
 import {
   PLAIN,
@@ -43,7 +45,10 @@ const NOTHING_WRITTEN = '\n  有冲突，这次一个文件都没写。'
 export const run = defineRun<typeof generateArguments>(async (context) => {
   const fetched = fetchTemplates(context)
   try {
-    const manifest = readManifest(fetched.directory)
+    const manifest = withProjectNames(
+      readManifest(fetched.directory),
+      context.config.generate?.names,
+    )
     const { generator: name } = context.args
     if (name === undefined) return list(manifest, fetched, context)
     // await 在 try 里：拉取的临时目录要等读完模板才删

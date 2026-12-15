@@ -47,12 +47,27 @@ export interface ScriptInfo {
   packages?: Record<string, Record<string, string>>
 }
 
-/** `ruleo generate` 从哪个模板仓库拉生成器；命令行的 `--source` / `--ref` 临时覆盖 */
+/**
+ * 项目给 `ruleo generate` 的一个生成器的名字加的规则：叠加在模板仓库的规则上，名字两边都要符合，
+ * 所以项目只能收紧，不能放宽
+ */
+export interface NameRule {
+  /** 正则，对整个名字匹配（不用写 ^ 和 $，按 u 模式解析），和模板仓库 generators.json 的 `name.pattern` 一样 */
+  pattern: string
+  /** 名字怎么写：报错和生成器列表里给人和 agent 看 */
+  description: string
+  /** 一个符合全部规则的名字，代替模板仓库的例子；模板的例子不符合这条规则时必须写 */
+  example?: string
+}
+
+/** `ruleo generate` 从哪个模板仓库拉生成器、项目自己的名字规则；命令行的 `--source` / `--ref` 临时覆盖来源 */
 export interface GenerateConfig {
   /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `@ruleo/create` 默认的模板仓库 */
   source?: string
   /** 分支、tag 或 commit。没写时 git 地址拉 `@ruleo/create` 默认的分支，本地目录读工作区 */
   ref?: string
+  /** 生成器名 → 名字规则；写了模板仓库里没有的生成器时 `ruleo generate` 报错 */
+  names?: Record<string, NameRule>
 }
 
 /** `ruleo.config.ts` 的默认导出 */

@@ -3,7 +3,7 @@
  * 用同一套规则：拼到基准目录后面一定还在基准目录里，不会写到别处。
  */
 
-import type { NameSpec } from './types.ts'
+import type { Generator } from './types.ts'
 
 /** 相对路径（用 / 分隔）哪里写得不对，接在路径后面念：「x 里不能有 \」；没问题时是 undefined */
 export function pathProblem(text: string): string | undefined {
@@ -21,12 +21,22 @@ export function pathProblem(text: string): string | undefined {
   return undefined
 }
 
-/** 名字哪里写得不对：先按相对路径查，再对整个名字匹配 pattern；没问题时是 undefined */
-export function nameProblem(spec: NameSpec, name: string): string | undefined {
+/**
+ * 名字哪里写得不对，依次查：相对路径的写法 → 模板仓库的 pattern → 项目的规则（都对整个名字匹配）；
+ * 没问题时是 undefined
+ */
+export function nameProblem(
+  { generator, name: spec }: Pick<Generator, 'generator' | 'name'>,
+  name: string,
+): string | undefined {
   const problem = pathProblem(name)
   if (problem !== undefined) return problem
   if (spec.pattern !== undefined && !wholeMatch(spec.pattern).test(name)) {
     return `不符合写法 ${spec.pattern}`
+  }
+  const { project } = spec
+  if (project !== undefined && !wholeMatch(project.pattern).test(name)) {
+    return `不符合项目的规则（${project.description}，${project.pattern}，写在 ruleo.config.ts 的 generate.names.${generator}）`
   }
   return undefined
 }

@@ -41,7 +41,7 @@ export function formatList(generators: readonly Generator[], source: string, sty
   ].join('\n')
 }
 
-/** 一个生成器的用法：名字、一条能直接运行的命令、写到哪里、选项 */
+/** 一个生成器的用法：名字（和项目加的规则）、一条能直接运行的命令、写到哪里、选项 */
 export function formatUsage(generator: Generator, style: Style): string[] {
   const { name, options } = generator
   const label = (text: string): string => `    ${style.muted(text)}  `
@@ -49,6 +49,9 @@ export function formatUsage(generator: Generator, style: Style): string[] {
     `  ${style.title(generator.generator)}  ${generator.description}`,
     `${label('用法')}${exampleCommand(generator)}`,
     `${label('名字')}${name.description}`,
+    ...(name.project === undefined
+      ? []
+      : [`${label('项目')}${name.project.description}（ruleo.config.ts）`]),
     `${label('写到')}${target(generator)}`,
   ]
   const entries = Object.entries(options).map(([key, option]) => {

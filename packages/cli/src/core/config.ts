@@ -64,9 +64,9 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   return { config: config as Config, file }
 }
 
-const GENERATE_KEYS = new Set(['source', 'ref'])
+const GENERATE_KEYS = new Set(['source', 'ref', 'names'])
 
-/** generate 的形状：`{ source?: 非空字符串, ref?: 非空字符串 }` */
+/** generate 的形状：`{ source?: 非空字符串, ref?: 非空字符串, names?: { 生成器名: 名字规则 } }` */
 function checkGenerate(generate: unknown, file: string): void {
   if (generate === undefined) return
   const where = `${file} 的 generate`
@@ -81,17 +81,82 @@ function checkGenerate(generate: unknown, file: string): void {
   if (unknown !== undefined) {
     throw cliError(
       'CONFIG_INVALID',
-      `把 ${where}.${unknown} 改成 source 或 ref：generate 只认这两个键。`,
+      `把 ${where}.${unknown} 改成 source、ref 或 names：generate 只认这三个键。`,
     )
   }
-  for (const [key, value] of Object.entries(generate)) {
-    if (value === undefined) continue
-    if (typeof value !== 'string' || value.trim() === '') {
+  const { source, ref, names } = generate
+  if (source !== undefined) {
+    requireText(source, `${where}.source`, '模板仓库的 git 地址或本地目录')
+  }
+  if (ref !== undefined) requireText(ref, `${where}.ref`, '分支、tag 或 commit')
+  checkNames(names, `${where}.names`)
+}
+
+/** 名字规则的键和说明：多余的键报错（写错时规则悄悄不生效），说明用在「要写成非空的字符串」的报错里 */
+const NAME_RULE_HINTS = {
+  pattern: '正则，对整个名字匹配，如 [A-Z][A-Za-z0-9]*',
+  description: '名字怎么写，报错和生成器列表里给人和 agent 看',
+  example: '一个符合规则的名字，生成器的用法照着它写',
+}
+const NAME_RULE_KEYS = Object.keys(NAME_RULE_HINTS)
+
+/** generate.names 的形状：`{ 生成器名: { pattern: 正则, description: 说明, example?: 名字 } }` */
+function checkNames(names: unknown, where: string): void {
+  if (names === undefined) return
+  if (!isPlainObject(names)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where} 要写成对象，键是生成器名：{ component: { pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰' } }。`,
+    )
+  }
+  for (const [generator, rule] of Object.entries(names)) {
+    if (generator.trim() === '') {
       throw cliError(
         'CONFIG_INVALID',
-        `${where}.${key} 要写成非空的字符串：${key === 'source' ? '模板仓库的 git 地址或本地目录' : '分支、tag 或 commit'}。`,
+        `把 ${where} 里空的键换成生成器名，如 component：键是 ruleo generate 的生成器名。`,
       )
     }
+    checkNameRule(rule, `${where}.${generator}`)
+  }
+}
+
+function checkNameRule(rule: unknown, where: string): void {
+  if (!isPlainObject(rule)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where} 要写成对象：{ pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰', example: 'UserCard' }。`,
+    )
+  }
+  const unknown = Object.keys(rule).find((key) => !NAME_RULE_KEYS.includes(key))
+  if (unknown !== undefined) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `把 ${where}.${unknown} 改成 ${NAME_RULE_KEYS.join('、')} 中的一个：名字规则只认这几个键。`,
+    )
+  }
+  const { pattern, description, example } = rule
+  requireText(pattern, `${where}.pattern`, NAME_RULE_HINTS.pattern)
+  requireText(description, `${where}.description`, NAME_RULE_HINTS.description)
+  if (example !== undefined) requireText(example, `${where}.example`, NAME_RULE_HINTS.example)
+  compilePattern(pattern, `${where}.pattern`)
+}
+
+/** 和 ruleo generate 匹配名字时一样按 u 模式解析：写错时在这里报，而不是生成时才出错 */
+function compilePattern(pattern: string, where: string): RegExp {
+  try {
+    return new RegExp(pattern, 'u')
+  } catch (error) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `修正 ${where}：它不是合法的正则（按 u 模式解析）。\n${errorMessage(error)}`,
+      { cause: error },
+    )
+  }
+}
+
+function requireText(value: unknown, where: string, hint: string): asserts value is string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw cliError('CONFIG_INVALID', `${where} 要写成非空的字符串：${hint}。`)
   }
 }
 

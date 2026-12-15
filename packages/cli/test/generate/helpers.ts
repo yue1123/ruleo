@@ -95,9 +95,19 @@ export function templateRepository(files: Record<string, Files[string] | undefin
   )
 }
 
-/** 用这个生成器仓库的项目：web 是 Vue，admin 是 React，lib 认不出框架 */
-export function appProject(source: string | undefined, extra: Files = {}): string {
-  const generate = source === undefined ? '' : `generate: { source: ${JSON.stringify(source)} }`
+/**
+ * 用这个生成器仓库的项目：web 是 Vue，admin 是 React，lib 认不出框架。
+ * names 写进 ruleo.config.ts 的 generate.names（项目给生成器的名字加的规则）
+ */
+export function appProject(
+  source: string | undefined,
+  extra: Files = {},
+  names?: Record<string, unknown>,
+): string {
+  const generate =
+    source === undefined
+      ? ''
+      : `generate: ${JSON.stringify({ source, ...(names !== undefined && { names }) })}`
   return write({
     'package.json': { name: 'root', private: true },
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",

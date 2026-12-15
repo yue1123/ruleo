@@ -96,7 +96,7 @@ function readGenerator(root: string, generator: string, value: unknown): Generat
   const common = {
     generator,
     description: text(declared.description, `${where}.description`, '一句说明，列表里给使用者看'),
-    name: readNameSpec(declared.name, `${where}.name`),
+    name: readNameSpec(generator, declared.name, `${where}.name`),
     options: readOptions(declared.options, `${where}.options`),
   }
   const base = readBase(declared.base, `${where}.base`)
@@ -120,7 +120,7 @@ function readGenerator(root: string, generator: string, value: unknown): Generat
   }
 }
 
-function readNameSpec(value: unknown, where: string): NameSpec {
+function readNameSpec(generator: string, value: unknown, where: string): NameSpec {
   const declared = record(value, where, '{ "description": "…", "example": "…" }')
   onlyKeys(declared, NAME_KEYS, where)
   const pattern = optionalString(declared.pattern, `${where}.pattern`)
@@ -139,7 +139,7 @@ function readNameSpec(value: unknown, where: string): NameSpec {
     example: text(declared.example, `${where}.example`, '一个能直接用的名字，agent 照着写'),
     ...(pattern !== undefined && { pattern }),
   }
-  const problem = nameProblem(spec, spec.example)
+  const problem = nameProblem({ generator, name: spec }, spec.example)
   if (problem !== undefined) {
     throw invalid(
       `在模板仓库里改 ${where}.example：${spec.example} ${problem}，照着它写的名字会被拒绝。`,

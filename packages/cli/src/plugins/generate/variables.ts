@@ -19,7 +19,7 @@ export function resolveVariables(
   name: string,
   settings: readonly string[],
 ): Variables {
-  const problem = nameProblem(generator.name, name)
+  const problem = nameProblem(generator, name)
   if (problem !== undefined) {
     throw generateError(
       'INVALID_NAME',

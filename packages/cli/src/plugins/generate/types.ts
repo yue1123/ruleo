@@ -18,9 +18,12 @@ export interface GeneratorOption {
 /** 位置参数「名字」怎么写：agent 照着 example 写 */
 export interface NameSpec {
   description: string
+  /** 项目在 ruleo.config.ts 里写了 example 时是项目的，否则是模板仓库的 */
   example: string
   /** 正则，对整个名字做匹配（不用自己写 ^ 和 $） */
   pattern?: string
+  /** 项目在 ruleo.config.ts 的 generate.names 里加的规则：名字还要符合它 */
+  project?: { pattern: string; description: string }
 }
 
 interface GeneratorCommon {

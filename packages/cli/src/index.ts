@@ -4,8 +4,15 @@
  */
 
 export type { Issue, Result } from './api/command.ts'
-export type { Config, Plugin, ScriptInfo, ProjectConfig, GenerateConfig } from './api/plugin.ts'
 export type { OptionSpec, ArgumentsSpec, InferArguments, PositionalSpec } from './api/arguments.ts'
+export type {
+  Config,
+  Plugin,
+  NameRule,
+  ScriptInfo,
+  ProjectConfig,
+  GenerateConfig,
+} from './api/plugin.ts'
 export type {
   Mode,
   Logger,
