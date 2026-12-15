@@ -56,14 +56,14 @@
 
 `turbo-discover` 收进了统一的 CLI（[ruleo CLI](./ruleo-cli)），成为 `@ruleo/cli` 的内置插件，`packages/turbo-discover` 和 `@ruleo/turbo-discover` 这个包删除。上文的判断方法没有变，变的是：
 
-| 原来                                    | 现在                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------- |
-| 命令 `turbo-discover`                   | `pnpm ruleo turbo-discover`，参数 `--check`、`--verbose`、`--json` 不变                 |
-| 代码在 `packages/turbo-discover/src/`   | `packages/cli/src/plugins/turbo-discover/`，测试在 `packages/cli/test/turbo-discover/` |
-| `--json` 整份就是发现结果               | 内核统一的形状，发现结果在 `items[0].data` 里                                          |
-| 只能单独运行                            | 同一套判断也是 `pnpm ruleo check` 的单项 `check.turbo`（只有「配置可疑」算发现问题）    |
-| 改法是「往 tasks 里加什么」的 JSON 片段 | 另有 `--patch`：把对 turbo.json 的改法输出成 git diff，`git apply` 就能应用            |
-| 人工判断只能写类别                      | 可以写成对象带上原因：`{ "category": "side-effect", "reason": "写入 src/generated/" }` |
+| 原来                                    | 现在                                                                                           |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 命令 `turbo-discover`                   | `pnpm ruleo turbo-discover`，参数 `--check`、`--verbose`、`--json` 不变                         |
+| 代码在 `packages/turbo-discover/src/`   | `packages/cli/src/plugins/turbo-discover/`，测试在 `packages/cli/test/turbo-discover/`         |
+| `--json` 整份就是发现结果               | 内核统一的形状，发现结果在 `items[0].data` 里                                                  |
+| 只能单独运行                            | 同一套判断也是 `pnpm ruleo check turbo`，`pnpm ruleo check` 里会跑（只有「配置可疑」算发现问题） |
+| 改法是「往 tasks 里加什么」的 JSON 片段 | 另有 `--patch`：把对 turbo.json 的改法输出成 git diff，`git apply` 就能应用                    |
+| 人工判断只能写类别                      | 可以写成对象带上原因：`{ "category": "side-effect", "reason": "写入 src/generated/" }`         |
 
 顺带改了两处措辞（agent 会直接读这些文字）：
 

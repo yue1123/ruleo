@@ -18,24 +18,24 @@
 pnpm ruleo check
 ```
 
-每个单项一行，`✓` 通过、`✗` 发现问题。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
+每项检查一行，`✓` 通过、`✗` 发现问题。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
 
 ```
-✓ check.typecheck（check）
-✓ check.lint（check）
+✓ check typecheck（check）
+✓ check lint（check）
   跳过：没有包提供 lint 脚本
-✓ check.depcheck（check）
+✓ check depcheck（check）
   跳过：没有包提供 depcheck 脚本
-✓ check.knip（check）
+✓ check knip（check）
   跳过：根目录的 package.json 没有 knip 脚本
-✓ check.test（check）
-✓ check.turbo（turbo-discover）
+✓ check test（check）
+✓ check turbo（turbo-discover）
   跳过：没有 turbo.json
 ```
 
-单项调用的是 `package.json` 里的**同名脚本**（`check.lint` 跑 `lint` 脚本），项目里没有这个脚本就跳过。括号里是这个单项来自哪个插件。
+每项检查是 `check` 的一条子命令，调用 `package.json` 里的**同名脚本**（`check lint` 跑 `lint` 脚本），项目里没有这个脚本就跳过。括号里是它来自哪个插件。
 
-| 单项        | 跑什么                                                         |
+| 子命令      | 跑什么                                                         |
 | ----------- | -------------------------------------------------------------- |
 | `typecheck` | 各包的 `typecheck` 脚本                                        |
 | `lint`      | 各包的 `lint` 脚本                                             |
@@ -47,15 +47,15 @@ pnpm ruleo check
 有问题时，列出是哪个包，下面是工具自己的输出：
 
 ```
-✗ check.typecheck（check）
+✗ check typecheck（check）
   - 按下面的输出修复 根目录（my-app）的 typecheck 报错。
   根目录（my-app）：
     src/count.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
-✓ check.lint（check）
+✓ check lint（check）
   跳过：没有包提供 lint 脚本
 ```
 
-一项有问题不影响其他项，都会跑完。退出码：`0` 全部通过，`1` 有单项发现问题，`2` 命令本身出错（比如参数写错）。
+一项有问题不影响其他项，都会跑完。退出码：`0` 全部通过，`1` 有检查发现问题，`2` 命令本身出错（比如参数写错）。
 
 ::: warning 命令是 ruleo，不要写成 pnpm repo
 包名是 `@ruleo/cli`，但命令叫 `ruleo`。`pnpm repo …` 会被 pnpm 转给 `npm repo`（打开某个 npm 包的仓库主页），跑不到这里。
@@ -70,9 +70,9 @@ pnpm ruleo check --changed
 只在这次改动影响到的包里跑，改得少的时候快很多。只改了根目录的 `README.md` 时，什么都不用查：
 
 ```
-✓ check.typecheck（check）
+✓ check typecheck（check）
   跳过：这次改动没有影响到任何包
-✓ check.lint（check）
+✓ check lint（check）
   跳过：这次改动没有影响到任何包
 ```
 
@@ -97,16 +97,17 @@ pnpm ruleo check --changed
 
 ## 只跑某几项 {#items}
 
-把单项的名字写在后面：
+把子命令的名字写在后面，可以写一个，也可以写几个：
 
 ```sh
-pnpm ruleo check typecheck lint
+pnpm ruleo check lint
+pnpm ruleo check typecheck lint --changed
 ```
 
 名字写错时会提示相近的：
 
 ```
-check 里没有 typechek 这个单项，你是不是想写 typecheck：运行 pnpm ruleo check --help 查看所有单项。
+check 没有 typechek 这个子命令，你是不是想写 typecheck：可以写 typecheck、lint、depcheck、knip、test、turbo，运行 pnpm ruleo check --help 查看各自做什么。
 ```
 
 ## 给程序读 {#json}
@@ -122,10 +123,10 @@ pnpm ruleo check typecheck --json
   "ok": false,
   "items": [
     {
-      "name": "check.typecheck",
+      "name": "check typecheck",
       "plugin": "check",
       "status": "issues",
-      "durationMs": 568,
+      "durationMs": 610,
       "ok": false,
       "issues": [
         {
@@ -165,7 +166,7 @@ flowchart LR
 ```
 
 - monorepo 里，根目录的同名脚本不跑：它一般是「跑全部包」的入口。例外是根目录本身就是应用的项目（没有 turbo，根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包）
-- 单项一个接一个跑，不同时起：每个工具自己就会用满 CPU
+- 几项检查一个接一个跑，不同时起：每个工具自己就会用满 CPU
 
 ## 看项目的结构 {#info}
 
@@ -176,7 +177,7 @@ pnpm ruleo info
 一次给出两块：项目是什么类型，代码按什么分层。下面是一个刚生成不久的 Vue 项目：
 
 ```
-✓ info.project（info）
+✓ info project（info）
 
   单包项目 · pnpm@10.18.1 · Node ^22.22.2 || ^24.15.0 || >=26
 
@@ -186,7 +187,7 @@ pnpm ruleo info
   脚本
     .  dev build typecheck lint depcheck test
 
-✓ info.layers（info）
+✓ info layers（info）
 
   根目录 · my-app
   vue 预设 · 源码目录 src · 配置 .dependency-cruiser.ts
@@ -249,7 +250,7 @@ pnpm ruleo info layers
 pnpm ruleo info project --json
 ```
 
-monorepo 里，`info.project` 列出所有的包，`info.layers` 给每个配了依赖检查的包各一张表。在哪个目录运行都一样，给的是整个仓库。
+monorepo 里，`info project` 列出所有的包，`info layers` 给每个配了依赖检查的包各一张表。在哪个目录运行都一样，给的是整个仓库。
 
 ::: info 分层表是从哪来的
 不是 `ruleo` 里写死的一份。它加载项目里的 `.dependency-cruiser.ts`，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，所以给出的是**实际生效**的分层：改了源码目录、[关掉了某条分层规则](./depcheck/customize#rules)，表里跟着变，和 `pnpm depcheck` 实际拦的一致。项目没有配依赖检查时，这一块写「跳过」；配置是手写的（不是用 `defineConfig` 生成的）时，写明读不出分层、以那个文件为准。
@@ -498,7 +499,7 @@ MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env":
 
 ## 加自己的检查 {#plugins}
 
-团队自己的检查可以写成插件，加进 `check`，和内置的单项一起跑、一起汇总。在项目根目录的 `ruleo.config.ts` 里注册：
+团队自己的检查可以写成插件，加进 `check`，和内置的检查一起跑、一起汇总，也能用 `pnpm ruleo check <名字>` 单独跑。在项目根目录的 `ruleo.config.ts` 里注册：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
@@ -510,7 +511,7 @@ export default defineConfig({ plugins: [i18n()] })
 
 `info` 也一样：团队有自己的约定要告诉 agent（多语言文案放哪、接口文档在哪），插件往 `info` 里加一块，输出里标着它来自哪个插件。
 
-插件只能新增命令和单项，不能替换、关掉内置的。插件 API 在 1.0 之前是实验性的，写法见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
+插件只能新增命令、往 `check` 和 `info` 里加子命令，不能替换、关掉内置的。插件 API 在 1.0 之前是实验性的，写法见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
 
 ## 下一步 {#next}
 

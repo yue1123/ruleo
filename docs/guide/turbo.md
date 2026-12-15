@@ -244,7 +244,7 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 
 命令本身跑不起来时以 2 退出，第一行说明原因和怎么改：没找到 `turbo.json`（`turbo.jsonc` 也认）、没装 turbo、turbo 自己报错（如 `turbo.json` 写错）、参数或 `turboDiscover` 字段写错。
 
-同一套检查也在 `pnpm ruleo check` 里（单项 `check.turbo`），和 `--check` 一样只有「配置可疑」算失败，见 [ruleo](./ruleo)。
+同一套检查也在 `pnpm ruleo check` 里（`pnpm ruleo check turbo`），和 `--check` 一样只有「配置可疑」算失败，见 [ruleo](./ruleo)。
 
 ## 写下人工判断 {#manual}
 

@@ -6,16 +6,16 @@
 用法：pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
 
 命令：
-  check               跑所有检查单项，汇总结果（check）
-    check.typecheck   类型检查：各包的 typecheck 脚本（check）
-    check.lint        lint：各包的 lint 脚本（check）
-    check.depcheck    依赖方向和依赖卫生：各包的 depcheck 脚本（check）
-    check.knip        没人用的文件、导出和依赖：根目录的 knip 脚本（check）
-    check.test        测试：各包的 test 脚本（check）
-    check.turbo       turbo 里声明的任务，配置和脚本实际做的事对得上（turbo-discover）
+  check               跑所有检查，汇总结果（check）
+    check typecheck   类型检查：各包的 typecheck 脚本（check）
+    check lint        lint：各包的 lint 脚本（check）
+    check depcheck    依赖方向和依赖卫生：各包的 depcheck 脚本（check）
+    check knip        没人用的文件、导出和依赖：根目录的 knip 脚本（check）
+    check test        测试：各包的 test 脚本（check）
+    check turbo       turbo 里声明的任务，配置和脚本实际做的事对得上（turbo-discover）
   info                项目结构：仓库和各包的类型、分层表、目录约定（info）
-    info.project      仓库形态，每个包的目录、框架和脚本（info）
-    info.layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
+    info project      仓库形态，每个包的目录、框架和脚本（info）
+    info layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
   run                 列出各包的脚本，搜索、选一个运行（run）
   generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
@@ -36,18 +36,34 @@
 运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。
 ```
 
-命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令的参数、单项、子命令和来自哪个插件，默认的子命令在 `defaultSubcommand`）。
+命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令和子命令的参数、来自哪个插件；带子命令的命令用 `multiple` 写明一次能不能执行几条，默认的那一条在 `defaultSubcommand`）。
 
 ## 所有命令共用的约定 {#conventions}
 
 语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`。全局参数写在哪里都行，命令自己的参数写在命令名后面。
 
-有的命令下面挂着子命令（插件用 `subcommands` 声明，`pnpm ruleo --help` 里缩进列在命令下面，写成 `命令 子命令`）。下面的 `release` 是 [实施方案](/contributing/ruleo-cli#plugin-api) 里的示例插件：
+有的命令下面挂着子命令（插件用 `subcommands` 声明，`pnpm ruleo --help` 里缩进列在命令下面，写成 `命令 子命令`）。每条子命令有自己的帮助：`pnpm ruleo check lint --help`。按一次能执行几条分两种：
 
-- 子命令名紧跟在命令名后面，中间只能有全局参数：`pnpm ruleo release publish web`、`pnpm ruleo --json release publish web`
-- 每条子命令有自己的参数，`pnpm ruleo release publish --help` 只列它的；写了别的子命令的参数报 `UNKNOWN_OPTION`
-- 只写命令名时执行插件指定的默认子命令（`pnpm ruleo release` 等于 `pnpm ruleo release status`），命令名后面直接写的参数也交给它；没有指定默认的，要写子命令
-- `--json` 里这一项的 `name` 是全名，如 `"release publish"`
+|                      | 一次可以执行几条                                     | 每次只执行一条                                                    |
+| -------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 内置的               | `check`、`info`                                      | `generate`、`ai`                                                  |
+| 不写子命令时         | 全部执行，结果汇总成一份                             | 执行默认的那一条；没有默认的，要写子命令                          |
+| 写几个名字           | 只执行这几条，按写的顺序输出                         | 第二个词起是这条子命令的位置参数                                  |
+| 参数                 | 几条共用，写在子命令名前后都行                       | 每条有自己的，写了别的子命令的参数报 `UNKNOWN_OPTION`             |
+| 子命令名写在哪       | 命令名后面任意位置：`pnpm ruleo check --changed lint` | 紧跟在命令名后面，中间只能有全局参数：`pnpm ruleo ai pull --force` |
+| 其中一条自己出错时   | 只影响它，其他的照常给出结果                         | 就是整个命令出错                                                  |
+| 别的插件能不能往里加 | 能，帮助里标出来自哪个插件                           | 不能                                                              |
+
+`--json` 里每一条的 `name` 是全名，如 `"check lint"`、`"ai pull"`。
+
+每次只执行一条的，参数写在了子命令名前面时，报错里给出改好的命令：
+
+```
+$ pnpm ruleo ai --scope user pull
+把子命令名 pull 挪到 ai 后面、参数前面：pnpm ruleo ai pull --scope user。
+```
+
+只写命令名时，后面直接写的参数归默认的那一条：`pnpm ruleo ai --scope user` 等于 `pnpm ruleo ai status --scope user`。下面的 `release` 是 [实施方案](/contributing/ruleo-cli#plugin-api) 里的示例插件，看得到默认的是哪一条：
 
 ```
 $ pnpm ruleo release --help
@@ -69,14 +85,14 @@ $ pnpm ruleo release --help
 | `--debug`      | 在 stderr 打印每一步做了什么、花了多久，报错带原因和堆栈；也可以设 `RULEO_DEBUG=1` |
 | `--help`、`-h` | 帮助，不执行                                                                      |
 
-| 退出码 | 意思                                                           |
-| ------ | -------------------------------------------------------------- |
-| `0`    | 通过                                                           |
-| `1`    | 发现了问题（有单项没通过）                                     |
-| `2`    | 命令本身出错：参数写错、配置写错、工具没装、某个单项自己出错了 |
+| 退出码 | 意思                                                             |
+| ------ | ---------------------------------------------------------------- |
+| `0`    | 通过                                                             |
+| `1`    | 发现了问题（有一条没通过）                                       |
+| `2`    | 命令本身出错：参数写错、配置写错、工具没装、某条子命令自己出错了 |
 
 - 结果只写到 stdout，整个运行写一次；日志和调试信息写到 stderr
-- 文字输出里每个单项一行状态，后面是它的正文；正文分了段（中间有空行）的，和下一项之间也空一行
+- 文字输出里每条命令或子命令一行状态，后面是它的正文；正文分了段（中间有空行）的，和下一条之间也空一行
 - 没有接着终端时不提问，缺参数直接报错
 - 例外是 `run` 运行脚本时：stdout 和 stdin 交给脚本，退出码是脚本的退出码，不输出状态行
 - 报错的第一行是一句完整的改法；`--json` 时报错是 `{ "ok": false, "error": { "code", "kind", "message" } }`，`code` 是稳定的
@@ -94,31 +110,31 @@ $ pnpm ruleo release --help
 | 设了 `FORCE_COLOR`（非空）                         | 听它的：`0`、`false` 是不上，其他值是上；比上面几条都优先 |
 | `--json`、`--patch`                                | 从不上                                                    |
 
-状态行由 ruleo 上色（`✓` 绿，`✗` 和 `!` 红，名字加粗）；正文的颜色由各单项自己加，`run` 的选择列表也一样，都按同一个开关。
+状态行由 ruleo 上色（`✓` 绿，`✗` 和 `!` 红，名字加粗）；正文的颜色由各条命令自己加，`run` 的选择列表也一样，都按同一个开关。
 
 agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 里，人对着终端看也是纯文本。这时设 `FORCE_COLOR=1`。
 
 ## check {#check}
 
 ```
-用法：pnpm ruleo check [单项...] [--changed] [--json] [--patch] [--debug]
+用法：pnpm ruleo check [子命令...] [--changed] [--json] [--patch] [--debug]
 ```
 
-| 参数        | 作用                                                                       |
-| ----------- | -------------------------------------------------------------------------- |
-| `[单项...]` | 只跑写了名字的单项，短名（`lint`）和全名（`check.lint`）都行；不写就全部跑 |
-| `--changed` | 只查这次改动影响到的包，规则见 [下面](#changed)                            |
+| 参数          | 作用                                                          |
+| ------------- | ------------------------------------------------------------- |
+| `[子命令...]` | 只跑写了名字的几条：`pnpm ruleo check lint test`；不写就全部跑 |
+| `--changed`   | 只查这次改动影响到的包，规则见 [下面](#changed)               |
 
-### 单项 {#check-items}
+### 子命令 {#check-items}
 
-| 单项              | 来自           | 跑什么                                           | 跳过的情况                                                                         |
+| 子命令            | 来自           | 跑什么                                           | 跳过的情况                                                                         |
 | ----------------- | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `check.typecheck` | check          | 各包的 `typecheck` 脚本                          | 没有包有这个脚本                                                                   |
-| `check.lint`      | check          | 各包的 `lint` 脚本                               | 同上                                                                               |
-| `check.depcheck`  | check          | 各包的 `depcheck` 脚本                           | 同上                                                                               |
-| `check.knip`      | check          | 根目录的 `knip` 脚本，只跑一次                   | 根目录没有这个脚本；`--changed` 时没有包受影响                                     |
-| `check.test`      | check          | 各包的 `test` 脚本                               | 没有包有这个脚本                                                                   |
-| `check.turbo`     | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断 | 没有 `turbo.json`；`--changed` 时改动没碰 `package.json`、`turbo.json`、`tsconfig` |
+| `check typecheck` | check          | 各包的 `typecheck` 脚本                          | 没有包有这个脚本                                                                   |
+| `check lint`      | check          | 各包的 `lint` 脚本                               | 同上                                                                               |
+| `check depcheck`  | check          | 各包的 `depcheck` 脚本                           | 同上                                                                               |
+| `check knip`      | check          | 根目录的 `knip` 脚本，只跑一次                   | 根目录没有这个脚本；`--changed` 时没有包受影响                                     |
+| `check test`      | check          | 各包的 `test` 脚本                               | 没有包有这个脚本                                                                   |
+| `check turbo`     | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断 | 没有 `turbo.json`；`--changed` 时改动没碰 `package.json`、`turbo.json`、`tsconfig` |
 
 脚本怎么运行：
 
@@ -130,7 +146,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 - monorepo 的根目录不算一个包，它的同名脚本不跑。例外：没有 turbo，而且根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包（根目录本身是应用）
 - 不是 monorepo 时，跑的就是根目录这一个包的脚本
-- 内置的单项一个接一个跑，所以排在后面的单项，`durationMs` 里包含等前面的时间
+- 内置的子命令一个接一个跑，所以排在后面的，`durationMs` 里包含等前面的时间
 
 ### --changed 的范围 {#changed}
 
@@ -144,10 +160,10 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 ### 输出 {#check-output}
 
-文字输出里每个单项一行状态，后面是它的问题和正文：
+每条子命令一行状态，后面是它的问题和正文：
 
 ```
-✗ check.typecheck（check）
+✗ check typecheck（check）
   - 按下面的输出修复 根目录（my-app）的 typecheck 报错。
   根目录（my-app）：
     src/count.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
@@ -157,7 +173,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | ---- | ------------------------------------------------------------ |
 | `✓`  | 通过，或跳过（下一行写了原因）                               |
 | `✗`  | 发现了问题                                                   |
-| `!`  | 这个单项自己出错了（工具没装、turbo 跑不起来），其他单项照常 |
+| `!`  | 这条子命令自己出错了（工具没装、turbo 跑不起来），其他的照常 |
 
 ### --json 的字段 {#check-json}
 
@@ -166,10 +182,10 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
   "ok": false,
   "items": [
     {
-      "name": "check.typecheck",
+      "name": "check typecheck",
       "plugin": "check",
       "status": "issues",
-      "durationMs": 568,
+      "durationMs": 610,
       "ok": false,
       "issues": [{ "message": "按下面的输出修复 根目录（my-app）的 typecheck 报错。" }],
       "data": {
@@ -182,41 +198,41 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 }
 ```
 
-| 字段                    | 含义                                                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| `ok`                    | 所有单项都通过                                                                          |
-| `items[].name`          | 单项的全名                                                                              |
-| `items[].plugin`        | 来自哪个插件                                                                            |
-| `items[].status`        | `ok` 通过、`issues` 发现问题、`error` 这个单项自己出错了（此时带 `error`，没有 `data`） |
-| `items[].durationMs`    | 耗时（毫秒），包含排队等前面单项的时间                                                  |
-| `items[].issues`        | 每个出错的包一条                                                                        |
-| `items[].data.script`   | 跑的是哪个脚本                                                                          |
-| `items[].data.runner`   | `turbo` 或 `pnpm`：这次是怎么跑的                                                       |
-| `items[].data.packages` | 查了哪些包：`name`、`dir`（相对仓库根目录，根目录是 `.`）、`ok`，失败的带 `output`      |
-| `items[].data.skipped`  | 跳过时才有，写着原因                                                                    |
+| 字段                    | 含义                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `ok`                    | 全部通过                                                                                  |
+| `items[].name`          | 全名：`check 子命令`                                                                      |
+| `items[].plugin`        | 来自哪个插件                                                                              |
+| `items[].status`        | `ok` 通过、`issues` 发现问题、`error` 这条子命令自己出错了（此时带 `error`，没有 `data`） |
+| `items[].durationMs`    | 耗时（毫秒），包含排队等前面几条的时间                                                    |
+| `items[].issues`        | 每个出错的包一条                                                                          |
+| `items[].data.script`   | 跑的是哪个脚本                                                                            |
+| `items[].data.runner`   | `turbo` 或 `pnpm`：这次是怎么跑的                                                         |
+| `items[].data.packages` | 查了哪些包：`name`、`dir`（相对仓库根目录，根目录是 `.`）、`ok`，失败的带 `output`        |
+| `items[].data.skipped`  | 跳过时才有，写着原因                                                                      |
 
 现在的 `issues` 是每个包一条，问题的细节在 `output` 里，是工具的原始输出。以后会解析成每个问题一条（文件、行号、规则名）。
 
-`check.turbo` 的 `data` 是 `turbo-discover` 的完整结果，见 [下面](#turbo-discover)。
+`check turbo` 的 `data` 是 `turbo-discover` 的完整结果，见 [下面](#turbo-discover)。
 
 ## info {#info}
 
 ```
-用法：pnpm ruleo info [单项...] [--json] [--patch] [--debug]
+用法：pnpm ruleo info [子命令...] [--json] [--patch] [--debug]
 ```
 
-给出项目的结构，只描述、不检查：读得出来退出码就是 `0`。没有自己的参数，`[单项...]` 写了名字只看那几块。在仓库的哪个目录运行，给的都是整个仓库。
+给出项目的结构，只描述、不检查：读得出来退出码就是 `0`。没有自己的参数；写了子命令的名字只看那几块，如 `pnpm ruleo info layers`。在仓库的哪个目录运行，给的都是整个仓库。
 
-| 单项           | 来自 | 给出什么                                                     | 数据从哪来                                                       |
+| 子命令         | 来自 | 给出什么                                                     | 数据从哪来                                                       |
 | -------------- | ---- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `info.project` | info | 单包还是 monorepo、有没有 turbo、包管理器、Node 版本；每个包 | 各包的 `package.json`，根目录有没有 `turbo.json`                 |
-| `info.layers`  | info | 每个配了依赖检查的包：分层表、每层的目录建了没有、目录约定   | 包的 `.dependency-cruiser.*` 和项目装的 `@ruleo/depcruise-config` |
+| `info project` | info | 单包还是 monorepo、有没有 turbo、包管理器、Node 版本；每个包 | 各包的 `package.json`，根目录有没有 `turbo.json`                 |
+| `info layers`  | info | 每个配了依赖检查的包：分层表、每层的目录建了没有、目录约定   | 包的 `.dependency-cruiser.*` 和项目装的 `@ruleo/depcruise-config` |
 
-插件可以往 `info` 里加自己的单项，输出里排在内置的后面，括号里是插件名。
+插件可以往 `info` 里加自己的子命令，输出里排在内置的后面，括号里是插件名。
 
-文字输出每个单项一块，例子见 [指南](/guide/ruleo#info)。每行不超过 100 列（汉字占两列），放不下的自己折行、续行对齐，所以窄一点的终端里表格也不会散；这个宽度是固定的，不随终端变，管道那头读到的和终端里看到的是同一份。
+文字输出每条子命令一块，例子见 [指南](/guide/ruleo#info)。每行不超过 100 列（汉字占两列），放不下的自己折行、续行对齐，所以窄一点的终端里表格也不会散；这个宽度是固定的，不随终端变，管道那头读到的和终端里看到的是同一份。
 
-### info.project {#info-project}
+### info project {#info-project}
 
 ```json
 {
@@ -257,7 +273,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 只在 `devDependencies` 里有（测试样例、文档站用的） | 不算    |
 | 两个都有                                            | 不猜    |
 
-### info.layers {#info-layers}
+### info layers {#info-layers}
 
 每个包目录下找 `.dependency-cruiser.{ts,mts,cts,js,mjs,cjs,json}`（按这个顺序取第一个），有的包各给一张表：
 
@@ -336,17 +352,17 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 手写的配置是合法的用法，读不出分层的包单独列出来：
 
 ```
-✓ info.layers（info）
+✓ info layers（info）
 
   根目录 · my-app
   读不出分层（.dependency-cruiser.cjs）：这份配置不是用 @ruleo/depcruise-config 的 defineConfig(...)
   生成的（手写的、JSON、展开后重新拼的都读不出来），分层以这个文件为准
 ```
 
-报错只影响 `info.layers` 这一项，`info.project` 照常给出，退出码是 `2`：
+报错只影响 `info layers` 这一条，`info project` 照常给出，退出码是 `2`：
 
 ```
-! info.layers（info）出错了
+! info layers（info）出错了
   修正 .dependency-cruiser.ts 里的错误后重试：info 要加载它来读分层。
   sourceDirectory 写错了
 ```
@@ -787,16 +803,17 @@ projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的�
 
 ## 报错 {#errors}
 
-退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
+退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
 
 | code                                                      | 什么时候                                                                                                                                                                                                   |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `UNKNOWN_COMMAND`                                         | 没有这个命令（会提示相近的）                                                                                                                                                                               |
-| `UNKNOWN_ITEM`                                            | 组命令里没有这个单项                                                                                                                                                                                       |
 | `UNKNOWN_SUBCOMMAND`                                      | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                     |
 | `MISSING_SUBCOMMAND`                                      | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                                 |
+| `OPTION_BEFORE_SUBCOMMAND`                                | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
 | `UNKNOWN_OPTION` 等                                       | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
 | `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                    | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                        |
+| `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`        | 插件往命令里加的子命令重名；要加进去的命令不存在，或者不收别的插件加的                                                                                                                                     |
 | `AFFECTED_NOT_GIT`                                        | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                                |
 | `AFFECTED_NO_BASE`                                        | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                             |
 | `CHECK_TURBO_NOT_FOUND`                                   | 有 `turbo.json` 却没装 turbo                                                                                                                                                                               |
@@ -805,10 +822,10 @@ projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的�
 | `TURBO_CONFIG_NOT_FOUND`                                  | `turbo-discover`：没找到 `turbo.json`                                                                                                                                                                      |
 | `TURBO_NOT_FOUND`、`TURBO_FAILED`                         | `turbo-discover`：没装 turbo、turbo 自己报错                                                                                                                                                               |
 | `TURBO_DISCOVER_SETTINGS`                                 | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                                 |
-| `INFO_DEPCRUISE_CONFIG_FAILED`                            | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
-| `INFO_DEPCRUISE_OUTDATED`                                 | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
-| `INFO_DEPCRUISE_MISMATCH`                                 | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
-| `INFO_DEPCRUISE_BROKEN`                                   | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
+| `INFO_DEPCRUISE_CONFIG_FAILED`                            | `info layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
+| `INFO_DEPCRUISE_OUTDATED`                                 | `info layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
+| `INFO_DEPCRUISE_MISMATCH`                                 | `info layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
+| `INFO_DEPCRUISE_BROKEN`                                   | `info layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
 | `RUN_UNKNOWN_PACKAGE`                                     | `run`：没有这个包（会提示相近的）                                                                                                                                                                          |
 | `RUN_UNKNOWN_SCRIPT`                                      | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                                |
 | `RUN_NO_TERMINAL`                                         | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                       |
