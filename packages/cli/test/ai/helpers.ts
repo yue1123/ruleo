@@ -1,0 +1,142 @@
+/* eslint-disable no-template-curly-in-string -- MCP 配置里的 ${变量} 是原样写进文件的占位符，不是模板字符串 */
+
+/**
+ * ruleo ai 的用例共用：临时的家目录（HOME 指过去，「装了哪些工具」「~/.ruleo/ai」都在里面）、
+ * 团队仓库（真实的 git 仓库，init 时真实克隆）、项目（真实的 git 仓库，看得到 .git/info/exclude）。
+ */
+
+import path from 'node:path'
+import { vi, afterEach, beforeEach } from 'vitest'
+import { rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+
+import type { ToolId } from '../../src/plugins/ai/tools.ts'
+import type { AiJson } from '../../src/plugins/ai/types.ts'
+
+import { runCli } from '../../src/testing.ts'
+import { git, project, commitAll } from '../helpers.ts'
+import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+
+/** 每个用例一个新的家目录：HOME 指向它，os.homedir() 和 git 都用它 */
+export function useHome(): { readonly current: string } {
+  const holder = { current: '' }
+  beforeEach(() => {
+    holder.current = project({})
+    vi.stubEnv('HOME', holder.current)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+  return holder
+}
+
+/** 在家目录里建出这些工具的目录，让它们算「装了」 */
+export function install(home: string, tools: readonly ToolId[] = TOOL_IDS): void {
+  for (const tool of tools) mkdirSync(path.join(home, TOOLS[tool].home), { recursive: true })
+}
+
+export const STYLE_RULE = "---\npaths:\n  - 'src/**/*.ts'\n---\n\n工具函数用 es-toolkit。\n"
+export const COMMIT_RULE = '提交信息用 Conventional Commits。\n'
+export const DEPLOY_SKILL =
+  '---\nname: deploy\ndescription: 部署到预览环境\n---\n\n先跑 pnpm verify。\n'
+
+export const MCP = {
+  servers: [
+    { name: 'docs', command: 'npx', args: ['-y', 'docs-mcp'], env: { TOKEN: '${DOCS_TOKEN}' } },
+    { name: 'search', transport: 'http', url: 'https://example.com/mcp', tools: ['claude'] },
+  ],
+}
+
+const TEAM_FILES: Record<string, string> = {
+  'rules/style.md': STYLE_RULE,
+  'rules/commit.md': COMMIT_RULE,
+  'skills/deploy/SKILL.md': DEPLOY_SKILL,
+  'skills/deploy/scripts/run.sh': 'echo deploy\n',
+  'mcp/mcp.json': `${JSON.stringify(MCP, undefined, 2)}\n`,
+}
+
+/** 团队仓库：写好文件、提交到 main */
+export function teamRepository(files: Record<string, string> = TEAM_FILES): string {
+  const directory = project(files)
+  commitAll(directory)
+  return directory
+}
+
+/** 改团队仓库（undefined 是删掉）再提交一次，像别人推了新的提交 */
+export function changeTeam(directory: string, files: Record<string, string | undefined>): void {
+  for (const [file, content] of Object.entries(files)) {
+    const target = path.join(directory, file)
+    if (content === undefined) {
+      rmSync(target, { force: true })
+    } else {
+      mkdirSync(path.dirname(target), { recursive: true })
+      writeFileSync(target, content)
+    }
+  }
+  git(directory, 'add', '--all')
+  git(directory, 'commit', '--quiet', '--message', 'change')
+}
+
+/** 项目：一个 git 仓库，根目录有 package.json */
+export function workspaceProject(files: Record<string, string> = {}): string {
+  const directory = project({ 'package.json': '{ "name": "app" }\n', ...files })
+  commitAll(directory)
+  return directory
+}
+
+export function read(directory: string, file: string): string {
+  return readFileSync(path.join(directory, file), 'utf8')
+}
+
+export function hasFile(directory: string, file: string): boolean {
+  return existsSync(path.join(directory, file))
+}
+
+export function write(directory: string, file: string, content: string): void {
+  mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
+  writeFileSync(path.join(directory, file), content)
+}
+
+interface JsonItem {
+  ok: boolean
+  data?: AiJson
+  issues?: { message: string; file?: string }[]
+  error?: { code: string; message: string }
+}
+
+/** 运行 `ruleo ai …`，返回退出码、文字输出和 --json 的那一项 */
+export async function ai(cwd: string, ...parameters: string[]) {
+  const { exitCode, stdout, stderr } = await runCli(['ai', ...parameters], { cwd })
+  return { exitCode, stdout, stderr }
+}
+
+export async function aiJson(cwd: string, ...parameters: string[]) {
+  const { exitCode, stdout, stderr } = await runCli(['ai', '--json', ...parameters], { cwd })
+  const parsed = JSON.parse(stdout) as {
+    ok: boolean
+    items?: JsonItem[]
+    error?: JsonItem['error']
+  }
+  const item = parsed.items?.[0]
+  return { exitCode, stderr, item, error: item?.error ?? parsed.error }
+}
+
+/** 只要退出码 */
+export async function exitCodeOf(cwd: string, ...parameters: string[]): Promise<number> {
+  const { exitCode } = await ai(cwd, ...parameters)
+  return exitCode
+}
+
+/** 只要报错的 code */
+export async function errorCodeOf(
+  cwd: string,
+  ...parameters: string[]
+): Promise<string | undefined> {
+  const { error } = await aiJson(cwd, ...parameters)
+  return error?.code
+}
+
+/** 只要 issues */
+export async function issuesOf(cwd: string, ...parameters: string[]) {
+  const { item } = await aiJson(cwd, ...parameters)
+  return item?.issues
+}

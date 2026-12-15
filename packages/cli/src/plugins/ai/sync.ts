@@ -1,0 +1,356 @@
+/**
+ * 同步的核心，分三步，前两步不写任何文件（status 和 --dry-run 只走到第二步）：
+ *
+ * 1. desiredFor：团队仓库的内容 × 选中的工具 → 每个文件应该是什么（规则和 skill 的副本、MCP 条目、AGENTS.md 里的区域）
+ * 2. createPlan：和磁盘上的现状、账本比较，得出每一处的结果和要写的文件
+ * 3. applyPlan：写文件、删文件，清掉删空了的目录
+ *
+ * 归属照 teamai 的 delivered-copies.ts：账本记下 ruleo 最后写进去的内容的哈希。
+ * 磁盘上的和记下的一样才能覆盖或删除；你改过的保留，不是 ruleo 写的同名文件跳过（--force 才动它们）。
+ */
+
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { rm, mkdir, rmdir, readFile, writeFile } from 'node:fs/promises'
+
+import type { McpServer } from './mcp.ts'
+import type { TeamContent } from './team.ts'
+import type { ToolId, McpFormat } from './tools.ts'
+import type { AiState, ScopeLocation } from './state.ts'
+
+import { TOOLS } from './tools.ts'
+import { compare } from './compare.ts'
+import { editBlock } from './blocks.ts'
+import { renderRule, rulesBlock, RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
+import {
+  mergeJson,
+  mergeToml,
+  renderCodex,
+  renderEntry,
+  McpParseError,
+  isEmptyMcpJson,
+} from './mcp.ts'
+
+export type ChangeAction =
+  'add' | 'current' | 'keep' | 'malformed' | 'remove' | 'skip' | 'unreadable' | 'update'
+
+export type ChangeKind = 'file' | 'mcp' | 'rules-block'
+
+export interface Change {
+  action: ChangeAction
+  kind: ChangeKind
+  /** 绝对路径 */
+  file: string
+  /** MCP 条目的名字 */
+  name?: string
+  /** 哪些工具读它；从账本里清掉的文件不知道 */
+  tools: ToolId[]
+  /** keep 时：团队仓库里已经没有它了 */
+  orphaned?: boolean
+  /** unreadable 时读不出来的原因 */
+  reason?: string
+}
+
+interface DesiredCopy {
+  content: Buffer
+  tools: Set<ToolId>
+}
+
+interface DesiredMcp {
+  format: McpFormat
+  tool: ToolId
+  servers: McpServer[]
+}
+
+export interface Desired {
+  /** 绝对路径 → 内容：规则和 skill 的每个文件 */
+  copies: Map<string, DesiredCopy>
+  /** MCP 配置文件的绝对路径 → 要写进去的服务 */
+  mcp: Map<string, DesiredMcp>
+  /** 有规则区域的文件 → 区域全文（没有规则时 undefined，区域要删掉） */
+  blocks: Map<string, { block: string | undefined; tools: ToolId[] }>
+}
+
+export function emptyDesired(): Desired {
+  return { copies: new Map(), mcp: new Map(), blocks: new Map() }
+}
+
+export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLocation): Desired {
+  const desired = emptyDesired()
+  const at = (relative: string) => path.join(location.base, relative)
+  const addCopy = (file: string, content: Buffer, tool: ToolId) => {
+    const existing = desired.copies.get(file)
+    if (existing === undefined) desired.copies.set(file, { content, tools: new Set([tool]) })
+    else existing.tools.add(tool)
+  }
+  for (const tool of tools) {
+    const descriptor = TOOLS[tool]
+    const rules = descriptor.rules[location.scope]
+    if (rules?.channel === 'directory') {
+      for (const rule of team.rules) {
+        const { fileName, content } = renderRule(rules.format, rule)
+        addCopy(path.join(at(rules.directory), fileName), Buffer.from(content), tool)
+      }
+    } else if (rules?.channel === 'agents-md') {
+      desired.blocks.set(at(rules.file), { block: rulesBlock(team.rules), tools: [tool] })
+    }
+    const skills = descriptor.skills[location.scope]
+    if (skills !== undefined) {
+      for (const skill of team.skills) {
+        for (const [relative, content] of skill.files) {
+          addCopy(path.join(at(skills), skill.name, ...relative.split('/')), content, tool)
+        }
+      }
+    }
+    const mcp = descriptor.mcp[location.scope]
+    if (mcp === undefined) continue
+    const servers = team.mcp.filter((server) => server.tools?.includes(tool) ?? true)
+    desired.mcp.set(at(mcp.file), { format: mcp.format, tool, servers })
+  }
+  return desired
+}
+
+/** 删文件以后往上清空目录时不越过的目录：落点、各工具的家目录和资源目录 */
+export function keptDirectories(location: ScopeLocation): Set<string> {
+  const kept = new Set([location.base])
+  const add = (relative: string) => {
+    for (
+      let current = relative;
+      current !== '.' && current !== '';
+      current = path.dirname(current)
+    ) {
+      kept.add(path.join(location.base, current))
+    }
+  }
+  for (const descriptor of Object.values(TOOLS)) {
+    if (location.scope === 'user') add(descriptor.home)
+    const rules = descriptor.rules[location.scope]
+    if (rules !== undefined)
+      add(rules.channel === 'directory' ? rules.directory : path.dirname(rules.file))
+    const skills = descriptor.skills[location.scope]
+    if (skills !== undefined) add(skills)
+    const mcp = descriptor.mcp[location.scope]
+    if (mcp !== undefined) add(path.dirname(mcp.file))
+  }
+  return kept
+}
+
+export interface Plan {
+  changes: Change[]
+  /** 绝对路径 → 新内容；undefined 表示删掉 */
+  writes: Map<string, Buffer | undefined>
+  /** 执行完以后的账本（rev 由调用方填） */
+  state: AiState
+}
+
+export interface PlanInput {
+  desired: Desired
+  state: AiState
+  /** --force：你改过的、不是 ruleo 写的也覆盖和删除 */
+  isForced: boolean
+}
+
+/** 三类内容共用的：输入、要往里填的计划、ruleo 新建过的文件 */
+interface Planning extends PlanInput {
+  plan: Plan
+  created: Set<string>
+}
+
+const MISSING = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
+
+async function readMaybe(file: string): Promise<Buffer | undefined> {
+  try {
+    return await readFile(file)
+  } catch (error) {
+    if (MISSING.has((error as NodeJS.ErrnoException).code ?? '')) return undefined
+    throw error
+  }
+}
+
+async function readText(file: string): Promise<string | undefined> {
+  const content = await readMaybe(file)
+  return content?.toString('utf8')
+}
+
+function sha(content: Buffer | string): string {
+  return createHash('sha256').update(content).digest('hex')
+}
+
+export async function createPlan(input: PlanInput): Promise<Plan> {
+  const plan: Plan = {
+    changes: [],
+    writes: new Map(),
+    state: { files: {}, mcp: {}, blocks: [], created: [] },
+  }
+  const planning: Planning = { ...input, plan, created: new Set(input.state.created) }
+  await planCopies(planning)
+  await planMcp(planning)
+  await planBlocks(planning)
+  // 删掉的不再记；没动过的照旧记着
+  plan.state.created = [...planning.created]
+    .filter((file) => !plan.writes.has(file) || plan.writes.get(file) !== undefined)
+    .toSorted(compare)
+  return plan
+}
+
+/** 写一个整文件：内容删光了、文件又是 ruleo 新建的就删掉 */
+function writeWhole({ plan, created }: Planning, file: string, text: string, isEmpty: boolean) {
+  if (isEmpty && created.has(file)) {
+    plan.writes.set(file, undefined)
+    created.delete(file)
+  } else {
+    plan.writes.set(file, Buffer.from(text))
+  }
+}
+
+async function planCopies({ plan, desired, state, isForced }: Planning) {
+  const files = plan.state.files
+  for (const [file, { content, tools }] of desired.copies) {
+    const disk = await readMaybe(file)
+    const next = sha(content)
+    const recorded = state.files[file]
+    let action: ChangeAction
+    if (disk !== undefined && sha(disk) === next) {
+      action = 'current'
+      files[file] = next
+    } else if (
+      disk === undefined ||
+      isForced ||
+      (recorded !== undefined && sha(disk) === recorded)
+    ) {
+      action = disk === undefined ? 'add' : 'update'
+      plan.writes.set(file, content)
+      files[file] = next
+    } else if (recorded === undefined) {
+      action = 'skip'
+    } else {
+      action = 'keep'
+      files[file] = recorded
+    }
+    plan.changes.push({ action, kind: 'file', file, tools: [...tools] })
+  }
+  for (const [file, recorded] of Object.entries(state.files)) {
+    if (desired.copies.has(file)) continue
+    const disk = await readMaybe(file)
+    if (disk === undefined) continue
+    if (isForced || sha(disk) === recorded) {
+      plan.changes.push({ action: 'remove', kind: 'file', file, tools: [] })
+      plan.writes.set(file, undefined)
+    } else {
+      // 团队删了、你又改过：留给你，账本里不再记它
+      plan.changes.push({ action: 'keep', kind: 'file', file, tools: [], orphaned: true })
+    }
+  }
+}
+
+function mergeMcp(
+  file: string,
+  text: string | undefined,
+  target: DesiredMcp | undefined,
+  input: { ledger: Record<string, string>; isForced: boolean },
+) {
+  const servers = target?.servers ?? []
+  if (file.endsWith('.toml')) {
+    const desired = new Map(servers.map((server) => [server.name, renderCodex(server)]))
+    return mergeToml(text, { ...input, desired })
+  }
+  const format = target === undefined || target.format === 'codex' ? 'claude' : target.format
+  const desired = new Map(servers.map((server) => [server.name, renderEntry(format, server)]))
+  return mergeJson(text, { ...input, desired })
+}
+
+async function planMcp(planning: Planning) {
+  const { plan, desired, state, isForced, created } = planning
+  const files = [...new Set([...desired.mcp.keys(), ...Object.keys(state.mcp)])].toSorted(compare)
+  for (const file of files) {
+    const target = desired.mcp.get(file)
+    const tools = target === undefined ? [] : [target.tool]
+    const ledger = state.mcp[file] ?? {}
+    const text = await readText(file)
+    let merged
+    try {
+      merged = mergeMcp(file, text, target, { ledger, isForced })
+    } catch (error) {
+      if (!(error instanceof McpParseError)) throw error
+      plan.changes.push({ action: 'unreadable', kind: 'mcp', file, tools, reason: error.message })
+      if (Object.keys(ledger).length > 0) plan.state.mcp[file] = ledger
+      continue
+    }
+    for (const { name, action } of merged.changes) {
+      const isOrphaned = action === 'keep' && merged.ledger[name] === undefined
+      plan.changes.push({
+        action,
+        kind: 'mcp',
+        file,
+        name,
+        tools,
+        ...(isOrphaned && { orphaned: true }),
+      })
+    }
+    if (Object.keys(merged.ledger).length > 0) plan.state.mcp[file] = merged.ledger
+    if (merged.text === undefined || merged.text === text) continue
+    if (text === undefined) created.add(file)
+    const isEmpty = file.endsWith('.toml') ? merged.text.trim() === '' : isEmptyMcpJson(merged.text)
+    writeWhole(planning, file, merged.text, isEmpty)
+  }
+}
+
+async function planBlocks(planning: Planning) {
+  const { plan, desired, state, created } = planning
+  const markers = { start: RULES_BLOCK_START, end: RULES_BLOCK_END }
+  const files = [...new Set([...desired.blocks.keys(), ...state.blocks])].toSorted(compare)
+  for (const file of files) {
+    const target = desired.blocks.get(file)
+    const block = target?.block
+    const tools = target?.tools ?? []
+    const text = await readText(file)
+    const edit = editBlock(text, block, markers)
+    if (edit.kind === 'malformed') {
+      plan.changes.push({ action: 'malformed', kind: 'rules-block', file, tools })
+      plan.state.blocks.push(file)
+      continue
+    }
+    if (block !== undefined) plan.state.blocks.push(file)
+    if (edit.text === (text ?? '')) {
+      if (block !== undefined)
+        plan.changes.push({ action: 'current', kind: 'rules-block', file, tools })
+      continue
+    }
+    const hasOldBlock = text?.includes(RULES_BLOCK_START) === true
+    const action: ChangeAction = block === undefined ? 'remove' : hasOldBlock ? 'update' : 'add'
+    plan.changes.push({ action, kind: 'rules-block', file, tools })
+    if (text === undefined) created.add(file)
+    writeWhole(planning, file, edit.text, edit.text.trim() === '')
+  }
+}
+
+export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {
+  for (const [file, content] of plan.writes) {
+    if (content === undefined) {
+      await rm(file, { force: true })
+      await pruneEmpty(path.dirname(file), kept)
+    } else {
+      await mkdir(path.dirname(file), { recursive: true })
+      await writeFile(file, content)
+    }
+  }
+}
+
+/** 从 directory 往上删空目录，碰到不空的或要留着的就停 */
+async function pruneEmpty(directory: string, kept: Set<string>): Promise<void> {
+  for (let current = directory; !kept.has(current); current = path.dirname(current)) {
+    if (path.dirname(current) === current) return
+    try {
+      await rmdir(current)
+    } catch {
+      return
+    }
+  }
+}
+
+/** 文件在不在落点里面（exclude 只能写项目里的路径） */
+export function relativeInside(base: string, file: string): string | undefined {
+  const relative = path.relative(base, file)
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return undefined
+  return relative.split(path.sep).join('/')
+}

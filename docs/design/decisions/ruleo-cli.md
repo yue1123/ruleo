@@ -458,6 +458,41 @@ flowchart LR
 
 类型上的一处细节：在声明里禁止某个字段（带子命令的命令写了 `run`、普通命令写了 `default`）不能写成 `never`。`definePlugin` 拿声明和检查用的类型取交集，写了的值和 `never` 对不上时 TypeScript 把整条命令的类型化成 `never`，报错落到这条命令的每个字段上；换成一个以说明为键的对象类型，报错只落在写错的字段上，还带着说明。子命令的 `run` 在声明的形状里也是可选的、由检查用的类型要求：写成必填的话，漏写一个 `run` 会让整份声明推不出来，别处的错跟着报不出来。`test/types.test.ts` 守着这些。
 
+## 修订：新增 ai，取代计划中的 sync（2026-12-15） {#revision-ai}
+
+新增内置命令 `pnpm ruleo ai`：把一个团队仓库里的 rules、skills 和 MCP 按每个 AI 工具的格式写进它们读的位置（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），用法见 [指南](/guide/ruleo#ai)、[参考](/reference/ruleo#ai)。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli)：它没有叫 `ai` 的命令，对应的是 `teamai init` / `pull` / `uninstall`。
+
+**取代实施方案阶段 4 的 `sync`**。`sync` 原来要做的是「把给 agent 的说明写进 `AGENTS.md` 的区域、把 skill 放进 `.claude/skills/`」，`ai` 做的是同一件事，范围更大（五个工具、MCP），内容来自团队仓库而不是 CLI 自己。CLI 和插件附带的 skill 以后作为 `ai` 的另一个来源加进来，不再单独做 `sync`。
+
+**照搬 teamai 的模型**（使用者选的，没有采用「源文件放在项目里、生成的文件提交」的做法）：
+
+| 方面       | 做法                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 源         | 独立的团队仓库，克隆到 `~/.ruleo/ai/`；项目里只有生成的文件                                                                      |
+| 范围       | `workspace` 写进项目，`user` 写进家目录                                                                                         |
+| 归属       | 账本记下 ruleo 写进去的每个文件和 MCP 条目的哈希：只改还是 ruleo 写的样子的；你改过的保留，不是 ruleo 写的跳过，`--force` 才动     |
+| 不污染 git | workspace 下写进项目的文件列进 `.git/info/exclude` 里 ruleo 的一段                                                               |
+| 工具       | 所有按工具区分的事实（路径、格式）只写在 `src/plugins/ai/tools.ts` 的描述表里，照 teamai 的工具描述符；没装的工具不写、不建目录 |
+| 合并       | 有标记的区域只改区域内（标记坏了整个文件不动）；MCP 只改 ruleo 管的条目，JSONC 注释、TOML 的其他段保留                           |
+
+**写成子命令**：`init`、`pull`、`status`（只写 `pnpm ruleo ai` 时执行它）、`uninstall` 四条子命令各有自己的参数，帮助里能看到，用错了由内核报错。最初是一个位置参数 `action`，为此内核加了子命令，见 [修订：命令可以带子命令](#revision-subcommands)。
+
+**和上文约定不一样的地方**：
+
+- **会写文件**。约定是「只给建议不直接改，能确定的改法用 `--patch`」。`ai pull` 的目的就是写进各工具的位置，而且写的是 ruleo 自己管的文件（git 也看不到），所以直接写；`status` 和 `--dry-run` 只看不改。`--patch` 不支持：大部分文件在项目之外（家目录、exclude 掉的文件），diff 没法 `git apply`
+- **`status` 有差别时退出码 1**，和 `check` 一样表示「发现了问题」，agent 和脚本能据此决定要不要 `pull`；`pull` 里你改过的、不是 ruleo 写的只在 `issues` 里提示，退出码仍是 0（照 teamai）
+
+**和 teamai 不一样的地方**：
+
+- 不做 `push`（把本地改动以 PR 形式推回团队仓库）、hooks、culture、agents，以及角色、命名空间这类按人分发的规则
+- 不靠 SessionStart hook 自动拉取，`pull` 要自己运行
+- MCP 的源是 `mcp/mcp.json` 而不是 YAML，免得多一个依赖；`${变量}` 不展开成明文（teamai 会），由工具自己展开，密钥不落到文件里
+- Codex 在项目里没有规则目录，teamai 用 SessionStart hook 注入；这里写进项目 `AGENTS.md` 的区域（使用者选的）。`AGENTS.md` 通常是项目提交了的文件，这一段会出现在 `git diff` 里
+- Claude Code 的项目级 skills 写 `.claude/skills/`、MCP 写 `.mcp.json`（teamai 标为未知，或写在 `~/.claude.json` 按项目的那一份里）；Cursor 的 skills、Antigravity 的项目级 MCP，teamai 标的是「不知道读不读」，这里不写
+- 没有 teamai 的「用团队仓库的 git 历史认领没记账的副本」：账本里没有的同名文件一律当成别人的
+
+还没验证的：各工具实际是否都按表里的位置读到（路径照 teamai 的描述符，测试只验证写到了哪里）；Windows。
+
 ## 修订：新增 generate（2026-12-16） {#revision-generate}
 
 不在第一版的命令里，按需要加的：`ruleo generate <生成器> <名字>` 按模板仓库里声明的生成器新建页面、组件、接口模块等常用代码。用法见 [指南](/guide/ruleo#generate)，格式见 [参考](/reference/ruleo#generate)。

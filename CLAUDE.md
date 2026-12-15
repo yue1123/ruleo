@@ -9,6 +9,7 @@
 - `pnpm ruleo turbo-discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据，`--patch` 把对 turbo.json 的改法输出成 git diff）。根目录的 `pnpm turbo:discover` / `turbo:check` 是它的别名
 - `pnpm ruleo info`：项目结构（仓库形态、每个包的框架和脚本、分层表、目录约定），`--json` 给程序读，`pnpm ruleo info layers` 只看分层
 - `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / depcheck / knip / test / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的单项。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
+- `pnpm ruleo ai [init <团队仓库> | pull | status | uninstall]`：把团队仓库里的 rules、skills、MCP 按各 AI 工具的格式同步进 Claude Code、Cursor、Copilot、Codex、Antigravity（参考 teamai-cli，数据在 `~/.ruleo/ai/`）
 - `pnpm ruleo run <包> <脚本> [-- 参数]`：从任何目录运行某个包的脚本（等同于 `cd 包目录 && pnpm run`）；`pnpm ruleo run --json` 列出全部脚本。不写全包和脚本时打开给人用的选择列表，agent 里会直接报错
 - `pnpm ruleo generate`：按模板仓库里的生成器新建页面、组件等代码（给使用方项目用，本仓库没有配置 `generate.source`）
 - `pnpm dev`：启动开发服务器（playground/react，Vite）
@@ -32,7 +33,7 @@ configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest �
 packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run` 和 `generate`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`generate` 和 `ai`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -195,7 +196,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## ruleo CLI（`packages/cli/`，命令 `ruleo`）
 
-- 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，另外加了 `run` 和 `generate`；剩下的（`explain`、`sync`、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
+- 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，阶段 4 的 `sync` 由 `ai` 取代并已完成，另外加了 `run` 和 `generate`；剩下的（`explain`、skill、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
 - 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档、帮助和报错里一律写 `pnpm ruleo <命令>`
 - 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往组命令里加单项（`check.turbo` 是 turbo-discover 插件加的）
 - `check` 的内置单项（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 经 turbo（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有或任务没声明时逐包 `pnpm run`；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）。单项一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
@@ -204,6 +205,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 要把终端交给子进程时用上下文的 `foreground(命令, 参数, { cwd })`，不要自己 `spawn` 再 `stdio: 'inherit'`：子进程运行期间 bin.ts 不理 SIGINT（由子进程收尾）、把 SIGTERM 转给它；要按子进程的退出码退出就返回 `Result.exitCode`（组命令的单项不能设）。上下文的 `terminal` 只在接着终端、且不是 CI 和 agent 时才有
 - `run`（`src/plugins/run/`）在包目录里起 `pnpm run <脚本> [参数…]`，不用 `pnpm --filter`（会多出 `npm_config_recursive`，`INIT_CWD` 随起始目录变）；参数前**不能再加 `--`**：pnpm 10 会把 `--` 原样交给脚本。选择列表用 @clack/core 的 `AutocompletePrompt`（按键、搜索框、还原终端），画面由 `picker.ts` 的 `render` 自己画（按包分组），只在打开列表时动态加载（`test/process.test.ts` 的加载测试守着，`--help`、`--json` 不能加载它）；`options` 写成函数、返回手写打分排好的结果（core 在 `options` 是函数且没传 `filter` 时不再过滤），换了搜索词要排出新对象，光标才会回到最匹配的一个（理由见决策的修订 `#revision-run`）。脚本说明写在 `ruleo.config.ts` 的 `scriptInfo.common`（通用，脚本名 → 说明）和 `scriptInfo.packages.<包>`（覆盖通用的），由内核的 workspace 服务合并进 `WorkspacePackage.scriptInfo`（`src/core/services/workspace.ts`），`scriptInfo.packages` 里写了没有的包或脚本不报错，记进 `workspace.scriptInfoProblems()`，只由 `run` 打警告（别的命令都读 `packages()`，不能因为说明对不上就失败）；`foreground` 怎么起子进程、退出码怎么算由 `src/spawn.ts` 给出，`bin.ts` 和 `testing.ts` 共用：Windows 上照 cross-spawn 的做法经 `cmd.exe` 起 `.cmd`；搜索时说明排在名字的各种命中之后。搜索的期望在 `test/run/search.test.ts`，改打分时先跑它；伪终端的用例（`test/run/process.test.ts`）要 python3，没有时跳过
 - `generate`（`src/plugins/generate/`）读模板仓库（和 `create-ruleo` 同一个）的 `generators.json`，**只新建文件**：有一个冲突就一个都不写，所以「看磁盘上有什么」和「写文件」分成两步，新增会让写入中途失败的情况时，在 `run.ts` 的 `planFile` 里提前算成冲突。不执行模板仓库里的代码，占位符只做替换。名字规则分三层（安全规则写死、模板的 `pattern`、`ruleo.config.ts` 的 `generate.names` 只能收紧），都在 `nameProblem` 里查。大小写变换自己写（`case.ts`），不换成 es-toolkit：它会把 `i18n` 断成 `i-18-n`。拉取和列文件用 `@ruleo/create` 导出的函数。改了清单格式、变量、报错 code，同步 `docs/reference/ruleo.md#generators-json`
+- `ai`（`src/plugins/ai/`）照 Tencent/teamai-cli 的模型，是带子命令的命令（`index.ts` 声明 init / pull / status / uninstall，`default: 'status'`；每条的 `run` 在同名文件里，共用实现在 `actions.ts`）：团队仓库克隆到 `~/.ruleo/ai/`（按 `os.homedir()`，测试用 `vi.stubEnv('HOME', …)` 指到临时目录），`pull` 写进各工具的位置、`.git/info/exclude` 里 ruleo 的一段，`status` 不拉取只比较（有差别退出码 1）。**所有按工具区分的路径和格式只写在 `tools.ts` 的 `TOOLS`**，别处不按工具分支；新增工具在这里加一条，并在 `test/ai/ai.test.ts` 加写到哪里的用例。归属靠账本（`state.json` 里每个文件和 MCP 条目的哈希）：磁盘上的和记下的一样才能覆盖或删除，改归属规则时先改 `test/ai/` 的用例。`--json` 的字段在 `types.ts`，改了同步 `docs/reference/ruleo.md#ai`。和 teamai 不一样的地方写在决策的修订 `#revision-ai`
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
 - `src/api/` 是插件 API，`src/index.ts` 只转发它；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`

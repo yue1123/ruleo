@@ -19,6 +19,11 @@
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
   run                 列出各包的脚本，搜索、选一个运行（run）
   generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
+  ai                  把团队仓库里的 rules、skills 和 MCP 同步进各个 AI 工具（ai）
+    ai init           接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件（ai）
+    ai pull           拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的（ai）
+    ai status         不拉取，列出和团队仓库还差什么；有差别时退出码 1（ai）
+    ai uninstall      撤回 ruleo 写过的全部内容（ai）
 
 全局参数：
   -h, --help          查看用法
@@ -572,6 +577,173 @@ export default defineConfig({
 
 用了没有的变量或变换时报错，指出模板文件和第几行。模板仓库的 CI 应当把每个生成器在模板项目里实际生成一遍，再跑 `pnpm verify`。
 
+## ai {#ai}
+
+把一个团队仓库里的 rules、skills 和 MCP，按每个 AI 工具的格式写进它们读的位置。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli) 的 `teamai init` / `pull` / `uninstall`。
+
+```
+用法：pnpm ruleo ai [子命令] [参数] [--json] [--patch] [--debug]
+
+子命令（不写时执行 status）：
+  init                接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件
+  pull                拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的
+  status              不拉取，列出和团队仓库还差什么；有差别时退出码 1
+  uninstall           撤回 ruleo 写过的全部内容
+```
+
+| 子命令                             | 参数                                                                                                                                                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init <repo>`                      | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
+| `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么                                                                            |
+| `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                       |
+| `uninstall`                        | `--scope`；`--force`：你改过的也删；`--dry-run`。删完以后连 `~/.ruleo/ai/` 下这个范围的数据一起删                                                                                                |
+
+- `--scope`：`workspace` 是当前项目，`user` 是家目录（所有项目都生效）。`pull`、`status`、`uninstall` 不写时处理接入过的全部
+- 每条子命令只认自己的参数，用了别的子命令的参数报 `UNKNOWN_OPTION`（报错里写明它是哪条子命令的参数），子命令名写错报 `UNKNOWN_SUBCOMMAND`；见 [所有命令共用的约定](#conventions)
+- `--json` 里这一项的 `name` 是 `ai pull` 这样的全名
+- 不提问：要覆盖、要删别人的东西都靠 `--force` 写明
+
+### 团队仓库的布局 {#ai-team}
+
+```
+rules/<名字>.md                    一条规则；frontmatter 里可以写 paths: 只对某些文件生效
+skills/<名字>/SKILL.md（和其他文件） 一个 skill，frontmatter 要有 name 和 description
+mcp/mcp.json                       MCP 服务
+```
+
+```md
+---
+paths:
+  - 'src/**/*.ts'
+---
+
+工具函数用 es-toolkit。
+```
+
+`paths` 可以写成列表、`[a, b]` 或逗号分隔的字符串。
+
+```json
+{
+  "servers": [
+    {
+      "name": "docs",
+      "command": "npx",
+      "args": ["-y", "docs-mcp"],
+      "env": { "TOKEN": "${DOCS_TOKEN}" }
+    },
+    { "name": "search", "transport": "http", "url": "https://example.com/mcp", "tools": ["claude"] }
+  ]
+}
+```
+
+| 字段              | 说明                                                              |
+| ----------------- | ----------------------------------------------------------------- |
+| `name`            | 必填，字母、数字、`_`、`-`，不能重复                              |
+| `transport`       | `stdio`（默认）、`http`、`sse`                                    |
+| `command`、`args` | `stdio` 时必填 `command`                                          |
+| `env`             | `stdio` 的环境变量                                                |
+| `url`、`headers`  | `http`、`sse` 时必填 `url`                                        |
+| `tools`           | 只发给这些工具（工具名见下表）；不写时发给全部                    |
+| `timeout`         | 毫秒，写进 Copilot 的 `timeout` 和 Codex 的 `startup_timeout_sec` |
+
+`${变量}` 不展开，原样写进各工具的配置，由工具自己展开（Cursor 换成它的 `${env:变量}` 写法），密钥不会落到文件里。
+
+团队仓库写错了（skill 缺 `name` / `description`、MCP 字段不对）时报 `AI_TEAM_INVALID`，一次列出全部问题，一个文件都不改。
+
+### 写到哪里 {#ai-targets}
+
+家目录里有工具的目录（下表第二列）才算装了，没装的工具不写，也不替它建目录。路径在 `workspace` 时相对项目根目录，`user` 时相对家目录：
+
+| 工具（`--tool`）             | 算装了             | 规则                                                                          | skills                                            | MCP                                                    |
+| ---------------------------- | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| Claude Code（`claude`）      | `~/.claude`        | `.claude/rules/<名字>.md`，原样复制                                           | `.claude/skills/`                                 | `.mcp.json`；user：`.claude.json`                      |
+| Cursor（`cursor`）           | `~/.cursor`        | `.cursor/rules/<名字>.mdc`                                                    | 不写                                              | `.cursor/mcp.json`                                     |
+| GitHub Copilot（`copilot`）  | `~/.copilot`       | `.github/instructions/<名字>.instructions.md`；user：`.copilot/instructions/` | `.github/skills/`；user：`.copilot/skills/`       | `.github/mcp.json`；user：`.copilot/mcp-config.json`   |
+| Codex（`codex`）             | `~/.codex`         | `AGENTS.md` 里的区域；user：`.codex/AGENTS.md`                                | `.agents/skills/`                                 | `.codex/config.toml`                                   |
+| Antigravity（`antigravity`） | `~/.gemini/config` | `.agents/rules/<名字>.md`；user：`.gemini/config/rules/`                      | `.agents/skills/`；user：`.gemini/config/skills/` | user：`.gemini/config/mcp_config.json`；workspace 不写 |
+
+规则的 `paths:` 换成各工具自己的写法：
+
+| 工具        | 有 `paths`                                                                     | 没有 `paths`         |
+| ----------- | ------------------------------------------------------------------------------ | -------------------- |
+| Claude Code | 原样（它自己认 `paths:`）                                                      | 原样                 |
+| Cursor      | `globs: "a, b"`、`alwaysApply: false`                                          | `alwaysApply: true`  |
+| Copilot     | `applyTo: "a,b"`                                                               | `applyTo: "**"`      |
+| Antigravity | `trigger: model_decision`，`description` 写明匹配哪些文件                      | `trigger: always_on` |
+| Codex       | 全部规则拼成一段，前面加一行 `Applies to files matching: a, b`，不能按文件生效 | 正文                 |
+
+Codex 的区域在 `<!-- ruleo:ai:rules:start -->` 和 `<!-- ruleo:ai:rules:end -->` 之间，区域外的内容一个字节都不动；规则删光时连区域一起去掉，原来的文件原样回来。
+
+### 归属和冲突 {#ai-ownership}
+
+ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件和每个 MCP 条目的哈希，按它判断一个东西归谁：
+
+| 情况                                | `pull` 怎么做                                | `action`     |
+| ----------------------------------- | -------------------------------------------- | ------------ |
+| 文件不存在（包括你删掉的副本）      | 写                                           | `add`        |
+| 和团队的一样                        | 不动                                         | `current`    |
+| 还是 ruleo 上次写的样子，团队改了    | 覆盖                                         | `update`     |
+| 团队删了，还是 ruleo 写的样子        | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
+| 你改过                              | 保留，提示怎么取回团队的版本                 | `keep`       |
+| 团队删了、你改过                    | 留下，以后归你管                             | `keep`       |
+| 同名的文件或 MCP 条目不是 ruleo 写的 | 不动                                         | `skip`       |
+| `AGENTS.md` 里的标记不成对、重复    | 不动这个文件                                 | `malformed`  |
+| MCP 的 JSON 配置读不出来            | 不动这个文件                                 | `unreadable` |
+
+- `--force` 让 `keep` 和 `skip` 也覆盖或删除
+- MCP 配置里只改 ruleo 管的条目，别的键、别的条目、JSONC 的注释都留着；Codex 的 `config.toml` 只改 `[mcp_servers.<名字>]` 和它的子表，其余逐字节不动
+- ruleo 新建的 `AGENTS.md`、MCP 配置，内容删光以后连文件一起删；项目原来就有的留下
+- 内容没变时不写文件，`pull` 运行几次结果都一样
+- `workspace` 范围下，ruleo 写进项目的副本和新建的文件列进 `.git/info/exclude` 里 `# [ruleo:ai:start]` 到 `# [ruleo:ai:end]` 的一段，不出现在 `git status` 里；项目原来就有的文件（如 `AGENTS.md`）改了照样显示
+
+### 输出和退出码 {#ai-output}
+
+| 退出码 | `pull`、`uninstall`               | `status`                                 |
+| ------ | --------------------------------- | ---------------------------------------- |
+| `0`    | 同步完了（`keep`、`skip` 只提示） | 已经是最新的                             |
+| `1`    | 有 `malformed` 或 `unreadable`    | 还有 `add` / `update` / `remove`，或同左 |
+| `2`    | 命令本身出错，见 [报错](#errors)  | 同左                                     |
+
+`keep`、`skip`、`malformed`、`unreadable` 在 `issues` 里，第一句是改法。团队仓库拉不下来时（断网、仓库挪走了）只在 stderr 警告，用上次拉下来的版本。
+
+`--json` 时 `items[0].data`：
+
+```ts
+interface AiJson {
+  action: 'init' | 'pull' | 'status' | 'uninstall'
+  dryRun: boolean // status，或写了 --dry-run
+  scopes: {
+    scope: 'workspace' | 'user'
+    base: string // 项目根目录或家目录
+    repo: string
+    rev?: string // 团队仓库当前的提交
+    tools: string[] // 这次同步给了哪些工具
+    missingTools: string[] // --tool 选了、但没装的
+    changes: {
+      action: 'add' | 'update' | 'remove' | 'current' | 'keep' | 'skip' | 'malformed' | 'unreadable'
+      kind: 'file' | 'mcp' | 'rules-block'
+      path: string // workspace 相对项目根目录，user 以 ~/ 开头
+      name?: string // MCP 条目的名字
+      tools: string[]
+      orphaned?: true // keep 时：团队仓库里已经没有它了
+      reason?: string // unreadable 时读不出来的原因
+    }[]
+  }[]
+}
+```
+
+### ruleo 自己的数据 {#ai-data}
+
+都在 `~/.ruleo/ai/`，不放进项目：
+
+```
+user/                          --scope user
+projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的绝对路径区分
+  config.json                  团队仓库、范围、--tool 选的工具
+  state.json                   账本
+  team-repo/                   团队仓库的克隆
+```
+
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
@@ -601,6 +773,13 @@ export default defineConfig({
 | `RUN_NO_TERMINAL`                                         | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                   |
 | `RUN_JSON_WITH_SCRIPT`                                    | `run`：`--json` 和脚本名一起写了                                                                                                                                                                       |
 | `RUN_PNPM_NOT_FOUND`                                      | `run`：没装 pnpm                                                                                                                                                                                       |
+| `AI_ALREADY_INITIALIZED`                                  | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                            |
+| `AI_CLONE_FAILED`                                         | `ai init`：团队仓库克隆不下来                                                                                                                                                                          |
+| `AI_TEAM_INVALID`                                         | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                         |
+| `AI_NOT_INITIALIZED`                                      | `ai`：还没有 `init`                                                                                                                                                                                    |
+| `AI_TEAM_REPO_MISSING`                                    | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                        |
+| `AI_STATE_BROKEN`                                         | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                             |
+| `AI_GIT_NOT_FOUND`                                        | `ai`：没装 git                                                                                                                                                                                         |
 | `GENERATE_NO_SOURCE`                                      | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                        |
 | `GENERATE_FETCH_FAILED`                                   | `generate`：拉取模板仓库失败                                                                                                                                                                           |
 | `GENERATE_CONFIG_INVALID`                                 | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                          |
@@ -617,4 +796,4 @@ export default defineConfig({
 | `GENERATE_PATCH_BINARY`                                   | `generate --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`                            | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                                                                                                                                                   |
 
-内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`）在各插件里。
+内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`）在各插件里。

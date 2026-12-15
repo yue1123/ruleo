@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`generate` 五个内置命令；`explain`、`sync` 还没做。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`generate`、`ai` 六个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -24,9 +24,14 @@ pnpm ruleo run cli test -- test/run  # 直接运行 @ruleo/cli 的 test 脚本�
 pnpm ruleo run --json          # 列出根目录和各包的全部脚本
 pnpm ruleo generate            # 列出模板仓库里的生成器，加 --json 给程序读
 pnpm ruleo generate page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
+pnpm ruleo ai init <团队仓库>  # 接入团队仓库（克隆到 ~/.ruleo/ai/），--scope user 写进家目录
+pnpm ruleo ai pull             # 把团队的 rules、skills、MCP 写进 Claude Code、Cursor、Copilot、Codex、Antigravity
+pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的全部内容
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的单项调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
+
+`ai` 只改自己写过的东西：账本记下写进去的每个文件和 MCP 条目的哈希，你改过的保留、不是 ruleo 写的跳过（`--force` 才动），写进项目的文件列进 `.git/info/exclude`。
 
 `info` 的分层表来自项目自己的 `.dependency-cruiser.*`：加载它，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，给出的是实际生效的分层，每一层标出目录建了没有。没配依赖检查的项目这一块写「跳过」。
 

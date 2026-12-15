@@ -1,0 +1,606 @@
+/* eslint-disable no-template-curly-in-string -- MCP 配置里的 ${变量} 是原样写进文件的占位符，不是模板字符串 */
+
+/**
+ * ruleo ai 端到端：临时家目录里装上工具，真实的团队仓库（init 真实克隆、pull 真实拉取），
+ * 真实的项目仓库（看 .git/info/exclude），在进程内运行 CLI。
+ */
+
+import path from 'node:path'
+import { readdirSync } from 'node:fs'
+import { it, expect, describe } from 'vitest'
+
+import { project } from '../helpers.ts'
+import {
+  ai,
+  MCP,
+  read,
+  write,
+  aiJson,
+  hasFile,
+  install,
+  useHome,
+  issuesOf,
+  exitCodeOf,
+  changeTeam,
+  STYLE_RULE,
+  errorCodeOf,
+  COMMIT_RULE,
+  DEPLOY_SKILL,
+  teamRepository,
+  workspaceProject,
+} from './helpers.ts'
+
+const home = useHome()
+
+const CODEX_TOML = [
+  '[mcp_servers.docs]',
+  'command = "npx"',
+  'args = ["-y", "docs-mcp"]',
+  '',
+  '[mcp_servers.docs.env]',
+  'TOKEN = "${DOCS_TOKEN}"',
+  '',
+].join('\n')
+
+/** 接入并同步一次，返回项目和团队仓库 */
+async function pulled(options: { team?: string; files?: Record<string, string> } = {}) {
+  const team = options.team ?? teamRepository()
+  const cwd = workspaceProject(options.files)
+  expect(await exitCodeOf(cwd, 'init', team)).toBe(0)
+  const pull = await ai(cwd, 'pull')
+  expect(pull.exitCode, pull.stdout + pull.stderr).toBe(0)
+  return { cwd, team, pull }
+}
+
+describe('子命令', () => {
+  it('帮助里列出四条子命令，只写 ai 时执行 status', async () => {
+    const { runCli } = await import('../../src/testing.ts')
+    const help = await runCli(['--help', '--json'], { cwd: workspaceProject() })
+    const { commands } = JSON.parse(help.stdout) as {
+      commands: { name: string; defaultSubcommand?: string; subcommands?: { name: string }[] }[]
+    }
+    const command = commands.find((item) => item.name === 'ai')
+    expect(command?.defaultSubcommand).toBe('status')
+    expect(command?.subcommands?.map((item) => item.name)).toEqual([
+      'ai init',
+      'ai pull',
+      'ai status',
+      'ai uninstall',
+    ])
+
+    install(home.current, ['claude'])
+    const cwd = workspaceProject()
+    await ai(cwd, 'init', teamRepository())
+    const { stdout } = await runCli(['ai', '--json'], { cwd })
+    const { items } = JSON.parse(stdout) as { items: { name: string; data: { action: string } }[] }
+    expect(items.map((item) => [item.name, item.data.action])).toEqual([['ai status', 'status']])
+  })
+})
+
+describe('init', () => {
+  it('克隆团队仓库、记下配置，不写任何工具的文件', async () => {
+    install(home.current)
+    const team = teamRepository()
+    const cwd = workspaceProject()
+    const { exitCode, stdout } = await ai(cwd, 'init', team)
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain(`团队仓库 ${team}`)
+    expect(stdout).toContain('工具 Claude Code、Cursor、GitHub Copilot、Codex、Antigravity')
+    expect(stdout).toContain('pnpm ruleo ai pull')
+    expect(hasFile(cwd, '.claude')).toBe(false)
+    expect(hasFile(cwd, 'AGENTS.md')).toBe(false)
+    const [scopeDirectory = ''] = readdirSync(path.join(home.current, '.ruleo/ai/projects'))
+    expect(scopeDirectory).toMatch(/^[\w-]+-[\da-f]{12}$/u)
+    const config = JSON.parse(
+      read(home.current, `.ruleo/ai/projects/${scopeDirectory}/config.json`),
+    ) as Record<string, unknown>
+    expect(config).toEqual({ version: 1, scope: 'workspace', repo: team, root: cwd })
+    expect(
+      hasFile(home.current, `.ruleo/ai/projects/${scopeDirectory}/team-repo/rules/style.md`),
+    ).toBe(true)
+  })
+
+  it('本地路径记成绝对路径：从子目录写相对路径也行', async () => {
+    const parent = project({})
+    const team = teamRepository()
+    const cwd = workspaceProject()
+    const relative = path.relative(cwd, team)
+    const { item } = await aiJson(cwd, 'init', relative)
+    expect(item?.data?.scopes[0]?.repo).toBe(team)
+    expect(parent).not.toBe(team)
+  })
+
+  it('已经接入过：报错，--force 才换', async () => {
+    const cwd = workspaceProject()
+    const first = teamRepository()
+    await ai(cwd, 'init', first)
+    const second = teamRepository({ 'rules/other.md': '别的\n' })
+    const { exitCode, error } = await aiJson(cwd, 'init', second)
+    expect(exitCode).toBe(2)
+    expect(error?.code).toBe('AI_ALREADY_INITIALIZED')
+    expect(error?.message).toMatch(/^要换成 .+ 就加上 --force 重新 init/u)
+    const forced = await aiJson(cwd, 'init', second, '--force')
+    expect(forced.exitCode).toBe(0)
+    expect(forced.item?.data?.scopes[0]?.repo).toBe(second)
+  })
+
+  it('团队仓库写错了：一次报出全部问题，不接入', async () => {
+    const cwd = workspaceProject()
+    const team = teamRepository({
+      'skills/broken/SKILL.md': '没有 frontmatter\n',
+      'skills/empty/notes.md': '没有 SKILL.md\n',
+      'mcp/mcp.json': JSON.stringify({
+        servers: [
+          { name: 'a b', transport: 'ws' },
+          { name: 'x', transport: 'http' },
+          { command: 'npx', tools: ['vim'] },
+        ],
+      }),
+    })
+    const { exitCode, error } = await aiJson(cwd, 'init', team)
+    expect(exitCode).toBe(2)
+    expect(error?.code).toBe('AI_TEAM_INVALID')
+    const message = error?.message ?? ''
+    expect(message.split('\n', 1)[0]).toMatch(/^在团队仓库里改好下面这些地方、提交以后重试/u)
+    for (const expected of [
+      'skills/broken/SKILL.md：在 frontmatter 里写上 name',
+      'skills/broken/SKILL.md：在 frontmatter 里写上 description',
+      'skills/empty/SKILL.md：每个 skill 目录里要有 SKILL.md',
+      'servers[0]：name 只能用字母、数字、_ -',
+      'servers[0]：transport 写 stdio、http 或 sse',
+      'servers[1]：http 的服务要写 url',
+      'servers[2]：name 只能用字母、数字、_ -',
+      'servers[2]：tools 只能写 claude、cursor、copilot、codex、antigravity',
+    ]) {
+      expect(message).toContain(expected)
+    }
+    expect(await errorCodeOf(cwd, 'status')).toBe('AI_NOT_INITIALIZED')
+  })
+
+  it.each([
+    [['init'], 'MISSING_ARGUMENT', /^缺少位置参数 <repo>：pnpm ruleo ai init <repo>/u],
+    [
+      ['init', 'x', '--tool', 'vim'],
+      'INVALID_CHOICE',
+      /^参数 --tool 只能是 claude、cursor、copilot、codex、antigravity/u,
+    ],
+    [
+      ['deploy'],
+      'UNKNOWN_SUBCOMMAND',
+      /^ai 没有 deploy 这个子命令：可以写 init、pull、status、uninstall/u,
+    ],
+    [['status', '--force'], 'UNKNOWN_OPTION', /^ai status 没有 --force 这个参数/u],
+    [
+      ['init', 'x', '--dry-run'],
+      'UNKNOWN_OPTION',
+      /^ai init 没有 --dry-run 这个参数（它是 ai pull 的参数）/u,
+    ],
+    [['pull', 'x'], 'UNEXPECTED_ARGUMENT', /^ai pull 不接受「x」这样的位置参数/u],
+    [['pull'], 'AI_NOT_INITIALIZED', /^先接入团队仓库：pnpm ruleo ai init/u],
+    [['status', '--scope', 'user'], 'AI_NOT_INITIALIZED', /--scope user。$/u],
+  ])('%j：%s', async (parameters, code, message) => {
+    const { exitCode, error } = await aiJson(workspaceProject(), ...parameters)
+    expect(exitCode).toBe(2)
+    expect(error?.code).toBe(code)
+    expect(error?.message).toMatch(message)
+  })
+
+  it('仓库拉不下来：AI_CLONE_FAILED，第一句是改法', async () => {
+    const missing = path.join(project({}), 'missing')
+    const { exitCode, error } = await aiJson(workspaceProject(), 'init', `file://${missing}`)
+    expect(exitCode).toBe(2)
+    expect(error?.code).toBe('AI_CLONE_FAILED')
+    expect(error?.message).toMatch(/^检查团队仓库的地址和访问权限后重试/u)
+  })
+})
+
+describe('pull：写进各工具的项目目录', () => {
+  it('规则、skills、MCP 按每个工具的格式写好', async () => {
+    install(home.current)
+    const { cwd, pull } = await pulled()
+
+    // 规则
+    expect(read(cwd, '.claude/rules/style.md')).toBe(STYLE_RULE)
+    expect(read(cwd, '.claude/rules/commit.md')).toBe(COMMIT_RULE)
+    expect(read(cwd, '.cursor/rules/style.mdc')).toBe(
+      '---\nglobs: "src/**/*.ts"\nalwaysApply: false\n---\n\n工具函数用 es-toolkit。\n',
+    )
+    expect(read(cwd, '.github/instructions/commit.instructions.md')).toBe(
+      '---\napplyTo: "**"\n---\n\n提交信息用 Conventional Commits。\n',
+    )
+    expect(read(cwd, '.agents/rules/commit.md')).toBe(
+      '---\ntrigger: always_on\n---\n\n提交信息用 Conventional Commits。\n',
+    )
+    const agents = read(cwd, 'AGENTS.md')
+    expect(agents).toContain('<!-- ruleo:ai:rules:start -->')
+    expect(agents).toContain(
+      '提交信息用 Conventional Commits。\n\nApplies to files matching: src/**/*.ts\n工具函数用 es-toolkit。',
+    )
+
+    // skills：Codex 和 Antigravity 共用 .agents/skills；Cursor 没有
+    for (const directory of ['.claude/skills', '.github/skills', '.agents/skills']) {
+      expect(read(cwd, `${directory}/deploy/SKILL.md`)).toBe(DEPLOY_SKILL)
+      expect(read(cwd, `${directory}/deploy/scripts/run.sh`)).toBe('echo deploy\n')
+    }
+    expect(hasFile(cwd, '.cursor/skills')).toBe(false)
+
+    // MCP：search 只给 Claude Code
+    const [documentation, search] = MCP.servers
+    expect(JSON.parse(read(cwd, '.mcp.json'))).toEqual({
+      mcpServers: {
+        docs: {
+          type: 'stdio',
+          command: documentation?.command,
+          args: documentation?.args,
+          env: documentation?.env,
+        },
+        search: { type: 'http', url: search?.url },
+      },
+    })
+    expect(JSON.parse(read(cwd, '.cursor/mcp.json'))).toEqual({
+      mcpServers: {
+        docs: { command: 'npx', args: ['-y', 'docs-mcp'], env: { TOKEN: '${env:DOCS_TOKEN}' } },
+      },
+    })
+    expect(JSON.parse(read(cwd, '.github/mcp.json'))).toEqual({
+      mcpServers: {
+        docs: {
+          type: 'local',
+          tools: ['*'],
+          command: 'npx',
+          args: ['-y', 'docs-mcp'],
+          env: documentation?.env,
+        },
+      },
+    })
+    expect(read(cwd, '.codex/config.toml')).toBe(CODEX_TOML)
+
+    expect(pull.stdout).toContain('新增 .claude/rules/commit.md')
+    expect(pull.stdout).toContain('新增 .mcp.json docs')
+    expect(pull.stdout).toContain('新增 AGENTS.md')
+  })
+
+  it('写进去的文件都进 .git/info/exclude，git status 是干净的', async () => {
+    install(home.current, ['claude', 'codex'])
+    const { cwd } = await pulled()
+    const exclude = read(cwd, '.git/info/exclude')
+    expect(exclude).toContain(
+      [
+        '# [ruleo:ai:start]',
+        '/.agents/skills/deploy/SKILL.md',
+        '/.agents/skills/deploy/scripts/run.sh',
+        '/.claude/rules/commit.md',
+        '/.claude/rules/style.md',
+        '/.claude/skills/deploy/SKILL.md',
+        '/.claude/skills/deploy/scripts/run.sh',
+        '/.codex/config.toml',
+        '/.mcp.json',
+        '/AGENTS.md',
+        '# [ruleo:ai:end]',
+      ].join('\n'),
+    )
+    const { git } = await import('../helpers.ts')
+    expect(git(cwd, 'status', '--porcelain')).toBe('')
+  })
+
+  it('再 pull 一次：什么都不改', async () => {
+    install(home.current)
+    const { cwd } = await pulled()
+    const before = read(cwd, '.mcp.json') + read(cwd, 'AGENTS.md') + read(cwd, '.codex/config.toml')
+    const again = await aiJson(cwd, 'pull')
+    expect(again.exitCode).toBe(0)
+    const actions = new Set(again.item?.data?.scopes[0]?.changes.map((change) => change.action))
+    expect([...actions]).toEqual(['current'])
+    expect(read(cwd, '.mcp.json') + read(cwd, 'AGENTS.md') + read(cwd, '.codex/config.toml')).toBe(
+      before,
+    )
+    const text = await ai(cwd, 'pull')
+    expect(text.stdout).toMatch(/已经是最新的（\d+ 处）/u)
+  })
+
+  it('只给装了的工具写，不替没装的建目录', async () => {
+    install(home.current, ['claude'])
+    const { cwd } = await pulled()
+    expect(hasFile(cwd, '.claude/rules/commit.md')).toBe(true)
+    for (const directory of ['.cursor', '.github', '.agents', '.codex', 'AGENTS.md']) {
+      expect(hasFile(cwd, directory)).toBe(false)
+    }
+  })
+
+  it('--tool 选的工具没装：警告并跳过', async () => {
+    install(home.current, ['claude'])
+    const cwd = workspaceProject()
+    await ai(cwd, 'init', teamRepository(), '--tool', 'cursor', '--tool', 'claude')
+    const { item, stderr } = await aiJson(cwd, 'pull')
+    expect(item?.data?.scopes[0]).toMatchObject({ tools: ['claude'], missingTools: ['cursor'] })
+    expect(stderr).toContain('Cursor 没装（没有 ~/.cursor），跳过')
+    expect(hasFile(cwd, '.cursor')).toBe(false)
+  })
+
+  it('--dry-run：列出要改的，一个文件都不写', async () => {
+    install(home.current)
+    const cwd = workspaceProject()
+    await ai(cwd, 'init', teamRepository())
+    const { exitCode, stdout } = await ai(cwd, 'pull', '--dry-run')
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain('要新增 .claude/rules/commit.md')
+    expect(stdout).toContain('（--dry-run：没有改任何文件）')
+    expect(hasFile(cwd, '.claude')).toBe(false)
+    expect(read(cwd, '.git/info/exclude')).not.toContain('ruleo:ai')
+  })
+})
+
+describe('pull：团队仓库变了', () => {
+  it('更新、删除团队改了的；你改过的保留；删空的目录清掉', async () => {
+    install(home.current, ['claude', 'cursor'])
+    const { cwd, team } = await pulled()
+    write(cwd, '.claude/rules/commit.md', '我自己的版本\n')
+    changeTeam(team, {
+      'rules/commit.md': '提交信息写中文。\n',
+      'rules/style.md': undefined,
+      'skills/deploy/SKILL.md': undefined,
+      'skills/deploy/scripts/run.sh': undefined,
+    })
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(read(cwd, '.claude/rules/commit.md')).toBe('我自己的版本\n')
+    expect(read(cwd, '.cursor/rules/commit.mdc')).toContain('提交信息写中文。')
+    expect(hasFile(cwd, '.claude/rules/style.md')).toBe(false)
+    expect(hasFile(cwd, '.cursor/rules/style.mdc')).toBe(false)
+    expect(hasFile(cwd, '.claude/skills/deploy')).toBe(false)
+    expect(hasFile(cwd, '.claude/skills')).toBe(true)
+    expect(item?.issues).toEqual([
+      {
+        message:
+          '要用团队的版本就删掉这个文件后重新运行 pnpm ruleo ai pull（或加 --force）：你改过它，ruleo 没有覆盖。',
+        file: '.claude/rules/commit.md',
+      },
+    ])
+    // 下次照样认得出是你改过的
+    expect(await issuesOf(cwd, 'pull')).toHaveLength(1)
+    // --force 用团队的版本
+    await ai(cwd, 'pull', '--force')
+    expect(read(cwd, '.claude/rules/commit.md')).toBe('提交信息写中文。\n')
+  })
+
+  it('删掉的副本下次 pull 时恢复', async () => {
+    install(home.current, ['claude'])
+    const { cwd } = await pulled()
+    write(cwd, '.claude/rules/commit.md', '')
+    const { rmSync } = await import('node:fs')
+    rmSync(path.join(cwd, '.claude/rules/commit.md'))
+    const status = await aiJson(cwd, 'status')
+    expect(status.exitCode).toBe(1)
+    expect(status.item?.data?.scopes[0]?.changes).toContainEqual(
+      expect.objectContaining({ action: 'add', path: '.claude/rules/commit.md' }),
+    )
+    await ai(cwd, 'pull')
+    expect(read(cwd, '.claude/rules/commit.md')).toBe(COMMIT_RULE)
+    expect(await exitCodeOf(cwd, 'status')).toBe(0)
+  })
+
+  it('团队删掉的文件你改过：留下，以后归你管', async () => {
+    install(home.current, ['claude'])
+    const { cwd, team } = await pulled()
+    write(cwd, '.claude/rules/style.md', '改过\n')
+    changeTeam(team, { 'rules/style.md': undefined })
+    const { item } = await aiJson(cwd, 'pull')
+    expect(read(cwd, '.claude/rules/style.md')).toBe('改过\n')
+    expect(item?.issues?.[0]?.message).toMatch(/^不用了就自己删掉：团队仓库里已经没有这个文件/u)
+    expect(await issuesOf(cwd, 'pull')).toEqual([])
+  })
+
+  it('同名的文件不是 ruleo 写的：跳过，--force 才覆盖', async () => {
+    install(home.current, ['claude'])
+    const cwd = workspaceProject({ '.claude/rules/commit.md': '项目自己的规则\n' })
+    await ai(cwd, 'init', teamRepository())
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(read(cwd, '.claude/rules/commit.md')).toBe('项目自己的规则\n')
+    expect(item?.issues?.[0]?.message).toMatch(/^改名或移走这个文件后重新运行 pnpm ruleo ai pull/u)
+    // 不是 ruleo 写的不进 exclude
+    expect(read(cwd, '.git/info/exclude')).not.toContain('/.claude/rules/commit.md')
+    await ai(cwd, 'pull', '--force')
+    expect(read(cwd, '.claude/rules/commit.md')).toBe(COMMIT_RULE)
+  })
+
+  it('团队仓库拉不下来：警告，用上次拉下来的版本', async () => {
+    install(home.current, ['claude'])
+    const { cwd, team } = await pulled()
+    const { renameSync } = await import('node:fs')
+    renameSync(team, `${team}-moved`)
+    const { exitCode, stderr } = await ai(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(stderr).toContain('拉取团队仓库失败，用的是上次拉下来的版本')
+  })
+})
+
+describe('pull：和项目里已有的文件共存', () => {
+  it('AGENTS.md：区域加在末尾，规则删光以后原文原样回来', async () => {
+    install(home.current, ['codex'])
+    const original = '# 项目说明\n\n手写的内容。\n'
+    const { cwd, team } = await pulled({ files: { 'AGENTS.md': original } })
+    expect(read(cwd, 'AGENTS.md').startsWith(`${original}\n<!-- ruleo:ai:rules:start -->`)).toBe(
+      true,
+    )
+    // 项目自己的 AGENTS.md 不是 ruleo 新建的，不进 exclude
+    expect(read(cwd, '.git/info/exclude')).not.toContain('/AGENTS.md')
+    changeTeam(team, { 'rules/style.md': undefined, 'rules/commit.md': undefined })
+    await ai(cwd, 'pull')
+    expect(read(cwd, 'AGENTS.md')).toBe(original)
+  })
+
+  it('AGENTS.md 里的标记坏了：不动它，退出码 1', async () => {
+    install(home.current, ['codex'])
+    const broken = '# 说明\n\n<!-- ruleo:ai:rules:start -->\n半截\n'
+    const cwd = workspaceProject({ 'AGENTS.md': broken })
+    await ai(cwd, 'init', teamRepository())
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(1)
+    expect(read(cwd, 'AGENTS.md')).toBe(broken)
+    expect(item?.issues?.[0]).toEqual({
+      message:
+        '手动修好或删掉 <!-- ruleo:ai:rules:start --> / <!-- ruleo:ai:rules:end --> 后重新运行 pnpm ruleo ai pull：这两个标记不成对，ruleo 没有改这个文件。',
+      file: 'AGENTS.md',
+    })
+  })
+
+  it('MCP 配置：别的键和条目留着，同名的条目不是 ruleo 写的就跳过', async () => {
+    install(home.current, ['claude'])
+    const existing = `${JSON.stringify(
+      { mcpServers: { docs: { command: 'my-docs' }, mine: { command: 'a' } }, other: true },
+      undefined,
+      2,
+    )}\n`
+    const { cwd } = await pulled({ files: { '.mcp.json': existing } })
+    const parsed = JSON.parse(read(cwd, '.mcp.json')) as {
+      mcpServers: Record<string, unknown>
+      other: boolean
+    }
+    expect(parsed.other).toBe(true)
+    expect(parsed.mcpServers.docs).toEqual({ command: 'my-docs' })
+    expect(parsed.mcpServers.mine).toEqual({ command: 'a' })
+    expect(parsed.mcpServers.search).toEqual({ type: 'http', url: 'https://example.com/mcp' })
+    await ai(cwd, 'uninstall')
+    expect(read(cwd, '.mcp.json')).toBe(existing)
+  })
+
+  it('MCP 配置读不出来：不动它，退出码 1', async () => {
+    install(home.current, ['claude'])
+    const cwd = workspaceProject({ '.mcp.json': '{ "mcpServers": ' })
+    await ai(cwd, 'init', teamRepository())
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(1)
+    expect(read(cwd, '.mcp.json')).toBe('{ "mcpServers": ')
+    expect(item?.issues?.[0]?.message).toMatch(/^修好这个文件的 JSON 后重新运行 pnpm ruleo ai pull/u)
+  })
+
+  it('Codex 的 config.toml：自己的设置逐字节不动', async () => {
+    install(home.current, ['codex'])
+    const own = 'model = "o3"\n\n[mcp_servers.mine]\ncommand = "a"\n'
+    const { cwd } = await pulled({ files: { '.codex/config.toml': own } })
+    expect(read(cwd, '.codex/config.toml')).toBe(`${own}\n${CODEX_TOML}`)
+    await ai(cwd, 'uninstall')
+    expect(read(cwd, '.codex/config.toml')).toBe(own)
+  })
+})
+
+describe('status', () => {
+  it('不拉取，只比较；没有差别时退出码 0', async () => {
+    install(home.current, ['claude'])
+    const cwd = workspaceProject()
+    await ai(cwd, 'init', teamRepository())
+    const pending = await ai(cwd)
+    expect(pending.exitCode).toBe(1)
+    expect(pending.stdout).toContain('要新增 .claude/rules/commit.md')
+    expect(pending.stdout).toContain('运行 pnpm ruleo ai pull 同步。')
+    expect(hasFile(cwd, '.claude')).toBe(false)
+    await ai(cwd, 'pull')
+    expect(await exitCodeOf(cwd, 'status')).toBe(0)
+  })
+
+  it('--json 的形状', async () => {
+    install(home.current, ['claude'])
+    const { cwd, team } = await pulled()
+    const { item } = await aiJson(cwd, 'status')
+    const scope = item?.data?.scopes[0]
+    expect(item?.data).toMatchObject({ action: 'status', dryRun: true })
+    expect(scope).toMatchObject({
+      scope: 'workspace',
+      base: cwd,
+      repo: team,
+      tools: ['claude'],
+      missingTools: [],
+    })
+    expect(scope?.rev).toMatch(/^[\da-f]{7,}$/u)
+    expect(scope?.changes).toContainEqual({
+      action: 'current',
+      kind: 'mcp',
+      path: '.mcp.json',
+      name: 'docs',
+      tools: ['claude'],
+    })
+    expect(scope?.changes).toContainEqual({
+      action: 'current',
+      kind: 'file',
+      path: '.claude/skills/deploy/SKILL.md',
+      tools: ['claude'],
+    })
+  })
+})
+
+describe('uninstall', () => {
+  it('撤回 ruleo 写的全部内容，留下你改过的和项目自己的', async () => {
+    install(home.current)
+    const { cwd } = await pulled({ files: { 'AGENTS.md': '# 说明\n' } })
+    write(cwd, '.cursor/rules/commit.mdc', '改过\n')
+    const preview = await ai(cwd, 'uninstall', '--dry-run')
+    expect(preview.stdout).toContain('要删除 .claude/rules/commit.md')
+    expect(hasFile(cwd, '.claude/rules/commit.md')).toBe(true)
+
+    const { exitCode, item } = await aiJson(cwd, 'uninstall')
+    expect(exitCode).toBe(0)
+    expect(read(cwd, 'AGENTS.md')).toBe('# 说明\n')
+    expect(read(cwd, '.cursor/rules/commit.mdc')).toBe('改过\n')
+    expect(item?.issues?.[0]?.message).toMatch(
+      /^不用了就自己删掉（或加 --force）：你改过这个文件，ruleo 没有删它/u,
+    )
+    for (const file of [
+      '.claude/rules/commit.md',
+      '.claude/skills/deploy',
+      '.mcp.json',
+      '.cursor/mcp.json',
+      '.github/mcp.json',
+      '.codex/config.toml',
+      '.agents/skills/deploy',
+      '.github/instructions/commit.instructions.md',
+    ]) {
+      expect(hasFile(cwd, file), file).toBe(false)
+    }
+    expect(read(cwd, '.git/info/exclude')).not.toContain('ruleo:ai')
+    expect(readdirSync(path.join(home.current, '.ruleo/ai/projects'))).toEqual([])
+    expect(await errorCodeOf(cwd, 'status')).toBe('AI_NOT_INITIALIZED')
+  })
+})
+
+describe('--scope user', () => {
+  it('写进家目录，所有项目都生效', async () => {
+    install(home.current, ['claude', 'codex'])
+    const cwd = workspaceProject()
+    const team = teamRepository()
+    expect(await exitCodeOf(cwd, 'init', team, '--scope', 'user')).toBe(0)
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(read(home.current, '.claude/rules/commit.md')).toBe(COMMIT_RULE)
+    expect(read(home.current, '.agents/skills/deploy/SKILL.md')).toBe(DEPLOY_SKILL)
+    expect(read(home.current, '.codex/AGENTS.md')).toContain('提交信息用 Conventional Commits。')
+    expect(read(home.current, '.codex/config.toml')).toBe(CODEX_TOML)
+    const claudeJson = JSON.parse(read(home.current, '.claude.json')) as { mcpServers: object }
+    expect(Object.keys(claudeJson.mcpServers)).toEqual(['docs', 'search'])
+    expect(hasFile(cwd, '.claude')).toBe(false)
+    expect(item?.data?.scopes[0]?.changes).toContainEqual(
+      expect.objectContaining({ action: 'add', path: '~/.claude/rules/commit.md' }),
+    )
+
+    // 删光以后工具自己的目录还在：不然就算「没装」了
+    await ai(cwd, 'uninstall')
+    expect(hasFile(home.current, '.claude')).toBe(true)
+    expect(hasFile(home.current, '.codex')).toBe(true)
+    expect(hasFile(home.current, '.claude/rules/commit.md')).toBe(false)
+    expect(hasFile(home.current, '.codex/AGENTS.md')).toBe(false)
+    expect(hasFile(home.current, '.claude.json')).toBe(false)
+  })
+
+  it('两个范围都接入了：不写 --scope 时一起处理', async () => {
+    install(home.current, ['claude'])
+    const cwd = workspaceProject()
+    await ai(cwd, 'init', teamRepository(), '--scope', 'user')
+    await ai(cwd, 'init', teamRepository())
+    const { item } = await aiJson(cwd, 'pull')
+    expect(item?.data?.scopes.map((scope) => scope.scope)).toEqual(['workspace', 'user'])
+    expect(hasFile(cwd, '.claude/rules/commit.md')).toBe(true)
+    expect(hasFile(home.current, '.claude/rules/commit.md')).toBe(true)
+    const only = await aiJson(cwd, 'status', '--scope', 'user')
+    expect(only.item?.data?.scopes.map((scope) => scope.scope)).toEqual(['user'])
+  })
+})

@@ -132,3 +132,7 @@ new file mode 100644
 - `turbo-discover` 和 `pnpm verify` 的各项检查已经收进 `@ruleo/cli`：`pnpm ruleo turbo-discover`、`pnpm ruleo check`，都有 `--help`、`--json`，报错第一行是改法
 - `--patch` 按上面的提议实现了：`pnpm ruleo turbo-discover --patch` 输出对 turbo.json 的改法，测试里用 `git apply` 真实应用。和提议不一样的一处：没有用 JSONC 编辑库改文件（它的格式化会把改动处前后的行一起重排），只用它找位置，文字自己拼。见 [ruleo CLI 的修订](./ruleo-cli#revision-ruleo)
 - 第 2 步（skill、`pnpm ruleo sync`）还没开始
+
+## 进展（2026-12-15）
+
+第 2 步的 `pnpm ruleo sync` 不再单独做，由 `pnpm ruleo ai` 取代：它把团队仓库里的 rules、skills 和 MCP 写进各个 AI 工具（`.claude/skills/` 是其中之一），见 [ruleo CLI 的修订](./ruleo-cli#revision-ai)。CLI 自己附带的 skill 以后作为 `ai` 的另一个来源加进来；skill 本身还没写，这篇仍然是「提议中」。

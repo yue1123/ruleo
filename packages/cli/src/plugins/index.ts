@@ -3,15 +3,16 @@
  * 只能引用公开入口 `src/index.ts`，彼此不互相 import（eslint.config.ts 守着）。
  *
  * 排在前面的先注册：帮助里命令按这个顺序列出，`check` 的单项按这个顺序执行和输出。
- * 按实施方案还要加入：explain（阶段 3）、sync（阶段 4）。
+ * 按实施方案还要加入：explain（阶段 3）；阶段 4 的 sync 由 ai 取代。
  */
 
 import type { Plugin } from '../index.ts'
 
+import { ai } from './ai/index.ts'
 import { run } from './run/index.ts'
 import { info } from './info/index.ts'
 import { check } from './check/index.ts'
 import { generate } from './generate/index.ts'
 import { turboDiscover } from './turbo-discover/index.ts'
 
-export const BUILTIN_PLUGINS: Plugin[] = [check(), info(), turboDiscover(), run(), generate()]
+export const BUILTIN_PLUGINS: Plugin[] = [check(), info(), turboDiscover(), run(), generate(), ai()]

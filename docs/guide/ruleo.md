@@ -6,7 +6,7 @@
 
 要新建页面、组件、接口模块，用 [`pnpm ruleo generate`](#generate)，不用从头写。
 
-另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。
+另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。团队的 AI 规则、skill 和 MCP 用 `pnpm ruleo ai` 同步进各个 AI 工具，见 [同步团队的 AI 配置](#ai)。
 
 ::: tip 生成的项目里还没有带
 `create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`：单包项目 `pnpm add -D @ruleo/cli`，monorepo 装在根目录 `pnpm add -Dw @ruleo/cli`。
@@ -414,6 +414,84 @@ export default defineConfig({
 
 ::: info 为什么只新建文件，不改已有的
 修改已有文件要先找到插入的位置，文件被改过以后就可能找不到或插错，而且不容易发现。只新建文件，结果只有「写好了」和「一个都没写」两种，agent 重试也不会出错。Vue 项目用约定式路由，新建页面不用再去改路由表。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-generate)。
+:::
+
+## 同步团队的 AI 配置 {#ai}
+
+团队的规则、skill 和 MCP 服务放在一个单独的 git 仓库里，`ruleo ai` 把它们按每个 AI 工具的格式写进这些工具读的位置：Claude Code、Cursor、GitHub Copilot、Codex、Antigravity。写一份规则，每个人用什么工具都拿得到。
+
+团队仓库长这样：
+
+```
+rules/commit.md               提交信息用 Conventional Commits。
+rules/style.md                frontmatter 里写 paths: ['src/**/*.ts']，只对这些文件生效
+skills/deploy/SKILL.md        一个 skill
+mcp/mcp.json                  { "servers": [{ "name": "docs", "command": "npx", "args": ["-y", "docs-mcp"] }] }
+```
+
+在项目里接入一次：
+
+```sh
+pnpm ruleo ai init git@example.com:team/ai.git
+```
+
+```
+✓ ai（ai）
+项目 /…/app（--scope workspace）
+  团队仓库 git@example.com:team/ai.git @ 6cd7141
+  工具 Claude Code、Cursor、Codex
+
+接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。
+```
+
+「工具」一行是机器上装了的（家目录里有 `~/.claude`、`~/.cursor` 这些目录），没装的不写。然后同步：
+
+```sh
+pnpm ruleo ai pull
+```
+
+```
+✓ ai（ai）
+项目 /…/app（--scope workspace）
+  团队仓库 git@example.com:team/ai.git @ 6cd7141
+  工具 Claude Code、Cursor、Codex
+  新增 .claude/rules/commit.md
+  新增 .claude/rules/style.md
+  新增 .claude/skills/deploy/SKILL.md
+  新增 .cursor/rules/commit.mdc
+  新增 .cursor/rules/style.mdc
+  新增 .agents/skills/deploy/SKILL.md
+  新增 .codex/config.toml docs
+  新增 .cursor/mcp.json docs
+  新增 .mcp.json docs
+  新增 AGENTS.md
+  改了 10 处
+```
+
+同一份 `style.md`，Claude Code 拿到的是原文，Cursor 拿到的是 `globs: "src/**/*.ts"` 的 `.mdc`；Codex 没有规则目录，规则写进 `AGENTS.md` 里一段有标记的区域。写进项目的文件都列进了 `.git/info/exclude`，`git status` 里看不到。
+
+团队仓库更新以后再 `pull` 一次。你自己改过的文件不会被覆盖：
+
+```
+✓ ai（ai）
+  - 要用团队的版本就删掉这个文件后重新运行 pnpm ruleo ai pull（或加 --force）：你改过它，ruleo 没有覆盖。 .claude/rules/commit.md
+项目 /…/app（--scope workspace）
+  …
+  已经是最新的（9 处）
+```
+
+| 写法                                                   | 作用                                                |
+| ------------------------------------------------------ | --------------------------------------------------- |
+| `pnpm ruleo ai`                                         | 不拉取，看还差什么（同 `status`）；有差别时退出码 1 |
+| `pnpm ruleo ai pull --dry-run`                          | 拉取，列出会改什么，不写文件                        |
+| `pnpm ruleo ai init <仓库> --scope user`                | 写进家目录，所有项目都生效                          |
+| `pnpm ruleo ai init <仓库> --tool claude --tool cursor` | 只给这几个工具同步                                  |
+| `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的全部内容                            |
+
+每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/reference/ruleo#ai)。
+
+::: info 为什么团队仓库和项目分开、生成的文件不提交
+照 [teamai-cli](https://github.com/Tencent/teamai-cli) 的做法：团队的约定跨很多项目，放在一个仓库里由团队评审；每个人机器上的工具不一样，生成的文件按人、按机器变，提交进项目只会互相覆盖。所以 ruleo 只改自己写过的东西，用账本认归属，写进项目的文件放进 `.git/info/exclude`。见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-ai)。
 :::
 
 ## 加自己的检查 {#plugins}

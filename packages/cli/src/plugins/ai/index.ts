@@ -1,0 +1,94 @@
+/**
+ * ai：把团队仓库里的 rules、skills 和 MCP 按各个 AI 工具的格式同步进它们读的位置（参考 Tencent/teamai-cli）。
+ *
+ *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
+ *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
+ *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
+ *   pnpm ruleo ai uninstall          撤回 ruleo 写过的全部内容
+ *
+ * 入口只放声明：同步的实现执行到时才加载。
+ */
+
+import { TOOL_IDS } from './tools.ts'
+import { definePlugin, defineArguments } from '../../index.ts'
+
+const SCOPE = {
+  type: 'string',
+  choices: ['workspace', 'user'],
+  description: 'workspace：当前项目；user：家目录。不写时处理接入过的全部',
+} as const
+
+const DRY_RUN = { type: 'boolean', description: '只列出会改什么，不改任何文件' } as const
+
+export const initArguments = defineArguments({
+  positionals: [{ name: 'repo', description: '团队仓库的 git 地址或本地路径', required: true }],
+  options: {
+    scope: {
+      type: 'string',
+      choices: ['workspace', 'user'],
+      description:
+        'workspace 写进当前项目（默认；在家目录里运行时是 user），user 写进家目录、所有项目都生效',
+    },
+    tool: {
+      type: 'string',
+      multiple: true,
+      choices: TOOL_IDS,
+      description: '只给这些工具同步；不写时给机器上装了的全部',
+    },
+    force: { type: 'boolean', description: '已经接入过时，换成这个团队仓库' },
+  },
+})
+
+export const pullArguments = defineArguments({
+  options: {
+    scope: SCOPE,
+    force: {
+      type: 'boolean',
+      description: '你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖，团队删掉的也删',
+    },
+    'dry-run': DRY_RUN,
+  },
+})
+
+export const statusArguments = defineArguments({ options: { scope: SCOPE } })
+
+export const uninstallArguments = defineArguments({
+  options: {
+    scope: SCOPE,
+    force: { type: 'boolean', description: '你改过的文件和 MCP 条目也删掉' },
+    'dry-run': DRY_RUN,
+  },
+})
+
+export const ai = definePlugin({
+  name: 'ai',
+  apiVersion: 1,
+  commands: {
+    ai: {
+      description: '把团队仓库里的 rules、skills 和 MCP 同步进各个 AI 工具',
+      default: 'status',
+      subcommands: {
+        init: {
+          description: '接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件',
+          args: initArguments,
+          run: () => import('./init.ts'),
+        },
+        pull: {
+          description: '拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的',
+          args: pullArguments,
+          run: () => import('./pull.ts'),
+        },
+        status: {
+          description: '不拉取，列出和团队仓库还差什么；有差别时退出码 1',
+          args: statusArguments,
+          run: () => import('./status.ts'),
+        },
+        uninstall: {
+          description: '撤回 ruleo 写过的全部内容',
+          args: uninstallArguments,
+          run: () => import('./uninstall.ts'),
+        },
+      },
+    },
+  },
+})

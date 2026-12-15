@@ -1,0 +1,44 @@
+/** `pnpm ruleo ai --json` 里 `data` 的形状：改字段要同步 docs/reference/ruleo.md 的 ai 一节 */
+
+import type { Scope, ToolId } from './tools.ts'
+import type { ChangeKind, ChangeAction } from './sync.ts'
+
+export interface AiChangeJson {
+  /**
+   * add / update / remove：新增、更新、删除（status 和 --dry-run 时是会做的）；current：已经是最新的；
+   * keep：你改过，没有覆盖；skip：同名的不是 ruleo 写的，没有动；malformed：区域的标记坏了；unreadable：文件读不出来
+   */
+  action: ChangeAction
+  /** file：规则或 skill 的一个文件；mcp：MCP 配置里的一个条目；rules-block：AGENTS.md 里的规则区域 */
+  kind: ChangeKind
+  /** workspace 相对项目根目录，user 以 `~/` 开头 */
+  path: string
+  /** MCP 条目的名字 */
+  name?: string
+  tools: ToolId[]
+  /** keep 时：团队仓库里已经没有它了，以后归你管 */
+  orphaned?: boolean
+  reason?: string
+}
+
+interface AiScopeJson {
+  scope: Scope
+  /** 写进去的位置：项目根目录或家目录 */
+  base: string
+  /** 团队仓库 */
+  repo: string
+  /** 团队仓库当前的提交 */
+  rev?: string
+  /** 这次同步给了哪些工具（选中的、并且装了的） */
+  tools: ToolId[]
+  /** init 时选了、但机器上没装的工具 */
+  missingTools: ToolId[]
+  changes: AiChangeJson[]
+}
+
+export interface AiJson {
+  action: 'init' | 'pull' | 'status' | 'uninstall'
+  /** 只看不改：status，或写了 --dry-run */
+  dryRun: boolean
+  scopes: AiScopeJson[]
+}
