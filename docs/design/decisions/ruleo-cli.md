@@ -466,14 +466,14 @@ flowchart LR
 
 **照搬 teamai 的模型**（使用者选的，没有采用「源文件放在项目里、生成的文件提交」的做法）：
 
-| 方面       | 做法                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 源         | 独立的团队仓库，克隆到 `~/.ruleo/ai/`；项目里只有生成的文件                                                                      |
-| 范围       | `workspace` 写进项目，`user` 写进家目录                                                                                         |
-| 归属       | 账本记下 ruleo 写进去的每个文件和 MCP 条目的哈希：只改还是 ruleo 写的样子的；你改过的保留，不是 ruleo 写的跳过，`--force` 才动     |
-| 不污染 git | workspace 下写进项目的文件列进 `.git/info/exclude` 里 ruleo 的一段                                                               |
-| 工具       | 所有按工具区分的事实（路径、格式）只写在 `src/plugins/ai/tools.ts` 的描述表里，照 teamai 的工具描述符；没装的工具不写、不建目录 |
-| 合并       | 有标记的区域只改区域内（标记坏了整个文件不动）；MCP 只改 ruleo 管的条目，JSONC 注释、TOML 的其他段保留                           |
+| 方面       | 做法                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 源         | 独立的团队仓库，克隆到 `~/.ruleo/ai/`；项目里只有生成的文件                                                                                          |
+| 范围       | `workspace` 写进项目，`user` 写进家目录                                                                                                             |
+| 归属       | 账本记下 ruleo 写进去的每个文件和 MCP 条目的哈希：只改还是 ruleo 写的样子的；你改过的保留，不是 ruleo 写的跳过（内容恰好一样也不认领），`--force` 才动 |
+| 不污染 git | workspace 下写进项目的文件列进 `.git/info/exclude` 里 ruleo 的一段，每个项目一段（几个 worktree 共用这个文件）                                       |
+| 工具       | 所有按工具区分的事实（路径、格式）只写在 `src/plugins/ai/tools.ts` 的描述表里，照 teamai 的工具描述符；没装的工具不写、不建目录                     |
+| 合并       | 有标记的区域只改区域内（标记坏了整个文件不动）；MCP 只改 ruleo 管的条目，JSONC 注释、TOML 的其他段保留                                               |
 
 **写成子命令**：`init`、`pull`、`status`（只写 `pnpm ruleo ai` 时执行它）、`uninstall` 四条子命令各有自己的参数，帮助里能看到，用错了由内核报错。最初是一个位置参数 `action`，为此内核加了子命令，见 [修订：命令可以带子命令](#revision-subcommands)。
 
@@ -486,10 +486,10 @@ flowchart LR
 
 - 不做 `push`（把本地改动以 PR 形式推回团队仓库）、hooks、culture、agents，以及角色、命名空间这类按人分发的规则
 - 不靠 SessionStart hook 自动拉取，`pull` 要自己运行
-- MCP 的源是 `mcp/mcp.json` 而不是 YAML，免得多一个依赖；`${变量}` 不展开成明文（teamai 会），由工具自己展开，密钥不落到文件里
+- MCP 的源是 `mcp/mcp.json` 而不是 YAML，免得多一个依赖；`${变量}` 不展开成明文（teamai 会），由工具自己取值，密钥不落到文件里。Codex 不展开 `${变量}`（[文档](https://developers.openai.com/codex/mcp)只有按变量名取值的字段，[源码](https://github.com/openai/codex/blob/f3fbc8be3a185f7264fe6c065c402125c8f0beed/codex-rs/rmcp-client/src/utils.rs)里 `env`、`http_headers` 的值原样使用），能对应上的换成 `env_vars`、`env_http_headers`、`bearer_token_env_var`，对应不上的原样写并警告；Antigravity 的文档没写，不猜，原样写
 - Codex 在项目里没有规则目录，teamai 用 SessionStart hook 注入；这里写进项目 `AGENTS.md` 的区域（使用者选的）。`AGENTS.md` 通常是项目提交了的文件，这一段会出现在 `git diff` 里
 - Claude Code 的项目级 skills 写 `.claude/skills/`、MCP 写 `.mcp.json`（teamai 标为未知，或写在 `~/.claude.json` 按项目的那一份里）；Cursor 的 skills、Antigravity 的项目级 MCP，teamai 标的是「不知道读不读」，这里不写
-- 没有 teamai 的「用团队仓库的 git 历史认领没记账的副本」：账本里没有的同名文件一律当成别人的
+- 没有 teamai 的「用团队仓库的 git 历史认领没记账的副本」：账本里没有的同名文件、MCP 条目一律当成别人的，内容恰好一样也是：认领了的话，团队删掉它或 `uninstall` 时会把项目自己的文件删掉
 
 还没验证的：各工具实际是否都按表里的位置读到（路径照 teamai 的描述符，测试只验证写到了哪里）；Windows。
 

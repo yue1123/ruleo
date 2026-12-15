@@ -89,7 +89,7 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
       return `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`
     }
     case 'unreadable': {
-      return `修好这个文件的 JSON 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`
+      return `修好这个文件的 ${change.path.endsWith('.toml') ? 'TOML' : 'JSON'} 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`
     }
     default: {
       return undefined

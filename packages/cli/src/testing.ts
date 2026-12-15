@@ -75,6 +75,8 @@ export interface RunCommandOptions {
   config?: ProjectConfig
   /** 没写的都是 false */
   mode?: Partial<Mode>
+  /** `context.env`，默认是空的 */
+  env?: Record<string, string | undefined>
   signal?: AbortSignal
   /** 假的包列表；不写时从 root 读真实的 */
   packages?: (Partial<WorkspacePackage> & Pick<WorkspacePackage, 'dir' | 'name'>)[]
@@ -111,7 +113,7 @@ export async function runCommand(
   }
   const io: Io = {
     cwd,
-    env: {},
+    env: options.env ?? {},
     terminal: undefined,
     stdoutIsTTY: false,
     signal: options.signal ?? new AbortController().signal,
@@ -149,6 +151,7 @@ export async function runCommand(
     cwd,
     root,
     config: options.config ?? {},
+    env: io.env,
     mode: {
       json: false,
       patch: false,

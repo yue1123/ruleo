@@ -596,7 +596,7 @@ export default defineConfig({
 | `init <repo>`                      | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
 | `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么                                                                            |
 | `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                       |
-| `uninstall`                        | `--scope`；`--force`：你改过的也删；`--dry-run`。删完以后连 `~/.ruleo/ai/` 下这个范围的数据一起删                                                                                                |
+| `uninstall`                        | `--scope`；`--force`：你改过的也删；`--dry-run`。全部撤回以后连 `~/.ruleo/ai/` 下这个范围的数据一起删                                                                                            |
 
 - `--scope`：`workspace` 是当前项目，`user` 是家目录（所有项目都生效）。`pull`、`status`、`uninstall` 不写时处理接入过的全部
 - 每条子命令只认自己的参数，用了别的子命令的参数报 `UNKNOWN_OPTION`（报错里写明它是哪条子命令的参数），子命令名写错报 `UNKNOWN_SUBCOMMAND`；见 [所有命令共用的约定](#conventions)
@@ -646,7 +646,16 @@ paths:
 | `tools`           | 只发给这些工具（工具名见下表）；不写时发给全部                    |
 | `timeout`         | 毫秒，写进 Copilot 的 `timeout` 和 Codex 的 `startup_timeout_sec` |
 
-`${变量}` 不展开，原样写进各工具的配置，由工具自己展开（Cursor 换成它的 `${env:变量}` 写法），密钥不会落到文件里。
+`${变量}` 不展开，密钥不会落到文件里，由工具自己在运行时取值：
+
+| 工具                 | `${变量}` 写成什么                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code、Copilot | 原样，工具自己展开                                                                                                                                                                                                                                                                                                                          |
+| Cursor               | `${env:变量}`                                                                                                                                                                                                                                                                                                                               |
+| Codex                | 它不展开，只有几个字段[按变量名取值](https://developers.openai.com/codex/mcp)，能对应上的换成它们：`env` 里同名的 `"KEY": "${KEY}"` → `env_vars`；整个值是 `${变量}` 的请求头 → `env_http_headers`；`"Authorization": "Bearer ${变量}"` → `bearer_token_env_var`。其余的（改了名字的 `env`、写在 `args` 或 `url` 里的）原样写，并警告在哪里 |
+| Antigravity          | 原样。[它的文档](https://antigravity.google/docs/mcp)没有写会不会展开，用到变量的服务先自己试一次，不行就用 `tools` 不发给它                                                                                                                                                                                                                |
+
+要给 Codex 用的服务，`env` 写成同名的（`"DOCS_TOKEN": "${DOCS_TOKEN}"`）。上面例子里的 `"TOKEN": "${DOCS_TOKEN}"` Codex 会把 `${DOCS_TOKEN}` 这几个字原样传给服务。
 
 团队仓库写错了（skill 缺 `name` / `description`、MCP 字段不对）时报 `AI_TEAM_INVALID`，一次列出全部问题，一个文件都不改。
 
@@ -678,23 +687,26 @@ Codex 的区域在 `<!-- ruleo:ai:rules:start -->` 和 `<!-- ruleo:ai:rules:end 
 
 ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件和每个 MCP 条目的哈希，按它判断一个东西归谁：
 
-| 情况                                | `pull` 怎么做                                | `action`     |
-| ----------------------------------- | -------------------------------------------- | ------------ |
-| 文件不存在（包括你删掉的副本）      | 写                                           | `add`        |
-| 和团队的一样                        | 不动                                         | `current`    |
-| 还是 ruleo 上次写的样子，团队改了    | 覆盖                                         | `update`     |
-| 团队删了，还是 ruleo 写的样子        | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
-| 你改过                              | 保留，提示怎么取回团队的版本                 | `keep`       |
-| 团队删了、你改过                    | 留下，以后归你管                             | `keep`       |
-| 同名的文件或 MCP 条目不是 ruleo 写的 | 不动                                         | `skip`       |
-| `AGENTS.md` 里的标记不成对、重复    | 不动这个文件                                 | `malformed`  |
-| MCP 的 JSON 配置读不出来            | 不动这个文件                                 | `unreadable` |
+| 情况                                 | `pull` 怎么做                                | `action`     |
+| ------------------------------------ | -------------------------------------------- | ------------ |
+| 文件不存在（包括你删掉的副本）       | 写                                           | `add`        |
+| 和团队的一样（不管是不是 ruleo 写的） | 不动                                         | `current`    |
+| 还是 ruleo 上次写的样子，团队改了     | 覆盖                                         | `update`     |
+| 团队删了，还是 ruleo 写的样子         | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
+| 你改过                               | 保留，提示怎么取回团队的版本                 | `keep`       |
+| 团队删了、你改过                     | 留下，以后归你管                             | `keep`       |
+| 同名的文件或 MCP 条目不是 ruleo 写的  | 不动                                         | `skip`       |
+| `AGENTS.md` 里的标记不成对、重复     | 不动这个文件                                 | `malformed`  |
+| MCP 的 JSON、TOML 配置读不出来       | 不动这个文件                                 | `unreadable` |
 
 - `--force` 让 `keep` 和 `skip` 也覆盖或删除
-- MCP 配置里只改 ruleo 管的条目，别的键、别的条目、JSONC 的注释都留着；Codex 的 `config.toml` 只改 `[mcp_servers.<名字>]` 和它的子表，其余逐字节不动
-- ruleo 新建的 `AGENTS.md`、MCP 配置，内容删光以后连文件一起删；项目原来就有的留下
+- 账本里没有的就不是 ruleo 的，内容恰好和团队的一样也不认领：报 `current`，但不记账、不列进 exclude，团队改了以后变成 `skip`，团队删了或 `uninstall` 时都留着。要交给 ruleo 管，运行一次 `pull --force`；账本丢了（删了 `~/.ruleo/ai/`）重新接入后也是这样认回来
+- MCP 配置里只改 ruleo 管的条目，别的键、别的条目、JSONC 的注释都留着；Codex 的 `config.toml` 只改 `[mcp_servers.<名字>]` 和它的子表，其余逐字节不动。`mcp_servers` 整个写成一行（`mcp_servers = { … }`）、有括号或引号没收尾的，报 `unreadable`
+- ruleo 新建的 `AGENTS.md`、MCP 配置，内容删光以后连文件一起删；你往里面加了东西的留下，以后归你。项目原来就有的留下
 - 内容没变时不写文件，`pull` 运行几次结果都一样
-- `workspace` 范围下，ruleo 写进项目的副本和新建的文件列进 `.git/info/exclude` 里 `# [ruleo:ai:start]` 到 `# [ruleo:ai:end]` 的一段，不出现在 `git status` 里；项目原来就有的文件（如 `AGENTS.md`）改了照样显示
+- `workspace` 范围下，ruleo 写进项目的副本和新建的文件列进 `.git/info/exclude` 里 `# [ruleo:ai:start <项目>]` 到 `# [ruleo:ai:end <项目>]` 的一段，不出现在 `git status` 里；项目原来就有的文件（如 `AGENTS.md`）改了照样显示。`<项目>` 是 [`~/.ruleo/ai/projects/`](#ai-data) 下的目录名
+- 同一个仓库的几个 worktree（和仓库里的几个子项目）共用一个 `.git/info/exclude`，每个项目一段，`pull`、`uninstall` 只动自己的。git 会把每一段都用在所有 worktree 上；删掉 worktree 之前没有 `uninstall` 的，那一段会留下，手动删掉即可
+- `uninstall` 遇到 `malformed` 或 `unreadable` 时，别的照常撤回，账本和团队仓库留着：修好那个文件再运行一次 `uninstall`
 
 ### 输出和退出码 {#ai-output}
 

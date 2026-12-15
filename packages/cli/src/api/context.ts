@@ -122,6 +122,11 @@ export interface ContextOf<Values, Options> {
    * 没有配置文件时是 `{}`。只读：整次运行共用一份
    */
   config: Readonly<ProjectConfig>
+  /**
+   * 环境变量。起子进程要改其中几个时用：`env: { ...env, GIT_TERMINAL_PROMPT: '0' }`，不要直接读 `process.env`
+   * （测试里给的环境变量才管用）。颜色、agent、CI 已经判断好了，看 `mode`
+   */
+  env: Readonly<Record<string, string | undefined>>
   mode: Mode
   log: Logger
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */

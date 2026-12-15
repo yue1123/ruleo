@@ -152,6 +152,7 @@ packages/cli/
 │       │   ├── team.ts         # 读团队仓库，写错的一次报全
 │       │   ├── frontmatter.ts、rules.ts  # 规则的 frontmatter（paths:）和按工具渲染、AGENTS.md 的区域
 │       │   ├── mcp.ts          # MCP 条目按工具渲染；JSON / TOML 里只改 ruleo 管的条目
+│       │   ├── toml.ts         # 在 config.toml 的原文里找一个表定义在哪几行
 │       │   ├── blocks.ts       # 有标记的区域（AGENTS.md、.git/info/exclude）
 │       │   ├── sync.ts         # 期望的状态 → 对照磁盘和账本的计划 → 执行
 │       │   ├── state.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；克隆、刷新团队仓库，写 exclude
@@ -267,6 +268,7 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                                                                                                                                                                                |
 | `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                                                                                                                                                                                 |
 | `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；单项的日志带上自己的名字                                                                                                                                                                                                        |
+| `env`        | 环境变量。起子进程要改其中几个时用 `{ ...env, 名字: 值 }`，不要读 `process.env`；颜色、agent、CI 看 `mode`                                                                                                                                                                                             |
 | `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                                                                                                                            |
 | `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `scriptInfo`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包，`scriptInfoProblems()` 给出 `scriptInfo` 里对不上的包和脚本（不让 `packages()` 失败，由用说明的命令提示）；第一次调用才读，一次运行只读一次 |
 | `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                                                                                                                                   |

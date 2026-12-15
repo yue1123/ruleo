@@ -436,9 +436,9 @@ pnpm ruleo ai init git@example.com:team/ai.git
 ```
 
 ```
-✓ ai（ai）
+✓ ai init（ai）
 项目 /…/app（--scope workspace）
-  团队仓库 git@example.com:team/ai.git @ 6cd7141
+  团队仓库 git@example.com:team/ai.git @ e75faf2
   工具 Claude Code、Cursor、Codex
 
 接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。
@@ -451,9 +451,9 @@ pnpm ruleo ai pull
 ```
 
 ```
-✓ ai（ai）
+✓ ai pull（ai）
 项目 /…/app（--scope workspace）
-  团队仓库 git@example.com:team/ai.git @ 6cd7141
+  团队仓库 git@example.com:team/ai.git @ e75faf2
   工具 Claude Code、Cursor、Codex
   新增 .claude/rules/commit.md
   新增 .claude/rules/style.md
@@ -470,10 +470,10 @@ pnpm ruleo ai pull
 
 同一份 `style.md`，Claude Code 拿到的是原文，Cursor 拿到的是 `globs: "src/**/*.ts"` 的 `.mdc`；Codex 没有规则目录，规则写进 `AGENTS.md` 里一段有标记的区域。写进项目的文件都列进了 `.git/info/exclude`，`git status` 里看不到。
 
-团队仓库更新以后再 `pull` 一次。你自己改过的文件不会被覆盖：
+团队仓库更新以后再 `pull` 一次。你自己改过的文件不会被覆盖，项目里本来就有的同名文件也不会（哪怕内容恰好一样）：
 
 ```
-✓ ai（ai）
+✓ ai pull（ai）
   - 要用团队的版本就删掉这个文件后重新运行 pnpm ruleo ai pull（或加 --force）：你改过它，ruleo 没有覆盖。 .claude/rules/commit.md
 项目 /…/app（--scope workspace）
   …
@@ -487,6 +487,8 @@ pnpm ruleo ai pull
 | `pnpm ruleo ai init <仓库> --scope user`                | 写进家目录，所有项目都生效                          |
 | `pnpm ruleo ai init <仓库> --tool claude --tool cursor` | 只给这几个工具同步                                  |
 | `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的全部内容                            |
+
+MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处，见 [团队仓库的布局](/reference/ruleo#ai-team)。
 
 每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/reference/ruleo#ai)。
 

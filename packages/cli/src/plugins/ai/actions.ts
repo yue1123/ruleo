@@ -9,6 +9,7 @@ import { homedir } from 'node:os'
 import { existsSync } from 'node:fs'
 import { rm, rename } from 'node:fs/promises'
 
+import type { Desired } from './sync.ts'
 import type { Scope, ToolId } from './tools.ts'
 import type { initArguments } from './index.ts'
 import type { Result, Context } from '../../index.ts'
@@ -18,23 +19,9 @@ import type { AiConfig, ScopeLocation } from './state.ts'
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
 import { toResult } from './report.ts'
+import { literalVariables } from './mcp.ts'
 import { UsageError } from '../../index.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
-import {
-  applyPlan,
-  createPlan,
-  desiredFor,
-  emptyDesired,
-  relativeInside,
-  keptDirectories,
-} from './sync.ts'
-import {
-  revisionOf,
-  writeExclude,
-  excludeFileOf,
-  cloneTeamRepository,
-  refreshTeamRepository,
-} from './git.ts'
 import {
   locate,
   readState,
@@ -44,9 +31,27 @@ import {
   writeConfig,
   teamRepositoryOf,
 } from './state.ts'
+import {
+  revisionOf,
+  writeExclude,
+  excludeFileOf,
+  excludeMarkers,
+  cloneTeamRepository,
+  refreshTeamRepository,
+} from './git.ts'
+import {
+  applyPlan,
+  createPlan,
+  desiredFor,
+  pendingState,
+  emptyDesired,
+  hasUnresolved,
+  relativeInside,
+  keptDirectories,
+} from './sync.ts'
 
 /** pull、status、uninstall 用到的上下文：都有 --scope，pull 和 uninstall 还有 --force、--dry-run */
-type SyncContext = Pick<Context, 'log' | 'mode' | 'root' | 'signal'> & {
+type SyncContext = Pick<Context, 'env' | 'log' | 'mode' | 'root' | 'signal'> & {
   args: { scope?: Scope; force?: boolean; 'dry-run'?: boolean }
 }
 
@@ -58,7 +63,7 @@ function installedTools(): ToolId[] {
 }
 
 export async function initialize(context: Context<typeof initArguments>): Promise<Result> {
-  const { args, root, cwd, signal } = context
+  const { args, root, cwd } = context
   const scope: Scope = args.scope ?? (path.resolve(root) === homedir() ? 'user' : 'workspace')
   const location = locate(scope, root)
   const existing = await readConfig(location)
@@ -76,7 +81,7 @@ export async function initialize(context: Context<typeof initArguments>): Promis
   const target = teamRepositoryOf(location)
   const incoming = `${target}.incoming`
   await rm(incoming, { recursive: true, force: true })
-  await cloneTeamRepository(repository, incoming, signal)
+  await cloneTeamRepository(repository, incoming, context)
   try {
     await readTeam(incoming)
   } catch (error) {
@@ -90,7 +95,7 @@ export async function initialize(context: Context<typeof initArguments>): Promis
   const config: AiConfig = { version: 1, scope, repo: repository, tools }
   await writeConfig(location, config)
 
-  const rev = await revisionOf(target, signal)
+  const rev = await revisionOf(target, context)
   const scopeData = describeScope(location, config, rev, installedTools())
   const data: Report = { action: 'init', dryRun: false, scopes: [{ ...scopeData, changes: [] }] }
   return toResult(data, context.mode)
@@ -132,7 +137,7 @@ async function initializedScopes({ args, root }: SyncContext) {
 }
 
 export async function synchronize(context: SyncContext, action: SyncAction): Promise<Result> {
-  const { args, log, signal } = context
+  const { args, log } = context
   const isDryRun = action === 'status' || args['dry-run'] === true
   const isForced = args.force === true
   const installed = installedTools()
@@ -151,23 +156,26 @@ export async function synchronize(context: SyncContext, action: SyncAction): Pro
         )
       }
       if (action === 'pull') {
-        const failure = await refreshTeamRepository(repositoryDirectory, signal)
+        const failure = await refreshTeamRepository(repositoryDirectory, context)
         if (failure !== undefined) {
           log.warn(`拉取团队仓库失败，用的是上次拉下来的版本：${failure}`)
         }
       }
-      const rev = await revisionOf(repositoryDirectory, signal)
+      const rev = await revisionOf(repositoryDirectory, context)
       description = describeScope(location, config, rev, installed)
       for (const tool of description.missingTools) {
         log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
       }
-      desired = desiredFor(await readTeam(repositoryDirectory), description.tools, location)
+      const team = await readTeam(repositoryDirectory)
+      desired = desiredFor(team, description.tools, location)
+      for (const warning of literalVariableWarnings(desired)) log.warn(warning)
     }
     const plan = await createPlan({ desired, state, isForced })
     if (!isDryRun) {
+      await writeState(location, pendingState(state, plan.state))
       await applyPlan(plan, keptDirectories(location))
       if (location.scope === 'workspace') await syncExclude(context, location, plan.state)
-      await (action === 'uninstall'
+      await (action === 'uninstall' && !hasUnresolved(plan)
         ? removeScope(location)
         : writeState(location, { ...plan.state, rev: description.rev }))
     }
@@ -176,21 +184,37 @@ export async function synchronize(context: SyncContext, action: SyncAction): Pro
   return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
 }
 
+/** Codex 不展开 `${变量}`：没有对应字段、只能原样写进去的，告诉使用者在哪里、怎么改 */
+function literalVariableWarnings(desired: Desired): string[] {
+  const codex = [...desired.mcp].flatMap(([, { format, servers }]) =>
+    format === 'codex' ? servers : [],
+  )
+  const places = codex.flatMap((server) =>
+    literalVariables(server).map((place) => `${server.name} 的 ${place}`),
+  )
+  if (places.length === 0) return []
+  return [
+    `在团队仓库的 mcp/mcp.json 里换个写法，或用 tools 不发给 Codex：Codex 不展开 \${变量}，${places.join('、')} 会原样传给服务；它只认同名的 env（"KEY": "\${KEY}"）、整个是 \${变量} 的请求头和 Authorization 的 "Bearer \${变量}"。`,
+  ]
+}
+
 /** 项目里 ruleo 写的文件（副本和新建的文件）写进 .git/info/exclude，不出现在 git status 里 */
 async function syncExclude(
-  { log, signal }: SyncContext,
+  context: SyncContext,
   location: ScopeLocation,
   state: { files: Record<string, string>; created: string[] },
 ) {
-  const file = await excludeFileOf(location.base, signal)
-  if (file === undefined) return
+  const exclude = await excludeFileOf(location.base, context)
+  if (exclude === undefined) return
   const paths = [...Object.keys(state.files), ...state.created]
     .map((item) => relativeInside(location.base, item))
     .filter((item) => item !== undefined)
   const unique = [...new Set(paths)].toSorted(compare)
-  if ((await writeExclude(file, unique)) === 'malformed') {
-    log.warn(
-      `手动修好或删掉 ${file} 里 # [ruleo:ai:start] 到 # [ruleo:ai:end] 的那一段：标记不成对，ruleo 没有改它。`,
-    )
-  }
+  const id = path.basename(location.directory)
+  const outcome = await writeExclude(exclude, id, unique)
+  if (outcome !== 'malformed') return
+  const { start, end } = excludeMarkers(id)
+  context.log.warn(
+    `手动修好或删掉 ${exclude.file} 里 ${start} 到 ${end} 的那一段：标记不成对，ruleo 没有改它。`,
+  )
 }

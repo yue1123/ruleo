@@ -9,7 +9,9 @@
  *
  * JSON 用 jsonc-parser 的 modify 改：它会重排插入点所在的那一行，前一个条目整个写在一行里时会被展开成多行，其余不动。
  *
- * `${变量}` 不展开（teamai 会解析成明文写进文件）：Claude Code、Copilot 自己展开 `${变量}`，Cursor 换成它的 `${env:变量}`。
+ * `${变量}` 不展开（teamai 会解析成明文写进文件）：Claude Code、Copilot 自己展开 `${变量}`，Cursor 换成它的 `${env:变量}`，
+ * Codex 换成按变量名取值的字段（见 codexFields）。Antigravity 的文档没写会不会展开（https://antigravity.google/docs/mcp），
+ * 也没有按变量名取值的字段，照原样写，限制写在 docs/reference/ruleo.md#ai-team。
  */
 
 import type { ParseError } from 'jsonc-parser'
@@ -18,8 +20,10 @@ import { createHash } from 'node:crypto'
 import { parse, modify, applyEdits, printParseErrorCode } from 'jsonc-parser'
 
 import type { ToolId, McpFormat } from './tools.ts'
+import type { Range, TableDefinition } from './toml.ts'
 
 import { compare } from './compare.ts'
+import { findTable, unclosedLine, isInlineTable } from './toml.ts'
 
 export interface McpServer {
   name: string
@@ -37,7 +41,11 @@ export interface McpServer {
 
 type Entry = Record<string, unknown>
 
+/** Codex 的 config.toml 里放 MCP 服务的表 */
+const SERVERS = 'mcp_servers'
+
 const VARIABLE = /\$\{([A-Za-z_]\w*)\}/gu
+const ANY_VARIABLE = /\$\{[A-Za-z_]\w*\}/u
 
 function toCursorSyntax(value: string): string {
   return value.replaceAll(VARIABLE, (_whole, name: string) => `\${env:${name}}`)
@@ -99,27 +107,85 @@ function renderCopilot(server: McpServer): Entry {
   return entry
 }
 
+interface CodexFields {
+  /** 原样写的：`env` 或 `http_headers` */
+  values: Record<string, string>
+  /** `env_vars`：把同名的环境变量传给服务 */
+  forwarded: string[]
+  /** `env_http_headers`：请求头 → 从哪个环境变量取值 */
+  headerVariables: Record<string, string>
+  /** `bearer_token_env_var` */
+  bearer?: string
+}
+
+/** 整个值就是一个 `${变量}`；Authorization 前面还可以有 `Bearer ` */
+const WHOLE_VARIABLE = /^\$\{([A-Za-z_]\w*)\}$/u
+const BEARER_VARIABLE = /^Bearer \$\{([A-Za-z_]\w*)\}$/u
+
+/**
+ * Codex 不展开 `${变量}`，只有几个字段按变量名取值，能对应上的换成它们：
+ * - `env` 里名字相同的 `KEY: "${KEY}"` → `env_vars`（它只能原名传过去，改不了名字）
+ * - 请求头整个是 `${变量}` → `env_http_headers`；`Authorization: Bearer ${变量}` → `bearer_token_env_var`
+ *
+ * 依据：文档 https://developers.openai.com/codex/mcp 只写了这几个按名字取值的字段；源码里 `env`、`http_headers` 的值是原样用的
+ * @see https://github.com/openai/codex/blob/f3fbc8be3a185f7264fe6c065c402125c8f0beed/codex-rs/rmcp-client/src/utils.rs
+ */
+function codexFields(server: McpServer): CodexFields {
+  const fields: CodexFields = { values: {}, forwarded: [], headerVariables: {} }
+  const isStdio = server.transport === 'stdio'
+  const source = (isStdio ? server.env : server.headers) ?? {}
+  for (const [key, value] of Object.entries(source)) {
+    const variable = WHOLE_VARIABLE.exec(value)?.[1]
+    const bearer = BEARER_VARIABLE.exec(value)?.[1]
+    if (isStdio && variable === key) fields.forwarded.push(key)
+    else if (!isStdio && variable !== undefined) fields.headerVariables[key] = variable
+    else if (!isStdio && bearer !== undefined && key.toLowerCase() === 'authorization') {
+      fields.bearer = bearer
+    } else fields.values[key] = value
+  }
+  return fields
+}
+
+/** 写给 Codex 时没有对应字段、只能原样写进去的 `${变量}` 在哪里（Codex 会把它当成普通文字） */
+export function literalVariables(server: McpServer): string[] {
+  const isStdio = server.transport === 'stdio'
+  const sources: [string, string[]][] = [
+    ['command', [server.command ?? '']],
+    ['args', server.args ?? []],
+    ['url', [server.url ?? '']],
+  ]
+  for (const [key, value] of Object.entries(codexFields(server).values)) {
+    sources.push([`${isStdio ? 'env' : 'headers'}.${key}`, [value]])
+  }
+  return sources
+    .filter(([, values]) => values.some((value) => ANY_VARIABLE.test(value)))
+    .map(([place]) => place)
+}
+
 /** Codex 的 `[mcp_servers.<名字>]` 段，结尾不带换行 */
 export function renderCodex(server: McpServer): string {
   const quote = (text: string): string => JSON.stringify(text)
-  const lines = [`[mcp_servers.${server.name}]`]
+  const list = (items: string[]): string => `[${items.map((item) => quote(item)).join(', ')}]`
+  const { values, forwarded, headerVariables, bearer } = codexFields(server)
+  const header = `${SERVERS}.${server.name}`
+  const lines = [`[${header}]`]
   if (server.transport === 'stdio') {
-    lines.push(
-      `command = ${quote(server.command ?? '')}`,
-      `args = [${(server.args ?? []).map((argument) => quote(argument)).join(', ')}]`,
-    )
+    lines.push(`command = ${quote(server.command ?? '')}`, `args = ${list(server.args ?? [])}`)
+    if (forwarded.length > 0) lines.push(`env_vars = ${list(forwarded)}`)
   } else {
     lines.push(`url = ${quote(server.url ?? '')}`)
+    if (bearer !== undefined) lines.push(`bearer_token_env_var = ${quote(bearer)}`)
   }
   if (server.timeout !== undefined) {
     lines.push(`startup_timeout_sec = ${String(Math.ceil(server.timeout / 1000))}`)
   }
-  const table = server.transport === 'stdio' ? server.env : server.headers
-  if (hasEntries(table)) {
-    lines.push(
-      '',
-      `[mcp_servers.${server.name}.${server.transport === 'stdio' ? 'env' : 'http_headers'}]`,
-    )
+  const tables: [string, Record<string, string>][] = [
+    [server.transport === 'stdio' ? 'env' : 'http_headers', values],
+    ['env_http_headers', headerVariables],
+  ]
+  for (const [name, table] of tables) {
+    if (!hasEntries(table)) continue
+    lines.push('', `[${header}.${name}]`)
     for (const [key, value] of Object.entries(table)) {
       lines.push(`${/^[\w-]+$/u.test(key) ? key : quote(key)} = ${quote(value)}`)
     }
@@ -215,8 +281,12 @@ function reconcile<Value>(
     const action = decide({ wanted, current, recorded }, input.isForced)
     if (action === undefined) continue
     changes.push({ name, action })
+    // 恰好一样、但账本里没有的不是 ruleo 写的：不记账，以后也不更新、不删（--force 才认领）
+    const isOwned = action !== 'current' || recorded !== undefined || input.isForced
     // 你改过又保留下来的（keep）：期望的还在就留在账本里，下次照样认得出是你改过的
-    if (wanted !== undefined && ['add', 'update', 'current'].includes(action)) ledger[name] = wanted
+    if (wanted !== undefined && isOwned && ['add', 'update', 'current'].includes(action)) {
+      ledger[name] = wanted
+    }
     if (wanted !== undefined && recorded !== undefined && action === 'keep') ledger[name] = recorded
     if (WRITES.has(action)) apply({ name, action })
   }
@@ -275,25 +345,34 @@ export function isEmptyMcpJson(text: string): boolean {
   )
 }
 
-/** Codex 的 config.toml：按文本找 `[mcp_servers.<名字>]` 和它的子表，文件其余部分逐字节不动 */
+/**
+ * Codex 的 config.toml：按文本找 `[mcp_servers.<名字>]` 和它的子表，文件其余部分逐字节不动。
+ * 写在 `[mcp_servers]` 下面的 `名字 = { … }`、分在几处的子表也算这个名字的（不是 ruleo 的写法，要 --force 才动）
+ */
 export function mergeToml(text: string | undefined, input: MergeInput<string>): McpMerge {
   const eol = text?.includes('\r\n') === true ? '\r\n' : '\n'
   const normalized = (text ?? '').replaceAll('\r\n', '\n')
   let lines = normalized === '' ? [] : normalized.replace(/\n$/u, '').split('\n')
+  const unclosed = unclosedLine(lines)
+  if (unclosed !== undefined) {
+    throw new McpParseError(`第 ${String(unclosed)} 行的括号或引号没有收尾`)
+  }
+  if (isInlineTable(lines, [SERVERS])) {
+    throw new McpParseError(`${SERVERS} 整个写成了一行，换成 [${SERVERS}.名字] 的写法`)
+  }
   const { changes, ledger } = reconcile(
     input,
     (name) => {
       const block = input.desired.get(name)
-      const range = findTomlSection(lines, name)
-      const section =
-        range === undefined ? undefined : trimBlank(lines.slice(range.start, range.end))
+      const ranges = rangesOf(findTable(lines, [SERVERS, name]))
+      const current = ranges.flatMap(({ start, end }) => lines.slice(start, end))
       return {
         wanted: block === undefined ? undefined : hashOf(block),
-        current: section === undefined ? undefined : hashOf(section.join('\n')),
+        current: ranges.length === 0 ? undefined : hashOf(current.join('\n')),
       }
     },
-    ({ name, action }) => {
-      lines = editToml(lines, action, findTomlSection(lines, name), input.desired.get(name))
+    ({ name }) => {
+      lines = replaceTable(lines, findTable(lines, [SERVERS, name]), input.desired.get(name))
     },
   )
   if (!isChanged(changes)) return { text, changes, ledger }
@@ -301,58 +380,36 @@ export function mergeToml(text: string | undefined, input: MergeInput<string>): 
   return { text: joined === '' ? '' : `${joined}\n`.split('\n').join(eol), changes, ledger }
 }
 
-function editToml(
+function rangesOf({ sections, pairs }: TableDefinition): Range[] {
+  return [...pairs, ...sections].toSorted((a, b) => a.start - b.start)
+}
+
+/** 去掉这个名字原来的定义，换成 block（undefined 是删掉）：原来有段时写在第一段的位置，没有时加在末尾 */
+function replaceTable(
   lines: string[],
-  action: McpChange['action'],
-  range: { start: number; end: number } | undefined,
+  definition: TableDefinition,
   block: string | undefined,
 ): string[] {
-  if (action === 'remove' && range !== undefined) {
-    // 段后面到下一个表头之间的空行也在 range 里，一起去掉
-    return [...lines.slice(0, range.start), ...lines.slice(range.end)]
+  const [place] = definition.sections
+  const added = block?.split('\n') ?? []
+  let next = lines
+  // 从后往前改，前面的行号不变
+  for (const range of rangesOf(definition).toReversed()) {
+    const isPlace = range === place && block !== undefined
+    let { end } = range
+    // 段去掉了，它后面的空行也一起去掉
+    if (!isPlace && definition.sections.includes(range)) {
+      while (end < next.length && (next[end] ?? '').trim() === '') end += 1
+    }
+    next = [...next.slice(0, range.start), ...(isPlace ? added : []), ...next.slice(end)]
   }
-  if (action === 'update' && range !== undefined && block !== undefined) {
-    const old = lines.slice(range.start, range.end)
-    const blank = Array.from({ length: old.length - trimBlank(old).length }, () => '')
-    return [
-      ...lines.slice(0, range.start),
-      ...block.split('\n'),
-      ...blank,
-      ...lines.slice(range.end),
-    ]
-  }
-  if (action === 'add' && block !== undefined) {
-    const body = trimBlank(lines)
-    return body.length === 0 ? block.split('\n') : [...body, '', ...block.split('\n')]
-  }
-  return lines
+  if (place !== undefined || block === undefined) return next
+  const body = trimBlank(next)
+  return body.length === 0 ? added : [...body, '', ...added]
 }
 
 function isChanged(changes: McpChange[]): boolean {
   return changes.some(({ action }) => WRITES.has(action))
-}
-
-/** `[mcp_servers.名字]` 到下一个不属于它的表头之前（含它的子表） */
-function findTomlSection(
-  lines: string[],
-  name: string,
-): { start: number; end: number } | undefined {
-  const header = (line: string): string | undefined =>
-    /^\s*\[\s*([^\]]+?)\s*\]\s*(?:#.*)?$/u.exec(line)?.[1]
-  const own = new Set([`mcp_servers.${name}`, `mcp_servers."${name}"`])
-  const start = lines.findIndex((line) => {
-    const key = header(line)
-    return key !== undefined && own.has(key)
-  })
-  if (start === -1) return undefined
-  let end = start + 1
-  for (; end < lines.length; end += 1) {
-    const key = header(lines[end] ?? '')
-    if (key === undefined) continue
-    const isChild = [...own].some((prefix) => key.startsWith(`${prefix}.`))
-    if (!isChild) break
-  }
-  return { start, end }
 }
 
 function trimBlank(lines: string[]): string[] {

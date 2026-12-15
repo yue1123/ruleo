@@ -8,17 +8,22 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
+import type { Context } from '../../index.ts'
+
 import { editBlock } from './blocks.ts'
 import { UsageError } from '../../index.ts'
 
 const execute = promisify(execFile)
 
-async function git(cwd: string, parameters: string[], signal: AbortSignal): Promise<string> {
+/** 运行 git 要用到上下文里的哪些 */
+export type GitContext = Pick<Context, 'env' | 'signal'>
+
+async function git(cwd: string, parameters: string[], context: GitContext): Promise<string> {
   const { stdout } = await execute('git', parameters, {
     cwd,
-    signal,
+    signal: context.signal,
     // 拉不下来就报错，不在 agent 和 CI 里停下来等人输密码
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    env: { ...context.env, GIT_TERMINAL_PROMPT: '0' },
     maxBuffer: 16 * 1024 * 1024,
   })
   return stdout.trim()
@@ -33,11 +38,11 @@ function failure(error: unknown): string {
 export async function cloneTeamRepository(
   repository: string,
   target: string,
-  signal: AbortSignal,
+  context: GitContext,
 ): Promise<void> {
   await mkdir(path.dirname(target), { recursive: true })
   try {
-    await git(path.dirname(target), ['clone', '--quiet', '--', repository, target], signal)
+    await git(path.dirname(target), ['clone', '--quiet', '--', repository, target], context)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
     throw new UsageError(
@@ -53,11 +58,11 @@ export async function cloneTeamRepository(
 /** 拉到团队仓库的最新提交；失败时返回原因，调用方警告后用上次拉下来的版本 */
 export async function refreshTeamRepository(
   directory: string,
-  signal: AbortSignal,
+  context: GitContext,
 ): Promise<string | undefined> {
   try {
-    await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], signal)
-    await git(directory, ['reset', '--hard', '--quiet', 'FETCH_HEAD'], signal)
+    await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
+    await git(directory, ['reset', '--hard', '--quiet', 'FETCH_HEAD'], context)
     return undefined
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
@@ -67,10 +72,10 @@ export async function refreshTeamRepository(
 
 export async function revisionOf(
   directory: string,
-  signal: AbortSignal,
+  context: GitContext,
 ): Promise<string | undefined> {
   try {
-    return await git(directory, ['rev-parse', '--short', 'HEAD'], signal)
+    return await git(directory, ['rev-parse', '--short', 'HEAD'], context)
   } catch {
     // 空仓库还没有提交
     return undefined
@@ -84,37 +89,63 @@ function gitMissing(error: unknown): UsageError {
   })
 }
 
-const EXCLUDE_MARKERS = { start: '# [ruleo:ai:start]', end: '# [ruleo:ai:end]' }
+/** 项目的 `.git/info/exclude` */
+export interface ExcludeFile {
+  file: string
+  /** 项目在仓库的哪个子目录里（`web/`），就在根目录时是空的：exclude 里的路径从仓库根目录算 */
+  prefix: string
+}
 
-/** 项目的 .git/info/exclude（worktree 里是主仓库的那一份）；不是 git 仓库时 undefined */
+/** 不是 git 仓库时 undefined。worktree 里是主仓库的那一份：几个 worktree 共用一个文件 */
 export async function excludeFileOf(
   root: string,
-  signal: AbortSignal,
-): Promise<string | undefined> {
+  context: GitContext,
+): Promise<ExcludeFile | undefined> {
   try {
-    const file = await git(root, ['rev-parse', '--git-path', 'info/exclude'], signal)
-    return path.resolve(root, file)
+    const output = await git(
+      root,
+      ['rev-parse', '--git-path', 'info/exclude', '--show-prefix'],
+      context,
+    )
+    const [file = '', prefix = ''] = output.split('\n', 2)
+    return { file: path.resolve(root, file), prefix }
   } catch {
     return undefined
   }
 }
 
+/** 路径写成 gitignore 的一行：从仓库根目录算，特殊字符前面加反斜杠，只匹配这一个文件 */
+function excludePattern(file: string): string {
+  const escaped = file.replaceAll(/[*?[\\]/gu, String.raw`\$&`)
+  // 行尾的空格不加反斜杠会被 git 忽略
+  return `/${escaped.replace(/ +$/u, (spaces) => String.raw`\ `.repeat(spaces.length))}`
+}
+
+export function excludeMarkers(id: string): { start: string; end: string } {
+  return { start: `# [ruleo:ai:start ${id}]`, end: `# [ruleo:ai:end ${id}]` }
+}
+
 /**
- * 把 ruleo 写进项目的文件（相对根目录，`/` 分隔）写成 exclude 里的一段，段外的内容不动；没有文件时删掉这一段。
+ * 把 ruleo 写进项目的文件（相对项目根目录，`/` 分隔）写成 exclude 里的一段，段外的内容不动；没有文件时删掉这一段。
+ * 几个 worktree、一个仓库里的几个项目共用这个文件，所以每个项目一段，按 `id` 区分，只动自己的。
  * 这一段的标记被改坏了时不动文件，返回 malformed。
  */
-export async function writeExclude(file: string, paths: string[]): Promise<'malformed' | 'ok'> {
+export async function writeExclude(
+  { file, prefix }: ExcludeFile,
+  id: string,
+  paths: string[],
+): Promise<'malformed' | 'ok'> {
   let text: string | undefined
   try {
     text = await readFile(file, 'utf8')
   } catch {
     text = undefined
   }
+  const markers = excludeMarkers(id)
+  const patterns = paths.map((item) => excludePattern(`${prefix}${item}`))
   const block =
-    paths.length === 0
-      ? undefined
-      : [EXCLUDE_MARKERS.start, ...paths.map((item) => `/${item}`), EXCLUDE_MARKERS.end].join('\n')
-  const edit = editBlock(text, block, EXCLUDE_MARKERS)
+    paths.length === 0 ? undefined : [markers.start, ...patterns, markers.end].join('\n')
+  const edit = editBlock(text, block, markers)
   if (edit.kind === 'malformed') return 'malformed'
   if (edit.text === (text ?? '')) return 'ok'
   await mkdir(path.dirname(file), { recursive: true })

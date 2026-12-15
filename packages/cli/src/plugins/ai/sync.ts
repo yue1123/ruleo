@@ -7,6 +7,7 @@
  *
  * 归属照 teamai 的 delivered-copies.ts：账本记下 ruleo 最后写进去的内容的哈希。
  * 磁盘上的和记下的一样才能覆盖或删除；你改过的保留，不是 ruleo 写的同名文件跳过（--force 才动它们）。
+ * 账本里没有的就不是 ruleo 写的，内容恰好和团队的一样也是：报成 current，但不记账。
  */
 
 import path from 'node:path'
@@ -186,8 +187,11 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
   await planCopies(planning)
   await planMcp(planning)
   await planBlocks(planning)
-  // 删掉的已经由 writeWhole 从 created 里去掉了；没动过的照旧记着
-  plan.state.created = [...planning.created].toSorted(compare)
+  // ruleo 的内容都撤走了、文件还在，说明里面有你写的：以后归你，不再记着
+  const { mcp, blocks } = plan.state
+  plan.state.created = [...planning.created]
+    .filter((file) => mcp[file] !== undefined || blocks.includes(file))
+    .toSorted(compare)
   return plan
 }
 
@@ -211,7 +215,7 @@ async function planCopies({ plan, desired, state, isForced }: Planning) {
     let action: ChangeAction
     if (diskHash === next) {
       action = 'current'
-      files[file] = next
+      if (recorded !== undefined || isForced) files[file] = next
     } else if (
       disk === undefined ||
       isForced ||
@@ -306,7 +310,8 @@ async function planBlocks(planning: Planning) {
     const edit = editBlock(text, block, markers)
     if (edit.kind === 'malformed') {
       plan.changes.push({ action: 'malformed', kind: 'rules-block', file, tools })
-      plan.state.blocks.push(file)
+      // ruleo 没写过的不记：标记不是它的
+      if (state.blocks.includes(file)) plan.state.blocks.push(file)
       continue
     }
     if (block !== undefined) plan.state.blocks.push(file)
@@ -321,6 +326,28 @@ async function planBlocks(planning: Planning) {
     if (text === undefined) created.add(file)
     writeWhole(planning, file, edit.text, edit.text.trim() === '')
   }
+}
+
+/**
+ * 动手写文件之前先记的账：已有的照旧，加上这次要新增的。写到一半出错时，已经写下去的还认得是 ruleo 的；
+ * 还没写的照旧按原来的哈希判断
+ */
+export function pendingState(before: AiState, after: AiState): AiState {
+  const mcpFiles = Object.keys({ ...after.mcp, ...before.mcp })
+  return {
+    rev: before.rev,
+    files: { ...after.files, ...before.files },
+    mcp: Object.fromEntries(
+      mcpFiles.map((file) => [file, { ...after.mcp[file], ...before.mcp[file] }]),
+    ),
+    blocks: [...new Set([...before.blocks, ...after.blocks])],
+    created: [...new Set([...before.created, ...after.created])],
+  }
+}
+
+/** 有没处理完的文件：读不出来，或标记坏了。uninstall 时要留着账本，等修好了再来一次 */
+export function hasUnresolved({ state }: Plan): boolean {
+  return Object.keys(state.mcp).length > 0 || state.blocks.length > 0
 }
 
 export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {

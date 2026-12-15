@@ -99,14 +99,25 @@ interface JsonItem {
   error?: { code: string; message: string }
 }
 
+/** git 要用的环境变量：不带上运行测试的环境里别的（CI、agent） */
+function environment(): Record<string, string | undefined> {
+  return { PATH: process.env.PATH, HOME: process.env.HOME }
+}
+
 /** 运行 `ruleo ai …`，返回退出码、文字输出和 --json 的那一项 */
 export async function ai(cwd: string, ...parameters: string[]) {
-  const { exitCode, stdout, stderr } = await runCli(['ai', ...parameters], { cwd })
+  const { exitCode, stdout, stderr } = await runCli(['ai', ...parameters], {
+    cwd,
+    env: environment(),
+  })
   return { exitCode, stdout, stderr }
 }
 
 export async function aiJson(cwd: string, ...parameters: string[]) {
-  const { exitCode, stdout, stderr } = await runCli(['ai', '--json', ...parameters], { cwd })
+  const { exitCode, stdout, stderr } = await runCli(['ai', '--json', ...parameters], {
+    cwd,
+    env: environment(),
+  })
   const parsed = JSON.parse(stdout) as {
     ok: boolean
     items?: JsonItem[]

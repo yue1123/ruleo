@@ -65,6 +65,7 @@ export function createContext(
     cwd,
     root,
     config,
+    env: io.env,
     mode,
     log: createLogger(io, trace.enabled, target.label),
     signal: io.signal,
