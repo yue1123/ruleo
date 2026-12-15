@@ -64,7 +64,7 @@ function editLedger(file: string, edit: (state: AiState) => void): void {
 }
 
 describe('子命令', () => {
-  it('帮助里列出四条子命令，只写 ai 时执行 status', async () => {
+  it('帮助里列出全部子命令，只写 ai 时执行 status', async () => {
     const help = await runCli(['--help', '--json'], { cwd: workspaceProject() })
     const { commands } = JSON.parse(help.stdout) as {
       commands: { name: string; defaultSubcommand?: string; subcommands?: { name: string }[] }[]
@@ -75,6 +75,7 @@ describe('子命令', () => {
       'ai init',
       'ai pull',
       'ai status',
+      'ai install',
       'ai uninstall',
     ])
 
@@ -173,11 +174,7 @@ describe('init', () => {
       'INVALID_CHOICE',
       /^参数 --tool 只能是 claude、cursor、copilot、codex、antigravity/u,
     ],
-    [
-      ['deploy'],
-      'UNKNOWN_SUBCOMMAND',
-      /^ai 没有 deploy 这个子命令：可以写 init、pull、status、uninstall/u,
-    ],
+    [['deploy'], 'UNKNOWN_SUBCOMMAND', /^ai 没有 deploy 这个子命令：可以写 init、pull、status/u],
     [['status', '--force'], 'UNKNOWN_OPTION', /^ai status 没有 --force 这个参数/u],
     [
       ['init', 'x', '--dry-run'],

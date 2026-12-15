@@ -33,12 +33,16 @@ export interface AiScopeJson {
   tools: ToolId[]
   /** init 时选了、但机器上没装的工具 */
   missingTools: ToolId[]
+  /** 单独卸载过、不再同步的工具 */
+  excludedTools: ToolId[]
   changes: AiChangeJson[]
 }
 
 export interface AiJson {
-  action: 'init' | 'pull' | 'status' | 'uninstall'
+  action: 'init' | 'install' | 'pull' | 'status' | 'uninstall'
   /** 只看不改：status，或写了 --dry-run */
   dryRun: boolean
+  /** install、uninstall 只处理了这些工具；全部卸载时没有 */
+  only?: ToolId[]
   scopes: AiScopeJson[]
 }

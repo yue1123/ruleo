@@ -4,7 +4,8 @@
  *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
- *   pnpm ruleo ai uninstall          撤回 ruleo 写过的全部内容
+ *   pnpm ruleo ai uninstall          撤回 ruleo 写过的内容，可以选只撤哪几个工具的
+ *   pnpm ruleo ai install            把单独卸载过的工具加回来
  *
  * 入口只放声明：同步的实现执行到时才加载。
  */
@@ -54,7 +55,32 @@ export const statusArguments = defineArguments({ options: { scope: SCOPE } })
 export const uninstallArguments = defineArguments({
   options: {
     scope: SCOPE,
+    tool: {
+      type: 'string',
+      multiple: true,
+      choices: TOOL_IDS,
+      description: '只卸载这些工具；不写时在终端里勾选，没有终端时全部卸载',
+    },
+    yes: { type: 'boolean', short: 'y', description: '不提问，全部卸载' },
     force: { type: 'boolean', description: '你改过的文件和 MCP 条目也删掉' },
+    'dry-run': DRY_RUN,
+  },
+})
+
+export const installArguments = defineArguments({
+  options: {
+    scope: SCOPE,
+    tool: {
+      type: 'string',
+      multiple: true,
+      required: true,
+      choices: TOOL_IDS,
+      description: '把这些工具加回来，马上写进它们的内容',
+    },
+    force: {
+      type: 'boolean',
+      description: '你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖',
+    },
     'dry-run': DRY_RUN,
   },
 })
@@ -82,8 +108,13 @@ export const ai = definePlugin({
           args: statusArguments,
           run: () => import('./status.ts'),
         },
+        install: {
+          description: '把单独卸载过的工具加回来',
+          args: installArguments,
+          run: () => import('./install.ts'),
+        },
         uninstall: {
-          description: '撤回 ruleo 写过的全部内容',
+          description: '撤回 ruleo 写过的内容，可以只撤某几个工具的',
           args: uninstallArguments,
           run: () => import('./uninstall.ts'),
         },

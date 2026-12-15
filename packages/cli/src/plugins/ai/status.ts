@@ -2,7 +2,14 @@
 
 import type { statusArguments } from './index.ts'
 
-import { synchronize } from './actions.ts'
 import { defineRun } from '../../index.ts'
+import { synchronize } from './synchronize.ts'
 
-export const run = defineRun<typeof statusArguments>((context) => synchronize(context, 'status'))
+export const run = defineRun<typeof statusArguments>((context) =>
+  synchronize(context, {
+    action: 'status',
+    scope: context.args.scope,
+    isForced: false,
+    isDryRun: true,
+  }),
+)

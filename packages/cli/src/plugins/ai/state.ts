@@ -3,7 +3,7 @@
  *
  *   user/                          --scope user
  *   projects/<目录名>-<哈希>/       --scope workspace，每个项目一份，按项目根目录的绝对路径区分
- *     config.json                  接入的团队仓库、范围、选了哪些工具
+ *     config.json                  接入的团队仓库、范围、选了哪些工具、单独卸载过哪些
  *     state.json                   账本：写过哪些文件（哈希）、哪些 MCP 条目、哪些文件是 ruleo 新建的
  *     team-repo/                   团队仓库的克隆
  */
@@ -24,6 +24,8 @@ export interface AiConfig {
   repo: string
   /** init 时用 --tool 选的工具；undefined 表示机器上装了的都给 */
   tools?: ToolId[]
+  /** 用 uninstall --tool 单独卸载过的：以后 pull 和 status 都跳过，install --tool 加回来 */
+  excludedTools?: ToolId[]
 }
 
 export interface AiState {

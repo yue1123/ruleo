@@ -1,0 +1,49 @@
+/** pull 和 status：期望是团队仓库的内容。pull 先拉取再写，status 用上次拉下来的版本、只看不改 */
+
+import type { Scope } from './tools.ts'
+import type { AiContext } from './scopes.ts'
+import type { Result } from '../../index.ts'
+import type { ScopeReport } from './report.ts'
+
+import { TOOLS } from './tools.ts'
+import { readState } from './state.ts'
+import { toResult } from './report.ts'
+import { apply, desiredOf } from './apply.ts'
+import { revisionOf, refreshTeamRepository } from './git.ts'
+import { describeScope, connectedScopes, requireTeamRepository } from './scopes.ts'
+
+interface SynchronizeOptions {
+  action: 'pull' | 'status'
+  scope: Scope | undefined
+  isForced: boolean
+  isDryRun: boolean
+}
+
+export async function synchronize(
+  context: AiContext,
+  { action, scope: onlyScope, isForced, isDryRun }: SynchronizeOptions,
+): Promise<Result> {
+  const { log } = context
+  const scopes: ScopeReport[] = []
+  const connected = await connectedScopes(context.root, onlyScope)
+  for (const scope of connected) {
+    const { location } = scope
+    const repository = requireTeamRepository(scope)
+    if (action === 'pull') {
+      const failure = await refreshTeamRepository(repository, context)
+      if (failure !== undefined) {
+        log.warn(`拉取团队仓库失败，用的是上次拉下来的版本：${failure}`)
+      }
+    }
+    const rev = await revisionOf(repository, context)
+    const description = describeScope(scope, rev)
+    for (const tool of description.missingTools) {
+      log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
+    }
+    const desired = await desiredOf(context, scope, description.tools)
+    const state = await readState(location)
+    const { changes } = await apply(context, location, { desired, state, rev, isForced, isDryRun })
+    scopes.push({ ...description, changes })
+  }
+  return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
+}

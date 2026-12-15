@@ -136,6 +136,11 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   if (scope.missingTools.length > 0) {
     lines.push(`  没装、跳过 ${scope.missingTools.map((tool) => TOOLS[tool].label).join('、')}`)
   }
+  if (scope.excludedTools.length > 0) {
+    lines.push(
+      `  卸载了、不同步 ${scope.excludedTools.map((tool) => TOOLS[tool].label).join('、')}`,
+    )
+  }
   if (report.action === 'init') {
     lines.push('', '接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。')
     return lines.join('\n')

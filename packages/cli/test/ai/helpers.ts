@@ -6,14 +6,18 @@
  */
 
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import { vi, afterEach, beforeEach } from 'vitest'
-import { rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { stripVTControlCharacters } from 'node:util'
+import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
+import type { Terminal } from '../../src/index.ts'
 import type { ToolId } from '../../src/plugins/ai/tools.ts'
 import type { AiJson } from '../../src/plugins/ai/types.ts'
 
 import { runCli } from '../../src/testing.ts'
 import { git, project, commitAll } from '../helpers.ts'
+import { compare } from '../../src/plugins/ai/compare.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 
 /** 每个用例一个新的家目录：HOME 指向它，os.homedir() 和 git 都用它 */
@@ -111,6 +115,68 @@ export async function ai(cwd: string, ...parameters: string[]) {
     env: environment(),
   })
   return { exitCode, stdout, stderr }
+}
+
+/** 接入并同步一次，返回项目和团队仓库 */
+export async function connect(
+  options: { team?: string; files?: Record<string, string>; scope?: 'user' | 'workspace' } = {},
+) {
+  const team = options.team ?? teamRepository()
+  const cwd = workspaceProject(options.files)
+  const scope = options.scope ?? 'workspace'
+  for (const command of [['init', team], ['pull']]) {
+    const { exitCode, stdout, stderr } = await ai(cwd, ...command, '--scope', scope)
+    if (exitCode !== 0) throw new Error(`ruleo ai ${command.join(' ')} 失败：${stdout}${stderr}`)
+  }
+  return { cwd, team }
+}
+
+/** 目录下全部文件 → 内容（`.git` 除外）：比较前后有没有动过一个字节 */
+export function snapshot(directory: string): Record<string, string> {
+  const files = readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(directory, path.join(entry.parentPath, entry.name)))
+    .filter((file) => !file.split(path.sep).includes('.git') && !file.startsWith('.ruleo'))
+    .toSorted(compare)
+  return Object.fromEntries(files.map((file) => [file, read(directory, file)]))
+}
+
+/** 在假终端里运行：画面里出现 `until` 以后依次按下 keys */
+export async function aiInTerminal(
+  cwd: string,
+  { until, keys }: { until: string; keys: string[] },
+  ...parameters: string[]
+) {
+  const { terminal, input, text } = fakeTerminal()
+  const running = runCli(['ai', ...parameters], { cwd, env: environment(), terminal })
+  const state = { isDone: false }
+  void running.finally(() => {
+    state.isDone = true
+  })
+  while (!text().includes(until) && !state.isDone) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5)
+    })
+  }
+  for (const key of keys) {
+    input.write(key)
+    await new Promise((resolve) => {
+      setImmediate(resolve)
+    })
+  }
+  const { exitCode, stdout, stderr } = await running
+  return { exitCode, stdout, stderr, screen: text() }
+}
+
+function fakeTerminal() {
+  const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => input })
+  const output = Object.assign(new PassThrough(), { isTTY: true, columns: 100, rows: 40 })
+  let written = ''
+  output.setEncoding('utf8').on('data', (chunk: string) => {
+    written += chunk
+  })
+  const terminal = { input, output } as unknown as Terminal
+  return { terminal, input, text: () => stripVTControlCharacters(written) }
 }
 
 export async function aiJson(cwd: string, ...parameters: string[]) {
