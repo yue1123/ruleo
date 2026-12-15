@@ -26,7 +26,8 @@ async function git(cwd: string, parameters: string[], signal: AbortSignal): Prom
 
 function failure(error: unknown): string {
   const { stderr, message } = error as { stderr?: string; message: string }
-  return (stderr?.trim() ?? '') === '' ? message : (stderr?.trim() ?? message)
+  const detail = stderr?.trim() ?? ''
+  return detail === '' ? message : detail
 }
 
 export async function cloneTeamRepository(

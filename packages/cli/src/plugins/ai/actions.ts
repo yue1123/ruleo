@@ -10,10 +10,10 @@ import { existsSync } from 'node:fs'
 import { rm, rename } from 'node:fs/promises'
 
 import type { Scope, ToolId } from './tools.ts'
+import type { initArguments } from './index.ts'
 import type { Result, Context } from '../../index.ts'
 import type { Report, ScopeReport } from './report.ts'
 import type { AiConfig, ScopeLocation } from './state.ts'
-import type { initArguments, statusArguments } from './index.ts'
 
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
@@ -45,18 +45,12 @@ import {
   teamRepositoryOf,
 } from './state.ts'
 
-/** pull、status、uninstall 都有 --scope，用到的上下文是同一份 */
-type SyncContext = Pick<
-  Context<typeof statusArguments>,
-  'args' | 'log' | 'mode' | 'root' | 'signal'
->
-
-export type SyncAction = 'pull' | 'status' | 'uninstall'
-
-export interface SyncFlags {
-  isDryRun: boolean
-  isForced: boolean
+/** pull、status、uninstall 用到的上下文：都有 --scope，pull 和 uninstall 还有 --force、--dry-run */
+type SyncContext = Pick<Context, 'log' | 'mode' | 'root' | 'signal'> & {
+  args: { scope?: Scope; force?: boolean; 'dry-run'?: boolean }
 }
+
+type SyncAction = 'pull' | 'status' | 'uninstall'
 
 /** 机器上装了哪些工具：家目录里有它的目录 */
 function installedTools(): ToolId[] {
@@ -94,11 +88,10 @@ export async function initialize(context: Context<typeof initArguments>): Promis
 
   const tools = args.tool.length === 0 ? undefined : [...new Set(args.tool)]
   const config: AiConfig = { version: 1, scope, repo: repository, tools }
-  if (scope === 'workspace') config.root = root
   await writeConfig(location, config)
 
   const rev = await revisionOf(target, signal)
-  const scopeData = describeScope(location, config, rev)
+  const scopeData = describeScope(location, config, rev, installedTools())
   const data: Report = { action: 'init', dryRun: false, scopes: [{ ...scopeData, changes: [] }] }
   return toResult(data, context.mode)
 }
@@ -107,8 +100,8 @@ function describeScope(
   location: ScopeLocation,
   config: AiConfig,
   rev: string | undefined,
+  installed: ToolId[],
 ): Omit<ScopeReport, 'changes'> {
-  const installed = installedTools()
   const selected = config.tools ?? [...TOOL_IDS]
   return {
     scope: location.scope,
@@ -138,19 +131,18 @@ async function initializedScopes({ args, root }: SyncContext) {
   return found
 }
 
-export async function synchronize(
-  context: SyncContext,
-  action: SyncAction,
-  { isDryRun, isForced }: SyncFlags,
-): Promise<Result> {
-  const { log, signal } = context
+export async function synchronize(context: SyncContext, action: SyncAction): Promise<Result> {
+  const { args, log, signal } = context
+  const isDryRun = action === 'status' || args['dry-run'] === true
+  const isForced = args.force === true
+  const installed = installedTools()
   const scopes: ScopeReport[] = []
   const initialized = await initializedScopes(context)
   for (const { location, config } of initialized) {
     const repositoryDirectory = teamRepositoryOf(location)
     const state = await readState(location)
     let desired = emptyDesired()
-    let rev = state.rev
+    let description = describeScope(location, config, state.rev, installed)
     if (action !== 'uninstall') {
       if (!existsSync(repositoryDirectory)) {
         throw new UsageError(
@@ -164,8 +156,8 @@ export async function synchronize(
           log.warn(`拉取团队仓库失败，用的是上次拉下来的版本：${failure}`)
         }
       }
-      rev = await revisionOf(repositoryDirectory, signal)
-      const description = describeScope(location, config, rev)
+      const rev = await revisionOf(repositoryDirectory, signal)
+      description = describeScope(location, config, rev, installed)
       for (const tool of description.missingTools) {
         log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
       }
@@ -177,9 +169,9 @@ export async function synchronize(
       if (location.scope === 'workspace') await syncExclude(context, location, plan.state)
       await (action === 'uninstall'
         ? removeScope(location)
-        : writeState(location, { ...plan.state, rev }))
+        : writeState(location, { ...plan.state, rev: description.rev }))
     }
-    scopes.push({ ...describeScope(location, config, rev), changes: plan.changes })
+    scopes.push({ ...description, changes: plan.changes })
   }
   return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
 }

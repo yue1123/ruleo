@@ -10,6 +10,7 @@ import { readdirSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
 import { project } from '../helpers.ts'
+import { runCli } from '../../src/testing.ts'
 import {
   ai,
   MCP,
@@ -54,7 +55,6 @@ async function pulled(options: { team?: string; files?: Record<string, string> }
 
 describe('子命令', () => {
   it('帮助里列出四条子命令，只写 ai 时执行 status', async () => {
-    const { runCli } = await import('../../src/testing.ts')
     const help = await runCli(['--help', '--json'], { cwd: workspaceProject() })
     const { commands } = JSON.parse(help.stdout) as {
       commands: { name: string; defaultSubcommand?: string; subcommands?: { name: string }[] }[]
@@ -71,9 +71,8 @@ describe('子命令', () => {
     install(home.current, ['claude'])
     const cwd = workspaceProject()
     await ai(cwd, 'init', teamRepository())
-    const { stdout } = await runCli(['ai', '--json'], { cwd })
-    const { items } = JSON.parse(stdout) as { items: { name: string; data: { action: string } }[] }
-    expect(items.map((item) => [item.name, item.data.action])).toEqual([['ai status', 'status']])
+    const { item } = await aiJson(cwd)
+    expect([item?.name, item?.data?.action]).toEqual(['ai status', 'status'])
   })
 })
 
@@ -94,7 +93,7 @@ describe('init', () => {
     const config = JSON.parse(
       read(home.current, `.ruleo/ai/projects/${scopeDirectory}/config.json`),
     ) as Record<string, unknown>
-    expect(config).toEqual({ version: 1, scope: 'workspace', repo: team, root: cwd })
+    expect(config).toEqual({ version: 1, scope: 'workspace', repo: team })
     expect(
       hasFile(home.current, `.ruleo/ai/projects/${scopeDirectory}/team-repo/rules/style.md`),
     ).toBe(true)

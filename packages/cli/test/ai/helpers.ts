@@ -64,13 +64,8 @@ export function teamRepository(files: Record<string, string> = TEAM_FILES): stri
 /** 改团队仓库（undefined 是删掉）再提交一次，像别人推了新的提交 */
 export function changeTeam(directory: string, files: Record<string, string | undefined>): void {
   for (const [file, content] of Object.entries(files)) {
-    const target = path.join(directory, file)
-    if (content === undefined) {
-      rmSync(target, { force: true })
-    } else {
-      mkdirSync(path.dirname(target), { recursive: true })
-      writeFileSync(target, content)
-    }
+    if (content === undefined) rmSync(path.join(directory, file), { force: true })
+    else write(directory, file, content)
   }
   git(directory, 'add', '--all')
   git(directory, 'commit', '--quiet', '--message', 'change')
@@ -97,6 +92,7 @@ export function write(directory: string, file: string, content: string): void {
 }
 
 interface JsonItem {
+  name: string
   ok: boolean
   data?: AiJson
   issues?: { message: string; file?: string }[]

@@ -43,7 +43,9 @@ function toCursorSyntax(value: string): string {
   return value.replaceAll(VARIABLE, (_whole, name: string) => `\${env:${name}}`)
 }
 
-function hasEntries<Value>(record: Record<string, Value> | undefined): boolean {
+function hasEntries<Value>(
+  record: Record<string, Value> | undefined,
+): record is Record<string, Value> {
   return record !== undefined && Object.keys(record).length > 0
 }
 
@@ -69,11 +71,11 @@ function renderCursor(server: McpServer): Entry {
     if (server.args !== undefined && server.args.length > 0) {
       entry.args = server.args.map((argument) => toCursorSyntax(argument))
     }
-    if (server.env !== undefined && hasEntries(server.env)) entry.env = mapValues(server.env)
+    if (hasEntries(server.env)) entry.env = mapValues(server.env)
   } else {
     entry.type = server.transport
     entry.url = toCursorSyntax(server.url ?? '')
-    if (server.headers !== undefined && hasEntries(server.headers)) {
+    if (hasEntries(server.headers)) {
       entry.headers = mapValues(server.headers)
     }
   }
@@ -113,7 +115,7 @@ export function renderCodex(server: McpServer): string {
     lines.push(`startup_timeout_sec = ${String(Math.ceil(server.timeout / 1000))}`)
   }
   const table = server.transport === 'stdio' ? server.env : server.headers
-  if (table !== undefined && hasEntries(table)) {
+  if (hasEntries(table)) {
     lines.push(
       '',
       `[mcp_servers.${server.name}.${server.transport === 'stdio' ? 'env' : 'http_headers'}]`,
@@ -172,13 +174,6 @@ interface MergeInput<Value> {
 
 const WRITES = new Set<McpChange['action']>(['add', 'update', 'remove'])
 
-interface Decision {
-  name: string
-  action: McpChange['action']
-  wanted: string | undefined
-  recorded: string | undefined
-}
-
 interface Hashes {
   wanted: string | undefined
   current: string | undefined
@@ -207,7 +202,7 @@ function decide(
 function reconcile<Value>(
   input: MergeInput<Value>,
   hashes: (name: string) => Omit<Hashes, 'recorded'>,
-  apply: (decision: Decision) => void,
+  apply: (change: McpChange) => void,
 ): { changes: McpChange[]; ledger: Record<string, string> } {
   const names = [...new Set([...input.desired.keys(), ...Object.keys(input.ledger)])].toSorted(
     compare,
@@ -223,7 +218,7 @@ function reconcile<Value>(
     // 你改过又保留下来的（keep）：期望的还在就留在账本里，下次照样认得出是你改过的
     if (wanted !== undefined && ['add', 'update', 'current'].includes(action)) ledger[name] = wanted
     if (wanted !== undefined && recorded !== undefined && action === 'keep') ledger[name] = recorded
-    if (WRITES.has(action)) apply({ name, action, wanted, recorded })
+    if (WRITES.has(action)) apply({ name, action })
   }
   return { changes, ledger }
 }
@@ -366,6 +361,6 @@ function trimBlank(lines: string[]): string[] {
   return lines.slice(0, end)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

@@ -14,6 +14,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import type { McpServer } from './mcp.ts'
 import type { TeamRule } from './rules.ts'
 
+import { isRecord } from './mcp.ts'
 import { parseRule } from './rules.ts'
 import { compare } from './compare.ts'
 import { UsageError } from '../../index.ts'
@@ -216,8 +217,4 @@ function toServer(item: unknown, where: string, problems: string[]): McpServer |
     tools: item.tools as McpServer['tools'],
     timeout: item.timeout as number | undefined,
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

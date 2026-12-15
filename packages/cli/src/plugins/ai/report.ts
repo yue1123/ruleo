@@ -10,28 +10,17 @@ import { homedir } from 'node:os'
 import { styleText } from 'node:util'
 
 import type { Change } from './sync.ts'
-import type { Scope, ToolId } from './tools.ts'
-import type { AiJson, AiChangeJson } from './types.ts'
+import type { Scope } from './tools.ts'
 import type { Mode, Issue, Result } from '../../index.ts'
+import type { AiJson, AiScopeJson, AiChangeJson } from './types.ts'
 
 import { TOOLS } from './tools.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 
-export interface ScopeReport {
-  scope: Scope
-  base: string
-  repo: string
-  rev?: string
-  tools: ToolId[]
-  missingTools: ToolId[]
-  changes: Change[]
-}
+/** 和 `--json` 的形状一样，只是 changes 还是绝对路径 */
+export type ScopeReport = Omit<AiScopeJson, 'changes'> & { changes: Change[] }
 
-export interface Report {
-  action: AiJson['action']
-  dryRun: boolean
-  scopes: ScopeReport[]
-}
+export type Report = Omit<AiJson, 'scopes'> & { scopes: ScopeReport[] }
 
 const PENDING = new Set(['add', 'update', 'remove'])
 const PROBLEMS = new Set(['malformed', 'unreadable'])
@@ -57,15 +46,10 @@ function changeJson(report: ScopeReport, change: Change): AiChangeJson {
 
 export function toResult(report: Report, mode: Mode): Result {
   const data: AiJson = {
-    action: report.action,
-    dryRun: report.dryRun,
-    scopes: report.scopes.map((scope) => ({
-      scope: scope.scope,
-      base: scope.base,
-      repo: scope.repo,
-      ...(scope.rev !== undefined && { rev: scope.rev }),
-      tools: scope.tools,
-      missingTools: scope.missingTools,
+    ...report,
+    scopes: report.scopes.map(({ rev, ...scope }) => ({
+      ...scope,
+      ...(rev !== undefined && { rev }),
       changes: scope.changes.map((change) => changeJson(scope, change)),
     })),
   }
@@ -73,98 +57,68 @@ export function toResult(report: Report, mode: Mode): Result {
   const hasProblem = changes.some((change) => PROBLEMS.has(change.action))
   const isPending = changes.some((change) => PENDING.has(change.action))
   const isOk = report.action === 'status' ? !hasProblem && !isPending : !hasProblem
-  const issues = changes.flatMap((change) => issueOf(change, report.action))
-  if (mode.json) return { ok: isOk, data, issues }
-  return {
-    ok: isOk,
-    data,
-    issues,
-    text: report.scopes
-      .map((scope, index) => scopeText(scope, data.scopes[index]?.changes ?? [], report, mode))
-      .join('\n\n'),
+  const issues: Issue[] = []
+  for (const change of changes) {
+    const message = messageOf(change, report.action)
+    if (message !== undefined) issues.push({ message, file: change.path })
   }
+  if (mode.json) return { ok: isOk, data, issues }
+  const text = data.scopes.map((scope) => scopeText(scope, report, mode)).join('\n\n')
+  return { ok: isOk, data, issues, text }
 }
 
-function issueOf(change: AiChangeJson, action: AiJson['action']): Issue[] {
+/** 这一处要人处理时的说明（第一句是改法）；不用处理时 undefined */
+function messageOf(change: AiChangeJson, action: AiJson['action']): string | undefined {
   const retry = action === 'uninstall' ? 'pnpm ruleo ai uninstall' : 'pnpm ruleo ai pull'
-  const entry = change.name === undefined ? '这个文件' : `MCP 条目 ${change.name}`
+  const isEntry = change.kind === 'mcp'
+  const entry = isEntry ? `MCP 条目 ${change.name ?? ''}` : '这个文件'
   switch (change.action) {
     case 'keep': {
       if (action === 'uninstall') {
-        return [
-          {
-            message: `不用了就自己删掉（或加 --force）：你改过${entry}，ruleo 没有删它。`,
-            file: change.path,
-          },
-        ]
+        return `不用了就自己删掉（或加 --force）：你改过${entry}，ruleo 没有删它。`
       }
       if (change.orphaned === true) {
-        return [
-          {
-            message: `不用了就自己删掉：团队仓库里已经没有${entry}，但你改过它，ruleo 留下了，以后归你管。`,
-            file: change.path,
-          },
-        ]
+        return `不用了就自己删掉：团队仓库里已经没有${entry}，但你改过它，ruleo 留下了，以后归你管。`
       }
-      return [
-        {
-          message: `要用团队的版本就删掉${entry}后重新运行 ${retry}（或加 --force）：你改过它，ruleo 没有覆盖。`,
-          file: change.path,
-        },
-      ]
+      return `要用团队的版本就删掉${entry}后重新运行 ${retry}（或加 --force）：你改过它，ruleo 没有覆盖。`
     }
     case 'skip': {
-      return [
-        {
-          message: `改名或移走${entry}后重新运行 ${retry}（或加 --force 覆盖）：同名的${change.name === undefined ? '文件' : '条目'}不是 ruleo 写的。`,
-          file: change.path,
-        },
-      ]
+      return `改名或移走${entry}后重新运行 ${retry}（或加 --force 覆盖）：同名的${isEntry ? '条目' : '文件'}不是 ruleo 写的。`
     }
     case 'malformed': {
-      return [
-        {
-          message: `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`,
-          file: change.path,
-        },
-      ]
+      return `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`
     }
     case 'unreadable': {
-      return [
-        {
-          message: `修好这个文件的 JSON 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`,
-          file: change.path,
-        },
-      ]
+      return `修好这个文件的 JSON 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`
     }
     default: {
-      return []
+      return undefined
     }
   }
 }
 
-const VERBS: Partial<Record<AiChangeJson['action'], [done: string, planned: string]>> = {
-  add: ['新增', '要新增'],
-  update: ['更新', '要更新'],
-  remove: ['删除', '要删除'],
+/** 要写文件的几种结果：做完的说法、只看不改时的说法、颜色 */
+const VERBS: Partial<
+  Record<
+    AiChangeJson['action'],
+    { done: string; planned: string; color: 'green' | 'red' | 'yellow' }
+  >
+> = {
+  add: { done: '新增', planned: '要新增', color: 'green' },
+  update: { done: '更新', planned: '要更新', color: 'yellow' },
+  remove: { done: '删除', planned: '要删除', color: 'red' },
 }
 
-function scopeText(
-  scope: ScopeReport,
-  changes: AiChangeJson[],
-  report: Report,
-  mode: Mode,
-): string {
-  const dim = (text: string) =>
-    mode.color ? styleText('dim', text, { validateStream: false }) : text
-  const color = (format: 'green' | 'red' | 'yellow', text: string) =>
+function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
+  const paint = (format: Parameters<typeof styleText>[0], text: string) =>
     mode.color ? styleText(format, text, { validateStream: false }) : text
+  const { changes } = scope
   const where =
     scope.scope === 'user' ? '家目录（--scope user）' : `项目 ${scope.base}（--scope workspace）`
   const tools = scope.tools.map((tool) => TOOLS[tool].label).join('、')
   const lines = [
     `${where}`,
-    `  团队仓库 ${scope.repo}${scope.rev === undefined ? '' : dim(` @ ${scope.rev}`)}`,
+    `  团队仓库 ${scope.repo}${scope.rev === undefined ? '' : paint('dim', ` @ ${scope.rev}`)}`,
     `  工具 ${tools === '' ? '（没有装任何支持的工具）' : tools}`,
   ]
   if (scope.missingTools.length > 0) {
@@ -175,10 +129,10 @@ function scopeText(
     return lines.join('\n')
   }
   const pending = changes.filter((change) => VERBS[change.action] !== undefined)
-  const paint = { add: 'green', update: 'yellow', remove: 'red' } as const
   for (const change of pending) {
-    const [done, planned] = VERBS[change.action] ?? ['', '']
-    const label = color(paint[change.action as keyof typeof paint], report.dryRun ? planned : done)
+    const verb = VERBS[change.action]
+    if (verb === undefined) continue
+    const label = paint(verb.color, report.dryRun ? verb.planned : verb.done)
     const name = change.name === undefined ? '' : ` ${change.name}`
     lines.push(`  ${label} ${change.path}${name}`)
   }

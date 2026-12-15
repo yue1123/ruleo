@@ -24,8 +24,7 @@ export const initArguments = defineArguments({
   positionals: [{ name: 'repo', description: '团队仓库的 git 地址或本地路径', required: true }],
   options: {
     scope: {
-      type: 'string',
-      choices: ['workspace', 'user'],
+      ...SCOPE,
       description:
         'workspace 写进当前项目（默认；在家目录里运行时是 user），user 写进家目录、所有项目都生效',
     },

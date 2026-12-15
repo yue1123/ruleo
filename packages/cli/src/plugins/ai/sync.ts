@@ -186,10 +186,8 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
   await planCopies(planning)
   await planMcp(planning)
   await planBlocks(planning)
-  // 删掉的不再记；没动过的照旧记着
-  plan.state.created = [...planning.created]
-    .filter((file) => !plan.writes.has(file) || plan.writes.get(file) !== undefined)
-    .toSorted(compare)
+  // 删掉的已经由 writeWhole 从 created 里去掉了；没动过的照旧记着
+  plan.state.created = [...planning.created].toSorted(compare)
   return plan
 }
 
@@ -207,16 +205,17 @@ async function planCopies({ plan, desired, state, isForced }: Planning) {
   const files = plan.state.files
   for (const [file, { content, tools }] of desired.copies) {
     const disk = await readMaybe(file)
+    const diskHash = disk === undefined ? undefined : sha(disk)
     const next = sha(content)
     const recorded = state.files[file]
     let action: ChangeAction
-    if (disk !== undefined && sha(disk) === next) {
+    if (diskHash === next) {
       action = 'current'
       files[file] = next
     } else if (
       disk === undefined ||
       isForced ||
-      (recorded !== undefined && sha(disk) === recorded)
+      (recorded !== undefined && diskHash === recorded)
     ) {
       action = disk === undefined ? 'add' : 'update'
       plan.writes.set(file, content)

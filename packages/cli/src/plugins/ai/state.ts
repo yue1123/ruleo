@@ -22,8 +22,6 @@ export interface AiConfig {
   scope: Scope
   /** 团队仓库：git 地址，或本地仓库的绝对路径 */
   repo: string
-  /** workspace 时是项目根目录 */
-  root?: string
   /** init 时用 --tool 选的工具；undefined 表示机器上装了的都给 */
   tools?: ToolId[]
 }
@@ -83,12 +81,13 @@ export async function readConfig(location: ScopeLocation): Promise<AiConfig | un
   return value === undefined ? undefined : (value as AiConfig)
 }
 
-export async function writeConfig(location: ScopeLocation, config: AiConfig): Promise<void> {
+async function writeJson(location: ScopeLocation, name: string, value: unknown): Promise<void> {
   await mkdir(location.directory, { recursive: true })
-  await writeFile(
-    path.join(location.directory, 'config.json'),
-    `${JSON.stringify(config, undefined, 2)}\n`,
-  )
+  await writeFile(path.join(location.directory, name), `${JSON.stringify(value, undefined, 2)}\n`)
+}
+
+export async function writeConfig(location: ScopeLocation, config: AiConfig): Promise<void> {
+  await writeJson(location, 'config.json', config)
 }
 
 export async function readState(location: ScopeLocation): Promise<AiState> {
@@ -104,11 +103,7 @@ export async function readState(location: ScopeLocation): Promise<AiState> {
 }
 
 export async function writeState(location: ScopeLocation, state: AiState): Promise<void> {
-  await mkdir(location.directory, { recursive: true })
-  await writeFile(
-    path.join(location.directory, 'state.json'),
-    `${JSON.stringify(state, undefined, 2)}\n`,
-  )
+  await writeJson(location, 'state.json', state)
 }
 
 export async function removeScope(location: ScopeLocation): Promise<void> {

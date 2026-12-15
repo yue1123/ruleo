@@ -37,7 +37,6 @@ interface PerScope<Value> {
 }
 
 export interface ToolDescriptor {
-  id: ToolId
   /** 给人看的名字 */
   label: string
   /** 相对家目录：这个目录在就算装了。ruleo 从不替没装的工具建目录 */
@@ -50,7 +49,6 @@ export interface ToolDescriptor {
 
 export const TOOLS: Record<ToolId, ToolDescriptor> = {
   claude: {
-    id: 'claude',
     label: 'Claude Code',
     home: '.claude',
     rules: {
@@ -64,7 +62,6 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
     },
   },
   cursor: {
-    id: 'cursor',
     label: 'Cursor',
     home: '.cursor',
     rules: {
@@ -78,7 +75,6 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
     },
   },
   copilot: {
-    id: 'copilot',
     label: 'GitHub Copilot',
     home: '.copilot',
     rules: {
@@ -92,7 +88,6 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
     },
   },
   codex: {
-    id: 'codex',
     label: 'Codex',
     home: '.codex',
     rules: {
@@ -107,7 +102,6 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
     },
   },
   antigravity: {
-    id: 'antigravity',
     label: 'Antigravity',
     home: '.gemini/config',
     rules: {

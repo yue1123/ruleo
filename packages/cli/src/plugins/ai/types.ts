@@ -21,7 +21,7 @@ export interface AiChangeJson {
   reason?: string
 }
 
-interface AiScopeJson {
+export interface AiScopeJson {
   scope: Scope
   /** 写进去的位置：项目根目录或家目录 */
   base: string
