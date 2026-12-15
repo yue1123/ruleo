@@ -6,6 +6,10 @@
  *     config.json                  接入的团队仓库、范围、选了哪些工具、单独卸载过哪些、选了哪些角色、固定在哪个版本
  *     state.json                   账本：写过哪些文件（哈希）、哪些 MCP 条目、哪些文件是 ruleo 新建的
  *     team-repo/                   团队仓库的克隆
+ *     last-sync.json               上次拉取的时间，自动同步据此决定要不要再拉
+ *   auto-sync.sh、ruleo-path        自动同步的入口，和 ruleo 现在的位置
+ *   auto-sync.log                  自动同步的日志
+ *   lock                           会写文件的子命令同一时间只跑一个
  *   hooks/<名字>.<版本>/            团队 hook 的脚本，几个范围和 worktree 共用，版本由内容算出来
  *   approvals.json                 同意过的 hook：团队仓库 → 名字 → 版本
  */
@@ -34,6 +38,8 @@ export interface AiConfig {
   excludedTools?: ToolId[]
   /** 选了哪些角色，先选的优先 */
   roles?: string[]
+  /** 哪些工具会话开始时自动同步；all 是在用的全部（以后装的也算），不写是关着 */
+  autoSync?: ToolId[] | 'all'
   /** 固定在团队仓库的哪个版本；不写时跟着默认分支 */
   pin?: Pin
 }
@@ -41,7 +47,7 @@ export interface AiConfig {
 export interface HookRecord {
   /** 条目的哈希 */
   hash: string
-  /** 用的是脚本目录的哪个版本 */
+  /** 用的是脚本目录的哪个版本；自动同步的那一条没有脚本目录，是空的 */
   version: string
 }
 

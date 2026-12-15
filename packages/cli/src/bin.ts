@@ -109,6 +109,7 @@ async function foreground(
 const io = {
   cwd: process.cwd(),
   env: process.env,
+  self: { node: process.execPath, script: import.meta.filename },
   terminal:
     process.stdin.isTTY === true && process.stdout.isTTY === true
       ? { input: process.stdin, output: process.stdout }

@@ -12,7 +12,7 @@ import type { Io } from './core/io.ts'
 import type { Result } from './api/command.ts'
 import type { ArgumentValues } from './api/arguments.ts'
 import type { Plugin, ProjectConfig } from './api/plugin.ts'
-import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
+import type { Mode, Self, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
 import { invoke } from './core/run/invoke.ts'
@@ -38,6 +38,8 @@ export interface RunCliOptions {
   /** 默认 false。true 时文字输出带颜色（`mode.color`），和 `terminal` 分开：测交互的用例不会因此多出颜色码 */
   stdoutIsTTY?: boolean
   signal?: AbortSignal
+  /** `context.self`，默认是当前的 Node 和空的脚本路径 */
+  self?: Self
 }
 
 /** `argv` 是命令名和参数，如 `['check', '--json']` */
@@ -52,6 +54,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
   const io: Io = {
     cwd: options.cwd ?? process.cwd(),
     env: options.env ?? {},
+    self: options.self ?? { node: process.execPath, script: '' },
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     signal: options.signal ?? new AbortController().signal,
@@ -76,6 +79,8 @@ export interface RunCommandOptions {
   mode?: Partial<Mode>
   /** `context.env`，默认是空的 */
   env?: Record<string, string | undefined>
+  /** `context.self`，默认是当前的 Node 和空的脚本路径 */
+  self?: Self
   signal?: AbortSignal
   /** 假的包列表；不写时从 root 读真实的 */
   packages?: (Partial<WorkspacePackage> & Pick<WorkspacePackage, 'dir' | 'name'>)[]
@@ -114,6 +119,7 @@ export async function runCommand(
   const io: Io = {
     cwd,
     env: options.env ?? {},
+    self: options.self ?? { node: process.execPath, script: '' },
     terminal: undefined,
     stdoutIsTTY: false,
     signal: options.signal ?? new AbortController().signal,
@@ -152,6 +158,7 @@ export async function runCommand(
     root,
     config: options.config ?? {},
     env: io.env,
+    self: io.self,
     mode: {
       json: false,
       patch: false,

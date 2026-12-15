@@ -103,6 +103,12 @@ interface JsonItem {
   error?: { code: string; message: string }
 }
 
+/** 记下来给自动同步用的 ruleo：本包的源码入口，Node 直接运行 */
+const SELF = {
+  node: process.execPath,
+  script: path.resolve(import.meta.dirname, '../../src/bin.ts'),
+}
+
 /** git 要用的环境变量：不带上运行测试的环境里别的（CI、agent） */
 function environment(): Record<string, string | undefined> {
   return { PATH: process.env.PATH, HOME: process.env.HOME }
@@ -113,6 +119,7 @@ export async function ai(cwd: string, ...parameters: string[]) {
   const { exitCode, stdout, stderr } = await runCli(['ai', ...parameters], {
     cwd,
     env: environment(),
+    self: SELF,
   })
   return { exitCode, stdout, stderr }
 }
@@ -148,7 +155,7 @@ export async function aiInTerminal(
   ...parameters: string[]
 ) {
   const { terminal, input, text } = fakeTerminal()
-  const running = runCli(['ai', ...parameters], { cwd, env: environment(), terminal })
+  const running = runCli(['ai', ...parameters], { cwd, env: environment(), self: SELF, terminal })
   const state = { isDone: false }
   void running.finally(() => {
     state.isDone = true
@@ -183,6 +190,7 @@ export async function aiJson(cwd: string, ...parameters: string[]) {
   const { exitCode, stdout, stderr } = await runCli(['ai', '--json', ...parameters], {
     cwd,
     env: environment(),
+    self: SELF,
   })
   const parsed = JSON.parse(stdout) as {
     ok: boolean

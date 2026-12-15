@@ -41,6 +41,7 @@ import {
 export type ChangeAction =
   | 'add'
   | 'current'
+  | 'deferred'
   | 'keep'
   | 'malformed'
   | 'remove'
@@ -97,6 +98,8 @@ export interface Desired {
   hooks: Map<string, DesiredHooks>
   /** 上面用到的 hook：要先放好脚本 */
   scripts: TeamHook[]
+  /** 这次不写的 MCP 服务（名字）：自动同步不写新增的、改过的本地命令，等使用者自己 pull */
+  heldServers: Set<string>
   /** 团队要发、但工具不支持它的传输方式，没写进去的服务 */
   unsupported: { tool: ToolId; server: McpServer }[]
 }
@@ -108,6 +111,7 @@ export function emptyDesired(): Desired {
     blocks: new Map(),
     hooks: new Map(),
     scripts: [],
+    heldServers: new Set(),
     unsupported: [],
   }
 }
@@ -331,7 +335,7 @@ function mergeMcp(
   file: string,
   text: string | undefined,
   target: DesiredMcp | undefined,
-  input: { ledger: Record<string, string>; isForced: boolean },
+  input: { ledger: Record<string, string>; held: Set<string>; isForced: boolean },
 ) {
   const servers = target?.servers ?? []
   if (file.endsWith('.toml')) {
@@ -353,7 +357,7 @@ async function planMcp(planning: Planning) {
     const text = await readText(file)
     let merged
     try {
-      merged = mergeMcp(file, text, target, { ledger, isForced })
+      merged = mergeMcp(file, text, target, { ledger, held: desired.heldServers, isForced })
     } catch (error) {
       if (!(error instanceof McpParseError)) throw error
       plan.changes.push({ action: 'unreadable', kind: 'mcp', file, tools, reason: error.message })
@@ -439,7 +443,8 @@ function hookChanges({ changes, ledger }: HookMerge, file: string, tool: ToolId)
 
 /** 配置是对的、脚本目录被删了：要重新放好 */
 function isBroken(name: string, version: string | undefined): boolean {
-  return version !== undefined && !existsSync(hookDirectory(name, version))
+  // 自动同步的那一条没有脚本目录
+  return version !== undefined && version !== '' && !existsSync(hookDirectory(name, version))
 }
 
 async function planBlocks(planning: Planning) {

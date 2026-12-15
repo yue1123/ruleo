@@ -17,11 +17,12 @@ import { parse, modify, applyEdits, printParseErrorCode } from 'jsonc-parser'
 
 import type { TeamHook } from './hooks.ts'
 import type { HookRecord } from './state.ts'
-import type { ToolId, HookFormat } from './tools.ts'
+import type { Scope, ToolId, HookFormat } from './tools.ts'
 
 import { TOOLS } from './tools.ts'
 import { compare } from './compare.ts'
 import { hookDirectory } from './hooks.ts'
+import { launcherCommand } from './launcher.ts'
 import { decide, hashOf, isRecord, McpParseError, detectFormatting } from './mcp.ts'
 
 export interface HookEntry {
@@ -47,6 +48,18 @@ function shellQuote(text: string): string {
  * CURSOR_VERSION 在 Cursor 的文档里；COPILOT_PROJECT_DIR 文档没写，照 teamai 的 claude-hook-host.ts，它没有了就会运行两次。
  */
 const ONLY_CLAUDE = '[ -z "$CURSOR_VERSION$COPILOT_PROJECT_DIR" ] || exit 0; '
+
+/** 自动同步的那一条在账本和标记里的名字：团队的 hook 名里不能有冒号，不会重名 */
+export const AUTO_SYNC = 'ruleo:auto-sync'
+
+/** 自动同步的条目：命令是固定的，以后升级也不变（Codex 按内容信任，一变就要重新信任） */
+export function renderAutoSync(tool: ToolId, scope: Scope): HookEntry {
+  const { format, events } = TOOLS[tool].hooks
+  const event = events.SessionStart ?? 'SessionStart'
+  const command = `${markerOf(AUTO_SYNC)}${tool === 'claude' ? ONLY_CLAUDE : ''}${launcherCommand(scope)}`
+  const parts = { command, matcher: undefined, timeout: 10, event: 'SessionStart' }
+  return { event, version: '', value: renderValue(format, parts) }
+}
 
 /** 渲染成这个工具的条目；工具不支持这个事件时 undefined */
 export function renderHook(tool: ToolId, hook: TeamHook): HookEntry | undefined {

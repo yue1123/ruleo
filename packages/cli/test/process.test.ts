@@ -27,6 +27,11 @@ export default {
         ok: command(() => ({ ok: true })),
         issues: command(() => ({ ok: false })),
         crash: command(() => { throw new Error('炸了') }),
+        // 用上下文给的位置再运行一次自己
+        again: command(async ({ self, foreground, cwd }) => {
+          const code = await foreground(self.node, [self.script, 'ok'], { cwd })
+          return { ok: code === 0 }
+        }),
         // 2 MB：超过管道的缓冲区，没写完就退出会被截断
         big: command(() => ({ ok: true, text: ('x'.repeat(99) + '\n').repeat(20_000) })),
         timer: command(() => { setInterval(() => {}, 1000); return { ok: true } }),
@@ -92,6 +97,12 @@ describe('退出码', () => {
     expect(json.stderr).toBe('')
     expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, error: { code: 'PLUGIN_CRASHED' } })
   })
+})
+
+it('上下文的 self 指向正在运行的这个 ruleo：能用它再运行一次', () => {
+  const { status, stdout } = runBin(project(PROCESS_PROJECT), ['again'])
+  expect(status).toBe(0)
+  expect(stdout).toContain('✓ ok')
 })
 
 describe('输出', () => {

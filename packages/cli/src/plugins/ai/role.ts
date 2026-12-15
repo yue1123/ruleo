@@ -7,6 +7,7 @@ import type { ScopeReport } from './report.ts'
 import type { roleArguments } from './index.ts'
 
 import { readTeam } from './team.ts'
+import { withLock } from './lock.ts'
 import { revisionOf } from './git.ts'
 import { toResult } from './report.ts'
 import { writeConfig } from './state.ts'
@@ -14,7 +15,7 @@ import { distribute, requireRoles } from './roles.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { onlyScope, describeScope, connectedScopes, requireTeamRepository } from './scopes.ts'
 
-export const run = defineRun<typeof roleArguments>(async (context) => {
+export const run = defineRun<typeof roleArguments>((context) => {
   const { args, mode, root } = context
   const roles = [...new Set(args.roles)]
   const isClearing = args.clear === true
@@ -24,24 +25,27 @@ export const run = defineRun<typeof roleArguments>(async (context) => {
     })
   }
   const isChanging = isClearing || roles.length > 0
-  const targets = isChanging
-    ? [await onlyScope(root, args.scope)]
-    : await connectedScopes(root, args.scope)
-  const scopes: ScopeReport[] = []
-  for (const target of targets) {
-    const repository = requireTeamRepository(target)
-    const team = await readTeam(repository)
-    const config = isChanging
-      ? { ...target.config, roles: isClearing ? undefined : roles }
-      : target.config
-    if (isChanging) {
-      requireRoles(roles, team)
-      await writeConfig(target.location, config)
+  const select = async () => {
+    const targets = isChanging
+      ? [await onlyScope(root, args.scope)]
+      : await connectedScopes(root, args.scope)
+    const scopes: ScopeReport[] = []
+    for (const target of targets) {
+      const repository = requireTeamRepository(target)
+      const team = await readTeam(repository)
+      const config = isChanging
+        ? { ...target.config, roles: isClearing ? undefined : roles }
+        : target.config
+      if (isChanging) {
+        requireRoles(roles, team)
+        await writeConfig(target.location, config)
+      }
+      const { availableRoles, shadowed } = distribute(team, config.roles ?? [])
+      const rev = await revisionOf(repository, context)
+      const described = describeScope({ ...target, config }, rev)
+      scopes.push({ ...described, availableRoles, shadowed, changes: [] })
     }
-    const { availableRoles, shadowed } = distribute(team, config.roles ?? [])
-    const rev = await revisionOf(repository, context)
-    const described = describeScope({ ...target, config }, rev)
-    scopes.push({ ...described, availableRoles, shadowed, changes: [] })
+    return toResult({ action: 'role', dryRun: !isChanging, scopes }, mode)
   }
-  return toResult({ action: 'role', dryRun: !isChanging, scopes }, mode)
+  return isChanging ? withLock(select) : select()
 })

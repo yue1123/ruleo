@@ -7,6 +7,7 @@ import type { ChangeKind, ChangeAction } from './sync.ts'
 export interface AiChangeJson {
   /**
    * add / update / remove：新增、更新、删除（status 和 --dry-run 时是会做的）；current：已经是最新的；
+   * deferred：自动同步没有写，等你自己 pull（只在 pull --background 时有）；
    * unapproved：团队的 hook 你还没同意，没有写；
    * keep：你改过，没有覆盖；skip：同名的不是 ruleo 写的，没有动；malformed：区域的标记坏了；unreadable：文件读不出来
    */
@@ -46,6 +47,8 @@ export interface AiScopeJson {
   missingTools: ToolId[]
   /** 单独卸载过、不再同步的工具 */
   excludedTools: ToolId[]
+  /** 哪些工具会话开始时自动同步 */
+  autoSync: ToolId[]
   /** 选了哪些角色，先选的优先 */
   roles: string[]
   /** 团队仓库里有哪些角色；uninstall 不读团队仓库，没有这一项 */
@@ -64,7 +67,16 @@ interface ApprovalJson {
 
 export interface AiJson {
   action:
-    'approve' | 'init' | 'install' | 'pin' | 'pull' | 'role' | 'status' | 'uninstall' | 'unpin'
+    | 'approve'
+    | 'auto-sync'
+    | 'init'
+    | 'install'
+    | 'pin'
+    | 'pull'
+    | 'role'
+    | 'status'
+    | 'uninstall'
+    | 'unpin'
   /** 只看不改：status，或写了 --dry-run */
   dryRun: boolean
   /** install、uninstall 只处理了这些工具；全部卸载时没有 */

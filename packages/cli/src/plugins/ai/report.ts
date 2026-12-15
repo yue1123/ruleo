@@ -16,6 +16,7 @@ import type { Mode, Issue, Result } from '../../index.ts'
 import type { AiJson, AiScopeJson, AiChangeJson } from './types.ts'
 
 import { TOOLS } from './tools.ts'
+import { AUTO_SYNC } from './hook-file.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 
 /** 和 `--json` 的形状一样，只是 changes 还是绝对路径 */
@@ -91,10 +92,9 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
     case 'skip': {
       return `改名或移走${entry}后重新运行 ${retry}（或加 --force 覆盖）：同名的${isEntry ? '条目' : '文件'}不是 ruleo 写的。`
     }
+    case 'deferred':
     case 'unapproved': {
-      const state =
-        change.outdated === true ? '内容变了，在用的还是你同意过的旧版本' : '你还没有同意'
-      return `运行 pnpm ruleo ai approve ${change.name ?? ''} 看过内容再同意：团队的 hook ${change.name ?? ''} ${state}。`
+      return heldMessage(change)
     }
     case 'malformed': {
       return `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`
@@ -106,6 +106,15 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
       return undefined
     }
   }
+}
+
+/** 团队有、这次故意没写的：要使用者自己看过 */
+function heldMessage({ action, name = '', outdated }: AiChangeJson): string {
+  if (action === 'deferred') {
+    return `运行 pnpm ruleo ai pull 写进去：自动同步不写新增的、改过的本地 MCP 服务（${name}），它会在你的机器上执行命令。`
+  }
+  const state = outdated === true ? '内容变了，在用的还是你同意过的旧版本' : '你还没有同意'
+  return `运行 pnpm ruleo ai approve ${name} 看过内容再同意：团队的 hook ${name} ${state}。`
 }
 
 /** 要写文件的几种结果：做完的说法、只看不改时的说法、颜色 */
@@ -124,6 +133,7 @@ const VERBS: Partial<
 function partOf(change: AiChangeJson): string {
   if (change.kind === 'rules-block') return ' 里的团队规则'
   if (change.name === undefined) return ''
+  if (change.name === AUTO_SYNC) return ' 里的自动同步'
   return change.kind === 'hook' ? ` 里的 hook ${change.name}` : ` ${change.name}`
 }
 
@@ -154,10 +164,10 @@ function pinText({ pin }: AiScopeJson): string {
   return pin === undefined ? '' : `（固定在 ${PIN_KINDS[pin.kind]} ${pin.ref}）`
 }
 
-function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
-  const paint = (format: Parameters<typeof styleText>[0], text: string) =>
-    mode.color ? styleText(format, text, { validateStream: false }) : text
-  const { changes } = scope
+type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
+
+/** 这个范围现在的设置：团队仓库、工具、角色…… */
+function scopeLines(scope: AiScopeJson, { action }: Report, paint: Paint): string[] {
   const where =
     scope.scope === 'user' ? '家目录（--scope user）' : `项目 ${scope.base}（--scope workspace）`
   const tools = scope.tools.map((tool) => TOOLS[tool].label).join('、')
@@ -168,6 +178,11 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   ]
   if (scope.missingTools.length > 0) {
     lines.push(`  没装、跳过 ${scope.missingTools.map((tool) => TOOLS[tool].label).join('、')}`)
+  }
+  if (scope.autoSync.length > 0) {
+    lines.push(`  自动同步 ${scope.autoSync.map((tool) => TOOLS[tool].label).join('、')}`)
+  } else if (action === 'auto-sync') {
+    lines.push('  自动同步 关着')
   }
   const roles = rolesText(scope)
   if (roles !== undefined) lines.push(`  角色 ${roles}`)
@@ -180,6 +195,16 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
       `  卸载了、不同步 ${scope.excludedTools.map((tool) => TOOLS[tool].label).join('、')}`,
     )
   }
+  return lines
+}
+
+function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
+  const paint: Paint = (format, text) =>
+    mode.color ? styleText(format, text, { validateStream: false }) : text
+  const { changes } = scope
+  const lines = scopeLines(scope, report, paint)
+  // 只是看开关，或者本来就是这样
+  if (report.action === 'auto-sync' && changes.length === 0) return lines.join('\n')
   const next = NEXT_STEPS[report.action]
   if (next !== undefined) {
     lines.push('', next)

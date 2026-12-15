@@ -232,7 +232,8 @@ export function hashOf(content: string): string {
 /** 一个条目这次的结果 */
 interface McpChange {
   name: string
-  action: 'add' | 'current' | 'keep' | 'remove' | 'skip' | 'update'
+  /** deferred：自动同步时不写，等使用者自己 pull */
+  action: 'add' | 'current' | 'deferred' | 'keep' | 'remove' | 'skip' | 'update'
 }
 
 export interface McpMerge {
@@ -248,6 +249,8 @@ interface MergeInput<Value> {
   desired: Map<string, Value>
   /** 上次写进去的：名字 → 哈希 */
   ledger: Record<string, string>
+  /** 只在 add、update 时不写的名字 */
+  held?: Set<string>
   isForced: boolean
 }
 
@@ -263,7 +266,7 @@ interface Hashes {
 export function decide(
   { wanted, current, recorded }: Hashes,
   isForced: boolean,
-): McpChange['action'] | undefined {
+): Exclude<McpChange['action'], 'deferred'> | undefined {
   if (wanted === undefined) {
     if (recorded === undefined || current === undefined) return undefined
     return current === recorded || isForced ? 'remove' : 'keep'
@@ -293,6 +296,11 @@ function reconcile<Value>(
     const { wanted, current } = hashes(name)
     const action = decide({ wanted, current, recorded }, input.isForced)
     if (action === undefined) continue
+    if (input.held?.has(name) === true && (action === 'add' || action === 'update')) {
+      changes.push({ name, action: 'deferred' })
+      if (recorded !== undefined) ledger[name] = recorded
+      continue
+    }
     changes.push({ name, action })
     // 恰好一样、但账本里没有的不是 ruleo 写的：不记账，以后也不更新、不删（--force 才认领）
     const isOwned = action !== 'current' || recorded !== undefined || input.isForced

@@ -76,6 +76,7 @@ describe('子命令', () => {
       'ai pull',
       'ai status',
       'ai approve',
+      'ai auto-sync',
       'ai role',
       'ai pin',
       'ai unpin',

@@ -15,6 +15,7 @@ import type { approveArguments } from './index.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
 import { TOOLS } from './tools.ts'
+import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
 import { confirm } from './prompt.ts'
 import { readState } from './state.ts'
@@ -72,7 +73,11 @@ export const run = defineRun<typeof approveArguments>(async (context) => {
       if (answer) approved.push(item)
     }
   }
-  for (const { hook, repo } of approved) await recordApprovals(repo, [hook])
+  if (approved.length > 0) {
+    await withLock(async () => {
+      for (const { hook, repo } of approved) await recordApprovals(repo, [hook])
+    })
+  }
   return report(
     asked.map(({ hook }) => ({ hook, isApproved: approved.some((item) => item.hook === hook) })),
     mode,

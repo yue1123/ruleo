@@ -3,11 +3,13 @@
  * 真实运行时由 src/bin.ts 接到进程上，测试里由 src/testing.ts 接到内存里的字符串上。
  */
 
-import type { Terminal, Foreground } from '../api/context.ts'
+import type { Self, Terminal, Foreground } from '../api/context.ts'
 
 export interface Io {
   cwd: string
   env: Readonly<Record<string, string | undefined>>
+  /** 这个 ruleo 自己在哪（见 Context 的 self） */
+  self: Self
   /** stdin 和 stdout 都接着终端时才有 */
   terminal: Terminal | undefined
   /** stdout 接着终端：结果是给人看的，可以上色（stdin 接着管道也不影响） */

@@ -15,6 +15,7 @@ import type { AiContext, ConnectedScope } from './scopes.ts'
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
 import { distribute } from './roles.ts'
+import { AUTO_SYNC } from './hook-file.ts'
 import { literalVariables } from './mcp.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
@@ -22,6 +23,7 @@ import { requireTeamRepository } from './scopes.ts'
 import { writeState, otherScopes } from './state.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
 import { pruneScripts, deliverScripts } from './hooks.ts'
+import { writeLauncher, removeLauncher } from './launcher.ts'
 import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './git.ts'
 import {
   applyPlan,
@@ -63,6 +65,8 @@ export interface ApplyInput {
   rev: string | undefined
   isForced: boolean
   isDryRun: boolean
+  /** 自动同步在后台运行：不更新记下的 ruleo 的位置，那是使用者自己运行的那个 */
+  isBackground?: boolean
 }
 
 export interface Applied {
@@ -74,7 +78,7 @@ export interface Applied {
 export async function apply(
   context: AiContext,
   location: ScopeLocation,
-  { desired, state, rest, rev, isForced, isDryRun }: ApplyInput,
+  { desired, state, rest, rev, isForced, isDryRun, isBackground }: ApplyInput,
 ): Promise<Applied> {
   const otherLocations = await otherScopes(location)
   const others = otherLocations.map((other) => other.state)
@@ -87,12 +91,19 @@ export async function apply(
   await writeState(location, withRest(pendingState(state, plan.state)))
   // 先放好脚本再写配置，写完才清理没人用的：任何时候配置里写着的脚本都在
   await deliverScripts(desired.scripts)
+  const isSyncing = [next, ...others].some((ledger) => hasHook(ledger, AUTO_SYNC))
+  if (isSyncing && !isBackground) await writeLauncher(context.self)
   await applyPlan(plan, keptDirectories(location))
   await prepareDirectories(location, plan)
   if (location.scope === 'workspace') await syncExclude(context, location, next)
   await writeState(location, { ...next, rev })
   await pruneScripts([next, ...others])
+  if (!isSyncing) await removeLauncher()
   return applied
+}
+
+function hasHook({ hooks }: AiState, name: string): boolean {
+  return Object.values(hooks).some((records) => records[name] !== undefined)
 }
 
 /** Codex 只在 worktree 里有 .codex/ 时才去主检出读它的 hook：没有就建一个空的，git 看不到空目录 */

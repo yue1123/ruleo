@@ -5,6 +5,7 @@
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
  *   pnpm ruleo ai approve            看过团队的 hook 以后同意它：没同意的、改过内容的都不写进工具
+ *   pnpm ruleo ai auto-sync <on|off> 会话开始时自动在后台 pull，默认关
  *   pnpm ruleo ai role <角色>       选角色：团队仓库 roles/<角色>/ 下的只给选了它的人
  *   pnpm ruleo ai pin <版本>        固定在团队仓库的某个分支、tag 或提交（unpin 解除）
  *   pnpm ruleo ai uninstall          撤回 ruleo 写过的内容，可以选只撤哪几个工具的
@@ -55,6 +56,11 @@ export const pullArguments = defineArguments({
       description: '你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖，团队删掉的也删',
     },
     'dry-run': DRY_RUN,
+    background: {
+      type: 'boolean',
+      description:
+        '自动同步用的：不输出、不报错，结果写进 ~/.ruleo/ai/auto-sync.log，刚同步过就跳过',
+    },
   },
 })
 
@@ -79,6 +85,24 @@ export const approveArguments = defineArguments({
     },
   ],
   options: { scope: SCOPE },
+})
+
+export const autoSyncArguments = defineArguments({
+  positionals: [
+    {
+      name: 'state',
+      description: 'on 打开，off 关掉；不写时只看现在开着哪些',
+    },
+  ],
+  options: {
+    scope: SCOPE,
+    tool: {
+      type: 'string',
+      multiple: true,
+      choices: TOOL_IDS,
+      description: '只开关这些工具的；不写时是在用的全部',
+    },
+  },
 })
 
 export const pinArguments = defineArguments({
@@ -152,6 +176,11 @@ export const ai = definePlugin({
           description: '看团队的 hook 会执行什么，同意以后 pull 才写进工具',
           args: approveArguments,
           run: () => import('./approve.ts'),
+        },
+        'auto-sync': {
+          description: '会话开始时自动在后台 pull，默认关；可以随时开关',
+          args: autoSyncArguments,
+          run: () => import('./auto-sync.ts'),
         },
         role: {
           description: '看有哪些角色、选自己的角色，下次 pull 生效',

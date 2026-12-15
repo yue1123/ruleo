@@ -16,9 +16,10 @@ import type { ToolId, HookAnchor } from './tools.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
 import { TOOLS } from './tools.ts'
-import { renderHook } from './hook-file.ts'
+import { autoSyncTools } from './scopes.ts'
 import { approvalsOf } from './approvals.ts'
 import { isTracked, mainCheckoutOf } from './git.ts'
+import { AUTO_SYNC, renderHook, renderAutoSync } from './hook-file.ts'
 
 /** 往 desired 里填 hook，返回要警告的话 */
 export async function addHooks(
@@ -26,8 +27,9 @@ export async function addHooks(
   { location, config }: ConnectedScope,
   { desired, hooks, tools }: { desired: Desired; hooks: TeamHook[]; tools: ToolId[] },
 ): Promise<string[]> {
-  if (hooks.length === 0) return []
-  if (platform() === 'win32') return ['团队的 hook 没有写：ruleo 还不支持 Windows 上的 hook。']
+  const syncing = new Set(autoSyncTools(config))
+  if (hooks.length === 0 && syncing.size === 0) return []
+  if (platform() === 'win32') return ['hook 没有写：ruleo 还不支持 Windows 上的 hook。']
   const warnings: string[] = []
   const isApproved = await approvalsOf(config.repo)
   const files = await hookFilesOf(context, location)
@@ -35,14 +37,15 @@ export async function addHooks(
   for (const tool of tools) {
     const file = files(tool)
     const wanted = hooks.filter((hook) => hook.tools?.includes(tool) !== false)
-    if (wanted.length === 0) continue
+    if (wanted.length === 0 && !syncing.has(tool)) continue
     if (location.scope === 'workspace' && (await isTracked(file, context))) {
       warnings.push(
-        `想用团队的 hook 就把 ${path.relative(location.base, file)} 移出 git（git rm --cached），或用 --scope user 接入：它已经提交进 git，${TOOLS[tool].label} 的 hook 没有写，写进去会把本机的路径带进提交。`,
+        `想用 hook 和自动同步就把 ${path.relative(location.base, file)} 移出 git（git rm --cached），或用 --scope user 接入：它已经提交进 git，${TOOLS[tool].label} 的 hook 没有写，写进去会把本机的路径带进提交。`,
       )
       continue
     }
     const target = { tool, entries: new Map(), held: new Set<string>() }
+    if (syncing.has(tool)) target.entries.set(AUTO_SYNC, renderAutoSync(tool, location.scope))
     for (const hook of wanted) {
       const entry = renderHook(tool, hook)
       const problem = problemOf(tool, hook, entry !== undefined)

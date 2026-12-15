@@ -15,6 +15,7 @@ export type {
 } from './api/plugin.ts'
 export type {
   Mode,
+  Self,
   Logger,
   Context,
   Affected,

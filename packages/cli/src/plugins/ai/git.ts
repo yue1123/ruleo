@@ -181,16 +181,22 @@ export async function pinTeamRepository(
   return found.kind === 'branch' ? { ref: reference, kind: found.kind } : found
 }
 
+interface Refreshed {
+  /** 要告诉使用者的 */
+  warnings: string[]
+  /** 远端拉下来了；拉不下来时用的是本地有的 */
+  isFetched: boolean
+}
+
 /**
  * 把克隆更新到该用的版本：没固定时是远端默认分支的最新提交，固定了分支时是它的最新提交，
  * 固定了 tag、提交时一直是固定那时的提交。拉不下来时用本地有的，固定的分支、tag 在远端没有了时报错。
- * 返回要警告的话。
  */
 export async function refreshTeamRepository(
   directory: string,
   pin: Pin | undefined,
   context: GitContext,
-): Promise<string[]> {
+): Promise<Refreshed> {
   if (pin === undefined) return refreshDefault(directory, context)
   const warnings: string[] = []
   const problem = await fetchAll(directory, context)
@@ -203,17 +209,17 @@ export async function refreshTeamRepository(
     )
   }
   await reset(directory, pin.commit ?? found.commit, context)
-  return warnings
+  return { warnings, isFetched: problem === undefined }
 }
 
-async function refreshDefault(directory: string, context: GitContext): Promise<string[]> {
+async function refreshDefault(directory: string, context: GitContext): Promise<Refreshed> {
   try {
     await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
     await reset(directory, 'FETCH_HEAD', context)
-    return []
+    return { warnings: [], isFetched: true }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
-    return [fetchWarning(failure(error))]
+    return { warnings: [fetchWarning(failure(error))], isFetched: false }
   }
 }
 
@@ -225,7 +231,7 @@ function fetchWarning(problem: string): string {
 export async function unpinTeamRepository(
   directory: string,
   context: GitContext,
-): Promise<string[]> {
+): Promise<Refreshed> {
   const local = await commitOf(directory, 'refs/remotes/origin/HEAD', context)
   if (local !== undefined) await reset(directory, local, context)
   return refreshDefault(directory, context)

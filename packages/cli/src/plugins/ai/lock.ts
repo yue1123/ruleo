@@ -1,0 +1,108 @@
+/**
+ * `~/.ruleo/ai/lock`：会写文件的子命令同一时间只跑一个（几个会话同时启动，或者自动同步时你正好在手动 pull）。
+ * 几个范围共用一把：hook 的脚本目录、主检出里的 hook 配置是几个范围共用的。
+ *
+ * 持有的人每隔几秒更新一次锁的修改时间，很久没更新就是进程已经没了，可以回收；
+ * 不看进程号，进程号会被别的进程重用。
+ */
+
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { rm, stat, mkdir, rename, utimes, readFile, writeFile } from 'node:fs/promises'
+
+import { aiHome } from './state.ts'
+import { UsageError } from '../../index.ts'
+
+/** 持有的人多久更新一次，多久没更新算已经没了（毫秒） */
+const HEARTBEAT = 2000
+const STALE = 15_000
+/** 最多等多久、多久看一次（毫秒） */
+const WAIT = 30_000
+const RETRY = 100
+
+function lockFile(): string {
+  return path.join(aiHome(), 'lock')
+}
+
+/** 拿着锁执行；别人拿着时等一会儿，还等不到就报错 */
+export async function withLock<Value>(execute: () => Promise<Value>): Promise<Value> {
+  const deadline = Date.now() + WAIT
+  let token = await acquire()
+  while (token === undefined) {
+    if (Date.now() > deadline) {
+      throw new UsageError(
+        `等另一个 ruleo ai 结束后重试：它已经运行了半分钟以上（确定没有别的在运行，就删掉 ${lockFile()}）。`,
+        { code: 'AI_BUSY' },
+      )
+    }
+    await sleep(RETRY)
+    token = await acquire()
+  }
+  const heartbeat = setInterval(() => void touch(), HEARTBEAT)
+  heartbeat.unref()
+  try {
+    return await execute()
+  } finally {
+    clearInterval(heartbeat)
+    if ((await readMaybe(lockFile())) === token) await rm(lockFile(), { force: true })
+  }
+}
+
+async function touch(): Promise<void> {
+  try {
+    const now = new Date()
+    await utimes(lockFile(), now, now)
+  } catch {
+    // 锁被人手动删了：照常做完，不为它失败
+  }
+}
+
+async function acquire(): Promise<string | undefined> {
+  const token = randomUUID()
+  await mkdir(aiHome(), { recursive: true })
+  if (await isPlaced(token)) return token
+  if (!(await isStale(lockFile()))) return undefined
+  await reclaim()
+  return (await isPlaced(token)) ? token : undefined
+}
+
+async function isPlaced(token: string): Promise<boolean> {
+  try {
+    await writeFile(lockFile(), token, { flag: 'wx' })
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+    throw error
+  }
+}
+
+async function isStale(file: string): Promise<boolean> {
+  try {
+    const { mtimeMs } = await stat(file)
+    return Date.now() - mtimeMs > STALE
+  } catch {
+    return false
+  }
+}
+
+/** 两个人同时发现锁过期时，只挪走过期的那一把：挪错了（别人刚放上的）就放回去 */
+async function reclaim(): Promise<void> {
+  const moved = `${lockFile()}.stale-${randomUUID()}`
+  try {
+    await rename(lockFile(), moved)
+  } catch {
+    return
+  }
+  const token = await readMaybe(moved)
+  if (token !== undefined && !(await isStale(moved))) await isPlaced(token)
+  await rm(moved, { force: true })
+}
+
+async function readMaybe(file: string): Promise<string | undefined> {
+  try {
+    return await readFile(file, 'utf8')
+  } catch {
+    return undefined
+  }
+}

@@ -14,7 +14,10 @@ import { TOOLS, TOOL_IDS } from './tools.ts'
 import { locate, readConfig, teamRepositoryOf } from './state.ts'
 
 /** 各子命令都用到的上下文 */
-export type AiContext = Pick<Context, 'env' | 'log' | 'mode' | 'root' | 'signal' | 'terminal'>
+export type AiContext = Pick<
+  Context,
+  'env' | 'log' | 'mode' | 'root' | 'self' | 'signal' | 'terminal'
+>
 
 export interface ConnectedScope {
   location: ScopeLocation
@@ -38,6 +41,13 @@ export function activeTools(config: AiConfig): ToolId[] {
   return selectedTools(config).filter((tool) => installed.has(tool))
 }
 
+/** 开着自动同步的工具 */
+export function autoSyncTools(config: AiConfig): ToolId[] {
+  const { autoSync } = config
+  if (autoSync === undefined) return []
+  return activeTools(config).filter((tool) => autoSync === 'all' || autoSync.includes(tool))
+}
+
 export function describeScope(
   { location, config }: ConnectedScope,
   rev: string | undefined,
@@ -56,6 +66,7 @@ export function describeScope(
         ? []
         : selectedTools(config).filter((tool) => !active.includes(tool)),
     excludedTools: config.excludedTools ?? [],
+    autoSync: autoSyncTools(config),
     roles: config.roles ?? [],
   }
 }

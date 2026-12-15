@@ -75,12 +75,55 @@ export function splitLedger(
   return { taken: pick(isTaken), rest: pick((file) => !isTaken(file)) }
 }
 
+function mergeByFile<Value>(
+  first: Record<string, Record<string, Value>>,
+  second: Record<string, Record<string, Value>>,
+): Record<string, Record<string, Value>> {
+  const files = Object.keys({ ...first, ...second })
+  return Object.fromEntries(files.map((file) => [file, { ...first[file], ...second[file] }]))
+}
+
+/** 只要 hook 里叫这个名字的一条（自动同步的），其余的归 rest */
+export function splitHook(state: AiState, name: string): { taken: AiState; rest: AiState } {
+  const pick = (isKept: (hook: string) => boolean) =>
+    Object.fromEntries(
+      Object.entries(state.hooks)
+        .map(
+          ([file, records]) =>
+            [
+              file,
+              Object.fromEntries(Object.entries(records).filter(([hook]) => isKept(hook))),
+            ] as const,
+        )
+        .filter(([, records]) => Object.keys(records).length > 0),
+    )
+  const own = pick((hook) => hook === name)
+  const others = pick((hook) => hook !== name)
+  return {
+    taken: {
+      rev: state.rev,
+      files: {},
+      mcp: {},
+      hooks: own,
+      blocks: [],
+      created: state.created.filter((file) => own[file] !== undefined),
+    },
+    rest: {
+      ...state,
+      hooks: others,
+      created: state.created.filter(
+        (file) => own[file] === undefined || others[file] !== undefined,
+      ),
+    },
+  }
+}
+
 export function mergeLedgers(first: AiState, second: AiState): AiState {
   return {
     rev: second.rev ?? first.rev,
     files: { ...first.files, ...second.files },
-    mcp: { ...first.mcp, ...second.mcp },
-    hooks: { ...first.hooks, ...second.hooks },
+    mcp: mergeByFile(first.mcp, second.mcp),
+    hooks: mergeByFile(first.hooks, second.hooks),
     blocks: [...new Set([...first.blocks, ...second.blocks])],
     created: [...new Set([...first.created, ...second.created])],
   }

@@ -8,13 +8,14 @@
  * 剩下没有在用的工具了，就等同全部撤回，连这个范围的数据一起删。
  */
 
-import type { ToolId } from './tools.ts'
 import type { AiState } from './state.ts'
 import type { ScopeReport } from './report.ts'
+import type { Scope, ToolId } from './tools.ts'
 import type { uninstallArguments } from './index.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
 import { apply } from './apply.ts'
+import { withLock } from './lock.ts'
 import { toResult } from './report.ts'
 import { pickTools } from './prompt.ts'
 import { emptyDesired } from './sync.ts'
@@ -34,12 +35,7 @@ interface Target extends ConnectedScope {
 export const run = defineRun<typeof uninstallArguments>(async (context) => {
   const { args, mode } = context
   const isDryRun = args['dry-run'] === true
-  const connected = await connectedScopes(context.root, args.scope)
-  const targets: Target[] = []
-  for (const scope of connected) {
-    const state = await readState(scope.location)
-    targets.push({ ...scope, state, tools: connectedTools(scope, state) })
-  }
+  const targets = await targetsOf(context, args.scope)
 
   // 写了 --yes、--dry-run、--json，或者没有终端：不提问
   const canAsk = !isDryRun && !mode.json && args.yes !== true
@@ -54,27 +50,42 @@ export const run = defineRun<typeof uninstallArguments>(async (context) => {
   const chosen = choice === 'all' ? undefined : choice
 
   const options = { isDryRun, isForced: args.force === true }
-  const scopes: ScopeReport[] = []
-  for (const target of targets) {
-    const removed = chosen ?? target.tools
-    const isPartial = chosen !== undefined && hasRemaining(target, removed)
-    if (isPartial && removed.every((tool) => !target.tools.includes(tool))) continue
-    scopes.push(
-      isPartial
-        ? await removeTools(context, target, removed, options)
-        : await removeAll(context, target, options),
+  const remove = async () => {
+    const scopes: ScopeReport[] = []
+    // 提问时没有拿锁，账本可能被自动同步改过：重新读一次
+    const latest = await targetsOf(context, args.scope)
+    for (const target of latest) {
+      const removed = chosen ?? target.tools
+      const isPartial = chosen !== undefined && hasRemaining(target, removed)
+      if (isPartial && removed.every((tool) => !target.tools.includes(tool))) continue
+      scopes.push(
+        isPartial
+          ? await removeTools(context, target, removed, options)
+          : await removeAll(context, target, options),
+      )
+    }
+    return toResult(
+      {
+        action: 'uninstall',
+        dryRun: isDryRun,
+        scopes,
+        ...(chosen !== undefined && { only: chosen }),
+      },
+      mode,
     )
   }
-  return toResult(
-    {
-      action: 'uninstall',
-      dryRun: isDryRun,
-      scopes,
-      ...(chosen !== undefined && { only: chosen }),
-    },
-    mode,
-  )
+  return isDryRun ? remove() : withLock(remove)
 })
+
+async function targetsOf(context: AiContext, scope: Scope | undefined): Promise<Target[]> {
+  const connected = await connectedScopes(context.root, scope)
+  const targets: Target[] = []
+  for (const item of connected) {
+    const state = await readState(item.location)
+    targets.push({ ...item, state, tools: connectedTools(item, state) })
+  }
+  return targets
+}
 
 function namedTools(names: ToolId[], targets: Target[]): ToolId[] {
   const tools = [...new Set(names)]

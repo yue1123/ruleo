@@ -38,6 +38,14 @@ export type Foreground = (
   options: { cwd: string },
 ) => Promise<number>
 
+/** 正在运行的这个 ruleo：要在别的时候再起一次自己（如写进别的工具的 hook 里）时用，不能假定 PATH 里找得到 */
+export interface Self {
+  /** Node 的绝对路径 */
+  node: string
+  /** ruleo 入口脚本的绝对路径：`node script <命令>` 就是再运行一次 */
+  script: string
+}
+
 /** 写到 stderr，不影响 stdout 里的结果 */
 export interface Logger {
   info: (message: string) => void
@@ -127,6 +135,7 @@ export interface ContextOf<Values, Options> {
    * （测试里给的环境变量才管用）。颜色、agent、CI 已经判断好了，看 `mode`
    */
   env: Readonly<Record<string, string | undefined>>
+  self: Self
   mode: Mode
   log: Logger
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */
