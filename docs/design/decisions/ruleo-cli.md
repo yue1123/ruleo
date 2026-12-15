@@ -489,7 +489,7 @@ flowchart LR
 - MCP 的源是 `mcp/mcp.json` 而不是 YAML，免得多一个依赖；`${变量}` 不展开成明文（teamai 会），由工具自己取值，密钥不落到文件里。Codex 不展开 `${变量}`（[文档](https://developers.openai.com/codex/mcp)只有按变量名取值的字段，[源码](https://github.com/openai/codex/blob/f3fbc8be3a185f7264fe6c065c402125c8f0beed/codex-rs/rmcp-client/src/utils.rs)里 `env`、`http_headers` 的值原样使用），能对应上的换成 `env_vars`、`env_http_headers`、`bearer_token_env_var`，对应不上的原样写并警告；Antigravity 的文档没写，不猜，原样写
 - Codex 在项目里没有规则目录，teamai 用 SessionStart hook 注入；这里写进项目 `AGENTS.md` 的区域（使用者选的）。`AGENTS.md` 通常是项目提交了的文件，这一段会出现在 `git diff` 里
 - Claude Code 的项目级 skills 写 `.claude/skills/`、MCP 写 `.mcp.json`（teamai 标为未知，或写在 `~/.claude.json` 按项目的那一份里）；Cursor 的 skills，teamai 标的是「不知道读不读」，这里不写
-- Antigravity 的 MCP 按[它的文档](https://antigravity.google/docs/mcp)写：项目级的写 `.agents/mcp_config.json`（teamai 标的是「不知道读不读」，最初没有写，2026-12-16 核对文档后补上）；超时换算成整数秒的 `timeoutSeconds`；文档写明不支持旧的 HTTP+SSE，`sse` 的服务不写给它并警告。哪个工具不支持哪种传输方式写在 `TOOLS` 的 `unsupportedTransports`
+- Antigravity 的 MCP 按[它的文档](https://antigravity.google/docs/mcp)写：项目级的写 `.agents/mcp_config.json`（teamai 标的是「不知道读不读」，最初没有写，2026-12-16 核对文档后补上）；超时换算成整数秒的 `timeoutSeconds`；文档写明不支持旧的 HTTP+SSE，`sse` 的服务不写给它并警告。Codex 也一样：[文档](https://developers.openai.com/codex/mcp)只列了 stdio 和 Streamable HTTP，源码的传输配置也只有这两种。哪个工具不支持哪种传输方式写在 `TOOLS` 的 `unsupportedTransports`
 - 没有 teamai 的「用团队仓库的 git 历史认领没记账的副本」：账本里没有的同名文件、MCP 条目一律当成别人的，内容恰好一样也是：认领了的话，团队删掉它或 `uninstall` 时会把项目自己的文件删掉
 
 还没验证的：各工具实际是否都按表里的位置读到（路径照 teamai 的描述符和各工具的文档，测试只验证写到了哪里）；Windows。

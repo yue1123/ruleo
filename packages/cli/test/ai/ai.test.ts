@@ -625,6 +625,43 @@ describe('pull：和项目里已有的文件共存', () => {
   })
 })
 
+describe('Codex 不支持 SSE', () => {
+  const FILE = '.codex/config.toml'
+  const REMOTE = { name: 'legacy', url: 'https://example.com/sse' }
+  const servers = (transport: string) => ({
+    'mcp/mcp.json': JSON.stringify({
+      servers: [
+        { name: 'docs', command: 'npx' },
+        { ...REMOTE, transport },
+      ],
+    }),
+  })
+
+  it('不写给它，警告是哪个服务、怎么改；别的工具照写', async () => {
+    install(home.current, ['claude', 'codex'])
+    const { cwd, pull } = await pulled({ team: teamRepository(servers('sse')) })
+    expect(read(cwd, FILE)).toContain('[mcp_servers.docs]')
+    expect(read(cwd, FILE)).not.toContain('legacy')
+    expect(read(cwd, '.mcp.json')).toContain('"legacy"')
+    expect(pull.stderr).toContain('Codex 不支持 sse，没有写 legacy')
+    expect(pull.stderr).toContain('换成 stdio、http')
+  })
+
+  it('以前写进去的：pull 时去掉，不当成你改过的', async () => {
+    install(home.current, ['codex'])
+    // 升级前 sse 的服务和 http 写出来一样，都只有 url
+    const team = teamRepository(servers('http'))
+    const { cwd } = await pulled({ team })
+    expect(read(cwd, FILE)).toContain('[mcp_servers.legacy]')
+    changeTeam(team, servers('sse'))
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(item?.issues).toEqual([])
+    expect(read(cwd, FILE)).not.toContain('legacy')
+    expect(read(cwd, FILE)).toContain('[mcp_servers.docs]')
+  })
+})
+
 describe('Antigravity 的 MCP', () => {
   const FILE = '.agents/mcp_config.json'
   const DOCS = { command: 'npx', args: ['-y', 'docs-mcp'], env: { TOKEN: '${DOCS_TOKEN}' } }

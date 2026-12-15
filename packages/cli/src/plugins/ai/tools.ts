@@ -8,6 +8,7 @@
  * - Cursor 的 skills，teamai 标的是「不知道读不读」，这里不写
  * - Antigravity 的项目级 MCP，teamai 标的也是「不知道读不读」，照它的文档写 `.agents/mcp_config.json`
  *   （https://antigravity.google/docs/mcp，「不支持 SSE」也写在这一页）
+ * - Codex 只支持 stdio 和 Streamable HTTP（https://developers.openai.com/codex/mcp，源码的 `McpServerTransportConfig` 也只有这两种）
  */
 
 export const TOOL_IDS = ['claude', 'cursor', 'copilot', 'codex', 'antigravity'] as const
@@ -109,6 +110,8 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
       workspace: { file: '.codex/config.toml', format: 'codex' },
       user: { file: '.codex/config.toml', format: 'codex' },
     },
+    // 只写了 url 的它一律按 Streamable HTTP 连
+    unsupportedTransports: ['sse'],
   },
   antigravity: {
     label: 'Antigravity',

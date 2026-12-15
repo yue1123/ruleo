@@ -488,7 +488,7 @@ pnpm ruleo ai pull
 | `pnpm ruleo ai init <仓库> --tool claude --tool cursor` | 只给这几个工具同步                                  |
 | `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的全部内容                            |
 
-MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处。Antigravity 不支持 SSE，`"transport": "sse"` 的服务不写给它，也会警告。见 [团队仓库的布局](/reference/ruleo#ai-team)。
+MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处。Codex 和 Antigravity 不支持 SSE，`"transport": "sse"` 的服务不写给它们，也会警告。见 [团队仓库的布局](/reference/ruleo#ai-team)。
 
 每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/reference/ruleo#ai)。
 

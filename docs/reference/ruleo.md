@@ -639,7 +639,7 @@ paths:
 | 字段              | 说明                                                                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`            | 必填，字母、数字、`_`、`-`，不能重复                                                                                                     |
-| `transport`       | `stdio`（默认）、`http`、`sse`（Antigravity 不支持，见下面）                                                                             |
+| `transport`       | `stdio`（默认）、`http`、`sse`（Codex、Antigravity 不支持，见下面）                                                                      |
 | `command`、`args` | `stdio` 时必填 `command`                                                                                                                 |
 | `env`             | `stdio` 的环境变量                                                                                                                       |
 | `url`、`headers`  | `http`、`sse` 时必填 `url`                                                                                                               |
@@ -648,7 +648,7 @@ paths:
 
 工具不支持的写法不会悄悄写进去，`pull` 和 `status` 在 stderr 警告是哪个服务、怎么改：
 
-- Antigravity [不支持 SSE](https://antigravity.google/docs/mcp)，`sse` 的服务不写给它，别的工具照写。服务能用 Streamable HTTP 时把 `transport` 换成 `http`，不能就用 `tools` 不发给它
+- [Codex](https://developers.openai.com/codex/mcp) 和 [Antigravity](https://antigravity.google/docs/mcp) 不支持 SSE，`sse` 的服务不写给它们，别的工具照写。服务能用 Streamable HTTP 时把 `transport` 换成 `http`，不能就用 `tools` 不发给它们
 - Codex 不展开 `${变量}`，见下表
 
 Antigravity 的 `timeoutSeconds` 同时限制连接和每次工具调用（不写时分别是 300 秒和 180 秒），`timeout` 写小了，工具跑得久一点就会被中断。
