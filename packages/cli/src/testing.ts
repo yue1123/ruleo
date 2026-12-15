@@ -9,10 +9,10 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 
 import type { Io } from './core/io.ts'
-import type { Plugin } from './api/plugin.ts'
 import type { Result } from './api/command.ts'
 import type { Role } from './core/run/result.ts'
 import type { ArgumentValues } from './api/arguments.ts'
+import type { Plugin, ProjectConfig } from './api/plugin.ts'
 import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
@@ -71,6 +71,8 @@ export interface RunCommandOptions {
   cwd?: string
   /** 默认和 cwd 相同 */
   root?: string
+  /** `context.config`：`ruleo.config.ts` 里 plugins 以外的设置，默认是 `{}`。不经过内核的校验 */
+  config?: ProjectConfig
   /** 没写的都是 false */
   mode?: Partial<Mode>
   signal?: AbortSignal
@@ -146,6 +148,7 @@ export async function runCommand(
     options: plugin.options,
     cwd,
     root,
+    config: options.config ?? {},
     mode: {
       json: false,
       patch: false,

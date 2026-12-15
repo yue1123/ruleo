@@ -52,8 +52,10 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
 
   const { config, file } = await loadConfig(cwd)
   trace.step(file === undefined ? '没有找到 ruleo.config.ts，只有内置插件' : `配置 ${file}`)
+  // 插件注册进 registry；其余的设置经上下文交给插件
+  const { plugins = [], ...settings } = config
 
-  const registry = createRegistry([...BUILTIN_PLUGINS, ...(config.plugins ?? [])])
+  const registry = createRegistry([...BUILTIN_PLUGINS, ...plugins])
   trace.step(
     `注册了 ${String(registry.plugins.length)} 个插件、${String(registry.commands.size)} 条命令`,
   )
@@ -72,9 +74,10 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
     io,
     cwd,
     root,
+    config: settings,
     flags,
     trace,
-    workspace: createWorkspace(root, config),
+    workspace: createWorkspace(root, settings),
     isColored,
   }
   const outcomes = await execute(invocation, environment)

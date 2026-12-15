@@ -1,5 +1,6 @@
 /** `run` 拿到的上下文：这次调用的信息、通道和仓库。只放内核本来就知道、或多个单项要共用一份的东西 */
 
+import type { ProjectConfig } from './plugin.ts'
 import type { ArgumentsSpec, InferArguments } from './arguments.ts'
 
 /** 这次运行的方式：决定要不要算 `text` / `patch`、能不能提问 */
@@ -116,6 +117,11 @@ export interface ContextOf<Values, Options> {
   cwd: string
   /** 仓库根目录：`ruleo.config.ts` 所在的目录 */
   root: string
+  /**
+   * `ruleo.config.ts` 里 `plugins` 以外的设置（如 `generate`），内核已经加载并校验过，形状和类型一致；
+   * 没有配置文件时是 `{}`。只读：整次运行共用一份
+   */
+  config: Readonly<ProjectConfig>
   mode: Mode
   log: Logger
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */

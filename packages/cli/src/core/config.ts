@@ -60,7 +60,39 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
     }
   }
   checkScriptInfo(config.scriptInfo, file)
+  checkGenerate(config.generate, file)
   return { config: config as Config, file }
+}
+
+const GENERATE_KEYS = new Set(['source', 'ref'])
+
+/** generate 的形状：`{ source?: 非空字符串, ref?: 非空字符串 }` */
+function checkGenerate(generate: unknown, file: string): void {
+  if (generate === undefined) return
+  const where = `${file} 的 generate`
+  if (!isPlainObject(generate)) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `${where} 要写成对象：{ source: '模板仓库的 git 地址或本地目录', ref: 'main' }。`,
+    )
+  }
+  // 键名写错（src、branch）时会悄悄拉错仓库或版本
+  const unknown = Object.keys(generate).find((key) => !GENERATE_KEYS.has(key))
+  if (unknown !== undefined) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `把 ${where}.${unknown} 改成 source 或 ref：generate 只认这两个键。`,
+    )
+  }
+  for (const [key, value] of Object.entries(generate)) {
+    if (value === undefined) continue
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw cliError(
+        'CONFIG_INVALID',
+        `${where}.${key} 要写成非空的字符串：${key === 'source' ? '模板仓库的 git 地址或本地目录' : '分支、tag 或 commit'}。`,
+      )
+    }
+  }
 }
 
 const SCRIPT_INFO_KEYS = new Set(['common', 'packages'])

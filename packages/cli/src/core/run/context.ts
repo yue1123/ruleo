@@ -3,6 +3,7 @@
 import type { Io } from '../io.ts'
 import type { Trace } from '../trace.ts'
 import type { GlobalFlags } from '../reserved.ts'
+import type { ProjectConfig } from '../../api/plugin.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
 import type { Mode, Logger, ContextOf, Workspace } from '../../api/context.ts'
 
@@ -13,6 +14,8 @@ export interface Environment {
   io: Io
   cwd: string
   root: string
+  /** ruleo.config.ts 里 plugins 以外的设置 */
+  config: ProjectConfig
   flags: GlobalFlags
   trace: Trace
   workspace: Workspace
@@ -54,13 +57,14 @@ export function createContext(
   environment: Environment,
   target: { args: ArgumentValues; options: unknown; label?: string },
 ): ContextOf<ArgumentValues, unknown> {
-  const { io, cwd, root, trace, workspace } = environment
+  const { io, cwd, root, config, trace, workspace } = environment
   const mode = createMode(environment)
   return {
     args: target.args,
     options: target.options,
     cwd,
     root,
+    config,
     mode,
     log: createLogger(io, trace.enabled, target.label),
     signal: io.signal,

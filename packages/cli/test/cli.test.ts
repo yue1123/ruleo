@@ -225,6 +225,7 @@ describe('上下文', () => {
     expect(items[0]?.data).toEqual({
       cwd,
       root,
+      config: {},
       options: { greeting: 'hi' },
       mode: {
         json: true,
@@ -238,6 +239,31 @@ describe('上下文', () => {
       packages: ['.', 'packages/a'],
       hasTerminal: false,
     })
+  })
+
+  it('config 是 ruleo.config.ts 里 plugins 以外的设置', async () => {
+    const cwd = project({
+      ...HELLO_PROJECT,
+      'ruleo.config.ts': `
+import { defineConfig } from '${API}'
+
+import { hello } from './hello.ts'
+
+export default defineConfig({
+  plugins: [hello({ greeting: 'hi' })],
+  scriptInfo: { common: { dev: '启动' } },
+  generate: { source: 'git@example.com:team/templates.git', ref: 'v1' },
+})
+`,
+    })
+    const { items } = await runJson(cwd, 'hello:context')
+    expect(items[0]?.data).toMatchObject({
+      config: {
+        scriptInfo: { common: { dev: '启动' } },
+        generate: { source: 'git@example.com:team/templates.git', ref: 'v1' },
+      },
+    })
+    expect(items[0]?.data).not.toHaveProperty('config.plugins')
   })
 
   it('mode：接着终端才能提问，CI 和 agent 不行；能提问时才给 terminal', async () => {
@@ -642,6 +668,34 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['--help'],
         'CONFIG_INVALID',
         "的 scriptInfo.packages['web'] 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。",
+      ],
+      [
+        'generate 里写了 source、ref 以外的键',
+        { 'ruleo.config.ts': `export default { generate: { src: './templates' } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.src 改成 source 或 ref：generate 只认这两个键。',
+      ],
+      [
+        'generate 不是对象',
+        { 'ruleo.config.ts': `export default { generate: './templates' }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        "的 generate 要写成对象：{ source: '模板仓库的 git 地址或本地目录', ref: 'main' }。",
+      ],
+      [
+        'generate.source 不是字符串',
+        { 'ruleo.config.ts': `export default { generate: { source: 1 } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.source 要写成非空的字符串：模板仓库的 git 地址或本地目录。',
+      ],
+      [
+        'generate.ref 是空字符串',
+        { 'ruleo.config.ts': `export default { generate: { source: './t', ref: ' ' } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 generate.ref 要写成非空的字符串：分支、tag 或 commit。',
       ],
       [
         'plugins 里放的不是插件',

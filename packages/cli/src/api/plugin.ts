@@ -47,11 +47,23 @@ export interface ScriptInfo {
   packages?: Record<string, Record<string, string>>
 }
 
+/** `ruleo generate` 从哪个模板仓库拉生成器；命令行的 `--source` / `--ref` 临时覆盖 */
+export interface GenerateConfig {
+  /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `@ruleo/create` 默认的模板仓库 */
+  source?: string
+  /** 分支、tag 或 commit。没写时 git 地址拉 `@ruleo/create` 默认的分支，本地目录读工作区 */
+  ref?: string
+}
+
 /** `ruleo.config.ts` 的默认导出 */
 export interface Config {
   plugins?: Plugin[]
   scriptInfo?: ScriptInfo
+  generate?: GenerateConfig
 }
+
+/** 插件经上下文读到的配置：`Config` 里 `plugins` 以外的部分 */
+export type ProjectConfig = Omit<Config, 'plugins'>
 
 type ArgumentsOf<Command> = Command extends { args: infer Arguments extends ArgumentsSpec }
   ? Arguments
