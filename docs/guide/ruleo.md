@@ -474,7 +474,7 @@ pnpm ruleo ai pull
 
 ```
 ✓ ai pull（ai）
-  - 要用团队的版本就删掉这个文件后重新运行 pnpm ruleo ai pull（或加 --force）：你改过它，ruleo 没有覆盖。 .claude/rules/commit.md
+  - .claude/rules/commit.md  要用团队的版本就删掉这个文件后重新运行 pnpm ruleo ai pull（或加 --force）：你改过它，ruleo 没有覆盖。
 项目 /…/app（--scope workspace）
   …
   已经是最新的（9 处）
