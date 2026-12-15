@@ -22,8 +22,8 @@ pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输�
 pnpm ruleo run                 # 搜索、选一个包的脚本运行（要接着终端）
 pnpm ruleo run cli test -- test/run  # 直接运行 @ruleo/cli 的 test 脚本，-- 后面的参数原样交给脚本
 pnpm ruleo run --json          # 列出根目录和各包的全部脚本
-pnpm ruleo generate            # 列出模板仓库里的生成器，加 --json 给程序读
-pnpm ruleo generate page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
+pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
+pnpm ruleo generate new page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
 pnpm ruleo ai init <团队仓库>  # 接入团队仓库（克隆到 ~/.ruleo/ai/），--scope user 写进家目录
 pnpm ruleo ai pull             # 把团队的 rules、skills、MCP 写进 Claude Code、Cursor、Copilot、Codex、Antigravity
 pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的全部内容

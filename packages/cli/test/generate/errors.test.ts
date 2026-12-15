@@ -5,9 +5,8 @@
 
 import path from 'node:path'
 import { symlinkSync } from 'node:fs'
-import { it, expect, describe } from 'vitest'
+import { it, describe } from 'vitest'
 
-import { runCli } from '../../src/testing.ts'
 import { PAGE, MANIFEST, appProject, expectError, templateRepository } from './helpers.ts'
 
 const VUE_TEMPLATE = 'generators/page/vue/src/pages/__path__.vue.template'
@@ -33,13 +32,13 @@ interface Case {
   message: string
 }
 
-const ARGS = ['page', 'users/[id]', '--set', 'api=user']
+const ARGS = ['new', 'page', 'users/[id]', '--set', 'api=user']
 
 const CASES: Case[] = [
   // 调用方
   {
     name: '没有配置来源',
-    argv: [],
+    argv: ['list'],
     noSource: true,
     code: 'GENERATE_NO_SOURCE',
     message:
@@ -47,42 +46,35 @@ const CASES: Case[] = [
   },
   {
     name: '拉取失败',
-    argv: ['--source', '/nonexistent/templates', '--ref', 'main'],
+    argv: ['list', '--source', '/nonexistent/templates', '--ref', 'main'],
     code: 'GENERATE_FETCH_FAILED',
     message:
       '拉取模板仓库 /nonexistent/templates 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /nonexistent/templates）。',
   },
   {
     name: '生成器名写错',
-    argv: ['pgae', 'a'],
+    argv: ['new', 'pgae', 'a'],
     code: 'GENERATE_UNKNOWN_GENERATOR',
     message:
-      '把 pgae 换成 page、store、api、package 中的一个：模板仓库的 generators.json 里没有这个生成器，pnpm ruleo generate 列出全部生成器和用法。',
-  },
-  {
-    name: '没写名字：带上这个生成器的用法',
-    argv: ['page'],
-    code: 'GENERATE_MISSING_NAME',
-    message:
-      "写上名字：pnpm ruleo generate page 'users/[id]' --set api=<值>，名字是页面路径，相对 src/pages/，不带扩展名。",
+      '把 pgae 换成 page、store、api、package 中的一个：模板仓库的 generators.json 里没有这个生成器，pnpm ruleo generate list 列出全部生成器和用法。',
   },
   {
     name: '名字里有 ..',
-    argv: ['page', 'users/../admin', '--set', 'api=user'],
+    argv: ['new', 'page', 'users/../admin', '--set', 'api=user'],
     code: 'GENERATE_INVALID_NAME',
     message:
       '换一个名字：users/../admin 里不能有 . 或 .. 这样的段。生成器 page 的名字是页面路径，相对 src/pages/，不带扩展名，如 users/[id]。',
   },
   {
     name: '名字是绝对路径',
-    argv: ['page', '/users', '--set', 'api=user'],
+    argv: ['new', 'page', '/users', '--set', 'api=user'],
     code: 'GENERATE_INVALID_NAME',
     message:
       '换一个名字：/users 不能是绝对路径。生成器 page 的名字是页面路径，相对 src/pages/，不带扩展名，如 users/[id]。',
   },
   {
     name: '名字不符合 pattern（对整个名字匹配）',
-    argv: ['page', 'Users', '--set', 'api=user'],
+    argv: ['new', 'page', 'Users', '--set', 'api=user'],
     code: 'GENERATE_INVALID_NAME',
     message: String.raw`换一个名字：Users 不符合写法 [a-z0-9/[\]-]+。生成器 page 的名字是页面路径，相对 src/pages/，不带扩展名，如 users/[id]。`,
   },
@@ -106,7 +98,7 @@ const CASES: Case[] = [
   },
   {
     name: '生成器没有选项',
-    argv: ['store', 'cart', '--set', 'a=b'],
+    argv: ['new', 'store', 'cart', '--set', 'a=b'],
     code: 'GENERATE_UNKNOWN_OPTION',
     message: '去掉 --set a=b：生成器 store 没有选项。',
   },
@@ -125,25 +117,25 @@ const CASES: Case[] = [
   },
   {
     name: '缺了必填的选项',
-    argv: ['page', 'users/[id]'],
+    argv: ['new', 'page', 'users/[id]'],
     code: 'GENERATE_MISSING_OPTION',
     message: '加上 --set api=<值>（用到的接口模块）：生成器 page 的 api 是必填的。',
   },
   {
     name: '必填的选项写成空的',
-    argv: ['page', 'users/[id]', '--set', 'api= '],
+    argv: ['new', 'page', 'users/[id]', '--set', 'api= '],
     code: 'GENERATE_MISSING_OPTION',
     message: '加上 --set api=<值>（用到的接口模块）：生成器 page 的 api 是必填的，不能是空的。',
   },
   {
     name: '写到仓库根目录的生成器又写了 --package',
-    argv: ['package', 'utils', '--package', '@x/web'],
+    argv: ['new', 'package', 'utils', '--package', '@x/web'],
     code: 'GENERATE_PACKAGE_UNUSED',
     message: '去掉 --package @x/web：生成器 package 写到仓库根目录，不选包。',
   },
   {
     name: 'monorepo 的根目录不是应用时要写 --package，不悄悄写到根目录',
-    argv: ['api', 'user'],
+    argv: ['new', 'api', 'user'],
     cwd: '.',
     code: 'GENERATE_NO_PACKAGE',
     message:
@@ -151,7 +143,7 @@ const CASES: Case[] = [
   },
   {
     name: '渲染出的路径只差大小写',
-    argv: ['api', 'user'],
+    argv: ['new', 'api', 'user'],
     repo: { 'generators/api/src/api/User.ts': '' },
     code: 'GENERATE_INVALID_PATH',
     message:
@@ -159,7 +151,7 @@ const CASES: Case[] = [
   },
   {
     name: '--set 的值让路径跑到基准目录外面',
-    argv: ['doc', 'a', '--set', 'folder=..'],
+    argv: ['new', 'doc', 'a', '--set', 'folder=..'],
     repo: {
       'generators.json': {
         ...MANIFEST,
@@ -195,7 +187,7 @@ const CASES: Case[] = [
   },
   {
     name: '生成器没有这个框架的版本',
-    argv: ['store', 'cart'],
+    argv: ['new', 'store', 'cart'],
     cwd: 'packages/admin',
     code: 'GENERATE_FRAMEWORK_UNSUPPORTED',
     message:
@@ -235,7 +227,7 @@ const CASES: Case[] = [
 
   {
     name: '模板目录里有符号链接',
-    argv: ['api', 'user'],
+    argv: ['new', 'api', 'user'],
     link: 'generators/api/src/link.ts',
     code: 'GENERATE_TEMPLATE_INVALID',
     message:
@@ -245,7 +237,7 @@ const CASES: Case[] = [
   // 模板仓库：generators.json
   {
     name: '没有 generators.json',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': undefined },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -253,7 +245,7 @@ const CASES: Case[] = [
   },
   {
     name: 'schemaVersion 比 CLI 新',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': { ...MANIFEST, schemaVersion: 2 } },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -261,7 +253,7 @@ const CASES: Case[] = [
   },
   {
     name: '顶层多余的键',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': { ...MANIFEST, templates: {} } },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -269,7 +261,7 @@ const CASES: Case[] = [
   },
   {
     name: '生成器里多余的键',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': withPage({ ...PAGE, option: {} }) },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -277,7 +269,7 @@ const CASES: Case[] = [
   },
   {
     name: '模板目录不存在',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({ ...PAGE, frameworks: { vue: 'generators/missing' } }),
     },
@@ -287,7 +279,7 @@ const CASES: Case[] = [
   },
   {
     name: 'files 和 frameworks 都写了',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': withPage({ ...PAGE, files: 'generators/api' }) },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -295,7 +287,7 @@ const CASES: Case[] = [
   },
   {
     name: '写到仓库根目录的生成器分了框架',
-    argv: [],
+    argv: ['list'],
     repo: { 'generators.json': withPage({ ...PAGE, base: 'root' }) },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
@@ -303,7 +295,7 @@ const CASES: Case[] = [
   },
   {
     name: '不认识的框架',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({ ...PAGE, frameworks: { svelte: 'generators/page/vue' } }),
     },
@@ -313,7 +305,7 @@ const CASES: Case[] = [
   },
   {
     name: 'example 不符合自己的 pattern',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({ ...PAGE, name: { ...PAGE.name, example: 'Users' } }),
     },
@@ -322,7 +314,7 @@ const CASES: Case[] = [
   },
   {
     name: 'default 不在 choices 里',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({
         ...PAGE,
@@ -335,7 +327,7 @@ const CASES: Case[] = [
   },
   {
     name: '有 choices，default 和 required 都没写',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({
         ...PAGE,
@@ -348,7 +340,7 @@ const CASES: Case[] = [
   },
   {
     name: '必填的选项又写了默认值',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({
         ...PAGE,
@@ -361,7 +353,7 @@ const CASES: Case[] = [
   },
   {
     name: '选项和内置变量重名',
-    argv: [],
+    argv: ['list'],
     repo: {
       'generators.json': withPage({ ...PAGE, options: { name: { description: '名字' } } }),
     },
@@ -382,13 +374,4 @@ describe('报错：第一句是改法', () => {
       await expectError(directory, argv, code, message)
     },
   )
-
-  it('没写名字的报错里带上这个生成器的完整用法', async () => {
-    const directory = path.join(appProject(templateRepository()), 'packages/web')
-    const { stderr } = await runCli(['generate', 'page'], { cwd: directory })
-    expect(stderr).toContain(
-      '\n\n  page  新建一个页面（约定式路由）\n    用法  pnpm ruleo generate page',
-    )
-    expect(stderr).toContain('--set layout=default|blank  布局（默认 default）')
-  })
 })

@@ -1,7 +1,7 @@
 # ruleo CLI：常用功能收进一个命令，内置功能也用插件实现
 
 - 状态：试验中
-- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地；2026-12-14 修订：`info` 落地，文字输出加颜色；新增 `run`；2026-12-15 修订：命令可以带子命令，新增 `ai`；2026-12-16 修订：新增 `generate`）
+- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地；2026-12-14 修订：`info` 落地，文字输出加颜色；新增 `run`；2026-12-15 修订：命令可以带子命令，新增 `ai`；2026-12-16 修订：新增 `generate`，之后拆成 `list` / `new` 两条子命令）
 
 ## 背景
 
@@ -496,7 +496,7 @@ flowchart LR
 
 ## 修订：新增 generate（2026-12-16） {#revision-generate}
 
-不在第一版的命令里，按需要加的：`ruleo generate <生成器> <名字>` 按模板仓库里声明的生成器新建页面、组件、接口模块等常用代码。用法见 [指南](/guide/ruleo#generate)，格式见 [参考](/reference/ruleo#generate)。
+不在第一版的命令里，按需要加的：按模板仓库里声明的生成器新建页面、组件、接口模块等常用代码。最初的写法是 `ruleo generate <生成器> <名字>`，后来改成 `ruleo generate new <生成器> <名字>`，见 [下面的修订](#revision-generate-subcommands)。用法见 [指南](/guide/ruleo#generate)，格式见 [参考](/reference/ruleo#generate)。
 
 **满足「收进来」的第一、第二条**：代码放哪、叫什么、怎么写是 agent 不知道的项目知识；新建一个页面往往要同时写几个文件，容易漏。目标是让 agent 少猜，同样的输入每次得到同样的代码。
 
@@ -528,3 +528,23 @@ flowchart LR
 拉取模板仓库、列模板文件复用 `@ruleo/create` 导出的函数，所以 `@ruleo/create` 是 `@ruleo/cli` 的运行时依赖，只在执行 `generate` 时加载。
 
 还没做的：缓存拉取下来的模板仓库（现在每次运行都浅拉一次）；模板仓库里的生成器本身（等模板仓库地址确定）。
+
+## 修订：generate 拆成 list 和 new（2026-12-16） {#revision-generate-subcommands}
+
+`generate` 最初是一条普通命令，用有没有写位置参数区分两件事：`ruleo generate` 列出生成器，`ruleo generate <生成器> <名字>` 生成代码。问题和当初 `ai` 用位置参数选动作一样（见 [子命令的修订](#revision-subcommands)）：
+
+- `--help` 里看不出它能做两件事；`--set`、`--package` 只对生成有用，列出时写了也不报错
+- 两个位置参数都只能声明成可选的，漏写名字要在 `run` 里自己查、自己拼报错，而且要先拉取一次模板仓库才走到那里
+
+于是改用子命令：`ruleo generate list` 列出，`ruleo generate new <生成器> <名字>` 生成，只写 `ruleo generate` 时执行 `list`。两个位置参数在 `new` 里都是必填的，漏写由内核在解析参数时报 `MISSING_ARGUMENT`，不用先拉取仓库；`--set`、`--package` 只属于 `new`，写给 `list` 时报 `UNKNOWN_OPTION` 并说明是谁的参数。生成器的行为和 `--json` 的 `data` 没有变，`--json` 的 `name` 变成 `generate list`、`generate new`。
+
+没有采用的写法：
+
+| 写法                                               | 为什么没选                                                                                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 每个生成器一条子命令（`ruleo generate page users`） | 子命令来自模板仓库，内核要支持运行时才知道的子命令，连 `--help` 都要先拉取仓库；现在的 `--help` 只读声明，不加载任何 `run`。写错模板仓库的地址时，帮助也会跟着看不了 |
+| 默认的子命令设成 `new`，保留旧写法                 | 命令名后面不以 `-` 开头的词总是子命令名，`page` 不会交给默认的那一条；要保留旧写法得给内核加特例                                                                     |
+
+代价是生成要多打一个 `new`，而且旧写法不兼容：`ruleo generate page users` 报 `UNKNOWN_SUBCOMMAND`，里面列出了 `list` 和 `new`。包还没有发布，所以没有做过渡。漏写名字的报错也不再附带这个生成器的用法（那需要拉取仓库），改成指向 `ruleo generate list`。
+
+内核顺带改了一处：缺少位置参数的报错原来只写缺的那一个，`ruleo generate new page` 会提示 `pnpm ruleo generate new <name>`，照着敲反而漏掉生成器名。`new` 是第一条有两个必填位置参数的命令，之前没有暴露出来；现在写出全部必填的位置参数。

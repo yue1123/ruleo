@@ -16,6 +16,7 @@ import {
   MANIFEST,
   readFile,
   appProject,
+  expectError,
   generateJson,
   templateRepository,
 } from './helpers.ts'
@@ -28,7 +29,7 @@ import { useUserProfileQuery } from '@/api/user-profile'
   <Layout name="default" title=""><IdPage /></Layout>
 </template>
 `
-const PAGE_ARGUMENTS = ['page', 'users/[id]', '--set', 'api=user-profile']
+const PAGE_ARGUMENTS = ['new', 'page', 'users/[id]', '--set', 'api=user-profile']
 const WEB_PAGE = 'packages/web/src/pages/users/[id].vue'
 const WEB_TEST = 'packages/web/src/pages/users/[id].test.ts'
 
@@ -38,15 +39,77 @@ function setup(): { root: string; repository: string; web: string } {
   return { root, repository, web: path.join(root, 'packages/web') }
 }
 
+describe('子命令', () => {
+  /** `--json` 里的每一项，去掉每次都不一样的耗时 */
+  async function itemsOf(cwd: string, ...argv: string[]): Promise<unknown[]> {
+    const { stdout } = await runCli(['generate', ...argv, '--json'], { cwd })
+    const { items } = JSON.parse(stdout) as { items: { durationMs: number }[] }
+    return items.map(({ durationMs: _, ...item }) => item)
+  }
+
+  it('只写 generate 等同于 generate list，list 的参数也能用', async () => {
+    const { web, repository } = setup()
+    const items = await itemsOf(web)
+    expect(items).toEqual(await itemsOf(web, 'list'))
+    expect(items).toMatchObject([{ name: 'generate list', plugin: 'generate', ok: true }])
+
+    const unconfigured = path.join(appProject(undefined), 'packages/web')
+    expect(await itemsOf(unconfigured, '--source', repository)).toEqual(
+      await itemsOf(unconfigured, 'list', '--source', repository),
+    )
+  })
+
+  it('new 的 --json 里 name 是全名', async () => {
+    const { web } = setup()
+    expect(await itemsOf(web, ...PAGE_ARGUMENTS)).toMatchObject([
+      { name: 'generate new', plugin: 'generate', ok: true },
+    ])
+  })
+
+  // 解析参数时就报，不用先拉取模板仓库：这个项目没有配置来源，拉取的话会报 GENERATE_NO_SOURCE
+  it.each([
+    {
+      name: '旧写法，漏了 new',
+      argv: ['page', 'users/[id]'],
+      code: 'UNKNOWN_SUBCOMMAND',
+      message:
+        'generate 没有 page 这个子命令：可以写 list、new，运行 pnpm ruleo generate --help 查看各自做什么。',
+    },
+    {
+      name: '没写生成器名',
+      argv: ['new'],
+      code: 'MISSING_ARGUMENT',
+      message:
+        '缺少位置参数 <generator>：pnpm ruleo generate new <generator> <name>（生成器名，pnpm ruleo generate list 列出全部）。',
+    },
+    {
+      name: '没写名字',
+      argv: ['new', 'page'],
+      code: 'MISSING_ARGUMENT',
+      message:
+        '缺少位置参数 <name>：pnpm ruleo generate new <generator> <name>（要生成的东西的名字，写法见 pnpm ruleo generate list 里的例子）。',
+    },
+    {
+      name: '给 list 写了 new 的参数',
+      argv: ['list', '--package', '@x/web'],
+      code: 'UNKNOWN_OPTION',
+      message:
+        'generate list 没有 --package 这个参数（它是 generate new 的参数）：运行 pnpm ruleo generate list --help 查看用法。',
+    },
+  ])('$name：$code', async ({ argv, code, message }) => {
+    await expectError(path.join(appProject(undefined), 'packages/web'), argv, code, message)
+  })
+})
+
 describe('列出生成器', () => {
   it('文字：每个生成器一条能直接运行的用法（带上必填选项）、写到哪里、选项', async () => {
     const { web } = setup()
-    const { exitCode, stdout, stderr } = await runCli(['generate'], { cwd: web })
+    const { exitCode, stdout, stderr } = await runCli(['generate', 'list'], { cwd: web })
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
     expect(stdout).toContain(
       [
         '  page  新建一个页面（约定式路由）',
-        "    用法  pnpm ruleo generate page 'users/[id]' --set api=<值>",
+        "    用法  pnpm ruleo generate new page 'users/[id]' --set api=<值>",
         '    名字  页面路径，相对 src/pages/，不带扩展名',
         '    写到  目标包的目录，按包的框架选 vue、react 版本',
         '    选项  --set title=<值>            页面标题（默认空）',
@@ -55,7 +118,7 @@ describe('列出生成器', () => {
       ].join('\n'),
     )
     expect(stdout).toContain(
-      '  api  新建一个接口模块\n    用法  pnpm ruleo generate api user-profile\n',
+      '  api  新建一个接口模块\n    用法  pnpm ruleo generate new api user-profile\n',
     )
     expect(stdout).toContain('  package  新建一个包\n')
     expect(stdout).toContain('    写到  仓库根目录\n')
@@ -65,13 +128,13 @@ describe('列出生成器', () => {
 
   it('接着终端时生成器名加粗', async () => {
     const { web } = setup()
-    const { stdout } = await runCli(['generate'], { cwd: web, stdoutIsTTY: true })
+    const { stdout } = await runCli(['generate', 'list'], { cwd: web, stdoutIsTTY: true })
     expect(stdout).toContain(`  ${styleText('bold', 'page', { validateStream: false })}  `)
   })
 
   it('--json：data 里是完整的声明，加上生成器名和默认的 base', async () => {
     const { web, repository } = setup()
-    const { exitCode, ok, data } = await generateJson(web)
+    const { exitCode, ok, data } = await generateJson(web, 'list')
     expect({ exitCode, ok }).toEqual({ exitCode: 0, ok: true })
     expect(data).toEqual({
       source: `${repository}（工作区，包括未提交的改动）`,
@@ -120,6 +183,7 @@ describe('生成', () => {
     await generateJson(root, ...PAGE_ARGUMENTS, '--package', '@x/admin')
     await generateJson(
       path.join(root, 'packages/admin'),
+      'new',
       'store',
       'cart',
       '--package',
@@ -133,7 +197,12 @@ describe('生成', () => {
 
   it('不分框架的生成器不看包的框架', async () => {
     const { root } = setup()
-    const { data } = await generateJson(path.join(root, 'packages/lib'), 'api', 'user-profile')
+    const { data } = await generateJson(
+      path.join(root, 'packages/lib'),
+      'new',
+      'api',
+      'user-profile',
+    )
     expect(data).toEqual(expect.not.objectContaining({ framework: expect.anything() }))
     expect(readFile(root, 'packages/lib/src/api/user-profile.ts')).toBe(
       "export const userProfileUrl = '/user-profile'\n",
@@ -142,7 +211,7 @@ describe('生成', () => {
 
   it('base 是 root 的生成器写到仓库根目录下，不管在哪个包里运行', async () => {
     const { root, web } = setup()
-    const { data } = await generateJson(web, 'package', 'date-utils')
+    const { data } = await generateJson(web, 'new', 'package', 'date-utils')
     expect(data).toMatchObject({
       files: [
         { path: 'packages/date-utils/package.json', status: 'create' },
@@ -159,17 +228,17 @@ describe('生成', () => {
     const app = appProject(repository, {
       'package.json': { name: 'app', dependencies: { vue: '^3.5.0', '@x/lib': 'workspace:*' } },
     })
-    await generateJson(app, 'store', 'cart')
+    await generateJson(app, 'new', 'store', 'cart')
     expect(readFile(app, 'src/stores/cart.ts')).toBeDefined()
 
     const root = appProject(repository)
-    await generateJson(root, 'api', 'user', '--package', '.')
+    await generateJson(root, 'new', 'api', 'user', '--package', '.')
     expect(readFile(root, 'src/api/user.ts')).toBeDefined()
   })
 
   it('名字里的数字留在词里：目录名和包名一致', async () => {
     const { root } = setup()
-    await generateJson(root, 'package', 'i18n')
+    await generateJson(root, 'new', 'package', 'i18n')
     expect(readFile(root, 'packages/i18n/package.json')).toBe('{ "name": "@x/i18n" }\n')
   })
 
@@ -179,7 +248,7 @@ describe('生成', () => {
       'generators/api/src/api/__mocks__/__name__.ts': '',
     })
     const library = path.join(appProject(repository), 'packages/lib')
-    const { data } = await generateJson(library, 'api', 'user')
+    const { data } = await generateJson(library, 'new', 'api', 'user')
     expect(data).toMatchObject({
       files: [
         { path: 'packages/lib/src/api/__mocks__/user.ts' },
@@ -195,17 +264,17 @@ describe('生成', () => {
     writeFileSync(path.join(repository, 'generators/api/src/api/logo.png'), bytes)
     const root = appProject(repository)
     const library = path.join(root, 'packages/lib')
-    const patch = await runCli(['generate', 'api', 'user', '--patch'], { cwd: library })
+    const patch = await runCli(['generate', 'new', 'api', 'user', '--patch'], { cwd: library })
     expect({ exitCode: patch.exitCode, stdout: patch.stdout }).toEqual({ exitCode: 2, stdout: '' })
     expect(patch.stderr.split('\n', 1)[0]).toBe(
       '去掉 --patch 直接生成：packages/lib/src/api/logo.png 不是文本文件，放不进补丁。',
     )
-    await generateJson(library, 'api', 'user')
+    await generateJson(library, 'new', 'api', 'user')
     expect(readFileSync(path.join(library, 'src/api/logo.png')).equals(bytes)).toBe(true)
-    const again = await generateJson(library, 'api', 'user')
+    const again = await generateJson(library, 'new', 'api', 'user')
     expect(again.data).toMatchObject({ files: [{ status: 'unchanged' }, { status: 'unchanged' }] })
     writeFileSync(path.join(library, 'src/api/logo.png'), Buffer.from([0xfe]))
-    const changed = await generateJson(library, 'api', 'user')
+    const changed = await generateJson(library, 'new', 'api', 'user')
     expect(changed.exitCode).toBe(1)
   })
 
@@ -215,7 +284,7 @@ describe('生成', () => {
       'generators/api/node_modules/a/index.js': 'x',
     })
     const library = path.join(appProject(repository), 'packages/lib')
-    const { data } = await generateJson(library, 'api', 'user')
+    const { data } = await generateJson(library, 'new', 'api', 'user')
     expect((data as { files: unknown[] }).files).toEqual([
       { path: 'packages/lib/src/api/user.ts', status: 'create' },
     ])
@@ -228,11 +297,11 @@ describe('生成', () => {
     })
     const root = appProject(repository)
     const library = path.join(root, 'packages/lib')
-    await generateJson(library, 'api', 'users/admin/user-card')
+    await generateJson(library, 'new', 'api', 'users/admin/user-card')
     expect(readFile(root, 'packages/lib/src/pages/users/admin/components/user-card.ts')).toBe(
       "export const directory = 'users/admin'\n",
     )
-    const { exitCode, error } = await generateJson(library, 'api', 'user-card')
+    const { exitCode, error } = await generateJson(library, 'new', 'api', 'user-card')
     expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_INVALID_PATH' })
   })
 
@@ -248,7 +317,7 @@ describe('生成', () => {
     expect(exitCode).toBe(0)
     expect(stdout).toBe(
       [
-        '✓ generate（generate）',
+        '✓ generate new（generate）',
         '',
         `  新建  ${WEB_TEST}`,
         `  新建  ${WEB_PAGE}`,
@@ -301,13 +370,13 @@ describe('已有的文件', () => {
     // 文字：位置在前，「一个都没写」在正文里说一次
     const { stdout } = await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
     expect(stdout).toBe(
-      `✗ generate（generate）\n  - ${WEB_PAGE}  换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。\n\n  有冲突，这次一个文件都没写。\n`,
+      `✗ generate new（generate）\n  - ${WEB_PAGE}  换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。\n\n  有冲突，这次一个文件都没写。\n`,
     )
     expect(readFile(root, WEB_TEST)).toBeUndefined()
     expect(readFile(root, WEB_PAGE)).toBe('<template>我自己写的</template>\n')
 
     mkdirSync(path.join(root, 'packages/web/src/stores/cart.ts'), { recursive: true })
-    const directory = await generateJson(web, 'store', 'cart')
+    const directory = await generateJson(web, 'new', 'store', 'cart')
     expect(directory.data).toMatchObject({
       files: [{ path: 'packages/web/src/stores/cart.ts', status: 'conflict' }],
     })
@@ -322,6 +391,7 @@ describe('已有的东西挡住了要写的路径', () => {
     writeFileSync(path.join(root, blocker), '')
     const { exitCode, data, issues } = await generateJson(
       web,
+      'new',
       'page',
       'users/list/a',
       '--set',
@@ -341,10 +411,10 @@ describe('已有的东西挡住了要写的路径', () => {
     mkdirSync(path.join(root, 'shared'))
     symlinkSync('../../../shared', path.join(root, 'packages/web/src/stores'))
     symlinkSync('nowhere', path.join(root, 'shared/cart.ts'))
-    const { exitCode, data } = await generateJson(web, 'store', 'cart')
+    const { exitCode, data } = await generateJson(web, 'new', 'store', 'cart')
     expect(exitCode).toBe(1)
     expect(data).toMatchObject({ files: [{ status: 'conflict' }] })
-    await generateJson(web, 'store', 'order')
+    await generateJson(web, 'new', 'store', 'order')
     expect(readFile(root, 'shared/order.ts')).toBeDefined()
   })
 
@@ -354,7 +424,7 @@ describe('已有的东西挡住了要写的路径', () => {
     const directory = path.join(root, 'packages/web/src/stores')
     mkdirSync(directory, { recursive: true })
     chmodSync(directory, 0o555)
-    const { exitCode, error } = await generateJson(web, 'store', 'cart')
+    const { exitCode, error } = await generateJson(web, 'new', 'store', 'cart')
     chmodSync(directory, 0o755)
     expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_WRITE_FAILED' })
     expect(error?.message).toContain('检查 packages/web/src/stores/cart.ts 能不能写')
@@ -400,8 +470,8 @@ describe('--patch', () => {
 
     await applyPatch(root, web, PAGE_ARGUMENTS)
     // 空文件和根目录下的路径
-    await applyPatch(root, web, ['package', 'date-utils'])
-    for (const argv of [PAGE_ARGUMENTS, ['package', 'date-utils']]) {
+    await applyPatch(root, web, ['new', 'package', 'date-utils'])
+    for (const argv of [PAGE_ARGUMENTS, ['new', 'package', 'date-utils']]) {
       const { exitCode, data } = await generateJson(web, ...argv)
       expect(exitCode).toBe(0)
       const files = (data as { files: { status: string }[] }).files
@@ -438,7 +508,7 @@ describe('来源', () => {
     writeFileSync(path.join(repository, 'generators.json'), JSON.stringify(changed))
 
     const description = async (cwd: string, ...argv: string[]): Promise<unknown> => {
-      const { data } = await generateJson(cwd, ...argv)
+      const { data } = await generateJson(cwd, 'list', ...argv)
       const { source, generators } = data as {
         source: string
         generators: { description: string }[]
@@ -480,7 +550,12 @@ describe('来源', () => {
       'ruleo.config.ts': `export default { generate: { source: ${JSON.stringify(notTemplates)}, ref: 'v9' } }\n`,
     })
     const web = path.join(configured, 'packages/web')
-    const { exitCode, data } = await generateJson(web, '--source', path.relative(web, other))
+    const { exitCode, data } = await generateJson(
+      web,
+      'list',
+      '--source',
+      path.relative(web, other),
+    )
     expect(exitCode).toBe(0)
     expect(data).toMatchObject({
       source: `${other}（工作区，包括未提交的改动）`,

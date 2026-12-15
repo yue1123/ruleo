@@ -12,7 +12,12 @@ import { parseArgs } from 'node:util'
 
 import type { GlobalFlags } from '../reserved.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
-import type { OptionSpec, ArgumentValue, ArgumentValues } from '../../api/arguments.ts'
+import type {
+  OptionSpec,
+  ArgumentValue,
+  ArgumentValues,
+  PositionalSpec,
+} from '../../api/arguments.ts'
 
 import { noFlags } from './split.ts'
 import { cliError } from '../errors.ts'
@@ -182,7 +187,7 @@ export function readPositionals(command: Declared, words: string[]): ArgumentVal
     if (taken.length === 0 && positional.required === true) {
       throw cliError(
         'MISSING_ARGUMENT',
-        `缺少位置参数 ${placeholder(positional)}：pnpm ruleo ${command.name} ${placeholder(positional)}（${positional.description}）。`,
+        `缺少位置参数 ${placeholder(positional)}：pnpm ruleo ${command.name} ${requiredPositionals(declared)}（${positional.description}）。`,
       )
     }
     values[positional.name] = positional.variadic === true ? taken : taken[0]
@@ -197,6 +202,14 @@ export function readPositionals(command: Declared, words: string[]): ArgumentVal
     )
   }
   return values
+}
+
+/** 必填的位置参数全部写出来：只写缺的那一个，照着敲会少写前面的 */
+function requiredPositionals(declared: readonly PositionalSpec[]): string {
+  return declared
+    .filter((positional) => positional.required === true)
+    .map((positional) => placeholder(positional))
+    .join(' ')
 }
 
 /** 这条（别的）子命令声明了这个参数：按名字或简写认 */

@@ -16,7 +16,6 @@ export type GenerateErrorCode =
   | 'TEMPLATE_INVALID'
   // 调用方：命令行
   | 'UNKNOWN_GENERATOR'
-  | 'MISSING_NAME'
   | 'INVALID_NAME'
   | 'MALFORMED_SET'
   | 'UNKNOWN_OPTION'

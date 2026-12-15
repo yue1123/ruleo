@@ -19,6 +19,8 @@
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
   run                 列出各包的脚本，搜索、选一个运行（run）
   generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
+    generate list     列出生成器，每个带一条能直接运行的用法（generate）
+    generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
   ai                  把团队仓库里的 rules、skills 和 MCP 同步进各个 AI 工具（ai）
     ai init           接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件（ai）
     ai pull           拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的（ai）
@@ -31,7 +33,7 @@
   --patch             只输出各项给出的改法（git diff）
   --debug             在 stderr 打印每一步做了什么、花了多久，报错带堆栈
 
-运行 pnpm ruleo <命令> --help 查看命令的参数。
+运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。
 ```
 
 命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令的参数、单项、子命令和来自哪个插件，默认的子命令在 `defaultSubcommand`）。
@@ -450,20 +452,40 @@ export default defineConfig({
 ## generate {#generate}
 
 ```
-用法：pnpm ruleo generate [<generator>] [<name>] [--set <值>] [--package <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
+用法：pnpm ruleo generate [子命令] [参数] [--json] [--patch] [--debug]
+
+按模板仓库里的生成器生成页面、组件等常用代码（generate）
+
+子命令（不写时执行 list）：
+  list                列出生成器，每个带一条能直接运行的用法
+  new                 按一个生成器新建文件；只新建，有冲突时一个都不写
+
+运行 pnpm ruleo generate <子命令> --help 查看子命令的参数。
 ```
 
-| 参数              | 作用                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| `<generator>`     | 生成器名；不写时列出全部生成器                                                                               |
-| `<name>`          | 名字，原样当作路径用（`users/[id]`、`orders/OrderCard`），写法看生成器的例子                                 |
-| `--set 选项=值`   | 生成器的选项，可以写多次。没声明的选项、写了两次的、不在可选值里的都报错                                     |
-| `--package <包>`  | 写到哪个包：包名或相对仓库根目录的目录。不写时是当前目录所在的包；在认不出框架的 monorepo 根目录运行时必须写 |
-| `--source <地址>` | 临时换一个模板仓库：git 地址或本地目录（相对当前目录）。配置里的 `ref` 不跟过去                              |
-| `--ref <版本>`    | 临时换一个分支、tag 或 commit                                                                                |
-| `--patch`         | 不写文件，输出新文件的 git diff；有二进制文件时报错                                                          |
+```
+用法：pnpm ruleo generate list [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
+用法：pnpm ruleo generate new <generator> <name> [--set <值>] [--package <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
+```
 
-怎么处理每个文件：
+| 参数              | 哪条子命令    | 作用                                                                                                         |
+| ----------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `<generator>`     | `new`         | 必填，生成器名，`pnpm ruleo generate list` 列出全部                                                           |
+| `<name>`          | `new`         | 必填，名字，原样当作路径用（`users/[id]`、`orders/OrderCard`），写法看生成器的例子                           |
+| `--set 选项=值`   | `new`         | 生成器的选项，可以写多次。没声明的选项、写了两次的、不在可选值里的都报错                                     |
+| `--package <包>`  | `new`         | 写到哪个包：包名或相对仓库根目录的目录。不写时是当前目录所在的包；在认不出框架的 monorepo 根目录运行时必须写 |
+| `--patch`         | `new`         | 不写文件，输出新文件的 git diff；有二进制文件时报错                                                          |
+| `--source <地址>` | `list`、`new` | 临时换一个模板仓库：git 地址或本地目录（相对当前目录）。配置里的 `ref` 不跟过去                              |
+| `--ref <版本>`    | `list`、`new` | 临时换一个分支、tag 或 commit                                                                                |
+
+漏写 `new` 时，生成器名会被当成子命令名，报 `UNKNOWN_SUBCOMMAND`：
+
+```
+$ pnpm ruleo generate page orders/index --set title=订单
+generate 没有 page 这个子命令：可以写 list、new，运行 pnpm ruleo generate --help 查看各自做什么。
+```
+
+`new` 怎么处理每个文件：
 
 | 目标路径上现在有什么                                 | 结果                                       |
 | ---------------------------------------------------- | ------------------------------------------ |
@@ -471,7 +493,7 @@ export default defineConfig({
 | 内容相同的文件                                       | 不动                                       |
 | 内容不同的文件、目录、失效的链接，或上级路径不是目录 | 冲突：退出码 `1`，这次的文件**一个都不写** |
 
-它只新建文件，从不修改已有的文件，所以同一条命令重复运行的结果一样。
+`new` 只新建文件，从不修改已有的文件，所以同一条命令重复运行的结果一样。
 
 ### 来源和名字规则 {#generate-config}
 
@@ -503,12 +525,12 @@ export default defineConfig({
 
 ### --json 的字段 {#generate-json}
 
-| 命令                       | `items[0].data`                                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `ruleo generate`            | `{ source, generators: [{ generator, description, name, options, base, files \| frameworks }] }`                   |
-| `ruleo generate <生成器> …` | `{ generator, framework?, source, files: [{ path, status }] }`，`status` 是 `create`、`unchanged`、`conflict` 之一 |
+| 命令                           | `items[0].data`                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `ruleo generate list`           | `{ source, generators: [{ generator, description, name, options, base, files \| frameworks }] }`                   |
+| `ruleo generate new <生成器> …` | `{ generator, framework?, source, files: [{ path, status }] }`，`status` 是 `create`、`unchanged`、`conflict` 之一 |
 
-`name` 是 `{ description, example, pattern?, project? }`，`project` 是 `ruleo.config.ts` 里加的规则；其余字段和 [generators.json](#generators-json) 里一样。
+这一项的 `name` 是全名 `generate list` 或 `generate new`。`data` 里的 `name` 是 `{ description, example, pattern?, project? }`，`project` 是 `ruleo.config.ts` 里加的规则；其余字段和 [generators.json](#generators-json) 里一样。
 
 ### generators.json {#generators-json}
 
@@ -767,52 +789,52 @@ projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的�
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；发生在某个单项里时，在那个单项的 `error.code` 里，其他单项照常给出结果。
 
-| code                                                      | 什么时候                                                                                                                                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `UNKNOWN_COMMAND`                                         | 没有这个命令（会提示相近的）                                                                                                                                                                           |
-| `UNKNOWN_ITEM`                                            | 组命令里没有这个单项                                                                                                                                                                                   |
-| `UNKNOWN_SUBCOMMAND`                                      | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                 |
-| `MISSING_SUBCOMMAND`                                      | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                             |
-| `UNKNOWN_OPTION` 等                                       | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                               |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                    | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                    |
-| `AFFECTED_NOT_GIT`                                        | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                            |
-| `AFFECTED_NO_BASE`                                        | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                         |
-| `CHECK_TURBO_NOT_FOUND`                                   | 有 `turbo.json` 却没装 turbo                                                                                                                                                                           |
-| `CHECK_TURBO_FAILED`                                      | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出                                                                                                                                     |
-| `CHECK_TOOL_NOT_FOUND`                                    | 要用的命令没装（pnpm）                                                                                                                                                                                 |
-| `TURBO_CONFIG_NOT_FOUND`                                  | `turbo-discover`：没找到 `turbo.json`                                                                                                                                                                  |
-| `TURBO_NOT_FOUND`、`TURBO_FAILED`                         | `turbo-discover`：没装 turbo、turbo 自己报错                                                                                                                                                           |
-| `TURBO_DISCOVER_SETTINGS`                                 | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                             |
-| `INFO_DEPCRUISE_CONFIG_FAILED`                            | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                 |
-| `INFO_DEPCRUISE_OUTDATED`                                 | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                   |
-| `INFO_DEPCRUISE_MISMATCH`                                 | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                    |
-| `INFO_DEPCRUISE_BROKEN`                                   | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                    |
-| `RUN_UNKNOWN_PACKAGE`                                     | `run`：没有这个包（会提示相近的）                                                                                                                                                                      |
-| `RUN_UNKNOWN_SCRIPT`                                      | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                            |
-| `RUN_NO_TERMINAL`                                         | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                   |
-| `RUN_JSON_WITH_SCRIPT`                                    | `run`：`--json` 和脚本名一起写了                                                                                                                                                                       |
-| `RUN_PNPM_NOT_FOUND`                                      | `run`：没装 pnpm                                                                                                                                                                                       |
-| `AI_ALREADY_INITIALIZED`                                  | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                            |
-| `AI_CLONE_FAILED`                                         | `ai init`：团队仓库克隆不下来                                                                                                                                                                          |
-| `AI_TEAM_INVALID`                                         | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                         |
-| `AI_NOT_INITIALIZED`                                      | `ai`：还没有 `init`                                                                                                                                                                                    |
-| `AI_TEAM_REPO_MISSING`                                    | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                        |
-| `AI_STATE_BROKEN`                                         | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                             |
-| `AI_GIT_NOT_FOUND`                                        | `ai`：没装 git                                                                                                                                                                                         |
-| `GENERATE_NO_SOURCE`                                      | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                        |
-| `GENERATE_FETCH_FAILED`                                   | `generate`：拉取模板仓库失败                                                                                                                                                                           |
-| `GENERATE_CONFIG_INVALID`                                 | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                          |
-| `GENERATE_MANIFEST_INVALID`                               | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                    |
-| `GENERATE_TEMPLATE_INVALID`                               | `generate`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
-| `GENERATE_UNKNOWN_GENERATOR`                              | `generate`：没有这个生成器                                                                                                                                                                             |
-| `GENERATE_MISSING_NAME`、`GENERATE_INVALID_NAME`          | `generate`：没写名字，或名字不符合规则                                                                                                                                                                 |
-| `GENERATE_MALFORMED_SET` 等                               | `generate`：`--set` 写错：没有 `=`、没有这个选项（`GENERATE_UNKNOWN_OPTION`）、重复（`GENERATE_DUPLICATE_OPTION`）、值不在可选范围里（`GENERATE_INVALID_CHOICE`）、缺必填（`GENERATE_MISSING_OPTION`） |
-| `GENERATE_INVALID_PATH`                                   | `generate`：代入名字和选项后，路径写到了基准目录外面，或两个文件的路径撞上                                                                                                                             |
-| `GENERATE_UNKNOWN_PACKAGE`、`GENERATE_NO_PACKAGE`         | `generate`：没有这个包；没写 `--package` 又认不出写到哪个包                                                                                                                                            |
-| `GENERATE_PACKAGE_UNUSED`                                 | `generate`：写到仓库根目录的生成器不接受 `--package`                                                                                                                                                   |
-| `GENERATE_NO_FRAMEWORK`、`GENERATE_FRAMEWORK_UNSUPPORTED` | `generate`：认不出目标包的框架；生成器没有这个框架的版本                                                                                                                                               |
-| `GENERATE_WRITE_FAILED`                                   | `generate`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
-| `GENERATE_PATCH_BINARY`                                   | `generate --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`                            | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                                                                                                                                                   |
+| code                                                      | 什么时候                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_COMMAND`                                         | 没有这个命令（会提示相近的）                                                                                                                                                                               |
+| `UNKNOWN_ITEM`                                            | 组命令里没有这个单项                                                                                                                                                                                       |
+| `UNKNOWN_SUBCOMMAND`                                      | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                     |
+| `MISSING_SUBCOMMAND`                                      | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                                 |
+| `UNKNOWN_OPTION` 等                                       | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                    | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                        |
+| `AFFECTED_NOT_GIT`                                        | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                                |
+| `AFFECTED_NO_BASE`                                        | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                             |
+| `CHECK_TURBO_NOT_FOUND`                                   | 有 `turbo.json` 却没装 turbo                                                                                                                                                                               |
+| `CHECK_TURBO_FAILED`                                      | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出                                                                                                                                         |
+| `CHECK_TOOL_NOT_FOUND`                                    | 要用的命令没装（pnpm）                                                                                                                                                                                     |
+| `TURBO_CONFIG_NOT_FOUND`                                  | `turbo-discover`：没找到 `turbo.json`                                                                                                                                                                      |
+| `TURBO_NOT_FOUND`、`TURBO_FAILED`                         | `turbo-discover`：没装 turbo、turbo 自己报错                                                                                                                                                               |
+| `TURBO_DISCOVER_SETTINGS`                                 | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                                 |
+| `INFO_DEPCRUISE_CONFIG_FAILED`                            | `info.layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
+| `INFO_DEPCRUISE_OUTDATED`                                 | `info.layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
+| `INFO_DEPCRUISE_MISMATCH`                                 | `info.layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
+| `INFO_DEPCRUISE_BROKEN`                                   | `info.layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
+| `RUN_UNKNOWN_PACKAGE`                                     | `run`：没有这个包（会提示相近的）                                                                                                                                                                          |
+| `RUN_UNKNOWN_SCRIPT`                                      | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                                |
+| `RUN_NO_TERMINAL`                                         | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                       |
+| `RUN_JSON_WITH_SCRIPT`                                    | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
+| `RUN_PNPM_NOT_FOUND`                                      | `run`：没装 pnpm                                                                                                                                                                                           |
+| `AI_ALREADY_INITIALIZED`                                  | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                                |
+| `AI_CLONE_FAILED`                                         | `ai init`：团队仓库克隆不下来                                                                                                                                                                              |
+| `AI_TEAM_INVALID`                                         | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                             |
+| `AI_NOT_INITIALIZED`                                      | `ai`：还没有 `init`                                                                                                                                                                                        |
+| `AI_TEAM_REPO_MISSING`                                    | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                            |
+| `AI_STATE_BROKEN`                                         | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                                 |
+| `AI_GIT_NOT_FOUND`                                        | `ai`：没装 git                                                                                                                                                                                             |
+| `GENERATE_NO_SOURCE`                                      | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
+| `GENERATE_FETCH_FAILED`                                   | `generate`：拉取模板仓库失败                                                                                                                                                                               |
+| `GENERATE_CONFIG_INVALID`                                 | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
+| `GENERATE_MANIFEST_INVALID`                               | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
+| `GENERATE_TEMPLATE_INVALID`                               | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
+| `GENERATE_UNKNOWN_GENERATOR`                              | `generate new`：没有这个生成器                                                                                                                                                                             |
+| `GENERATE_INVALID_NAME`                                   | `generate new`：名字不符合规则                                                                                                                                                                             |
+| `GENERATE_MALFORMED_SET` 等                               | `generate new`：`--set` 写错：没有 `=`、没有这个选项（`GENERATE_UNKNOWN_OPTION`）、重复（`GENERATE_DUPLICATE_OPTION`）、值不在可选范围里（`GENERATE_INVALID_CHOICE`）、缺必填（`GENERATE_MISSING_OPTION`） |
+| `GENERATE_INVALID_PATH`                                   | `generate new`：代入名字和选项后，路径写到了基准目录外面，或两个文件的路径撞上                                                                                                                             |
+| `GENERATE_UNKNOWN_PACKAGE`、`GENERATE_NO_PACKAGE`         | `generate new`：没有这个包；没写 `--package` 又认不出写到哪个包                                                                                                                                            |
+| `GENERATE_PACKAGE_UNUSED`                                 | `generate new`：写到仓库根目录的生成器不接受 `--package`                                                                                                                                                   |
+| `GENERATE_NO_FRAMEWORK`、`GENERATE_FRAMEWORK_UNSUPPORTED` | `generate new`：认不出目标包的框架；生成器没有这个框架的版本                                                                                                                                               |
+| `GENERATE_WRITE_FAILED`                                   | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
+| `GENERATE_PATCH_BINARY`                                   | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`                            | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                                                                                                                                                       |
 
 内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`）在各插件里。

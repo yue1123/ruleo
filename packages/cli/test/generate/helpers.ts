@@ -108,7 +108,7 @@ interface JsonItem {
   error?: { code: string; message: string }
 }
 
-/** `pnpm ruleo generate --json …`：这一项的结果；命令报错时 error 里是 code 和报错 */
+/** `pnpm ruleo generate --json <子命令> …`：这一项的结果；命令报错时 error 里是 code 和报错 */
 export async function generateJson(
   cwd: string,
   ...argv: string[]

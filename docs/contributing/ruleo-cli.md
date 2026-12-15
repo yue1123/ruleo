@@ -138,8 +138,10 @@ packages/cli/
 │       │   ├── picker.ts       # 选择列表（@clack/core 的 AutocompletePrompt，画面自己画）
 │       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色（上不上色看 mode.color）
 │       ├── generate/       # 命令 generate：按模板仓库的 generators.json 新建代码
-│       │   ├── index.ts        # 声明：位置参数 generator、name，选项 --set / --package / --source / --ref
-│       │   ├── run.ts          # 拉取模板仓库、选目标包、看磁盘上有什么、写文件
+│       │   ├── index.ts        # 声明：命令 generate 和子命令 list（默认）/ new，各自的参数
+│       │   ├── list.ts         # generate list 的 run
+│       │   ├── new.ts          # generate new 的 run：选目标包、看磁盘上有什么、写文件
+│       │   ├── repository.ts   # 子命令共用的：拉取模板仓库，读出生成器，合进项目的名字规则
 │       │   ├── manifest.ts、types.ts  # 读取并校验 generators.json，解析成 Generator
 │       │   ├── names.ts、project-names.ts  # 名字的规则：安全规则、模板的 pattern、ruleo.config.ts 的 generate.names
 │       │   ├── variables.ts、template.ts、case.ts  # --set 的校验、占位符的替换、大小写变换

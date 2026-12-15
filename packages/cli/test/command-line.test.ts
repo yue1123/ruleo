@@ -34,6 +34,17 @@ const PLUGIN: Plugin = {
       },
       run: load,
     },
+    copy: {
+      description: '复制',
+      args: {
+        positionals: [
+          { name: 'from', description: '从哪里', required: true },
+          { name: 'to', description: '到哪里', required: true },
+          { name: 'files', description: '哪些文件', variadic: true },
+        ],
+      },
+      run: load,
+    },
     lint: { description: '检查', group: true },
     ai: {
       description: 'AI 配置',
@@ -164,6 +175,12 @@ describe('参数的值', () => {
     [['a', 'b', 'c'], 'UNEXPECTED_ARGUMENT'],
   ])('%j → %s', (argv, code) => {
     expect(codeOf('build', ...argv)).toBe(code)
+  })
+
+  it('缺少位置参数时写出全部必填的位置参数，不只写缺的那一个', () => {
+    const usage = 'pnpm ruleo copy <from> <to>'
+    expect(failure('copy').message).toBe(`缺少位置参数 <from>：${usage}（从哪里）。`)
+    expect(failure('copy', 'a').message).toBe(`缺少位置参数 <to>：${usage}（到哪里）。`)
   })
 
   it('全局参数写在命令名后面也认，不进 args', () => {

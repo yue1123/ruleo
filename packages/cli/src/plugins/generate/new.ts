@@ -1,103 +1,51 @@
 /**
- * `pnpm ruleo generate`：拉取模板仓库 → 读 generators.json，合进 ruleo.config.ts 的名字规则 → 列出生成器，
- * 或算出要生成的文件再写入（`--patch` 时输出补丁）。
+ * `pnpm ruleo generate new <生成器> <名字>`：算出要生成的文件再写入（`--patch` 时输出补丁）。
  *
- * 读、写文件和拉取都在这里，渲染出哪些文件在 plan.ts（纯函数）。默认只写新文件：已存在且内容相同的跳过，
+ * 读、写文件都在这里，渲染出哪些文件在 plan.ts（纯函数）。默认只写新文件：已存在且内容相同的跳过，
  * 内容不同的算冲突。先看完全部文件再写，有冲突时一个都不写，所以重复运行总是收敛到同一个结果。
  */
 
 import path from 'node:path'
-import { statSync, lstatSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { statSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import type { FetchedSource } from '@ruleo/create'
 
-import { CreateError, fetchSource, DEFAULT_SOURCE, listTemplateFiles } from '@ruleo/create'
+import { CreateError, listTemplateFiles } from '@ruleo/create'
 
 import type { Manifest } from './manifest.ts'
+import type { newArguments } from './index.ts'
 import type { TemplateFile } from './template.ts'
-import type { generateArguments } from './index.ts'
+import type { Generator, GenerateData } from './types.ts'
 import type { PlannedFile, RenderedFile } from './plan.ts'
-import type { ListData, Generator, GenerateData } from './types.ts'
 import type { Result, Context, Framework, WorkspacePackage } from '../../index.ts'
 
 import { renderFiles } from './plan.ts'
 import { createPatch } from './patch.ts'
 import { defineRun } from '../../index.ts'
 import { generateError } from './errors.ts'
+import { MANIFEST_FILE } from './manifest.ts'
+import { withGenerators } from './repository.ts'
 import { resolveVariables } from './variables.ts'
-import { readManifest, MANIFEST_FILE } from './manifest.ts'
-import { withProjectNames, unknownGenerators } from './project-names.ts'
-import {
-  PLAIN,
-  formatList,
-  createStyle,
-  formatFiles,
-  formatUsage,
-  exampleCommand,
-} from './report.ts'
+import { createStyle, formatFiles } from './report.ts'
 
-type GenerateContext = Context<typeof generateArguments>
+type NewContext = Context<typeof newArguments>
 
 const CONFLICT = '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。'
 /** 冲突可能有好几个，「一个都没写」只在正文里说一次 */
 const NOTHING_WRITTEN = '有冲突，这次一个文件都没写。'
 
-export const run = defineRun<typeof generateArguments>(async (context) => {
-  const fetched = fetchTemplates(context)
-  try {
-    const manifest = applyProjectNames(readManifest(fetched.directory), context)
-    const { generator: name } = context.args
-    if (name === undefined) return list(manifest, fetched, context)
-    // await 在 try 里：拉取的临时目录要等读完模板才删
-    return await generate(context, findGenerator(manifest, name), fetched)
-  } finally {
-    fetched.cleanup()
-  }
-})
-
-/**
- * 合进项目的名字规则。规则里有模板仓库没有的生成器时报错（多半是写错了）；临时换了 --source 时只提醒：
- * 规则是照配置里的仓库写的，换一个仓库对不上很正常，照着报错去改反而会改坏配置
- */
-function applyProjectNames(manifest: Manifest, { args, config, log }: GenerateContext): Manifest {
-  const rules = config.generate?.names
-  const unknown = unknownGenerators(manifest, rules)
-  if (args.source === undefined && unknown[0] !== undefined) {
-    const known = manifest.generators.map((generator) => generator.generator)
-    throw generateError(
-      'CONFIG_INVALID',
-      `把 ruleo.config.ts 的 generate.names.${unknown[0]} 换成 ${known.join('、')} 中的一个：模板仓库里没有这个生成器。`,
-    )
-  }
-  for (const name of unknown) {
-    log.warn(
-      `ruleo.config.ts 的 generate.names.${name} 这次不生效：--source 指定的模板仓库里没有这个生成器。`,
-    )
-  }
-  return withProjectNames(manifest, rules)
-}
-
-function list(manifest: Manifest, fetched: FetchedSource, { mode }: GenerateContext): Result {
-  const data: ListData = { source: fetched.description, generators: manifest.generators }
-  return {
-    ok: true,
-    data,
-    text: formatList(manifest.generators, fetched.description, createStyle(mode.color)),
-  }
-}
+export const run = defineRun<typeof newArguments>((context) =>
+  withGenerators(context, (manifest, fetched) =>
+    generate(context, findGenerator(manifest, context.args.generator), fetched),
+  ),
+)
 
 async function generate(
-  context: GenerateContext,
+  context: NewContext,
   generator: Generator,
   fetched: FetchedSource,
 ): Promise<Result> {
   const { args, root, mode, log } = context
-  if (args.name === undefined) {
-    throw generateError(
-      'MISSING_NAME',
-      `写上名字：${exampleCommand(generator)}，名字是${generator.name.description}。\n\n${formatUsage(generator, PLAIN).join('\n')}`,
-    )
-  }
   const variables = resolveVariables(generator, args.name, args.set)
   const target = await chooseTarget(context, generator)
   const rendered = renderFiles(
@@ -151,39 +99,13 @@ function writeNewFile(root: string, file: RenderedFile): void {
   }
 }
 
-/** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
-function fetchTemplates({ args, config, cwd, root }: GenerateContext): FetchedSource {
-  // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时两个都不用（本地目录没写 ref 时读工作区）
-  const configured = args.source === undefined ? config.generate : undefined
-  const source = args.source ?? configured?.source ?? DEFAULT_SOURCE
-  if (source === undefined) {
-    throw generateError(
-      'NO_SOURCE',
-      "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：还没有配置从哪个模板仓库拉取生成器。",
-    )
-  }
-  try {
-    const base = args.source === undefined ? root : cwd
-    return fetchSource(localOrRemote(source, base), args.ref ?? configured?.ref)
-  } catch (error) {
-    if (error instanceof CreateError) throw generateError('FETCH_FAILED', error.message, error)
-    throw error
-  }
-}
-
-/** 本地目录按 base 解析成绝对路径（配置里的相对仓库根目录，--source 的相对 cwd），其余当作 git 地址原样交给 git */
-function localOrRemote(source: string, base: string): string {
-  const local = path.resolve(base, source)
-  return existsSync(local) ? local : source
-}
-
 function findGenerator(manifest: Manifest, name: string): Generator {
   const found = manifest.generators.find((generator) => generator.generator === name)
   if (found !== undefined) return found
   const names = manifest.generators.map((generator) => generator.generator)
   throw generateError(
     'UNKNOWN_GENERATOR',
-    `把 ${name} 换成 ${names.join('、')} 中的一个：模板仓库的 ${MANIFEST_FILE} 里没有这个生成器，pnpm ruleo generate 列出全部生成器和用法。`,
+    `把 ${name} 换成 ${names.join('、')} 中的一个：模板仓库的 ${MANIFEST_FILE} 里没有这个生成器，pnpm ruleo generate list 列出全部生成器和用法。`,
   )
 }
 
@@ -196,7 +118,7 @@ interface Target {
   framework?: Framework
 }
 
-async function chooseTarget(context: GenerateContext, generator: Generator): Promise<Target> {
+async function chooseTarget(context: NewContext, generator: Generator): Promise<Target> {
   if (generator.base === 'root') {
     const { package: unused } = context.args
     if (unused === undefined) return { base: '.', directory: generator.files }
@@ -229,7 +151,7 @@ async function chooseTarget(context: GenerateContext, generator: Generator): Pro
  * --package 写包名或相对仓库根目录的目录；没写时是当前目录所在的包。
  * monorepo 的根目录只有本身是应用（认得出框架）时才默认选它：agent 常在根目录运行，不能悄悄写到根目录的 src/
  */
-async function targetPackage({ args, cwd, workspace }: GenerateContext): Promise<WorkspacePackage> {
+async function targetPackage({ args, cwd, workspace }: NewContext): Promise<WorkspacePackage> {
   if (args.package === undefined) {
     const owner = await workspace.packageOf(cwd)
     if (owner === undefined) {

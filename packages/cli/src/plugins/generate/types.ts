@@ -1,5 +1,5 @@
 /**
- * 生成器的声明（generators.json 解析后的形状），以及 `pnpm ruleo generate --json` 的 `data`。
+ * 生成器的声明（generators.json 解析后的形状），以及两条子命令 `--json` 的 `data`。
  * 列表时 data 里原样是这里的 `Generator`：agent 按它写命令，字段改名、删除是破坏性改动。
  */
 
@@ -50,14 +50,14 @@ export type Generator = GeneratorCommon &
 /** 一个要生成的文件的结果：不存在 → 新建；已存在且内容相同 → 不动；已存在但内容不同 → 冲突，一个文件都不写 */
 export type FileStatus = 'create' | 'unchanged' | 'conflict'
 
-/** `pnpm ruleo generate --json` 的 data */
+/** `pnpm ruleo generate list --json` 的 data */
 export interface ListData {
   /** 生成器来自哪里，给人看的说明 */
   source: string
   generators: Generator[]
 }
 
-/** `pnpm ruleo generate <生成器> <名字> --json` 的 data */
+/** `pnpm ruleo generate new <生成器> <名字> --json` 的 data */
 export interface GenerateData {
   generator: string
   /** 分框架的生成器选了哪个版本 */

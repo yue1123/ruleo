@@ -351,27 +351,27 @@ export default defineConfig({
 ## 用生成器写代码 {#generate}
 
 ```sh
-pnpm ruleo generate page orders/index --set title=订单
+pnpm ruleo generate new page orders/index --set title=订单
 ```
 
 ```
-✓ generate（generate）
+✓ generate new（generate）
 
   新建  src/pages/orders/index.vue
 
   接着运行 pnpm ruleo check --changed，检查生成的文件。
 ```
 
-页面、组件、接口模块这类常用代码不用从头写：放哪个目录、叫什么、里面怎么写，都由模板仓库里的生成器决定。先不带参数运行一次，看有哪些生成器、每个怎么用：
+页面、组件、接口模块这类常用代码不用从头写：放哪个目录、叫什么、里面怎么写，都由模板仓库里的生成器决定。先看有哪些生成器、每个怎么用（只写 `pnpm ruleo generate` 也一样）：
 
 ```
-$ pnpm ruleo generate
-✓ generate（generate）
+$ pnpm ruleo generate list
+✓ generate list（generate）
 
   生成器来自 git@git.example.com:web/templates.git#v1.2.0
 
   page  新建一个页面（约定式路由，src/pages/ 下）
-    用法  pnpm ruleo generate page 'users/[id]' --set title=<值>
+    用法  pnpm ruleo generate new page 'users/[id]' --set title=<值>
     名字  页面路径，相对 src/pages/，不带扩展名
     写到  目标包的目录，按包的框架选 vue 版本
     选项  --set title=<值>            页面标题（必填）
@@ -379,7 +379,7 @@ $ pnpm ruleo generate
   ……
 ```
 
-agent 用 `pnpm ruleo generate --json` 拿到同一份内容：名字的写法和例子、每个选项的可选值，照着填，不用猜。名字写错时，报错的第一句就是改法：
+agent 用 `pnpm ruleo generate list --json` 拿到同一份内容：名字的写法和例子、每个选项的可选值，照着填，不用猜。名字写错时，报错的第一句就是改法：
 
 ```
 换一个名字：OrderCard 不符合写法 [a-z0-9/-]+/[A-Z][A-Za-z0-9]*。生成器 component 的名字是页面目录/组件名，组件名大驼峰，如 users/UserCard。
@@ -388,7 +388,7 @@ agent 用 `pnpm ruleo generate --json` 拿到同一份内容：名字的写法�
 它只新建文件，从不覆盖：再运行一次同样的命令，显示「已存在且相同」。文件已经被改过时算冲突，一个文件都不写：
 
 ```
-✗ generate（generate）
+✗ generate new（generate）
   - src/pages/orders/index.vue  换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。
 
   有冲突，这次一个文件都没写。

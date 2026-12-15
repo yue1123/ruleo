@@ -1,6 +1,6 @@
 /**
  * 文字输出：生成器列表（每个带一条能直接复制的用法）、生成结果（每个文件一行）。
- * 颜色只在 `mode.color` 时加；没写名字的报错也带上用法，那里不上色。
+ * 颜色只在 `mode.color` 时加。
  */
 
 import { styleText } from 'node:util'
@@ -25,8 +25,6 @@ export function createStyle(isColored: boolean): Style {
   return { title: paint('bold'), muted: paint('dim'), good: paint('green') }
 }
 
-export const PLAIN: Style = createStyle(false)
-
 const CHECK_HINT = '接着运行 pnpm ruleo check --changed，检查生成的文件。'
 
 export function formatList(generators: readonly Generator[], source: string, style: Style): string {
@@ -42,7 +40,7 @@ export function formatList(generators: readonly Generator[], source: string, sty
 }
 
 /** 一个生成器的用法：名字（和项目加的规则）、一条能直接运行的命令、写到哪里、选项 */
-export function formatUsage(generator: Generator, style: Style): string[] {
+function formatUsage(generator: Generator, style: Style): string[] {
   const { name, options } = generator
   const label = (text: string): string => `    ${style.muted(text)}  `
   const lines = [
@@ -69,11 +67,11 @@ export function formatUsage(generator: Generator, style: Style): string[] {
 }
 
 /** 照着 example 写、带上必填选项的命令 */
-export function exampleCommand({ generator, name, options }: Generator): string {
+function exampleCommand({ generator, name, options }: Generator): string {
   const required = Object.entries(options)
     .filter(([, option]) => option.required === true)
     .map(([key]) => ` --set ${key}=<值>`)
-  return `pnpm ruleo generate ${generator} ${shellWord(name.example)}${required.join('')}`
+  return `pnpm ruleo generate new ${generator} ${shellWord(name.example)}${required.join('')}`
 }
 
 function target(generator: Generator): string {
