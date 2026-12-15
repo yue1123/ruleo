@@ -31,6 +31,8 @@ export interface PickOptions {
   terminal: Terminal
   /** 搜索框里预先填好的词 */
   query: string
+  /** 上不上色：`mode.color` */
+  color: boolean
   /** 当前目录所在的包名：它的脚本排前面，标上 cwd */
   currentPackage: string | undefined
   /** 进程被终止时取消 */
@@ -53,10 +55,10 @@ const COMMAND_GAP = ' '.repeat(4)
 /** 选中的脚本；取消时是 undefined */
 export async function pickScript(
   entries: ScriptEntry[],
-  { terminal, query, currentPackage, signal }: PickOptions,
+  { terminal, query, color, currentPackage, signal }: PickOptions,
 ): Promise<ScriptEntry | undefined> {
   const { AutocompletePrompt, isCancel } = await import('@clack/core')
-  const draw = drawer(entries, terminal.output, currentPackage)
+  const draw = drawer(entries, terminal.output, { color, currentPackage })
   // clack 每画一次都取一遍 options，换了搜索词才重新排。新排出的都是新对象，clack 找不到原来的焦点，
   // 就停在第一个（最匹配的）上；沿用旧对象的话，焦点会留在上一次的那个上
   let cached: { query: string; rows: Row[] } | undefined
@@ -95,9 +97,9 @@ function grouped(ranked: Ranked[]): Ranked[] {
 function drawer(
   entries: ScriptEntry[],
   output: NodeJS.WriteStream,
-  currentPackage: string | undefined,
+  { color, currentPackage }: { color: boolean; currentPackage: string | undefined },
 ): (prompt: Prompt) => string {
-  const paint = painter(output)
+  const paint = painter(color)
   const tagWidth = currentPackage === undefined ? 0 : ' cwd'.length
   const shown = displayNames(entries)
   const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => width(text))) + tagWidth

@@ -56,11 +56,17 @@ function idOf(entry: ScriptEntry | undefined): string | undefined {
   return entry === undefined ? undefined : `${entry.package.name} ${entry.script}`
 }
 
-async function open(query = '', columns = 100, signal = new AbortController().signal) {
+async function open(
+  query = '',
+  columns = 100,
+  signal = new AbortController().signal,
+  isColored = true,
+) {
   const fake = fakeTerminal(columns)
   const picked = pickScript(ENTRIES, {
     terminal: fake.terminal,
     query,
+    color: isColored,
     currentPackage: undefined,
     signal,
   })
@@ -206,6 +212,7 @@ describe('画面', () => {
     const picked = pickScript(described, {
       terminal: fake.terminal,
       query: '',
+      color: true,
       currentPackage: undefined,
       signal: new AbortController().signal,
     })
@@ -232,6 +239,7 @@ describe('画面', () => {
     const picked = pickScript(described, {
       terminal: fake.terminal,
       query: '',
+      color: true,
       currentPackage: undefined,
       signal: new AbortController().signal,
     })
@@ -241,6 +249,14 @@ describe('画面', () => {
       })
     expect(rows(fake.text())).toEqual(['┃ ●  web   构建    甲    b', '│          dev     乙'])
     await press(fake.input, '\u{3}')
+    await picked
+  })
+
+  it('mode.color 是 false 时（NO_COLOR、agent）一个颜色码都没有', async () => {
+    const { input, picked, raw } = await open('lint', 100, new AbortController().signal, false)
+    // 只看颜色和粗体这类 SGR 码（ESC [ 数字 m）；光标移动、清屏不算
+    expect(raw()).not.toMatch(/\u{1B}\[[\d;]*m/u)
+    await press(input, '\u{3}')
     await picked
   })
 
@@ -264,6 +280,7 @@ describe('画面', () => {
     const picked = pickScript(ENTRIES, {
       terminal: fake.terminal,
       query: '',
+      color: true,
       currentPackage: '@ruleo/frame',
       signal: new AbortController().signal,
     })

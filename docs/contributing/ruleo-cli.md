@@ -136,7 +136,7 @@ packages/cli/
 │       │   ├── run.ts          # 按情况选做法（--json / 写了包和脚本 / 有终端 / 都不是），运行时把终端交给 pnpm run
 │       │   ├── entries.ts      # 脚本清单，<包>、<脚本> 对应哪一个，写错时的提示
 │       │   ├── picker.ts       # 选择列表（@clack/core 的 AutocompletePrompt，画面自己画）
-│       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色
+│       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色（上不上色看 mode.color）
 │       ├── explain/        # 以下两个还没有
 │       └── sync/
 ├── skills/                 # （以后）随包发布的 skill 源文件，由 sync 放进使用方项目

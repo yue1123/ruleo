@@ -72,13 +72,14 @@ async function runNamed(context: RunContext): Promise<Result> {
 }
 
 async function pick(context: RunContext): Promise<Result> {
-  const { args, cwd, signal, terminal, workspace } = context
+  const { args, cwd, mode, signal, terminal, workspace } = context
   if (terminal === undefined) return refuseWithoutTerminal(context)
   const packages = await workspace.packages()
   const current = await workspace.packageOf(cwd)
   const chosen = await pickScript(toEntries(packages), {
     terminal,
     query: args.package ?? '',
+    color: mode.color,
     currentPackage: current?.name,
     signal,
   })

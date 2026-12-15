@@ -117,7 +117,7 @@ it('没装 pnpm 时报错，第一句是改法', () => {
  * 输出退出码、计时、退出那一刻 `marker` 文件在不在、过一会儿还有没有 `leftover` 匹配的进程
  */
 const DRIVER = `
-import fcntl, json, os, pty, select, struct, subprocess, sys, termios, time
+import fcntl, json, os, pty, re, select, struct, subprocess, sys, termios, time
 
 config = json.loads(sys.argv[1])
 pid, fd = pty.fork()
@@ -152,7 +152,8 @@ def pump(seconds, needle=None):
                 break
         elif status is not None:
             break
-    return needle is None or needle.encode() in output
+    # 列表上了色（mode.color），要等的字中间可能夹着颜色码：去掉转义序列再找
+    return needle is None or needle.encode() in re.sub(bytes([27]) + rb'[[0-9;?]*[A-Za-z]', b'', output)
 
 def finish(error=None):
     print(json.dumps({'error': error, 'output': output.decode('utf-8', 'replace')}))

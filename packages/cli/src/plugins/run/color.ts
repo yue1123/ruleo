@@ -31,9 +31,10 @@ export function packageColor(name: string): (typeof PALETTE)[number] {
 }
 
 /**
- * 往这个流写的文字怎么上色。上不上色由 styleText 按这个流判断：不是终端、NO_COLOR、FORCE_COLOR=0、
- * TERM=dumb 时原样输出
+ * 上色的函数。上不上色由内核判断（`mode.color`：stdout 接着终端、不是 agent、没被 NO_COLOR 关掉），
+ * `validateStream: false` 不让 Node 再按流判断一次，和状态行、别的插件用同一个开关
  */
-export function painter(stream: NodeJS.WriteStream): Paint {
-  return (styles, text) => (styles.length === 0 ? text : styleText(styles, text, { stream }))
+export function painter(isColored: boolean): Paint {
+  return (styles, text) =>
+    !isColored || styles.length === 0 ? text : styleText(styles, text, { validateStream: false })
 }
