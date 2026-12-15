@@ -259,8 +259,8 @@ interface Hashes {
   recorded: string | undefined
 }
 
-/** 已有条目和期望、账本比较，决定每个名字怎么办（JSON、TOML 共用） */
-function decide(
+/** 已有条目和期望、账本比较，决定每个名字怎么办（MCP 的 JSON、TOML 和 hook 共用） */
+export function decide(
   { wanted, current, recorded }: Hashes,
   isForced: boolean,
 ): McpChange['action'] | undefined {
@@ -338,7 +338,11 @@ export function mergeJson(text: string | undefined, input: MergeInput<Entry>): M
   return { text: isChanged(changes) ? next : text, changes, ledger }
 }
 
-function detectFormatting(text: string): { insertSpaces: boolean; tabSize: number; eol: string } {
+export function detectFormatting(text: string): {
+  insertSpaces: boolean
+  tabSize: number
+  eol: string
+} {
   const indent = /\n([\t ]+)\S/u.exec(text)?.[1] ?? '  '
   return {
     insertSpaces: !indent.startsWith('\t'),

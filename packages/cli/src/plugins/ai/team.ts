@@ -4,18 +4,21 @@
  *   rules/<名字>.md                   一条规则；frontmatter 里可以写 paths: 只对某些文件生效
  *   skills/<名字>/SKILL.md（和其他文件）  一个 skill，frontmatter 要有 name 和 description
  *   mcp/mcp.json                       { "servers": [{ name, transport, command, args, env, url, headers, tools, timeout }] }
- *   roles/<角色>/                      里面也是 rules/、skills/、mcp/，只给选了这个角色的人；根目录的给所有人
+ *   hooks/<名字>/hook.json（和脚本）    一个 hook，见 hooks.ts
+ *   roles/<角色>/                      里面也是 rules/、skills/、mcp/、hooks/，只给选了这个角色的人；根目录的给所有人
  *
  * 写错的地方一次全部报出来（第一行是改法），一个文件都不改：缺了一份规则就会把已经同步出去的副本当成团队删了。
  */
 
 import path from 'node:path'
-import { readdir, readFile } from 'node:fs/promises'
+import { stat, readdir, readFile } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
 import type { TeamRule } from './rules.ts'
+import type { TeamHook, HookFile } from './hooks.ts'
 
 import { isRecord } from './mcp.ts'
+import { parseHook } from './hooks.ts'
 import { parseRule } from './rules.ts'
 import { compare } from './compare.ts'
 import { UsageError } from '../../index.ts'
@@ -34,6 +37,7 @@ export interface TeamContent {
   rules: TeamRule[]
   skills: TeamSkill[]
   mcp: McpServer[]
+  hooks: TeamHook[]
 }
 
 interface TeamRole {
@@ -91,6 +95,7 @@ async function readContent(reading: Reading): Promise<TeamContent> {
     rules: await readRules(reading),
     skills: await readSkills(reading),
     mcp: await readMcp(reading),
+    hooks: await readHooks(reading),
   }
 }
 
@@ -153,6 +158,25 @@ async function collect(directory: string, prefix: string, files: Map<string, Buf
     if (entry.isDirectory()) await collect(path.join(directory, entry.name), relative, files)
     else if (entry.isFile()) files.set(relative, await readFile(path.join(directory, entry.name)))
   }
+}
+
+async function readHooks({ root, prefix, problems }: Reading): Promise<TeamHook[]> {
+  const hooks: TeamHook[] = []
+  const entries = await entriesOf(path.join(root, prefix, 'hooks'))
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const origin = `${prefix}hooks/${entry.name}`
+    const contents = new Map<string, Buffer>()
+    await collect(path.join(root, origin), '', contents)
+    const files = new Map<string, HookFile>()
+    for (const [relative, content] of contents) {
+      const { mode } = await stat(path.join(root, origin, relative))
+      files.set(relative, { content, isExecutable: (mode & 0o111) !== 0 })
+    }
+    const hook = parseHook(entry.name, origin, files, problems)
+    if (hook !== undefined) hooks.push(hook)
+  }
+  return hooks.toSorted((a, b) => compare(a.name, b.name))
 }
 
 async function readMcp({ root, prefix, problems }: Reading): Promise<McpServer[]> {

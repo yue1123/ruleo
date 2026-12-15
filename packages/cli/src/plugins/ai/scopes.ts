@@ -33,7 +33,7 @@ export function selectedTools(config: AiConfig): ToolId[] {
 }
 
 /** 这次要写的工具：选中的、并且装了的 */
-function activeTools(config: AiConfig): ToolId[] {
+export function activeTools(config: AiConfig): ToolId[] {
   const installed = new Set(installedTools())
   return selectedTools(config).filter((tool) => installed.has(tool))
 }

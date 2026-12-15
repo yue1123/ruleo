@@ -7,7 +7,7 @@
 
 import path from 'node:path'
 
-import type { ToolId } from './tools.ts'
+import type { Scope, ToolId } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 
 import { TOOLS, TOOL_IDS } from './tools.ts'
@@ -15,6 +15,8 @@ import { TOOLS, TOOL_IDS } from './tools.ts'
 /** 账本里的文件（规则和 skill 的副本、MCP 配置、AGENTS.md）属于哪些工具 */
 export function ownersOf(location: ScopeLocation, file: string): ToolId[] {
   const { scope, base } = location
+  const hookOwner = hookToolOf(scope, file)
+  if (hookOwner !== undefined) return [hookOwner]
   return TOOL_IDS.filter((tool) => {
     const { rules, skills, mcp } = TOOLS[tool]
     const rulesTarget = rules[scope]
@@ -35,9 +37,24 @@ export function ownersOf(location: ScopeLocation, file: string): ToolId[] {
   })
 }
 
+/** 这个文件是哪个工具的 hook 配置：它可能在主检出里，不在落点下面，所以只看路径的末尾 */
+export function hookToolOf(scope: Scope, file: string): ToolId | undefined {
+  return TOOL_IDS.find((tool) => {
+    const target = TOOLS[tool].hooks[scope].file
+    return file.endsWith(path.sep + target.split('/').join(path.sep))
+  })
+}
+
 /** 账本里记着的全部文件 */
 export function ledgerFiles(state: AiState): string[] {
-  return [...new Set([...Object.keys(state.files), ...Object.keys(state.mcp), ...state.blocks])]
+  return [
+    ...new Set([
+      ...Object.keys(state.files),
+      ...Object.keys(state.mcp),
+      ...Object.keys(state.hooks),
+      ...state.blocks,
+    ]),
+  ]
 }
 
 /** 按文件拆成两份：`isTaken` 为真的一份，其余一份 */
@@ -50,6 +67,7 @@ export function splitLedger(
       rev: state.rev,
       files: Object.fromEntries(Object.entries(state.files).filter(([file]) => isKept(file))),
       mcp: Object.fromEntries(Object.entries(state.mcp).filter(([file]) => isKept(file))),
+      hooks: Object.fromEntries(Object.entries(state.hooks).filter(([file]) => isKept(file))),
       blocks: state.blocks.filter((file) => isKept(file)),
       created: state.created.filter((file) => isKept(file)),
     }
@@ -62,6 +80,7 @@ export function mergeLedgers(first: AiState, second: AiState): AiState {
     rev: second.rev ?? first.rev,
     files: { ...first.files, ...second.files },
     mcp: { ...first.mcp, ...second.mcp },
+    hooks: { ...first.hooks, ...second.hooks },
     blocks: [...new Set([...first.blocks, ...second.blocks])],
     created: [...new Set([...first.created, ...second.created])],
   }

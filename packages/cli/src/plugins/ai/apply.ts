@@ -4,22 +4,25 @@
  */
 
 import path from 'node:path'
+import { mkdir } from 'node:fs/promises'
 
 import type { ToolId } from './tools.ts'
 import type { Distribution } from './roles.ts'
-import type { Change, Desired } from './sync.ts'
+import type { Plan, Change, Desired } from './sync.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
-import { writeState } from './state.ts'
 import { distribute } from './roles.ts'
-import { mergeLedgers } from './ledger.ts'
 import { literalVariables } from './mcp.ts'
+import { addHooks } from './hook-targets.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
 import { requireTeamRepository } from './scopes.ts'
-import { writeExclude, excludeFileOf, excludeMarkers } from './git.ts'
+import { writeState, otherScopes } from './state.ts'
+import { hookToolOf, mergeLedgers } from './ledger.ts'
+import { pruneScripts, deliverScripts } from './hooks.ts'
+import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './git.ts'
 import {
   applyPlan,
   createPlan,
@@ -32,10 +35,11 @@ import {
 
 /** 团队仓库（上次拉下来的版本）按选的角色要给这些工具写什么；写不了的地方警告 */
 export async function desiredOf(
-  { log }: Pick<AiContext, 'log'>,
+  context: AiContext,
   scope: ConnectedScope,
   tools: ToolId[],
 ): Promise<{ desired: Desired; distribution: Distribution }> {
+  const { log } = context
   const team = await readTeam(requireTeamRepository(scope))
   const { content, missing, ...distribution } = distribute(team, scope.config.roles ?? [])
   for (const role of missing) {
@@ -44,6 +48,8 @@ export async function desiredOf(
   const desired = desiredFor(content, tools, scope.location)
   for (const warning of unsupportedWarnings(desired)) log.warn(warning)
   for (const warning of literalVariableWarnings(desired)) log.warn(warning)
+  const hookWarnings = await addHooks(context, scope, { desired, hooks: content.hooks, tools })
+  for (const warning of hookWarnings) log.warn(warning)
   return { desired, distribution }
 }
 
@@ -70,16 +76,53 @@ export async function apply(
   location: ScopeLocation,
   { desired, state, rest, rev, isForced, isDryRun }: ApplyInput,
 ): Promise<Applied> {
-  const plan = await createPlan({ desired, state, isForced })
+  const otherLocations = await otherScopes(location)
+  const others = otherLocations.map((other) => other.state)
+  const plan = await createPlan({ desired, state, others, isForced })
   const applied = { changes: plan.changes, isUnresolved: hasUnresolved(plan) }
   if (isDryRun) return applied
+  for (const note of hookNotes(plan)) context.log.info(note)
   const withRest = (part: AiState) => (rest === undefined ? part : mergeLedgers(rest, part))
   const next = withRest(plan.state)
   await writeState(location, withRest(pendingState(state, plan.state)))
+  // 先放好脚本再写配置，写完才清理没人用的：任何时候配置里写着的脚本都在
+  await deliverScripts(desired.scripts)
   await applyPlan(plan, keptDirectories(location))
+  await prepareDirectories(location, plan)
   if (location.scope === 'workspace') await syncExclude(context, location, next)
   await writeState(location, { ...next, rev })
+  await pruneScripts([next, ...others])
   return applied
+}
+
+/** Codex 只在 worktree 里有 .codex/ 时才去主检出读它的 hook：没有就建一个空的，git 看不到空目录 */
+async function prepareDirectories({ base }: ScopeLocation, { state }: Plan): Promise<void> {
+  for (const file of Object.keys(state.hooks)) {
+    const tool = hookToolOf('workspace', file)
+    if (tool === undefined || relativeInside(base, file) !== undefined) continue
+    const { anchor, file: relative } = TOOLS[tool].hooks.workspace
+    if (anchor !== 'main-project') continue
+    await mkdir(path.join(base, path.dirname(relative)), { recursive: true })
+  }
+}
+
+/** 写完 hook 要告诉使用者的：还有谁在用、哪个工具里还要信任一次 */
+function hookNotes({ changes, sharedHooks }: Plan): string[] {
+  const notes = sharedHooks.map(
+    ({ file, name }) => `留下 ${file} 里的 hook ${name}：这个仓库别的 worktree 还在用。`,
+  )
+  const written = changes.filter(
+    ({ kind, action }) => kind === 'hook' && (action === 'add' || action === 'update'),
+  )
+  const writtenTools = new Set(written.flatMap(({ tools }) => tools))
+  for (const tool of writtenTools) {
+    const { label, hooks } = TOOLS[tool]
+    if (hooks.trustCommand === undefined) continue
+    notes.push(
+      `在 ${label} 里运行 ${hooks.trustCommand} 信任新的 hook：${label} 不运行没信任过的，内容变了也要重新信任。`,
+    )
+  }
+  return notes
 }
 
 /** 工具不支持传输方式、没写进去的服务：告诉使用者是哪个、怎么改 */
@@ -110,12 +153,18 @@ function literalVariableWarnings(desired: Desired): string[] {
 async function syncExclude(context: AiContext, location: ScopeLocation, state: AiState) {
   const exclude = await excludeFileOf(location.base, context)
   if (exclude === undefined) return
+  const main = await mainCheckoutOf(location.base, context)
+  // 路径从仓库根目录算：hook 配置可能在主检出里，exclude 的每一行对所有 worktree 都生效
+  const relativeToRepository = (item: string) => {
+    const own = relativeInside(location.base, item)
+    return own === undefined ? main && relativeInside(main.root, item) : `${exclude.prefix}${own}`
+  }
   const paths = [...Object.keys(state.files), ...state.created]
-    .map((item) => relativeInside(location.base, item))
+    .map((item) => relativeToRepository(item))
     .filter((item) => item !== undefined)
   const unique = [...new Set(paths)].toSorted(compare)
   const id = path.basename(location.directory)
-  const outcome = await writeExclude(exclude, id, unique)
+  const outcome = await writeExclude(exclude.file, id, unique)
   if (outcome !== 'malformed') return
   const { start, end } = excludeMarkers(id)
   context.log.warn(

@@ -6,9 +6,9 @@ import type { Result } from '../../index.ts'
 import type { ScopeReport } from './report.ts'
 
 import { TOOLS } from './tools.ts'
-import { readState } from './state.ts'
 import { toResult } from './report.ts'
 import { apply, desiredOf } from './apply.ts'
+import { readState, writeConfig } from './state.ts'
 import { revisionOf, refreshTeamRepository } from './git.ts'
 import { describeScope, connectedScopes, requireTeamRepository } from './scopes.ts'
 
@@ -40,6 +40,10 @@ export async function synchronize(
     }
     const { desired, distribution } = await desiredOf(context, scope, description.tools)
     const state = await readState(location)
+    // 升级前接入的没有记项目目录：补上，删掉这个 worktree 以后别的 worktree 才知道它不在了
+    if (!isDryRun && location.scope === 'workspace' && scope.config.root === undefined) {
+      await writeConfig(location, { ...scope.config, root: location.base })
+    }
     const { changes } = await apply(context, location, { desired, state, rev, isForced, isDryRun })
     scopes.push({ ...description, ...distribution, changes })
   }

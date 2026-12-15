@@ -17,6 +17,34 @@ function painter({ mode }: Pick<AiContext, 'mode'>): Paint {
   return (format, text) => (mode.color ? styleText(format, text, { validateStream: false }) : text)
 }
 
+/** 问是或否，默认否；取消时是 undefined */
+export async function confirm(
+  question: string,
+  context: Pick<AiContext, 'mode' | 'signal'>,
+  terminal: Terminal,
+): Promise<boolean | undefined> {
+  const { isCancel, ConfirmPrompt } = await import('@clack/core')
+  const paint = painter(context)
+  const answer = await new ConfirmPrompt({
+    input: terminal.input,
+    output: terminal.output,
+    signal: context.signal,
+    active: '是',
+    inactive: '否',
+    initialValue: false,
+    render() {
+      // eslint-disable-next-line unicorn/no-this-outside-of-class -- clack 经 this 给出状态
+      const { value, state } = this
+      if (state === 'cancel') return ''
+      if (state === 'submit') return `${question} ${value === true ? '是' : '否'}`
+      const choice = (label: string, isChosen: boolean) =>
+        isChosen ? paint('cyan', `● ${label}`) : `○ ${label}`
+      return `${question}  ${choice('是', value === true)}  ${choice('否', value !== true)}  ${paint('dim', 'y 是  ·  n 否  ·  ⏎ 确定  ·  esc 取消')}`
+    },
+  }).prompt()
+  return answer === undefined || isCancel(answer) ? undefined : answer
+}
+
 /** 勾选要卸载的工具，默认全选；取消时是 undefined */
 export async function pickTools(
   tools: ToolId[],

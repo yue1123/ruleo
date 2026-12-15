@@ -29,6 +29,8 @@ const PROBLEMS = new Set(['malformed', 'unreadable'])
 /** workspace 相对项目根目录，user 写成 ~/… */
 function display(scope: Scope, base: string, file: string): string {
   const relative = path.relative(base, file).split(path.sep).join('/')
+  // 主检出里的文件（当前项目是 worktree）
+  if (relative.startsWith('../')) return file
   if (scope === 'user' && base === homedir()) return `~/${relative}`
   return relative
 }
@@ -42,6 +44,7 @@ function changeJson(report: ScopeReport, change: Change): AiChangeJson {
     tools: change.tools,
     ...(change.orphaned === true && { orphaned: true }),
     ...(change.reason !== undefined && { reason: change.reason }),
+    ...(change.isOutdated === true && { outdated: true }),
   }
 }
 
@@ -72,8 +75,9 @@ export function toResult(report: Report, mode: Mode): Result {
 /** 这一处要人处理时的说明（第一句是改法）；不用处理时 undefined */
 function messageOf(change: AiChangeJson, action: AiJson['action']): string | undefined {
   const retry = action === 'uninstall' ? 'pnpm ruleo ai uninstall' : 'pnpm ruleo ai pull'
-  const isEntry = change.kind === 'mcp'
-  const entry = isEntry ? `MCP 条目 ${change.name ?? ''}` : '这个文件'
+  const isEntry = change.kind === 'mcp' || change.kind === 'hook'
+  const label = change.kind === 'hook' ? 'hook' : 'MCP 条目'
+  const entry = isEntry ? `${label} ${change.name ?? ''}` : '这个文件'
   switch (change.action) {
     case 'keep': {
       if (action === 'uninstall') {
@@ -86,6 +90,11 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
     }
     case 'skip': {
       return `改名或移走${entry}后重新运行 ${retry}（或加 --force 覆盖）：同名的${isEntry ? '条目' : '文件'}不是 ruleo 写的。`
+    }
+    case 'unapproved': {
+      const state =
+        change.outdated === true ? '内容变了，在用的还是你同意过的旧版本' : '你还没有同意'
+      return `运行 pnpm ruleo ai approve ${change.name ?? ''} 看过内容再同意：团队的 hook ${change.name ?? ''} ${state}。`
     }
     case 'malformed': {
       return `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`
@@ -114,7 +123,8 @@ const VERBS: Partial<
 /** 改的是文件里的哪一部分：写明白，免得以为整个文件被新增或删掉；整个文件时是空的 */
 function partOf(change: AiChangeJson): string {
   if (change.kind === 'rules-block') return ' 里的团队规则'
-  return change.name === undefined ? '' : ` ${change.name}`
+  if (change.name === undefined) return ''
+  return change.kind === 'hook' ? ` 里的 hook ${change.name}` : ` ${change.name}`
 }
 
 /** 汇总里「N 处」前面的说法 */

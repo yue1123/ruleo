@@ -1,6 +1,6 @@
 /**
  * 按角色分发：根目录的给所有人，`roles/<角色>/` 里的只给选了它的人。
- * 同名时（规则、skill 按文件名，MCP 按服务名）先选的角色优先，公共的排最后：角色的更具体。跳过了哪一份都列出来。
+ * 同名时（规则、skill、hook 按文件名，MCP 按服务名）先选的角色优先，公共的排最后：角色的更具体。跳过了哪一份都列出来。
  */
 
 import type { McpServer } from './mcp.ts'
@@ -53,6 +53,10 @@ export function distribute(team: Team, selected: string[]): Distributed {
         describe: ({ name, origin }: McpServer) => `${origin} 的 ${name}`,
         shadowed,
       },
+    ),
+    hooks: firstOfEach(
+      groups.map(({ hooks }) => hooks),
+      { key: byFileName, shadowed },
     ),
   }
   return {

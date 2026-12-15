@@ -6,12 +6,15 @@
  *     config.json                  接入的团队仓库、范围、选了哪些工具、单独卸载过哪些、选了哪些角色、固定在哪个版本
  *     state.json                   账本：写过哪些文件（哈希）、哪些 MCP 条目、哪些文件是 ruleo 新建的
  *     team-repo/                   团队仓库的克隆
+ *   hooks/<名字>.<版本>/            团队 hook 的脚本，几个范围和 worktree 共用，版本由内容算出来
+ *   approvals.json                 同意过的 hook：团队仓库 → 名字 → 版本
  */
 
 import path from 'node:path'
 import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { rm, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { rm, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
@@ -21,6 +24,8 @@ import { UsageError } from '../../index.ts'
 export interface AiConfig {
   version: 1
   scope: Scope
+  /** workspace：项目根目录。判断这个项目还在不在；升级前接入的没有，pull 时补上 */
+  root?: string
   /** 团队仓库：git 地址，或本地仓库的绝对路径 */
   repo: string
   /** init 时用 --tool 选的工具；undefined 表示机器上装了的都给 */
@@ -33,6 +38,13 @@ export interface AiConfig {
   pin?: Pin
 }
 
+export interface HookRecord {
+  /** 条目的哈希 */
+  hash: string
+  /** 用的是脚本目录的哪个版本 */
+  version: string
+}
+
 export interface AiState {
   /** 上次 pull 到的团队仓库提交 */
   rev?: string
@@ -40,6 +52,8 @@ export interface AiState {
   files: Record<string, string>
   /** MCP：配置文件的绝对路径 → (条目名 → 哈希) */
   mcp: Record<string, Record<string, string>>
+  /** hook：配置文件的绝对路径 → (hook 名 → 写进去的条目) */
+  hooks: Record<string, Record<string, HookRecord>>
   /** 写过规则区域的文件（AGENTS.md） */
   blocks: string[]
   /** ruleo 新建的文件（AGENTS.md、MCP 配置）：内容删光以后连文件一起删 */
@@ -54,7 +68,7 @@ export interface ScopeLocation {
   directory: string
 }
 
-function aiHome(): string {
+export function aiHome(): string {
   return path.join(homedir(), '.ruleo', 'ai')
 }
 
@@ -97,6 +111,28 @@ export async function writeConfig(location: ScopeLocation, config: AiConfig): Pr
   await writeJson(location, 'config.json', config)
 }
 
+/** 除了这个范围以外、接入着的范围；项目目录已经不在的（删掉的 worktree）不算 */
+export async function otherScopes(
+  location: ScopeLocation,
+): Promise<{ config: AiConfig; state: AiState }[]> {
+  const projects = path.join(aiHome(), 'projects')
+  const names = existsSync(projects) ? await readdir(projects) : []
+  const directories = [
+    path.join(aiHome(), 'user'),
+    ...names.map((name) => path.join(projects, name)),
+  ]
+  const scopes: { config: AiConfig; state: AiState }[] = []
+  for (const directory of directories) {
+    if (directory === location.directory) continue
+    const other = { ...location, directory }
+    const config = await readConfig(other)
+    if (config === undefined) continue
+    if (config.root !== undefined && !existsSync(config.root)) continue
+    scopes.push({ config, state: await readState(other) })
+  }
+  return scopes
+}
+
 export async function readState(location: ScopeLocation): Promise<AiState> {
   const value = (await readJson(path.join(location.directory, 'state.json'))) as
     Partial<AiState> | undefined
@@ -104,6 +140,7 @@ export async function readState(location: ScopeLocation): Promise<AiState> {
     rev: value?.rev,
     files: value?.files ?? {},
     mcp: value?.mcp ?? {},
+    hooks: value?.hooks ?? {},
     blocks: value?.blocks ?? [],
     created: value?.created ?? [],
   }

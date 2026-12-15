@@ -250,6 +250,57 @@ function gitMissing(error: unknown): UsageError {
   })
 }
 
+/** 两个目录的差别（git diff 的格式）；一样时是空的 */
+export async function compareFiles(
+  before: string,
+  after: string,
+  context: GitContext,
+): Promise<string> {
+  const parameters = ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-textconv']
+  try {
+    return await git(path.dirname(after), [...parameters, '--', before, after], context)
+  } catch (error) {
+    // 有差别时退出码是 1，结果照样在 stdout 里
+    const { code, stdout } = error as { code?: unknown; stdout?: string }
+    if (code === 1 && stdout !== undefined) return stdout.trim()
+    throw error
+  }
+}
+
+/** 主检出：几个 worktree 共用的那个仓库目录 */
+interface MainCheckout {
+  root: string
+  /** 项目在仓库的哪个子目录里（`web/`），就在根目录时是空的 */
+  prefix: string
+}
+
+/** 项目所在仓库的主检出；不是 git 仓库时 undefined。裸仓库、子模块没有主检出，用它自己的根目录 */
+export async function mainCheckoutOf(
+  root: string,
+  context: GitContext,
+): Promise<MainCheckout | undefined> {
+  try {
+    const fields = ['--git-common-dir', '--show-toplevel', '--show-prefix']
+    const output = await git(root, ['rev-parse', '--path-format=absolute', ...fields], context)
+    const [common = '', top = '', prefix = ''] = output.split('\n', 3)
+    return { root: path.basename(common) === '.git' ? path.dirname(common) : top, prefix }
+  } catch {
+    return undefined
+  }
+}
+
+/** 文件有没有提交进 git（或者已经暂存） */
+export async function isTracked(file: string, context: GitContext): Promise<boolean> {
+  try {
+    const directory = path.dirname(file)
+    await git(directory, ['ls-files', '--error-unmatch', '--', path.basename(file)], context)
+    return true
+  } catch {
+    // 没有提交，或者目录还不存在
+    return false
+  }
+}
+
 /** 项目的 `.git/info/exclude` */
 export interface ExcludeFile {
   file: string
@@ -287,12 +338,12 @@ export function excludeMarkers(id: string): { start: string; end: string } {
 }
 
 /**
- * 把 ruleo 写进项目的文件（相对项目根目录，`/` 分隔）写成 exclude 里的一段，段外的内容不动；没有文件时删掉这一段。
+ * 把 ruleo 写进项目的文件（相对仓库根目录，`/` 分隔）写成 exclude 里的一段，段外的内容不动；没有文件时删掉这一段。
  * 几个 worktree、一个仓库里的几个项目共用这个文件，所以每个项目一段，按 `id` 区分，只动自己的。
  * 这一段的标记被改坏了时不动文件，返回 malformed。
  */
 export async function writeExclude(
-  { file, prefix }: ExcludeFile,
+  file: string,
   id: string,
   paths: string[],
 ): Promise<'malformed' | 'ok'> {
@@ -303,7 +354,7 @@ export async function writeExclude(
     text = undefined
   }
   const markers = excludeMarkers(id)
-  const patterns = paths.map((item) => excludePattern(`${prefix}${item}`))
+  const patterns = paths.map((item) => excludePattern(item))
   const block =
     paths.length === 0 ? undefined : [markers.start, ...patterns, markers.end].join('\n')
   const edit = editBlock(text, block, markers)

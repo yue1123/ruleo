@@ -19,9 +19,10 @@ import { toResult } from './report.ts'
 import { pickTools } from './prompt.ts'
 import { emptyDesired } from './sync.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
+import { forgetApprovals } from './approvals.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { ownersOf, ledgerFiles, splitLedger } from './ledger.ts'
-import { readState, removeScope, writeConfig } from './state.ts'
+import { readState, otherScopes, removeScope, writeConfig } from './state.ts'
 import { describeScope, selectedTools, installedTools, connectedScopes } from './scopes.ts'
 
 interface Target extends ConnectedScope {
@@ -156,7 +157,13 @@ async function removeAll(
     rev: state.rev,
   })
   // 有没撤完的：账本和团队仓库留着，修好那个文件再来一次
-  if (!isUnresolved && !options.isDryRun) await removeScope(location)
+  if (!isUnresolved && !options.isDryRun) {
+    const others = await otherScopes(location)
+    if (others.every(({ config }) => config.repo !== target.config.repo)) {
+      await forgetApprovals(target.config.repo)
+    }
+    await removeScope(location)
+  }
   return { ...description, changes }
 }
 

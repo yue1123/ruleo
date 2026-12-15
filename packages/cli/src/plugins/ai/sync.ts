@@ -11,17 +11,23 @@
  */
 
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { rm, mkdir, rmdir, readFile, writeFile } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
+import type { TeamHook } from './hooks.ts'
 import type { TeamContent } from './team.ts'
 import type { ToolId, McpFormat } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
+import type { HookEntry, HookMerge } from './hook-file.ts'
 
 import { TOOLS } from './tools.ts'
 import { compare } from './compare.ts'
 import { editBlock } from './blocks.ts'
+import { hookToolOf } from './ledger.ts'
+import { hookDirectory } from './hooks.ts'
+import { mergeHooks, isEmptyHookFile } from './hook-file.ts'
 import { renderRule, rulesBlock, RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 import {
   mergeJson,
@@ -33,16 +39,24 @@ import {
 } from './mcp.ts'
 
 export type ChangeAction =
-  'add' | 'current' | 'keep' | 'malformed' | 'remove' | 'skip' | 'unreadable' | 'update'
+  | 'add'
+  | 'current'
+  | 'keep'
+  | 'malformed'
+  | 'remove'
+  | 'skip'
+  | 'unapproved'
+  | 'unreadable'
+  | 'update'
 
-export type ChangeKind = 'file' | 'mcp' | 'rules-block'
+export type ChangeKind = 'file' | 'hook' | 'mcp' | 'rules-block'
 
 export interface Change {
   action: ChangeAction
   kind: ChangeKind
   /** 绝对路径 */
   file: string
-  /** MCP 条目的名字 */
+  /** MCP 条目、hook 的名字 */
   name?: string
   /** 哪些工具读它；从账本里清掉的文件不知道 */
   tools: ToolId[]
@@ -50,6 +64,8 @@ export interface Change {
   orphaned?: boolean
   /** unreadable 时读不出来的原因 */
   reason?: string
+  /** unapproved 时：在用的还是同意过的旧版本 */
+  isOutdated?: boolean
 }
 
 interface DesiredCopy {
@@ -63,6 +79,13 @@ interface DesiredMcp {
   servers: McpServer[]
 }
 
+interface DesiredHooks {
+  tool: ToolId
+  entries: Map<string, HookEntry>
+  /** 还没同意的：文件里有旧版本就留着，没有就不写 */
+  held: Set<string>
+}
+
 export interface Desired {
   /** 绝对路径 → 内容：规则和 skill 的每个文件 */
   copies: Map<string, DesiredCopy>
@@ -70,12 +93,23 @@ export interface Desired {
   mcp: Map<string, DesiredMcp>
   /** 有规则区域的文件 → 区域全文（没有规则时 undefined，区域要删掉） */
   blocks: Map<string, { block: string | undefined; tools: ToolId[] }>
+  /** hook 配置文件的绝对路径 → 要写进去的 hook */
+  hooks: Map<string, DesiredHooks>
+  /** 上面用到的 hook：要先放好脚本 */
+  scripts: TeamHook[]
   /** 团队要发、但工具不支持它的传输方式，没写进去的服务 */
   unsupported: { tool: ToolId; server: McpServer }[]
 }
 
 export function emptyDesired(): Desired {
-  return { copies: new Map(), mcp: new Map(), blocks: new Map(), unsupported: [] }
+  return {
+    copies: new Map(),
+    mcp: new Map(),
+    blocks: new Map(),
+    hooks: new Map(),
+    scripts: [],
+    unsupported: [],
+  }
 }
 
 export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLocation): Desired {
@@ -142,12 +176,15 @@ export function keptDirectories(location: ScopeLocation): Set<string> {
     if (skills !== undefined) add(skills)
     const mcp = descriptor.mcp[location.scope]
     if (mcp !== undefined) add(path.dirname(mcp.file))
+    add(path.dirname(descriptor.hooks[location.scope].file))
   }
   return kept
 }
 
 export interface Plan {
   changes: Change[]
+  /** 别的 worktree 还在用、这次没有删的 hook */
+  sharedHooks: { file: string; name: string }[]
   /** 绝对路径 → 新内容；undefined 表示删掉 */
   writes: Map<string, Buffer | undefined>
   /** 执行完以后的账本（rev 由调用方填） */
@@ -157,6 +194,8 @@ export interface Plan {
 export interface PlanInput {
   desired: Desired
   state: AiState
+  /** 别的范围和 worktree 的账本：主检出里的 hook 配置是共用的 */
+  others: AiState[]
   /** --force：你改过的、不是 ruleo 写的也覆盖和删除 */
   isForced: boolean
 }
@@ -190,17 +229,19 @@ function sha(content: Buffer | string): string {
 export async function createPlan(input: PlanInput): Promise<Plan> {
   const plan: Plan = {
     changes: [],
+    sharedHooks: [],
     writes: new Map(),
-    state: { files: {}, mcp: {}, blocks: [], created: [] },
+    state: { files: {}, mcp: {}, hooks: {}, blocks: [], created: [] },
   }
   const planning: Planning = { ...input, plan, created: new Set(input.state.created) }
   await planCopies(planning)
   await planMcp(planning)
+  await planHooks(planning)
   await planBlocks(planning)
   // ruleo 的内容都撤走了、文件还在，说明里面有你写的：以后归你，不再记着
-  const { mcp, blocks } = plan.state
+  const { mcp, hooks, blocks } = plan.state
   plan.state.created = [...planning.created]
-    .filter((file) => mcp[file] !== undefined || blocks.includes(file))
+    .filter((file) => mcp[file] !== undefined || hooks[file] !== undefined || blocks.includes(file))
     .toSorted(compare)
   return plan
 }
@@ -338,6 +379,69 @@ async function planMcp(planning: Planning) {
   }
 }
 
+async function planHooks(planning: Planning) {
+  const { desired, state } = planning
+  const files = [...new Set([...desired.hooks.keys(), ...Object.keys(state.hooks)])]
+  for (const file of files.toSorted(compare)) {
+    const tool =
+      desired.hooks.get(file)?.tool ?? hookToolOf('workspace', file) ?? hookToolOf('user', file)
+    if (tool !== undefined) await planHookFile(planning, file, tool)
+  }
+}
+
+async function planHookFile(planning: Planning, file: string, tool: ToolId) {
+  const { plan, desired, state, others, isForced, created } = planning
+  const target = desired.hooks.get(file)
+  const ledger = state.hooks[file] ?? {}
+  const sharing = others.filter(({ hooks }) => hooks[file] !== undefined)
+  // 文件是别的 worktree 新建的也算 ruleo 新建的：最后一个离开的负责删掉
+  if (sharing.some((other) => other.created.includes(file))) created.add(file)
+  const text = await readText(file)
+  let merged: HookMerge
+  try {
+    merged = mergeHooks(text, {
+      format: TOOLS[tool].hooks.format,
+      entries: target?.entries ?? new Map<string, HookEntry>(),
+      held: target?.held ?? new Set(),
+      ledger,
+      others: sharing.map(({ hooks }) => hooks[file] ?? {}),
+      isForced,
+    })
+  } catch (error) {
+    if (!(error instanceof McpParseError)) throw error
+    const reason = error.message
+    plan.changes.push({ action: 'unreadable', kind: 'hook', file, tools: [tool], reason })
+    if (Object.keys(ledger).length > 0) plan.state.hooks[file] = ledger
+    return
+  }
+  plan.changes.push(...hookChanges(merged, file, tool))
+  for (const name of merged.shared) plan.sharedHooks.push({ file, name })
+  if (Object.keys(merged.ledger).length > 0) plan.state.hooks[file] = merged.ledger
+  if (merged.text === undefined || merged.text === text) return
+  if (text === undefined) created.add(file)
+  writeWhole(planning, file, merged.text, isEmptyHookFile(merged.text))
+}
+
+function hookChanges({ changes, ledger }: HookMerge, file: string, tool: ToolId): Change[] {
+  return changes.map(({ name, action }) => {
+    const version = ledger[name]?.version
+    return {
+      action: action === 'current' && isBroken(name, version) ? 'update' : action,
+      kind: 'hook',
+      file,
+      name,
+      tools: [tool],
+      ...(action === 'keep' && version === undefined && { orphaned: true }),
+      ...(action === 'unapproved' && version !== undefined && { isOutdated: true }),
+    }
+  })
+}
+
+/** 配置是对的、脚本目录被删了：要重新放好 */
+function isBroken(name: string, version: string | undefined): boolean {
+  return version !== undefined && !existsSync(hookDirectory(name, version))
+}
+
 async function planBlocks(planning: Planning) {
   const { plan, desired, state, created } = planning
   const markers = { start: RULES_BLOCK_START, end: RULES_BLOCK_END }
@@ -374,11 +478,15 @@ async function planBlocks(planning: Planning) {
  */
 export function pendingState(before: AiState, after: AiState): AiState {
   const mcpFiles = Object.keys({ ...after.mcp, ...before.mcp })
+  const hookFiles = Object.keys({ ...after.hooks, ...before.hooks })
   return {
     rev: before.rev,
     files: { ...after.files, ...before.files },
     mcp: Object.fromEntries(
       mcpFiles.map((file) => [file, { ...after.mcp[file], ...before.mcp[file] }]),
+    ),
+    hooks: Object.fromEntries(
+      hookFiles.map((file) => [file, { ...after.hooks[file], ...before.hooks[file] }]),
     ),
     blocks: [...new Set([...before.blocks, ...after.blocks])],
     created: [...new Set([...before.created, ...after.created])],
@@ -387,7 +495,7 @@ export function pendingState(before: AiState, after: AiState): AiState {
 
 /** 有没处理完的文件：读不出来，或标记坏了。uninstall 时要留着账本，等修好了再来一次 */
 export function hasUnresolved({ state }: Plan): boolean {
-  return Object.keys(state.mcp).length > 0 || state.blocks.length > 0
+  return [state.mcp, state.hooks, state.blocks].some((part) => Object.keys(part).length > 0)
 }
 
 export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {

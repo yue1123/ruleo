@@ -7,19 +7,22 @@ import type { ChangeKind, ChangeAction } from './sync.ts'
 export interface AiChangeJson {
   /**
    * add / update / remove：新增、更新、删除（status 和 --dry-run 时是会做的）；current：已经是最新的；
+   * unapproved：团队的 hook 你还没同意，没有写；
    * keep：你改过，没有覆盖；skip：同名的不是 ruleo 写的，没有动；malformed：区域的标记坏了；unreadable：文件读不出来
    */
   action: ChangeAction
-  /** file：规则或 skill 的一个文件；mcp：MCP 配置里的一个条目；rules-block：AGENTS.md 里的规则区域 */
+  /** file：规则或 skill 的一个文件；mcp：MCP 配置里的一个条目；hook：hook 配置里的一个条目；rules-block：AGENTS.md 里的规则区域 */
   kind: ChangeKind
-  /** workspace 相对项目根目录，user 以 `~/` 开头 */
+  /** workspace 相对项目根目录（写在主检出里的 hook 配置是绝对路径），user 以 `~/` 开头 */
   path: string
-  /** MCP 条目的名字 */
+  /** MCP 条目、hook 的名字 */
   name?: string
   tools: ToolId[]
   /** keep 时：团队仓库里已经没有它了，以后归你管 */
   orphaned?: boolean
   reason?: string
+  /** unapproved 时：工具里现在用的是你同意过的旧版本 */
+  outdated?: boolean
 }
 
 export interface ShadowedJson {
@@ -52,11 +55,21 @@ export interface AiScopeJson {
   changes: AiChangeJson[]
 }
 
+interface ApprovalJson {
+  name: string
+  /** 由内容算出来的版本 */
+  version: string
+  approved: boolean
+}
+
 export interface AiJson {
-  action: 'init' | 'install' | 'pin' | 'pull' | 'role' | 'status' | 'uninstall' | 'unpin'
+  action:
+    'approve' | 'init' | 'install' | 'pin' | 'pull' | 'role' | 'status' | 'uninstall' | 'unpin'
   /** 只看不改：status，或写了 --dry-run */
   dryRun: boolean
   /** install、uninstall 只处理了这些工具；全部卸载时没有 */
   only?: ToolId[]
   scopes: AiScopeJson[]
+  /** approve 处理了哪些 hook；别的子命令没有 */
+  hooks?: ApprovalJson[]
 }

@@ -75,6 +75,7 @@ describe('子命令', () => {
       'ai init',
       'ai pull',
       'ai status',
+      'ai approve',
       'ai role',
       'ai pin',
       'ai unpin',
@@ -107,7 +108,7 @@ describe('init', () => {
     const config = JSON.parse(
       read(home.current, `.ruleo/ai/projects/${scopeDirectory}/config.json`),
     ) as Record<string, unknown>
-    expect(config).toEqual({ version: 1, scope: 'workspace', repo: team })
+    expect(config).toEqual({ version: 1, scope: 'workspace', root: cwd, repo: team })
     expect(
       hasFile(home.current, `.ruleo/ai/projects/${scopeDirectory}/team-repo/rules/style.md`),
     ).toBe(true)

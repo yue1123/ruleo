@@ -54,6 +54,7 @@ export const run = defineRun<typeof initArguments>(async (context) => {
     version: 1,
     scope,
     repo: repository,
+    ...(scope === 'workspace' && { root }),
     tools,
     ...(roles.length > 0 && { roles }),
   }
