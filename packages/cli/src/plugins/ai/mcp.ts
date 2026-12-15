@@ -19,15 +19,15 @@ import type { ParseError } from 'jsonc-parser'
 import { createHash } from 'node:crypto'
 import { parse, modify, applyEdits, printParseErrorCode } from 'jsonc-parser'
 
-import type { ToolId, McpFormat } from './tools.ts'
 import type { Range, TableDefinition } from './toml.ts'
+import type { ToolId, McpFormat, Transport } from './tools.ts'
 
 import { compare } from './compare.ts'
 import { findTable, unclosedLine, isInlineTable } from './toml.ts'
 
 export interface McpServer {
   name: string
-  transport: 'http' | 'sse' | 'stdio'
+  transport: Transport
   command?: string
   args?: string[]
   env?: Record<string, string>
@@ -68,6 +68,18 @@ function renderClaude(server: McpServer): Entry {
     if (hasEntries(server.headers)) entry.headers = server.headers
   }
   return entry
+}
+
+/** 和 Claude Code 一样，只是不写 type；超时是整数秒，同时管连接和每次工具调用 */
+function renderAntigravity(server: McpServer): Entry {
+  const { type: _transport, ...entry } = renderClaude(server)
+  if (server.timeout !== undefined) entry.timeoutSeconds = toSeconds(server.timeout)
+  return entry
+}
+
+/** 往上取整：不到一秒的不会变成 0 */
+function toSeconds(milliseconds: number): number {
+  return Math.ceil(milliseconds / 1000)
 }
 
 function renderCursor(server: McpServer): Entry {
@@ -177,7 +189,7 @@ export function renderCodex(server: McpServer): string {
     if (bearer !== undefined) lines.push(`bearer_token_env_var = ${quote(bearer)}`)
   }
   if (server.timeout !== undefined) {
-    lines.push(`startup_timeout_sec = ${String(Math.ceil(server.timeout / 1000))}`)
+    lines.push(`startup_timeout_sec = ${String(toSeconds(server.timeout))}`)
   }
   const tables: [string, Record<string, string>][] = [
     [server.transport === 'stdio' ? 'env' : 'http_headers', values],
@@ -206,8 +218,7 @@ export function renderEntry(format: Exclude<McpFormat, 'codex'>, server: McpServ
       return renderCopilot(server)
     }
     case 'antigravity': {
-      const { type: _transport, ...entry } = renderClaude(server)
-      return entry
+      return renderAntigravity(server)
     }
   }
 }

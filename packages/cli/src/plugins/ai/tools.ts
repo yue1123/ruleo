@@ -5,7 +5,9 @@
  * 位置和格式照 Tencent/teamai-cli 的工具描述符（packages/tool-<工具>/src/definitions.ts），不同的地方：
  * - Claude Code 的项目级 skills 写 `.claude/skills`、MCP 写 `.mcp.json`（teamai 写在 ~/.claude.json 按项目的那一份里）
  * - Codex 在项目里没有规则目录，teamai 用 SessionStart hook 注入；这里写进项目 AGENTS.md 里一段有标记的区域
- * - Cursor 的 skills、Antigravity 的项目级 MCP，teamai 标的是「不知道读不读」，这里不写
+ * - Cursor 的 skills，teamai 标的是「不知道读不读」，这里不写
+ * - Antigravity 的项目级 MCP，teamai 标的也是「不知道读不读」，照它的文档写 `.agents/mcp_config.json`
+ *   （https://antigravity.google/docs/mcp，「不支持 SSE」也写在这一页）
  */
 
 export const TOOL_IDS = ['claude', 'cursor', 'copilot', 'codex', 'antigravity'] as const
@@ -16,6 +18,11 @@ export type Scope = 'user' | 'workspace'
 
 /** 规则文件的写法，见 rules.ts 的 renderRule */
 export type RuleFormat = 'antigravity' | 'copilot' | 'cursor' | 'verbatim'
+
+/** MCP 服务的传输方式 */
+export const TRANSPORTS = ['stdio', 'http', 'sse'] as const
+
+export type Transport = (typeof TRANSPORTS)[number]
 
 /** MCP 条目的写法，见 mcp.ts */
 export type McpFormat = 'antigravity' | 'claude' | 'codex' | 'copilot' | 'cursor'
@@ -45,6 +52,8 @@ export interface ToolDescriptor {
   /** skills 目录，每个 skill 一个子目录 */
   skills: PerScope<string>
   mcp: PerScope<McpTarget>
+  /** 它不支持的传输方式：这样的服务不写给它，并警告 */
+  unsupportedTransports?: readonly Transport[]
 }
 
 export const TOOLS: Record<ToolId, ToolDescriptor> = {
@@ -109,7 +118,11 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
       user: { channel: 'directory', directory: '.gemini/config/rules', format: 'antigravity' },
     },
     skills: { workspace: '.agents/skills', user: '.gemini/config/skills' },
-    mcp: { user: { file: '.gemini/config/mcp_config.json', format: 'antigravity' } },
+    mcp: {
+      workspace: { file: '.agents/mcp_config.json', format: 'antigravity' },
+      user: { file: '.gemini/config/mcp_config.json', format: 'antigravity' },
+    },
+    unsupportedTransports: ['sse'],
   },
 }
 

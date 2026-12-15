@@ -9,8 +9,11 @@ import path from 'node:path'
 import { rmSync, readdirSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
+import type { AiState } from '../../src/plugins/ai/state.ts'
+
 import { git, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
+import { hashOf } from '../../src/plugins/ai/mcp.ts'
 import {
   ai,
   MCP,
@@ -51,6 +54,13 @@ async function pulled(options: { team?: string; files?: Record<string, string> }
   const pull = await ai(cwd, 'pull')
   expect(pull.exitCode, pull.stdout + pull.stderr).toBe(0)
   return { cwd, team, pull }
+}
+
+/** 把账本改成升级前的样子 */
+function editLedger(file: string, edit: (state: AiState) => void): void {
+  const state = JSON.parse(read(home.current, file)) as AiState
+  edit(state)
+  write(home.current, file, JSON.stringify(state))
 }
 
 describe('子命令', () => {
@@ -612,6 +622,130 @@ describe('pull：和项目里已有的文件共存', () => {
     expect(read(cwd, '.codex/config.toml')).toBe(`${own}\n${CODEX_TOML}`)
     await ai(cwd, 'uninstall')
     expect(read(cwd, '.codex/config.toml')).toBe(own)
+  })
+})
+
+describe('Antigravity 的 MCP', () => {
+  const FILE = '.agents/mcp_config.json'
+  const DOCS = { command: 'npx', args: ['-y', 'docs-mcp'], env: { TOKEN: '${DOCS_TOKEN}' } }
+  const LEGACY_SSE = { name: 'legacy', transport: 'sse', url: 'https://example.com/sse' }
+  const servers = (...list: object[]) => ({
+    'mcp/mcp.json': JSON.stringify({ servers: list }),
+  })
+
+  it('workspace：写进 .agents/mcp_config.json，列进 exclude，uninstall 时删掉', async () => {
+    install(home.current, ['antigravity'])
+    const { cwd } = await pulled()
+    expect(JSON.parse(read(cwd, FILE))).toEqual({ mcpServers: { docs: DOCS } })
+    expect(read(cwd, '.git/info/exclude')).toContain(`\n/${FILE}\n`)
+    expect(git(cwd, 'status', '--porcelain')).toBe('')
+    expect(await exitCodeOf(cwd, 'uninstall')).toBe(0)
+    expect(hasFile(cwd, FILE)).toBe(false)
+    expect(read(cwd, '.git/info/exclude')).not.toContain('ruleo:ai')
+  })
+
+  it('workspace：文件里已有你自己的条目，pull 和 uninstall 都不动它们', async () => {
+    install(home.current, ['antigravity'])
+    const mine = [
+      '{',
+      '  // 自己的',
+      '  "mcpServers": {',
+      '    "mine": {',
+      '      "serverUrl": "https://example.com/mine",',
+      '      "disabled": true // 先关着',
+      '    }',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+    const { cwd } = await pulled({ files: { [FILE]: mine } })
+    const text = read(cwd, FILE)
+    // 从开头到自己的条目结束，一个字节都没变
+    const [own = ''] = mine.split('\n  }\n', 1)
+    expect(text.startsWith(own)).toBe(true)
+    expect(text).toContain('"docs": {')
+    // 项目提交了的文件，改了照样看得到
+    expect(read(cwd, '.git/info/exclude')).not.toContain(FILE)
+    expect(await exitCodeOf(cwd, 'uninstall')).toBe(0)
+    expect(read(cwd, FILE)).toBe(mine)
+  })
+
+  it('不支持 SSE：不写给它，警告是哪个服务、怎么改；别的工具照写', async () => {
+    install(home.current, ['claude', 'antigravity'])
+    const team = teamRepository(servers({ name: 'docs', command: 'npx' }, LEGACY_SSE))
+    const { cwd, pull } = await pulled({ team })
+    expect(JSON.parse(read(cwd, FILE))).toEqual({ mcpServers: { docs: { command: 'npx' } } })
+    expect(read(cwd, '.mcp.json')).toContain('"legacy"')
+    expect(pull.stderr).toContain('Antigravity 不支持 sse')
+    expect(pull.stderr).toContain('legacy')
+    expect(pull.stderr).toContain('换成 stdio、http')
+    expect(pull.stderr).not.toContain('docs')
+    // 用 tools 不发给它：不再警告
+    changeTeam(team, servers({ ...LEGACY_SSE, tools: ['claude'] }))
+    const again = await ai(cwd, 'pull')
+    expect(again.stderr).not.toContain('sse')
+  })
+
+  it('升级前接入过的项目：再 pull 补上这个文件，别的不动', async () => {
+    install(home.current, ['antigravity'])
+    const { cwd } = await pulled()
+    // 升级前的 ruleo 不写它，账本里也没有
+    rmSync(path.join(cwd, FILE))
+    const [id = ''] = readdirSync(path.join(home.current, '.ruleo/ai/projects'))
+    editLedger(`.ruleo/ai/projects/${id}/state.json`, (state) => {
+      delete state.mcp[path.join(cwd, FILE)]
+      state.created = state.created.filter((file) => file !== path.join(cwd, FILE))
+    })
+    const { exitCode, item } = await aiJson(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(item?.issues).toEqual([])
+    const changes = item?.data?.scopes[0]?.changes.filter(({ action }) => action !== 'current')
+    expect(changes).toEqual([
+      { action: 'add', kind: 'mcp', path: FILE, name: 'docs', tools: ['antigravity'] },
+    ])
+    expect(git(cwd, 'status', '--porcelain')).toBe('')
+  })
+
+  describe('user：升级前写的条目（没有超时，SSE 写成了 url）', () => {
+    const USER_FILE = '.gemini/config/mcp_config.json'
+    const OLD = { docs: { command: 'npx' }, legacy: { url: LEGACY_SSE.url } }
+
+    async function upgraded(onDisk: object) {
+      install(home.current, ['antigravity'])
+      const team = teamRepository(
+        servers({ name: 'docs', command: 'npx', timeout: 600_000 }, LEGACY_SSE),
+      )
+      const cwd = workspaceProject()
+      await ai(cwd, 'init', team, '--scope', 'user')
+      await ai(cwd, 'pull')
+      write(home.current, USER_FILE, JSON.stringify({ mcpServers: onDisk }))
+      editLedger('.ruleo/ai/user/state.json', (state) => {
+        state.mcp[path.join(home.current, USER_FILE)] = Object.fromEntries(
+          Object.entries(OLD).map(([name, entry]) => [name, hashOf(JSON.stringify(entry))]),
+        )
+      })
+      return aiJson(cwd, 'pull')
+    }
+
+    it('没改过：更新成新写法，去掉 SSE 的，不当成你改过的', async () => {
+      const { exitCode, item } = await upgraded(OLD)
+      expect(exitCode).toBe(0)
+      expect(item?.issues).toEqual([])
+      expect(JSON.parse(read(home.current, USER_FILE))).toEqual({
+        mcpServers: { docs: { command: 'npx', timeoutSeconds: 600 } },
+      })
+    })
+
+    it('改过：照样保留', async () => {
+      const changed = { ...OLD, docs: { command: 'pnpm' } }
+      const { item } = await upgraded(changed)
+      expect(item?.issues?.map(({ message }) => message)).toEqual([
+        expect.stringMatching(/^要用团队的版本就删掉/u),
+      ])
+      expect(JSON.parse(read(home.current, USER_FILE))).toEqual({
+        mcpServers: { docs: { command: 'pnpm' } },
+      })
+    })
   })
 })
 

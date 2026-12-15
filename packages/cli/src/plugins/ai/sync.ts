@@ -70,10 +70,12 @@ export interface Desired {
   mcp: Map<string, DesiredMcp>
   /** 有规则区域的文件 → 区域全文（没有规则时 undefined，区域要删掉） */
   blocks: Map<string, { block: string | undefined; tools: ToolId[] }>
+  /** 团队要发、但工具不支持它的传输方式，没写进去的服务 */
+  unsupported: { tool: ToolId; server: McpServer }[]
 }
 
 export function emptyDesired(): Desired {
-  return { copies: new Map(), mcp: new Map(), blocks: new Map() }
+  return { copies: new Map(), mcp: new Map(), blocks: new Map(), unsupported: [] }
 }
 
 export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLocation): Desired {
@@ -105,7 +107,15 @@ export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLo
     }
     const mcp = descriptor.mcp[location.scope]
     if (mcp === undefined) continue
-    const servers = team.mcp.filter((server) => server.tools?.includes(tool) ?? true)
+    const servers: McpServer[] = []
+    for (const server of team.mcp) {
+      if (server.tools?.includes(tool) === false) continue
+      if (descriptor.unsupportedTransports?.includes(server.transport) === true) {
+        desired.unsupported.push({ tool, server })
+      } else {
+        servers.push(server)
+      }
+    }
     desired.mcp.set(at(mcp.file), { format: mcp.format, tool, servers })
   }
   return desired

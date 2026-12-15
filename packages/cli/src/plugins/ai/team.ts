@@ -18,8 +18,8 @@ import { isRecord } from './mcp.ts'
 import { parseRule } from './rules.ts'
 import { compare } from './compare.ts'
 import { UsageError } from '../../index.ts'
-import { TOOL_IDS, isToolId } from './tools.ts'
 import { parseFrontmatter } from './frontmatter.ts'
+import { TOOL_IDS, isToolId, TRANSPORTS } from './tools.ts'
 
 interface TeamSkill {
   name: string
@@ -147,8 +147,6 @@ async function readMcp(root: string, problems: string[]): Promise<McpServer[]> {
   return servers
 }
 
-const TRANSPORTS = new Set(['stdio', 'http', 'sse'])
-
 function isStringList(value: unknown): boolean {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
@@ -165,7 +163,9 @@ const SERVER_CHECKS: ((item: Record<string, unknown>, transport: unknown) => str
         ? undefined
         : 'name 只能用字母、数字、_ -',
     (_item, transport) =>
-      TRANSPORTS.has(String(transport)) ? undefined : 'transport 写 stdio、http 或 sse',
+      (TRANSPORTS as readonly unknown[]).includes(transport)
+        ? undefined
+        : 'transport 写 stdio、http 或 sse',
     (item, transport) =>
       transport === 'stdio' && typeof item.command !== 'string'
         ? 'stdio 的服务要写 command'

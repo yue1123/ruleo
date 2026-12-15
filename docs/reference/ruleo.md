@@ -636,15 +636,22 @@ paths:
 }
 ```
 
-| 字段              | 说明                                                              |
-| ----------------- | ----------------------------------------------------------------- |
-| `name`            | 必填，字母、数字、`_`、`-`，不能重复                              |
-| `transport`       | `stdio`（默认）、`http`、`sse`                                    |
-| `command`、`args` | `stdio` 时必填 `command`                                          |
-| `env`             | `stdio` 的环境变量                                                |
-| `url`、`headers`  | `http`、`sse` 时必填 `url`                                        |
-| `tools`           | 只发给这些工具（工具名见下表）；不写时发给全部                    |
-| `timeout`         | 毫秒，写进 Copilot 的 `timeout` 和 Codex 的 `startup_timeout_sec` |
+| 字段              | 说明                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | 必填，字母、数字、`_`、`-`，不能重复                                                                                                     |
+| `transport`       | `stdio`（默认）、`http`、`sse`（Antigravity 不支持，见下面）                                                                             |
+| `command`、`args` | `stdio` 时必填 `command`                                                                                                                 |
+| `env`             | `stdio` 的环境变量                                                                                                                       |
+| `url`、`headers`  | `http`、`sse` 时必填 `url`                                                                                                               |
+| `tools`           | 只发给这些工具（工具名见下表）；不写时发给全部                                                                                           |
+| `timeout`         | 毫秒，写进 Copilot 的 `timeout`、Codex 的 `startup_timeout_sec` 和 Antigravity 的 `timeoutSeconds`（后两个换算成秒，不足一秒的往上取整） |
+
+工具不支持的写法不会悄悄写进去，`pull` 和 `status` 在 stderr 警告是哪个服务、怎么改：
+
+- Antigravity [不支持 SSE](https://antigravity.google/docs/mcp)，`sse` 的服务不写给它，别的工具照写。服务能用 Streamable HTTP 时把 `transport` 换成 `http`，不能就用 `tools` 不发给它
+- Codex 不展开 `${变量}`，见下表
+
+Antigravity 的 `timeoutSeconds` 同时限制连接和每次工具调用（不写时分别是 300 秒和 180 秒），`timeout` 写小了，工具跑得久一点就会被中断。
 
 `${变量}` 不展开，密钥不会落到文件里，由工具自己在运行时取值：
 
@@ -663,13 +670,13 @@ paths:
 
 家目录里有工具的目录（下表第二列）才算装了，没装的工具不写，也不替它建目录。路径在 `workspace` 时相对项目根目录，`user` 时相对家目录：
 
-| 工具（`--tool`）             | 算装了             | 规则                                                                          | skills                                            | MCP                                                    |
-| ---------------------------- | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
-| Claude Code（`claude`）      | `~/.claude`        | `.claude/rules/<名字>.md`，原样复制                                           | `.claude/skills/`                                 | `.mcp.json`；user：`.claude.json`                      |
-| Cursor（`cursor`）           | `~/.cursor`        | `.cursor/rules/<名字>.mdc`                                                    | 不写                                              | `.cursor/mcp.json`                                     |
-| GitHub Copilot（`copilot`）  | `~/.copilot`       | `.github/instructions/<名字>.instructions.md`；user：`.copilot/instructions/` | `.github/skills/`；user：`.copilot/skills/`       | `.github/mcp.json`；user：`.copilot/mcp-config.json`   |
-| Codex（`codex`）             | `~/.codex`         | `AGENTS.md` 里的区域；user：`.codex/AGENTS.md`                                | `.agents/skills/`                                 | `.codex/config.toml`                                   |
-| Antigravity（`antigravity`） | `~/.gemini/config` | `.agents/rules/<名字>.md`；user：`.gemini/config/rules/`                      | `.agents/skills/`；user：`.gemini/config/skills/` | user：`.gemini/config/mcp_config.json`；workspace 不写 |
+| 工具（`--tool`）             | 算装了             | 规则                                                                          | skills                                            | MCP                                                               |
+| ---------------------------- | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| Claude Code（`claude`）      | `~/.claude`        | `.claude/rules/<名字>.md`，原样复制                                           | `.claude/skills/`                                 | `.mcp.json`；user：`.claude.json`                                 |
+| Cursor（`cursor`）           | `~/.cursor`        | `.cursor/rules/<名字>.mdc`                                                    | 不写                                              | `.cursor/mcp.json`                                                |
+| GitHub Copilot（`copilot`）  | `~/.copilot`       | `.github/instructions/<名字>.instructions.md`；user：`.copilot/instructions/` | `.github/skills/`；user：`.copilot/skills/`       | `.github/mcp.json`；user：`.copilot/mcp-config.json`              |
+| Codex（`codex`）             | `~/.codex`         | `AGENTS.md` 里的区域；user：`.codex/AGENTS.md`                                | `.agents/skills/`                                 | `.codex/config.toml`                                              |
+| Antigravity（`antigravity`） | `~/.gemini/config` | `.agents/rules/<名字>.md`；user：`.gemini/config/rules/`                      | `.agents/skills/`；user：`.gemini/config/skills/` | `.agents/mcp_config.json`；user：`.gemini/config/mcp_config.json` |
 
 规则的 `paths:` 换成各工具自己的写法：
 

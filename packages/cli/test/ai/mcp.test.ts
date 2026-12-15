@@ -71,8 +71,24 @@ describe('每个工具的条目', () => {
     expect(renderEntry('copilot', HTTP)).toMatchObject({ type: 'http', timeout: 1500 })
   })
 
-  it('Antigravity：和 Claude Code 一样，只是不写 type', () => {
-    expect(renderEntry('antigravity', STDIO)).not.toHaveProperty('type')
+  it('Antigravity：不写 type，超时叫 timeoutSeconds', () => {
+    expect(renderEntry('antigravity', STDIO)).toEqual({
+      command: 'npx',
+      args: ['-y', 'docs-mcp', '${ROOT}'],
+      env: { TOKEN: '${DOCS_TOKEN}' },
+    })
+    // 团队仓库里是毫秒，它要整数秒：往上取整，不会变成 0（0 是用默认值）
+    expect(renderEntry('antigravity', HTTP)).toEqual({
+      url: 'https://example.com/${PATH}',
+      headers: { Authorization: 'Bearer ${KEY}' },
+      timeoutSeconds: 2,
+    })
+    expect(renderEntry('antigravity', { ...STDIO, timeout: 600_000 })).toMatchObject({
+      timeoutSeconds: 600,
+    })
+    expect(renderEntry('antigravity', { ...STDIO, timeout: 1 })).toMatchObject({
+      timeoutSeconds: 1,
+    })
   })
 
   it('Codex：TOML 的段，env 和请求头是子表', () => {

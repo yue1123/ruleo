@@ -21,7 +21,7 @@ import { compare } from './compare.ts'
 import { toResult } from './report.ts'
 import { literalVariables } from './mcp.ts'
 import { UsageError } from '../../index.ts'
-import { TOOLS, TOOL_IDS } from './tools.ts'
+import { TOOLS, TOOL_IDS, TRANSPORTS } from './tools.ts'
 import {
   locate,
   readState,
@@ -168,6 +168,7 @@ export async function synchronize(context: SyncContext, action: SyncAction): Pro
       }
       const team = await readTeam(repositoryDirectory)
       desired = desiredFor(team, description.tools, location)
+      for (const warning of unsupportedWarnings(desired)) log.warn(warning)
       for (const warning of literalVariableWarnings(desired)) log.warn(warning)
     }
     const plan = await createPlan({ desired, state, isForced })
@@ -182,6 +183,15 @@ export async function synchronize(context: SyncContext, action: SyncAction): Pro
     scopes.push({ ...description, changes: plan.changes })
   }
   return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
+}
+
+/** 工具不支持传输方式、没写进去的服务：告诉使用者是哪个、怎么改 */
+function unsupportedWarnings(desired: Desired): string[] {
+  return desired.unsupported.map(({ tool, server }) => {
+    const { label, unsupportedTransports = [] } = TOOLS[tool]
+    const supported = TRANSPORTS.filter((transport) => !unsupportedTransports.includes(transport))
+    return `在团队仓库的 mcp/mcp.json 里把 ${server.name} 的 transport 换成 ${supported.join('、')}，或用 tools 不发给 ${label}：${label} 不支持 ${server.transport}，没有写 ${server.name}。`
+  })
 }
 
 /** Codex 不展开 `${变量}`：没有对应字段、只能原样写进去的，告诉使用者在哪里、怎么改 */
