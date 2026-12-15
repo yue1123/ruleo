@@ -1,7 +1,8 @@
 /**
- * 选择列表：@clack/core 的 AutocompletePrompt 管按键、搜索框和还原终端，画面由本文件的 render 画：
+ * 选择列表：@clack/core 的 AutocompletePrompt 管按键、搜索框和还原终端，画面由本文件的 render 画
+ * （搜索框上面空一行，和命令行隔开）：
  *
- *   ❯ type to filter…                                   14 scripts
+ *   ❯ type to filter…                   14 scripts
  *
  *   │ ●  root        dev
  *   │                build
@@ -11,6 +12,7 @@
  *
  *   ↑↓ select  ·  ⏎ run  ·  esc exit
  *
+ * 脚本数靠右对齐到列表的宽度（列表窄时按 MIN_HEADER_WIDTH），不对齐到终端最右边。
  * 有说明（ruleo.config.ts 里写的）时每行在脚本名后面显示说明。按包分组，包名去掉 `@scope/`、只写在每组的第一行（滚动时可见的第一行也写），焦点的竖线用包的颜色，
  * 命令原文只在焦点行显示。排序用 search.ts
  * 的 rank，组的顺序按组里最匹配的一个。clack 执行到这里才加载，`ruleo run --json`、`--help` 都不加载。
@@ -25,7 +27,7 @@ import type { Terminal } from '../../index.ts'
 import type { Ranked, ScriptEntry } from './search.ts'
 
 import { rank, shortName } from './search.ts'
-import { painter, packageColor } from './color.ts'
+import { painter, packageColors } from './color.ts'
 
 export interface PickOptions {
   terminal: Terminal
@@ -47,8 +49,10 @@ type Prompt = Omit<AutocompletePrompt<Row>, 'prompt'>
 
 const PLACEHOLDER = 'type to filter…'
 const NO_MATCH = 'no matching script'
-/** 列表以外占的行：搜索框、空行、空行、提示 */
-const CHROME_ROWS = 4
+/** 列表以外占的行：空行、搜索框、空行、空行、提示 */
+const CHROME_ROWS = 5
+/** 列表很窄时脚本数也至少在这一列靠右，和提示文字隔开 */
+const MIN_HEADER_WIDTH = 48
 const MAX_ROWS = 12
 const COMMAND_GAP = ' '.repeat(4)
 
@@ -83,6 +87,8 @@ export async function pickScript(
       return draw(this)
     },
   }).prompt()
+  // 取消时清掉了列表，只剩画面开头的空行，clack 收尾又换了一行：退回这两行，终端回到运行前的样子
+  if (isCancel(chosen)) terminal.output.write('\u{1B}[2A')
   return chosen === undefined || Array.isArray(chosen) || isCancel(chosen)
     ? undefined
     : chosen.entry
@@ -100,12 +106,19 @@ function drawer(
   { color, currentPackage }: { color: boolean; currentPackage: string | undefined },
 ): (prompt: Prompt) => string {
   const paint = painter(color)
+  const colors = packageColors(
+    entries.filter((entry) => !entry.package.isRoot).map((entry) => entry.package.name),
+  )
   const tagWidth = currentPackage === undefined ? 0 : ' cwd'.length
   const shown = displayNames(entries)
   const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => width(text))) + tagWidth
   const total = `${entries.length} scripts`
   const hasDescriptions = entries.some((entry) => entry.description !== undefined)
   const scriptWidth = Math.max(...entries.map((entry) => width(entry.script)))
+  const descriptionWidth = Math.max(0, ...entries.map((entry) => width(entry.description ?? '')))
+  const descriptionColumn = hasDescriptions ? COMMAND_GAP.length + descriptionWidth : 0
+  // 不含焦点行命令的一行有多宽：`│ ●  `、包名、三个空格、脚本名、说明
+  const rowWidth = 5 + packageWidth + 3 + scriptWidth + descriptionColumn
 
   return (prompt) => {
     // 写满一行时有的终端会自动换行：少用一列
@@ -117,26 +130,31 @@ function drawer(
           ? ''
           : `${paint(['cyan'], '❯')} ${packageName(chosen.entry)} ${chosen.entry.script}`
       }
+      // 取消时什么都不留，终端回到运行前的样子
       case 'cancel': {
-        return `${paint(['cyan'], '❯')} ${paint(['dim', 'strikethrough'], prompt.userInput)}`
+        return ''
       }
       default: {
-        return [header(prompt, columns), '', ...list(prompt, columns), '', footer(prompt)].join(
+        return ['', header(prompt, columns), '', ...list(prompt, columns), '', footer(prompt)].join(
           '\n',
         )
       }
     }
   }
 
+  /** 搜索框，脚本数靠右：右边对齐到列表的宽度，不超过终端 */
   function header(prompt: Prompt, columns: number): string {
+    // 输入的字用终端的默认前景色：深色主题里是白色，浅色主题里也看得清
     const typed =
       prompt.userInput === ''
-        ? `${prompt.userInputWithCursor}${paint(['yellow', 'dim'], PLACEHOLDER)}`
-        : paint(['yellow'], prompt.userInputWithCursor)
+        ? `${prompt.userInputWithCursor}${paint(['gray'], PLACEHOLDER)}`
+        : prompt.userInputWithCursor
     const shown = prompt.filteredOptions.length
     const count = shown === entries.length ? total : `${shown} / ${total}`
     const left = `${paint(['cyan'], '❯')} ${typed}`
-    const gap = columns - width(stripVTControlCharacters(left)) - count.length
+    const right = Math.min(columns, Math.max(rowWidth, MIN_HEADER_WIDTH))
+    const gap = right - width(stripVTControlCharacters(left)) - count.length
+    // 字打多了放不下脚本数时不显示它
     return gap > 1 ? `${left}${' '.repeat(gap)}${paint(['dim'], count)}` : left
   }
 
@@ -240,6 +258,10 @@ function drawer(
     return paint([colorOf(entry)], shown.get(name)?.text ?? name)
   }
 
+  function colorOf({ package: owner }: ScriptEntry): Style {
+    return owner.isRoot ? 'gray' : (colors.get(owner.name) ?? 'gray')
+  }
+
   /** 命中的字符加下划线。连着的一段一起上色：每次重画都走这里，逐个字符上色要多上千次调用 */
   function marked(text: string, positions: ReadonlySet<number>, styles: Style[]): string {
     if (positions.size === 0) return paint(styles, text)
@@ -254,10 +276,6 @@ function drawer(
       .map((run) => paint(run.isHit ? [...styles, 'underline'] : styles, run.text))
       .join('')
   }
-}
-
-function colorOf({ package: owner }: ScriptEntry): Style {
-  return owner.isRoot ? 'gray' : packageColor(owner.name)
 }
 
 /**

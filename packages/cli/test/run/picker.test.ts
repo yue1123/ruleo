@@ -136,6 +136,17 @@ describe('按键', () => {
     expect(input.listenerCount('keypress')).toBe(0)
   })
 
+  it.each([
+    ['Ctrl+C', '', '\u{3}'],
+    ['Esc', '', '\u{1B}'],
+    ['打了字再 Esc', 'cli', '\u{1B}'],
+  ])('%s 取消后终端上什么都不留，光标回到运行前的位置', async (_, query, key) => {
+    const { input, picked, raw } = await open(query)
+    await press(input, key)
+    await picked
+    expect(screen(raw())).toEqual({ lines: [], row: 0 })
+  })
+
   it('选中后同样交还终端：脚本才能接着读', async () => {
     const { input, picked, rawModes } = await open('frame test')
     await press(input, ENTER)
@@ -153,6 +164,63 @@ describe('按键', () => {
     expect(rawModes.at(-1)).toBe(false)
   })
 })
+
+/**
+ * 把输出放到一块屏幕上，得到剩下的非空行和光标所在的行。只认 clack 和本插件用到的控制码：
+ * 回车、换行、光标上下左移（`ESC [ n A/B/D`）、清到屏幕末尾（`ESC [ J`），其余控制码忽略
+ */
+function screen(output: string): { lines: string[]; row: number } {
+  const state: Screen = { lines: [], row: 0, column: 0 }
+  for (const [token, count = '', command] of output.matchAll(
+    /\u{1B}\[\??(\d*)([A-Za-z])|[^\u{1B}]/gu,
+  )) {
+    // 控制码按字母分，其余按字符本身：普通字符 A 和 ESC [ A 不会混
+    apply(state, command === undefined ? token : `ESC ${command}`, count === '' ? 1 : Number(count))
+  }
+  return { lines: state.lines.filter((line) => line.trim() !== ''), row: state.row }
+}
+
+interface Screen {
+  lines: string[]
+  row: number
+  column: number
+}
+
+function apply(state: Screen, key: string, steps: number): void {
+  switch (key) {
+    case '\r': {
+      state.column = 0
+      return
+    }
+    case '\n': {
+      state.row += 1
+      state.column = 0
+      return
+    }
+    case 'ESC A': {
+      state.row = Math.max(state.row - steps, 0)
+      return
+    }
+    case 'ESC B': {
+      state.row += steps
+      return
+    }
+    case 'ESC D': {
+      state.column = Math.max(state.column - steps, 0)
+      return
+    }
+    case 'ESC J': {
+      state.lines.splice(state.row, Infinity, (state.lines[state.row] ?? '').slice(0, state.column))
+      return
+    }
+    default: {
+      if (key.startsWith('ESC ')) return
+      const line = (state.lines[state.row] ?? '').padEnd(state.column)
+      state.lines[state.row] = line.slice(0, state.column) + key + line.slice(state.column + 1)
+      state.column += 1
+    }
+  }
+}
 
 /** 最后一帧里列表的行（竖线开头） */
 function rows(text: string): string[] {
@@ -268,8 +336,8 @@ describe('画面', () => {
       .filter((line) => /^\S*[│┃]/u.test(stripVTControlCharacters(line)))
     const [focused, ...others] = lines
     // 第一个转义码是竖线的颜色，脚本名的颜色和它一样
-    const barColor = /\u{1B}\[(\d+)m/u.exec(focused ?? '')?.[1]
-    expect(focused).toContain(`\u{1B}[1m\u{1B}[${barColor ?? ''}m`)
+    const barColor = /\u{1B}\[([\d;]+)m/u.exec(focused ?? '')?.[1]
+    expect(focused).toContain(`\u{1B}[${barColor ?? ''}m\u{1B}[1m`)
     expect(others.every((line) => !line.includes('\u{1B}[1m'))).toBe(true)
     await press(input, '\u{3}')
     await picked
