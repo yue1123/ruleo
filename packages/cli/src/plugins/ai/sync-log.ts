@@ -49,7 +49,7 @@ export async function isRecentlySynced(location: ScopeLocation): Promise<boolean
   return elapsed >= 0 && elapsed < (last.isOk ? FRESH : BACKOFF)
 }
 
-function logFile(): string {
+export function logFile(): string {
   return path.join(aiHome(), 'auto-sync.log')
 }
 

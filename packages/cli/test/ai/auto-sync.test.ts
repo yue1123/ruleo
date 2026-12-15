@@ -108,6 +108,7 @@ describe.each(['workspace', 'user'] as const)('开关（%s）', (scope) => {
     expect(shownAgain.stdout).toContain('自动同步 Claude Code、Cursor、GitHub Copilot、Codex')
     if (scope === 'workspace') expect(git(cwd, 'status', '--porcelain')).toBe('')
 
+    write(home.current, LOG, '上次的日志\n')
     const enabled = snapshot(base)
     await ai(cwd, 'auto-sync', 'on')
     await ai(cwd, 'pull')
@@ -116,7 +117,9 @@ describe.each(['workspace', 'user'] as const)('开关（%s）', (scope) => {
 
     await ai(cwd, 'auto-sync', 'off')
     expect(snapshot(base)).toEqual(before)
-    expect(hasFile(home.current, '.ruleo/ai/auto-sync.sh')).toBe(false)
+    for (const file of ['auto-sync.sh', 'ruleo-path', 'auto-sync.log']) {
+      expect(hasFile(home.current, `.ruleo/ai/${file}`), file).toBe(false)
+    }
     expect(await exitCodeOf(cwd, 'status')).toBe(0)
   })
 

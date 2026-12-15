@@ -203,8 +203,11 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
     mode.color ? styleText(format, text, { validateStream: false }) : text
   const { changes } = scope
   const lines = scopeLines(scope, report, paint)
-  // 只是看开关，或者本来就是这样
-  if (report.action === 'auto-sync' && changes.length === 0) return lines.join('\n')
+  // 只是看有哪些角色、开着哪些，或者本来就是这样
+  const isShown =
+    (report.action === 'role' && report.dryRun) ||
+    (report.action === 'auto-sync' && changes.length === 0)
+  if (isShown) return lines.join('\n')
   const next = NEXT_STEPS[report.action]
   if (next !== undefined) {
     lines.push('', next)

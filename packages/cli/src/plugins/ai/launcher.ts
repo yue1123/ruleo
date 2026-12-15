@@ -17,6 +17,7 @@ import type { Scope } from './tools.ts'
 import type { Self } from '../../index.ts'
 
 import { aiHome } from './state.ts'
+import { logFile } from './sync-log.ts'
 
 function launcherFile(): string {
   return path.join(aiHome(), 'auto-sync.sh')
@@ -90,7 +91,9 @@ export async function writeLauncher({ node, script }: Self): Promise<void> {
   await writeIfChanged(pathFile(), `${node}\n${script}\n`)
 }
 
+/** 没有哪个工具开着了：入口和日志都不留 */
 export async function removeLauncher(): Promise<void> {
+  await rm(logFile(), { force: true })
   await rm(launcherFile(), { force: true })
   await rm(pathFile(), { force: true })
 }
