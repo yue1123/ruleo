@@ -1,0 +1,355 @@
+/**
+ * generate：临时目录里真实的生成器仓库（部分用例是 git 仓库，测 ref）和真实的 pnpm 工作区，进程内运行（runCli）。
+ * 期望的文件内容照模板和变量的规则手写，不从实现算。报错的用例在 errors.test.ts。
+ */
+
+import path from 'node:path'
+import { it, expect, describe } from 'vitest'
+import { rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { styleText, stripVTControlCharacters } from 'node:util'
+
+import { runCli } from '../../src/testing.ts'
+import { git, project, commitAll } from '../helpers.ts'
+import {
+  PAGE,
+  MANIFEST,
+  readFile,
+  appProject,
+  generateJson,
+  templateRepository,
+} from './helpers.ts'
+
+const VUE_PAGE = `<script setup lang="ts">
+import { useUserProfileQuery } from '@/api/user-profile'
+</script>
+
+<template>
+  <Layout name="default" title=""><IdPage /></Layout>
+</template>
+`
+const PAGE_ARGUMENTS = ['page', 'users/[id]', '--set', 'api=user-profile']
+const WEB_PAGE = 'packages/web/src/pages/users/[id].vue'
+const WEB_TEST = 'packages/web/src/pages/users/[id].test.ts'
+
+function setup(): { root: string; repository: string; web: string } {
+  const repository = templateRepository()
+  const root = appProject(repository)
+  return { root, repository, web: path.join(root, 'packages/web') }
+}
+
+describe('列出生成器', () => {
+  it('文字：每个生成器一条能直接运行的用法（带上必填选项）、写到哪里、选项', async () => {
+    const { web } = setup()
+    const { exitCode, stdout, stderr } = await runCli(['generate'], { cwd: web })
+    expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
+    expect(stdout).toContain(
+      [
+        '  page  新建一个页面（约定式路由）',
+        "    用法  pnpm ruleo generate page 'users/[id]' --set api=<值>",
+        '    名字  页面路径，相对 src/pages/，不带扩展名',
+        '    写到  目标包的目录，按包的框架选 vue、react 版本',
+        '    选项  --set title=<值>            页面标题（默认空）',
+        '          --set layout=default|blank  布局（默认 default）',
+        '          --set api=<值>              用到的接口模块（必填）',
+      ].join('\n'),
+    )
+    expect(stdout).toContain(
+      '  api  新建一个接口模块\n    用法  pnpm ruleo generate api user-profile\n',
+    )
+    expect(stdout).toContain('  package  新建一个包\n')
+    expect(stdout).toContain('    写到  仓库根目录\n')
+    // 不接着终端：没有颜色码
+    expect(stdout).toBe(stripVTControlCharacters(stdout))
+  })
+
+  it('接着终端时生成器名加粗', async () => {
+    const { web } = setup()
+    const { stdout } = await runCli(['generate'], { cwd: web, stdoutIsTTY: true })
+    expect(stdout).toContain(`  ${styleText('bold', 'page', { validateStream: false })}  `)
+  })
+
+  it('--json：data 里是完整的声明，加上生成器名和默认的 base', async () => {
+    const { web, repository } = setup()
+    const { exitCode, ok, data } = await generateJson(web)
+    expect({ exitCode, ok }).toEqual({ exitCode: 0, ok: true })
+    expect(data).toEqual({
+      source: `${repository}（工作区，包括未提交的改动）`,
+      generators: [
+        { generator: 'page', base: 'package', ...PAGE },
+        { generator: 'store', base: 'package', options: {}, ...MANIFEST.generators.store },
+        { generator: 'api', base: 'package', options: {}, ...MANIFEST.generators.api },
+        { generator: 'package', options: {}, ...MANIFEST.generators.package },
+      ],
+    })
+  })
+})
+
+describe('生成', () => {
+  it('Vue 包用 vue 版本：路径和内容里的变量换成值，去掉 .template，没写的选项用默认值', async () => {
+    const { root, repository, web } = setup()
+    const { exitCode, ok, data } = await generateJson(web, ...PAGE_ARGUMENTS)
+    expect({ exitCode, ok }).toEqual({ exitCode: 0, ok: true })
+    expect(data).toEqual({
+      generator: 'page',
+      framework: 'vue',
+      source: `${repository}（工作区，包括未提交的改动）`,
+      files: [
+        { path: WEB_TEST, status: 'create' },
+        { path: WEB_PAGE, status: 'create' },
+      ],
+    })
+    expect(readFile(root, WEB_PAGE)).toBe(VUE_PAGE)
+    expect(readFile(root, WEB_TEST)).toBe('// users/[id] 的测试')
+  })
+
+  it('React 包用 react 版本', async () => {
+    const { root } = setup()
+    const { data } = await generateJson(path.join(root, 'packages/admin'), ...PAGE_ARGUMENTS)
+    expect(data).toMatchObject({
+      framework: 'react',
+      files: [{ path: 'packages/admin/src/pages/users/[id].tsx', status: 'create' }],
+    })
+    expect(readFile(root, 'packages/admin/src/pages/users/[id].tsx')).toBe(
+      'export function IdPage() {\n  return USER_PROFILE\n}\n',
+    )
+  })
+
+  it('--package 写包名或目录，从仓库里的任何目录运行都一样', async () => {
+    const { root } = setup()
+    await generateJson(root, ...PAGE_ARGUMENTS, '--package', '@x/admin')
+    await generateJson(
+      path.join(root, 'packages/admin'),
+      'store',
+      'cart',
+      '--package',
+      'packages/web',
+    )
+    expect(readFile(root, 'packages/admin/src/pages/users/[id].tsx')).toBeDefined()
+    expect(readFile(root, 'packages/web/src/stores/cart.ts')).toBe(
+      "export const useCartStore = defineStore('cart', {})\n",
+    )
+  })
+
+  it('不分框架的生成器不看包的框架', async () => {
+    const { root } = setup()
+    const { data } = await generateJson(path.join(root, 'packages/lib'), 'api', 'user-profile')
+    expect(data).toEqual(expect.not.objectContaining({ framework: expect.anything() }))
+    expect(readFile(root, 'packages/lib/src/api/user-profile.ts')).toBe(
+      "export const userProfileUrl = '/user-profile'\n",
+    )
+  })
+
+  it('base 是 root 的生成器写到仓库根目录下，不管在哪个包里运行', async () => {
+    const { root, web } = setup()
+    const { data } = await generateJson(web, 'package', 'date-utils')
+    expect(data).toMatchObject({
+      files: [
+        { path: 'packages/date-utils/package.json', status: 'create' },
+        { path: 'packages/date-utils/src/index.ts', status: 'create' },
+      ],
+    })
+    expect(readFile(root, 'packages/date-utils/package.json')).toBe('{ "name": "@x/date-utils" }\n')
+    expect(readFile(root, 'packages/date-utils/src/index.ts')).toBe('')
+    expect(readFile(root, 'packages/web/packages/date-utils/package.json')).toBeUndefined()
+  })
+
+  it('--set 写的值代替默认值', async () => {
+    const { root, web } = setup()
+    await generateJson(web, ...PAGE_ARGUMENTS, '--set', 'layout=blank', '--set', 'title=用户')
+    expect(readFile(root, WEB_PAGE)).toContain('<Layout name="blank" title="用户">')
+  })
+
+  it('文字：每个文件一行，最后提示接着检查', async () => {
+    const { web } = setup()
+    const { exitCode, stdout } = await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
+    expect(exitCode).toBe(0)
+    expect(stdout).toBe(
+      [
+        '✓ generate（generate）',
+        '',
+        `  新建  ${WEB_TEST}`,
+        `  新建  ${WEB_PAGE}`,
+        '',
+        '  接着运行 pnpm ruleo check --changed，检查生成的文件。',
+        '',
+      ].join('\n'),
+    )
+  })
+})
+
+describe('已有的文件', () => {
+  it('重复运行：已存在且内容相同的不动，只补上缺的，结果和第一次一样', async () => {
+    const { root, web } = setup()
+    await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
+    const again = await generateJson(web, ...PAGE_ARGUMENTS)
+    expect({ exitCode: again.exitCode, ok: again.ok }).toEqual({ exitCode: 0, ok: true })
+    expect(again.data).toMatchObject({
+      files: [
+        { path: WEB_TEST, status: 'unchanged' },
+        { path: WEB_PAGE, status: 'unchanged' },
+      ],
+    })
+
+    // 只缺这一个
+    rmSync(path.join(root, WEB_TEST))
+    const { stdout } = await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
+    expect(stdout).toContain(`\n  新建          ${WEB_TEST}\n  已存在且相同  ${WEB_PAGE}\n`)
+    expect(readFile(root, WEB_TEST)).toBe('// users/[id] 的测试')
+  })
+
+  it('有冲突时一个文件都不写：内容不同的文件、同名的目录都算冲突', async () => {
+    const { root, web } = setup()
+    mkdirSync(path.join(root, 'packages/web/src/pages/users'), { recursive: true })
+    writeFileSync(path.join(root, WEB_PAGE), '<template>我自己写的</template>\n')
+    const { exitCode, ok, data, issues } = await generateJson(web, ...PAGE_ARGUMENTS)
+    expect({ exitCode, ok }).toEqual({ exitCode: 1, ok: false })
+    expect(data).toMatchObject({
+      files: [
+        { path: WEB_TEST, status: 'create' },
+        { path: WEB_PAGE, status: 'conflict' },
+      ],
+    })
+    expect(issues).toEqual([
+      {
+        message:
+          '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。有冲突时一个文件都不写',
+        file: WEB_PAGE,
+      },
+    ])
+    expect(readFile(root, WEB_TEST)).toBeUndefined()
+    expect(readFile(root, WEB_PAGE)).toBe('<template>我自己写的</template>\n')
+
+    mkdirSync(path.join(root, 'packages/web/src/stores/cart.ts'), { recursive: true })
+    const directory = await generateJson(web, 'store', 'cart')
+    expect(directory.data).toMatchObject({
+      files: [{ path: 'packages/web/src/stores/cart.ts', status: 'conflict' }],
+    })
+  })
+})
+
+describe('--patch', () => {
+  /** 工作区提交进 git，--patch 的输出写成文件交给 git apply */
+  async function applyPatch(root: string, cwd: string, argv: string[]): Promise<string> {
+    const { exitCode, stdout, stderr } = await runCli(['generate', ...argv, '--patch'], { cwd })
+    expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
+    const file = path.join(project({}), 'generate.patch')
+    writeFileSync(file, stdout)
+    git(root, 'apply', file)
+    return stdout
+  }
+
+  it('不写文件；git apply 补丁后再生成一次，文件都是已存在且相同', async () => {
+    const { root, web } = setup()
+    commitAll(root)
+    const page = await runCli(['generate', ...PAGE_ARGUMENTS, '--patch'], { cwd: web })
+    expect(readFile(root, WEB_PAGE)).toBeUndefined()
+    expect(page.stdout).toBe(
+      [
+        `diff --git a/${WEB_TEST} b/${WEB_TEST}`,
+        'new file mode 100644',
+        '--- /dev/null',
+        `+++ b/${WEB_TEST}`,
+        '@@ -0,0 +1 @@',
+        '+// users/[id] 的测试',
+        String.raw`\ No newline at end of file`,
+        `diff --git a/${WEB_PAGE} b/${WEB_PAGE}`,
+        'new file mode 100644',
+        '--- /dev/null',
+        `+++ b/${WEB_PAGE}`,
+        '@@ -0,0 +1,7 @@',
+        ...VUE_PAGE.trimEnd()
+          .split('\n')
+          .map((line) => `+${line}`),
+        '',
+      ].join('\n'),
+    )
+
+    await applyPatch(root, web, PAGE_ARGUMENTS)
+    // 空文件和根目录下的路径
+    await applyPatch(root, web, ['package', 'date-utils'])
+    for (const argv of [PAGE_ARGUMENTS, ['package', 'date-utils']]) {
+      const { exitCode, data } = await generateJson(web, ...argv)
+      expect(exitCode).toBe(0)
+      const files = (data as { files: { status: string }[] }).files
+      expect(files.map((file) => file.status)).toEqual(['unchanged', 'unchanged'])
+    }
+  })
+
+  it('全都已存在且相同时补丁是空的；有冲突时补丁是空的，冲突写到 stderr', async () => {
+    const { root, web } = setup()
+    await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
+    const same = await runCli(['generate', ...PAGE_ARGUMENTS, '--patch'], { cwd: web })
+    expect(same).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+
+    writeFileSync(path.join(root, WEB_PAGE), 'changed\n')
+    const conflict = await runCli(['generate', ...PAGE_ARGUMENTS, '--patch'], { cwd: web })
+    expect({ exitCode: conflict.exitCode, stdout: conflict.stdout }).toEqual({
+      exitCode: 1,
+      stdout: '',
+    })
+    expect(conflict.stderr).toContain(`有冲突时一个文件都不写：${WEB_PAGE}`)
+  })
+})
+
+describe('来源', () => {
+  it('本地目录没写 ref 时读工作区，包括未提交的改动；写了 ref 时拉那个版本', async () => {
+    const repository = templateRepository()
+    commitAll(repository)
+    git(repository, 'tag', 'v1')
+    const changed = {
+      ...MANIFEST,
+      generators: { ...MANIFEST.generators, page: { ...PAGE, description: '改过的' } },
+    }
+    writeFileSync(path.join(repository, 'generators.json'), JSON.stringify(changed))
+
+    const description = async (cwd: string, ...argv: string[]): Promise<unknown> => {
+      const { data } = await generateJson(cwd, ...argv)
+      const { source, generators } = data as {
+        source: string
+        generators: { description: string }[]
+      }
+      return { source, page: generators[0]?.description }
+    }
+    const root = appProject(repository)
+    expect(await description(root)).toEqual({
+      source: `${repository}（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）`,
+      page: '改过的',
+    })
+    expect(await description(root, '--ref', 'v1')).toEqual({
+      source: `${repository}#v1`,
+      page: PAGE.description,
+    })
+
+    // 写在配置里的 ref 一样生效；配置里的本地目录相对仓库根目录
+    const pinned = appProject(undefined)
+    writeFileSync(
+      path.join(pinned, 'ruleo.config.ts'),
+      `export default { generate: { source: ${JSON.stringify(path.relative(pinned, repository))}, ref: 'v1' } }\n`,
+    )
+    expect(await description(path.join(pinned, 'packages/web'))).toEqual({
+      source: `${repository}#v1`,
+      page: PAGE.description,
+    })
+  })
+
+  it('--source 代替配置里的仓库，相对路径按当前目录算；配置里的 ref 不跟过去', async () => {
+    const other = templateRepository({
+      'generators.json': {
+        schemaVersion: 1,
+        generators: { widget: { ...MANIFEST.generators.api, description: '另一个仓库的' } },
+      },
+    })
+    // 配置里的仓库不是模板仓库、也没有 v9：用到了就会报错
+    const notTemplates = project({})
+    const configured = appProject(undefined, {
+      'ruleo.config.ts': `export default { generate: { source: ${JSON.stringify(notTemplates)}, ref: 'v9' } }\n`,
+    })
+    const web = path.join(configured, 'packages/web')
+    const { exitCode, data } = await generateJson(web, '--source', path.relative(web, other))
+    expect(exitCode).toBe(0)
+    expect(data).toMatchObject({
+      source: `${other}（工作区，包括未提交的改动）`,
+      generators: [{ generator: 'widget', description: '另一个仓库的' }],
+    })
+  })
+})
