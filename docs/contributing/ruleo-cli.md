@@ -146,19 +146,21 @@ packages/cli/
 │       │   ├── names.ts、project-names.ts  # 名字的规则：安全规则、模板的 pattern、ruleo.config.ts 的 generate.names
 │       │   ├── variables.ts、template.ts、case.ts  # --set 的校验、占位符的替换、大小写变换
 │       │   └── plan.ts、patch.ts、report.ts、errors.ts  # 渲染出哪些文件、--patch 的 diff、文字输出、报错
-│       ├── ai/             # 命令 ai：把团队仓库的 rules、skills、MCP 同步进各个 AI 工具（参考 teamai-cli）
-│       │   ├── index.ts        # 声明：命令 ai 和子命令 init / pull / status（默认）/ uninstall，各自的参数
-│       │   ├── init.ts、pull.ts、status.ts、uninstall.ts  # 每条子命令的 run，各几行
-│       │   ├── actions.ts      # 子命令共用的实现：接入；pull / status / uninstall 都是「算计划、看要不要执行」
-│       │   ├── tools.ts        # 工具描述表：每个工具在每个范围里把规则、skills、MCP 放在哪、用什么格式（只在这里按工具区分）
-│       │   ├── team.ts         # 读团队仓库，写错的一次报全
-│       │   ├── frontmatter.ts、rules.ts  # 规则的 frontmatter（paths:）和按工具渲染、AGENTS.md 的区域
-│       │   ├── mcp.ts          # MCP 条目按工具渲染；JSON / TOML 里只改 ruleo 管的条目
-│       │   ├── toml.ts         # 在 config.toml 的原文里找一个表定义在哪几行
-│       │   ├── blocks.ts       # 有标记的区域（AGENTS.md、.git/info/exclude）
-│       │   ├── sync.ts         # 期望的状态 → 对照磁盘和账本的计划 → 执行
-│       │   ├── state.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；克隆、刷新团队仓库，写 exclude
-│       │   └── report.ts、types.ts  # 文字和 --json 的输出
+│       ├── ai/             # 命令 ai：把团队仓库的 rules、skills、MCP、hooks 同步进各个 AI 工具，也能推回去（参考 teamai-cli）
+│       │   ├── index.ts        # 声明：命令 ai 和各条子命令，各自的参数
+│       │   ├── init.ts、pull.ts、status.ts、push.ts、approve.ts、auto-sync.ts、role.ts、pin.ts、unpin.ts、install.ts、uninstall.ts  # 每条子命令的 run
+│       │   ├── scopes.ts       # 这次处理哪些范围、每个范围里哪些工具在用
+│       │   ├── synchronize.ts、background.ts  # pull 和 status 共用的流程；自动同步在后台的那一次 pull
+│       │   ├── apply.ts、sync.ts  # 期望的状态 → 对照磁盘和账本的计划 → 执行
+│       │   ├── tools.ts        # 工具描述表：每个工具把规则、skills、MCP、hooks 放在哪、用什么格式（只在这里按工具区分）
+│       │   ├── team.ts、roles.ts  # 读团队仓库，写错的一次报全；按角色挑出要发的
+│       │   ├── frontmatter.ts、rules.ts、restore.ts  # 规则的 frontmatter（paths:）、按工具渲染、反过来还原
+│       │   ├── mcp.ts、toml.ts、blocks.ts  # MCP 条目，JSON / TOML 里只改 ruleo 管的；有标记的区域（AGENTS.md、exclude）
+│       │   ├── hooks.ts、hook-file.ts、hook-targets.ts、approvals.ts  # 团队的 hook 和脚本目录；按工具渲染、合并；写到哪个文件；同意过哪些版本
+│       │   ├── launcher.ts、lock.ts、sync-log.ts  # 自动同步的入口脚本、锁、上次同步的时间和日志
+│       │   ├── push-edits.ts、git-push.ts、secrets.ts  # 推回：要推哪些、还原成什么；合并、提交、推分支；找密钥
+│       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；账本按工具拆开合上；团队仓库的克隆和 exclude
+│       │   └── report.ts、types.ts、prompt.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；转义控制字符
 │       └── explain/        # 还没有
 ├── skills/                 # （以后）随包发布的 skill 源文件，作为 ai 的另一个来源放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
@@ -273,6 +275,7 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `env`        | 环境变量。起子进程要改其中几个时用 `{ ...env, 名字: 值 }`，不要读 `process.env`；颜色、agent、CI 看 `mode`                                                                                                                                                                                             |
 | `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                                                                                                                            |
 | `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `scriptInfo`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包，`scriptInfoProblems()` 给出 `scriptInfo` 里对不上的包和脚本（不让 `packages()` 失败，由用说明的命令提示）；第一次调用才读，一次运行只读一次 |
+| `self`       | `{ node, script }`：正在运行的这个 ruleo 和 Node 的绝对路径。要在别的时候再运行一次自己（如写进 AI 工具的 hook）时用，不能假定 `PATH` 里找得到                                                                                                                                                          |
 | `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                                                                                                                                   |
 | `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                                                                                                                                       |
 
@@ -526,7 +529,8 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 **`ai` 已完成，取代了下面计划的 `sync`**（skill 还没开始）。为什么、和计划不一样的地方见决策的 [修订](/design/decisions/ruleo-cli#revision-ai)：
 
-- 内容来自一个独立的团队仓库（`pnpm ruleo ai init <仓库>`），不是各插件；写进五个 AI 工具（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），除了说明和 skill 还有 MCP
+- 内容来自一个独立的团队仓库（`pnpm ruleo ai init <仓库>`），不是各插件；写进五个 AI 工具（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），除了说明和 skill 还有 MCP 和 hooks
+- 后来加上了按工具卸载、固定版本、角色、hooks、自动同步和推回，见 [修订](/design/decisions/ruleo-cli#revision-ai-team)
 - `AGENTS.md` 的区域只给没有规则目录的 Codex 用；没有区域时加在末尾，不报错
 - 没有 `check sync`：生成的文件在项目之外或被 exclude 掉，CI 里没有接入，查不了；本地用 `pnpm ruleo ai`（`status`）看还差什么，有差别时退出码 1
 - 插件附带说明和 skill 的扩展点还没开：以后作为 `ai` 的另一个来源

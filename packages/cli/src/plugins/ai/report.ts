@@ -145,7 +145,7 @@ function summaryVerb({ action, dryRun }: Report): string {
 
 /** 只改 ruleo 自己的设置、不写工具文件的子命令：接下来做什么 */
 const NEXT_STEPS: Partial<Record<AiJson['action'], string>> = {
-  init: '接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。',
+  init: '接入了。运行 pnpm ruleo ai pull 把团队的内容写进上面这些工具。',
   pin: '固定好了。运行 pnpm ruleo ai pull 换成这个版本的内容。',
   role: '运行 pnpm ruleo ai pull 按选的角色同步。',
   unpin: '解除了固定。运行 pnpm ruleo ai pull 换成默认分支的内容。',

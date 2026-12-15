@@ -1,5 +1,5 @@
 /**
- * ai：把团队仓库里的 rules、skills 和 MCP 按各个 AI 工具的格式同步进它们读的位置（参考 Tencent/teamai-cli）。
+ * ai：把团队仓库里的 rules、skills、MCP 和 hooks 按各个 AI 工具的格式同步进它们读的位置（参考 Tencent/teamai-cli）。
  *
  *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
@@ -171,7 +171,7 @@ export const ai = definePlugin({
   apiVersion: 1,
   commands: {
     ai: {
-      description: '把团队仓库里的 rules、skills 和 MCP 同步进各个 AI 工具',
+      description: '把团队仓库里的 rules、skills、MCP 和 hooks 同步进各个 AI 工具',
       default: 'status',
       subcommands: {
         init: {

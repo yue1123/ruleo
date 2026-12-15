@@ -25,13 +25,15 @@ pnpm ruleo run --json          # 列出根目录和各包的全部脚本
 pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
 pnpm ruleo generate new page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
 pnpm ruleo ai init <团队仓库>  # 接入团队仓库（克隆到 ~/.ruleo/ai/），--scope user 写进家目录
-pnpm ruleo ai pull             # 把团队的 rules、skills、MCP 写进 Claude Code、Cursor、Copilot、Codex、Antigravity
-pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的全部内容
+pnpm ruleo ai pull             # 把团队的 rules、skills、MCP、hooks 写进 Claude Code、Cursor、Copilot、Codex、Antigravity
+pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的内容（--tool 只撤某个工具的）
+pnpm ruleo ai push             # 把改过的规则和 skill 推到团队仓库的新分支
+pnpm ruleo ai auto-sync on     # 会话开始时自动在后台 pull
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的子命令调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
 
-`ai` 只改自己写过的东西：账本记下写进去的每个文件和 MCP 条目的哈希，你改过的保留、不是 ruleo 写的跳过（`--force` 才动），写进项目的文件列进 `.git/info/exclude`。
+`ai` 只改自己写过的东西：账本记下写进去的每个文件、MCP 和 hook 条目的哈希，你改过的保留、不是 ruleo 写的跳过（`--force` 才动），写进项目的文件列进 `.git/info/exclude`。
 
 `info` 的分层表来自项目自己的 `.dependency-cruiser.*`：加载它，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，给出的是实际生效的分层，每一层标出目录建了没有。没配依赖检查的项目这一块写「跳过」。
 

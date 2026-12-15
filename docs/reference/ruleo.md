@@ -21,7 +21,7 @@
   generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
     generate list     列出生成器，每个带一条能直接运行的用法（generate）
     generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
-  ai                  把团队仓库里的 rules、skills 和 MCP 同步进各个 AI 工具（ai）
+  ai                  把团队仓库里的 rules、skills、MCP 和 hooks 同步进各个 AI 工具（ai）
     ai init           接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件（ai）
     ai pull           拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的（ai）
     ai status         不拉取，列出和团队仓库还差什么；有差别时退出码 1（ai）
@@ -617,7 +617,7 @@ export default defineConfig({
 
 ## ai {#ai}
 
-把一个团队仓库里的 rules、skills 和 MCP，按每个 AI 工具的格式写进它们读的位置。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli) 的 `teamai init` / `pull` / `uninstall`。
+把一个团队仓库里的 rules、skills、MCP 和 hooks，按每个 AI 工具的格式写进它们读的位置，也能把你改过的推回去。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli)。
 
 ```
 用法：pnpm ruleo ai [子命令] [参数] [--json] [--patch] [--debug]
@@ -626,20 +626,34 @@ export default defineConfig({
   init                接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件
   pull                拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的
   status              不拉取，列出和团队仓库还差什么；有差别时退出码 1
-  uninstall           撤回 ruleo 写过的全部内容
+  push                把改过的、新建的 rules 和 skills 推到团队仓库的新分支
+  approve             看团队的 hook 会执行什么，同意以后 pull 才写进工具
+  auto-sync           会话开始时自动在后台 pull，默认关；可以随时开关
+  role                看有哪些角色、选自己的角色，下次 pull 生效
+  pin                 固定在团队仓库的某个分支、tag 或提交，下次 pull 生效
+  unpin               解除固定，跟着团队仓库的默认分支
+  install             把单独卸载过的工具加回来
+  uninstall           撤回 ruleo 写过的内容，可以只撤某几个工具的
 ```
 
-| 子命令                             | 参数                                                                                                                                                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init <repo>`                      | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
-| `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和 MCP 条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么                                                                            |
-| `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                       |
-| `uninstall`                        | `--scope`；`--force`：你改过的也删；`--dry-run`。全部撤回以后连 `~/.ruleo/ai/` 下这个范围的数据一起删                                                                                            |
+| 子命令                             | 参数                                                                                                                                                                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init <repo>`                      | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--role`：选角色，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
+| `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么；`--background`：自动同步用的，见 [自动同步](#ai-auto-sync)                                                   |
+| `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                                                     |
+| `push [文件…]`                     | `--scope`；`--message`（`-m`）：提交信息；`--yes`（`-y`）：不提问；`--dry-run`：只列出会推什么。见 [推回团队](#ai-push)                                                                                                       |
+| `approve [hook…]`                  | `--scope`。见 [hooks](#ai-hooks)                                                                                                                                                                                              |
+| `auto-sync [on \| off]`            | `--scope`；`--tool`：只开关这些工具的，可以写多次。不写 `on` / `off` 时只看现在开着哪些                                                                                                                                       |
+| `role [角色…]`                     | `--scope`；`--clear`：一个都不选。不写角色时列出有哪些、选了哪些                                                                                                                                                              |
+| `pin <ref>`、`unpin`               | `<ref>`：分支、tag 或提交号（至少 7 位）；`--scope`。见 [固定版本](#ai-pin)                                                                                                                                                   |
+| `install`                          | `--tool`（必填，可以写多次）；`--scope`；`--force`；`--dry-run`。见 [只卸载某几个工具](#ai-uninstall)                                                                                                                         |
+| `uninstall`                        | `--tool`：只卸载这些工具，可以写多次；`--yes`（`-y`）：不提问，全部卸载；`--scope`；`--force`：你改过的也删；`--dry-run`                                                                                                      |
 
-- `--scope`：`workspace` 是当前项目，`user` 是家目录（所有项目都生效）。`pull`、`status`、`uninstall` 不写时处理接入过的全部
+- `--scope`：`workspace` 是当前项目，`user` 是家目录（所有项目都生效）。不写时处理接入过的全部；`role`（要改时）、`pin`、`unpin`、`push` 一次只处理一个，两个都接入了时必须写，否则报 `AI_SCOPE_REQUIRED`
 - 每条子命令只认自己的参数，用了别的子命令的参数报 `UNKNOWN_OPTION`（报错里写明它是哪条子命令的参数），子命令名写错报 `UNKNOWN_SUBCOMMAND`；见 [所有命令共用的约定](#conventions)
 - `--json` 里这一项的 `name` 是 `ai pull` 这样的全名
-- 不提问：要覆盖、要删别人的东西都靠 `--force` 写明
+- 只有 `uninstall`（选工具）、`approve`、`push` 会提问，而且只在接着终端时；每个提问都有等价的参数
+- 会写文件的子命令共用一把锁，同一时间只跑一个：别的正在跑时最多等 30 秒，还等不到报 `AI_BUSY`。`status` 和 `--dry-run`（`push` 除外，它要在临时目录里合并）不拿锁
 
 ### 团队仓库的布局 {#ai-team}
 
@@ -647,6 +661,8 @@ export default defineConfig({
 rules/<名字>.md                    一条规则；frontmatter 里可以写 paths: 只对某些文件生效
 skills/<名字>/SKILL.md（和其他文件） 一个 skill，frontmatter 要有 name 和 description
 mcp/mcp.json                       MCP 服务
+hooks/<名字>/hook.json（和脚本）     一个 hook，见下面的 hooks
+roles/<角色>/                       里面也是 rules/、skills/、mcp/、hooks/，只给选了这个角色的人
 ```
 
 ```md
@@ -702,7 +718,33 @@ Antigravity 的 `timeoutSeconds` 同时限制连接和每次工具调用（不�
 
 要给 Codex 用的服务，`env` 写成同名的（`"DOCS_TOKEN": "${DOCS_TOKEN}"`）。上面例子里的 `"TOKEN": "${DOCS_TOKEN}"` Codex 会把 `${DOCS_TOKEN}` 这几个字原样传给服务。
 
-团队仓库写错了（skill 缺 `name` / `description`、MCP 字段不对）时报 `AI_TEAM_INVALID`，一次列出全部问题，一个文件都不改。
+团队仓库写错了（skill 缺 `name` / `description`、MCP 或 hook 的字段不对）时报 `AI_TEAM_INVALID`，一次列出全部问题，一个文件都不改。
+
+### 角色 {#ai-roles}
+
+团队仓库根目录的内容给所有人，`roles/<角色>/` 里的只给选了这个角色的人。自己选，可以选几个：
+
+```sh
+pnpm ruleo ai role             # 有哪些角色、选了哪些
+pnpm ruleo ai role web design  # 换成这两个，下次 pull 生效
+pnpm ruleo ai role --clear     # 一个都不选，只要公共的
+```
+
+- 同名时（规则、skill、hook 按文件名，MCP 按服务名）先选的角色优先，公共的排最后；没有用上的那一份列在输出里，`--json` 时在 `shadowed` 里
+- 换了角色以后，不再属于你的、没改过的文件由下次 `pull` 删掉
+- 团队仓库里删掉了你选的角色时只警告，按没选它处理
+
+### 固定版本 {#ai-pin}
+
+```sh
+pnpm ruleo ai pin v1.2.0   # 分支、tag，或提交号（至少 7 位）
+pnpm ruleo ai unpin        # 回到默认分支
+```
+
+- 固定在 tag、提交：一直用固定那时的提交。tag 后来被挪到别的提交时警告，内容不变，要用新的就重新 `pin`
+- 固定在分支：跟着这个分支的新提交
+- 分支和 tag 同名时写全：`refs/heads/<名字>` 或 `refs/tags/<名字>`
+- `pin`、`unpin` 只换版本，不写工具的文件：接着用 `status` 看差别，`pull` 写进去。找不到这个版本、那个版本的团队仓库写错了时，原来的版本不变
 
 ### 写到哪里 {#ai-targets}
 
@@ -728,26 +770,168 @@ Antigravity 的 `timeoutSeconds` 同时限制连接和每次工具调用（不�
 
 Codex 的区域在 `<!-- ruleo:ai:rules:start -->` 和 `<!-- ruleo:ai:rules:end -->` 之间，区域外的内容一个字节都不动；规则删光时连区域一起去掉，原来的文件原样回来。
 
+### hooks {#ai-hooks}
+
+```
+hooks/guard/hook.json
+hooks/guard/scan.sh
+```
+
+```json
+{
+  "description": "提交前检查有没有密钥",
+  "event": "PreToolUse",
+  "matcher": { "claude": "Bash", "cursor": "Shell", "codex": "Bash" },
+  "command": "sh \"${RULEO_HOOK_DIR}/scan.sh\"",
+  "timeout": 15
+}
+```
+
+| 字段          | 说明                                                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description` | 必填。同意之前给人看的一句话                                                                                                                                                     |
+| `event`       | 必填，用 Claude Code 的名字：`SessionStart`、`SessionEnd`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`PreCompact`                                                 |
+| `command`     | 必填，一行 sh 命令。`${RULEO_HOOK_DIR}` 是这个 hook 的脚本在本机的目录                                                                                                            |
+| `matcher`     | 匹配哪些工具调用，只有 `PreToolUse`、`PostToolUse` 能写。按工具分别写：同样是执行命令，Claude Code 叫 `Bash`，Cursor 叫 `Shell`。写了 `matcher` 却没写某个工具的，不写给它并警告 |
+| `timeout`     | 秒                                                                                                                                                                               |
+| `tools`       | 只发给这些工具；不写时发给全部                                                                                                                                                   |
+
+每个工具写到哪、事件在它那里叫什么（2026-12-16 按官方文档核对）：
+
+| 工具        | workspace                              | user                                       | 没有的事件                                     | 文档                                                                                                 |
+| ----------- | -------------------------------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Claude Code | 主检出的 `.claude/settings.local.json` | `~/.claude/settings.json`                  | —                                              | [hooks](https://code.claude.com/docs/en/hooks)、[settings](https://code.claude.com/docs/en/settings) |
+| Cursor      | `.cursor/hooks.json`                   | `~/.cursor/hooks.json`                     | —                                              | [hooks](https://docs.grok.com/build/agents-window/hooks)                                             |
+| Copilot     | `.github/hooks/ruleo.json`              | `~/.copilot/hooks/ruleo.json`               | —                                              | [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)                      |
+| Codex       | 主检出对应目录的 `.codex/hooks.json`   | `~/.codex/hooks.json`                      | —                                              | [hooks](https://learn.chatgpt.com/docs/hooks)                                                        |
+| Antigravity | `.agents/hooks.json` 的 `ruleo` 组      | `~/.gemini/config/hooks.json` 的 `ruleo` 组 | `SessionEnd`、`UserPromptSubmit`、`PreCompact` | [hooks](https://antigravity.google/docs/hooks)                                                       |
+
+工具没有的事件不写给它，并警告。脚本从标准输入收到什么、怎么返回「拦下」，每个工具不一样，ruleo 不转换：脚本要给几个工具用时自己区分，或用 `tools` 分成几个 hook。
+
+**同意以后才写进工具。** hook 会在你的机器上执行命令，所以每个 hook 要看过、同意一次：
+
+```
+$ pnpm ruleo ai approve
+写明要同意的版本：pnpm ruleo ai approve guard@61a290340b00a9fc20e06a41380326d3。没有终端时不能提问。
+
+hook guard@61a290340b00a9fc20e06a41380326d3：提交前检查有没有密钥
+  什么时候  PreToolUse，Claude Code（Bash）、Cursor（Shell）、Codex（Bash）
+  命令      sh "${RULEO_HOOK_DIR}/scan.sh"
+  脚本      /…/.ruleo/ai/projects/app-044a02e6d7a1/team-repo/hooks/guard/scan.sh
+```
+
+- 接着终端时逐个列出来问，默认不同意；没有终端时要写 `名字@版本`，免得同意了没看过的内容。在 agent 里一律拒绝（`AI_APPROVE_BY_USER`），由使用者自己运行
+- 版本由这个 hook 目录里的全部内容算出来，改了命令、脚本、可执行权限都算变了，要重新同意（会列出和上次同意的差别）。重新同意之前，工具里用的还是你同意过的旧版本
+- 团队删掉的 hook 下次 `pull` 直接撤掉，不用同意
+- 同意按团队仓库记，同一个仓库的几个项目、几个 worktree 只用同意一次；没有哪个范围再接入这个仓库时一起忘掉
+- Codex 自己还要信任一次：在 Codex 里运行 `/hooks`。ruleo 不替你信任，写进去的时候会提醒
+
+**只动自己的条目。** 别的 hook、设置、注释都留着。文件已经提交进 git 的不写（条目里有本机的路径，提交上去会带给没同意过的同事），并提示怎么办。
+
+**worktree。** Claude Code 和 Codex 在 worktree 里也从主检出读 hook，所以几个 worktree 共用主检出里的一份：版本不同时以最后一次 `pull` 的为准，卸载时别的 worktree 还在用的留下，最后一个离开的才撤掉。
+
+Windows 上还不写 hook，也不支持自动同步，会警告。两个范围接入同一个团队仓库时，同一个 hook 在两处各写一份，除了 Claude Code（相同的命令只跑一次）会各跑一次。
+
+### 自动同步 {#ai-auto-sync}
+
+```sh
+pnpm ruleo ai auto-sync on                  # 在用的工具全部打开
+pnpm ruleo ai auto-sync off --tool cursor   # 只关 Cursor 的
+pnpm ruleo ai auto-sync                     # 看现在开着哪些
+```
+
+默认关。打开以后，工具会话开始时的 hook 在后台运行一次 `pull`；Copilot 要到第一条提示词才触发，Codex 要先在 `/hooks` 里信任一次（以后升级 ruleo 不用再信任：写进去的命令是固定的）。开关马上写进工具，不用再 `pull`；卸载一个工具时，它的自动同步一起去掉，别的工具照常。
+
+hook 只启动后台进程就返回，退出码总是 0，什么都不输出。后台那一次：
+
+- 断网、仓库挪走、出错都不影响会话，结果写进 `~/.ruleo/ai/auto-sync.log`（留最近 200 行），最多跑 60 秒
+- 同步成功后 10 分钟内不再拉，失败后 1 分钟内不重试。几个会话同时启动时排队拿锁，后面的发现刚同步过就结束
+- 不写没同意的 hook，也不写新增的、改过的本地 MCP 服务（`stdio`）：它们会在你的机器上执行命令，等你自己 `pull`
+- Codex 的规则写在项目的 `AGENTS.md` 里，它通常是提交进 git 的：团队改了规则，会话开始后 `git status` 里会出现它的改动
+- 找 ruleo 的顺序：项目里装的（从会话所在的目录往上找 `node_modules/.bin/ruleo`，只在 `workspace` 范围）→ `PATH` 里的 → 上次手动运行时的位置。都没有就安静结束
+
+### 推回团队 {#ai-push}
+
+```
+$ pnpm ruleo ai push --dry-run
+✓ ai push（ai）
+推到 git@example.com:team/ai.git 的新分支，合并到 main：
+  更新 rules/style.md（.cursor/rules/style.mdc）
+
+diff --git a/rules/style.md b/rules/style.md
+index f10a576..113528f 100644
+--- a/rules/style.md
++++ b/rules/style.md
+@@ -2,4 +2,4 @@
+ paths: ['src/**/*.ts']
+ ---
+
+-工具函数用 es-toolkit。
++工具函数用 es-toolkit，不用 lodash。
+
+（--dry-run：什么都没有推）
+```
+
+把改动还原成团队仓库的写法，和团队最新的内容合并，推成一个新分支 `ruleo/<日期>-<随机>`，再给出建合并请求的链接（认得 GitHub、GitLab、Bitbucket；别的平台只给分支名）。不直接推默认分支，也不改你本地的文件。
+
+**推哪些。** 不写文件名时是你改过的规则和 skill；新建的要写出路径（文件或 skill 目录），放进公共的 `rules/`、`skills/`。你删掉的副本不推，`pull` 会把它写回来。
+
+**能还原什么：**
+
+| 在哪里改的                    | 正文 | 对哪些文件生效                             |
+| ----------------------------- | ---- | ------------------------------------------ |
+| Claude Code 的规则、skill     | 能   | 能                                         |
+| Cursor 的规则                 | 能   | 能（`globs`、`alwaysApply`）               |
+| Copilot 的规则                | 能   | 能（`applyTo`）                            |
+| Antigravity 的规则            | 能   | 不能，改了文件头就拒绝                     |
+| `AGENTS.md` 的区域、MCP、hook | 不能 | 不能：是拼接、转换后的内容，到团队仓库里改 |
+
+团队那份 frontmatter 里别的字段和注释原样保留。工具独有的字段（如 Cursor 的 `description`）没有对应的写法，也拒绝。同一条规则在几个工具里改得不一样时，要写明推哪一份。
+
+**合并。** 以你改之前的那一版为基准做三方合并，团队后来的改动不会丢。改了同一处、团队已经删掉的列出来不推，其余的照常推。固定在分支上时合并到那个分支；固定在 tag、提交上时合并到默认分支最新的内容上，确认之前会写明。
+
+**推之前依次检查：**
+
+1. 密钥：命中就拒绝（`AI_PUSH_SECRET`），报出文件和行号，不打印内容，没有跳过的参数。只认格式明确的（私钥、各家的 token、JWT、`Bearer`、带密码的连接串），团队仓库里本来就有的不算。认不出没有固定格式的密码，推之前自己也看一遍
+2. 合并后的团队仓库还读得出来，否则报 `AI_PUSH_INVALID`
+3. 列出改动让你确认，默认不推；没有终端时要写 `--yes`，否则报 `AI_PUSH_CONFIRM_REQUIRED`，报错里有完整的 diff
+
+推过、分支还在的不重复推；又改了才会再推一个新分支。没有写权限时报 `AI_PUSH_DENIED`，本地不变。
+
+### 只卸载某几个工具 {#ai-uninstall}
+
+```sh
+pnpm ruleo ai uninstall --tool cursor   # 只撤 Cursor 的
+pnpm ruleo ai install --tool cursor     # 加回来，马上写进它的内容
+```
+
+- 接着终端、没写 `--tool` 时列出来勾选，默认全选；`--yes`、`--dry-run`、`--json` 和没有终端时不问，全部卸载
+- 卸载过的工具 `pull` 和 `status` 都跳过，不会装回来；`install` 用上次拉下来的版本，和别的工具一致
+- 几个工具共用的文件（Codex 和 Antigravity 的 `.agents/skills/`）有人在用就留下
+- 剩下没有在用的工具时等同全部卸载，连 `~/.ruleo/ai/` 下这个范围的数据一起删
+
 ### 归属和冲突 {#ai-ownership}
 
-ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件和每个 MCP 条目的哈希，按它判断一个东西归谁：
+ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件、每个 MCP 和 hook 条目的哈希，按它判断一个东西归谁：
 
-| 情况                                 | `pull` 怎么做                                | `action`     |
-| ------------------------------------ | -------------------------------------------- | ------------ |
-| 文件不存在（包括你删掉的副本）       | 写                                           | `add`        |
-| 和团队的一样（不管是不是 ruleo 写的） | 不动                                         | `current`    |
-| 还是 ruleo 上次写的样子，团队改了     | 覆盖                                         | `update`     |
-| 团队删了，还是 ruleo 写的样子         | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
-| 你改过                               | 保留，提示怎么取回团队的版本                 | `keep`       |
-| 团队删了、你改过                     | 留下，以后归你管                             | `keep`       |
-| 同名的文件或 MCP 条目不是 ruleo 写的  | 不动                                         | `skip`       |
-| `AGENTS.md` 里的标记不成对、重复     | 不动这个文件                                 | `malformed`  |
-| MCP 的 JSON、TOML 配置读不出来       | 不动这个文件                                 | `unreadable` |
+| 情况                                    | `pull` 怎么做                                | `action`     |
+| --------------------------------------- | -------------------------------------------- | ------------ |
+| 文件不存在（包括你删掉的副本）          | 写                                           | `add`        |
+| 和团队的一样（不管是不是 ruleo 写的）    | 不动                                         | `current`    |
+| 还是 ruleo 上次写的样子，团队改了        | 覆盖                                         | `update`     |
+| 团队删了，还是 ruleo 写的样子            | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
+| 你改过                                  | 保留，提示怎么取回团队的版本                 | `keep`       |
+| 团队删了、你改过                        | 留下，以后归你管                             | `keep`       |
+| 同名的文件或 MCP 条目不是 ruleo 写的     | 不动                                         | `skip`       |
+| 团队的 hook 你还没同意                  | 不写；同意过旧版本的继续用旧版本             | `unapproved` |
+| 自动同步时，新增的、改过的本地 MCP 服务 | 不写，等你自己 `pull`                        | `deferred`   |
+| `AGENTS.md` 里的标记不成对、重复        | 不动这个文件                                 | `malformed`  |
+| MCP、hook 的 JSON、TOML 配置读不出来    | 不动这个文件                                 | `unreadable` |
 
-- `--force` 让 `keep` 和 `skip` 也覆盖或删除
+- `--force` 让 `keep` 和 `skip` 也覆盖或删除，`unapproved` 不受它影响
 - 账本里没有的就不是 ruleo 的，内容恰好和团队的一样也不认领：报 `current`，但不记账、不列进 exclude，团队改了以后变成 `skip`，团队删了或 `uninstall` 时都留着。要交给 ruleo 管，运行一次 `pull --force`；账本丢了（删了 `~/.ruleo/ai/`）重新接入后也是这样认回来
 - MCP 配置里只改 ruleo 管的条目，别的键、别的条目、JSONC 的注释都留着；Codex 的 `config.toml` 只改 `[mcp_servers.<名字>]` 和它的子表，其余逐字节不动。`mcp_servers` 整个写成一行（`mcp_servers = { … }`）、有括号或引号没收尾的，报 `unreadable`
-- ruleo 新建的 `AGENTS.md`、MCP 配置，内容删光以后连文件一起删；你往里面加了东西的留下，以后归你。项目原来就有的留下
+- ruleo 新建的 `AGENTS.md`、MCP 和 hook 配置，内容删光以后连文件一起删；你往里面加了东西的留下，以后归你。项目原来就有的留下
 - 内容没变时不写文件，`pull` 运行几次结果都一样
 - `workspace` 范围下，ruleo 写进项目的副本和新建的文件列进 `.git/info/exclude` 里 `# [ruleo:ai:start <项目>]` 到 `# [ruleo:ai:end <项目>]` 的一段，不出现在 `git status` 里；项目原来就有的文件（如 `AGENTS.md`）改了照样显示。`<项目>` 是 [`~/.ruleo/ai/projects/`](#ai-data) 下的目录名
 - 同一个仓库的几个 worktree（和仓库里的几个子项目）共用一个 `.git/info/exclude`，每个项目一段，`pull`、`uninstall` 只动自己的。git 会把每一段都用在所有 worktree 上；删掉 worktree 之前没有 `uninstall` 的，那一段会留下，手动删掉即可
@@ -755,37 +939,76 @@ ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件和每�
 
 ### 输出和退出码 {#ai-output}
 
-| 退出码 | `pull`、`uninstall`               | `status`                                 |
-| ------ | --------------------------------- | ---------------------------------------- |
-| `0`    | 同步完了（`keep`、`skip` 只提示） | 已经是最新的                             |
-| `1`    | 有 `malformed` 或 `unreadable`    | 还有 `add` / `update` / `remove`，或同左 |
-| `2`    | 命令本身出错，见 [报错](#errors)  | 同左                                     |
+| 退出码 | `pull`、`uninstall`                             | `status`                                 |
+| ------ | ----------------------------------------------- | ---------------------------------------- |
+| `0`    | 同步完了（`keep`、`skip`、`unapproved` 只提示） | 已经是最新的（同左，只提示）             |
+| `1`    | 有 `malformed` 或 `unreadable`                  | 还有 `add` / `update` / `remove`，或同左 |
+| `2`    | 命令本身出错，见 [报错](#errors)                | 同左                                     |
 
-`keep`、`skip`、`malformed`、`unreadable` 在 `issues` 里，第一句是改法。团队仓库拉不下来时（断网、仓库挪走了）只在 stderr 警告，用上次拉下来的版本。
+`keep`、`skip`、`unapproved`、`malformed`、`unreadable` 在 `issues` 里，第一句是改法。团队仓库拉不下来时（断网、仓库挪走了）只在 stderr 警告，用上次拉下来的版本。
+
+`push` 写了要推的却一个都推不了时是 `1`，有的推了、有的推不了时是 `0`，推不了的在 `issues` 里。在 `uninstall`、`approve`、`push` 的提问里按 Esc 取消时是 `130`，什么都不改。`pull --background` 总是 `0`。
 
 `--json` 时 `items[0].data`：
 
 ```ts
 interface AiJson {
-  action: 'init' | 'pull' | 'status' | 'uninstall'
-  dryRun: boolean // status，或写了 --dry-run
+  action:
+    | 'approve'
+    | 'auto-sync'
+    | 'init'
+    | 'install'
+    | 'pin'
+    | 'pull'
+    | 'push'
+    | 'role'
+    | 'status'
+    | 'uninstall'
+    | 'unpin'
+  dryRun: boolean // status、只看不改的，或写了 --dry-run
+  only?: string[] // install、uninstall 只处理了这些工具
   scopes: {
     scope: 'workspace' | 'user'
     base: string // 项目根目录或家目录
     repo: string
     rev?: string // 团队仓库当前的提交
+    pin?: { ref: string; kind: 'branch' | 'tag' | 'commit'; commit?: string }
     tools: string[] // 这次同步给了哪些工具
     missingTools: string[] // --tool 选了、但没装的
+    excludedTools: string[] // 单独卸载过的
+    autoSync: string[] // 开着自动同步的
+    roles: string[] // 选了哪些角色，先选的优先
+    availableRoles?: string[] // 团队仓库里有哪些角色
+    shadowed?: { skipped: string; used: string }[] // 因为同名没有用的
     changes: {
-      action: 'add' | 'update' | 'remove' | 'current' | 'keep' | 'skip' | 'malformed' | 'unreadable'
-      kind: 'file' | 'mcp' | 'rules-block'
-      path: string // workspace 相对项目根目录，user 以 ~/ 开头
-      name?: string // MCP 条目的名字
+      action:
+        | 'add'
+        | 'update'
+        | 'remove'
+        | 'current'
+        | 'keep'
+        | 'skip'
+        | 'unapproved'
+        | 'deferred'
+        | 'malformed'
+        | 'unreadable'
+      kind: 'file' | 'mcp' | 'hook' | 'rules-block'
+      path: string // workspace 相对项目根目录（写在主检出里的是绝对路径），user 以 ~/ 开头
+      name?: string // MCP 条目、hook 的名字；自动同步那一条是 ruleo:auto-sync
       tools: string[]
       orphaned?: true // keep 时：团队仓库里已经没有它了
+      outdated?: true // unapproved 时：在用的是你同意过的旧版本
       reason?: string // unreadable 时读不出来的原因
     }[]
   }[]
+  hooks?: { name: string; version: string; approved: boolean }[] // approve
+  push?: {
+    target: string // 合并到哪个分支
+    branch?: string // 推成了哪个新分支；没有推时没有
+    commit?: string
+    url?: string // 建合并请求的链接；认不出平台时没有
+    files: { path: string; origin: string; action: 'add' | 'update' }[]
+  }
 }
 ```
 
@@ -796,62 +1019,82 @@ interface AiJson {
 ```
 user/                          --scope user
 projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的绝对路径区分
-  config.json                  团队仓库、范围、--tool 选的工具
+  config.json                  团队仓库、范围、选了哪些工具和角色、固定在哪个版本、自动同步的开关
   state.json                   账本
-  team-repo/                   团队仓库的克隆
+  team-repo/                   团队仓库的克隆：不要在里面改，pull 会还原它
+  last-sync.json               上次拉取的时间，自动同步用
+  pushes.json                  推回过的内容，免得重复推
+hooks/<名字>.<版本>/            hook 的脚本，几个项目和 worktree 共用，没人用了就删
+approvals.json                 同意过的 hook
+auto-sync.sh、ruleo-path        自动同步的入口，和 ruleo 的位置
+auto-sync.log                  自动同步的日志
+lock                           正在运行的子命令
 ```
 
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
 
-| code                                                      | 什么时候                                                                                                                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UNKNOWN_COMMAND`                                         | 没有这个命令（会提示相近的）                                                                                                                                                                               |
-| `UNKNOWN_SUBCOMMAND`                                      | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                     |
-| `MISSING_SUBCOMMAND`                                      | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                                 |
-| `OPTION_BEFORE_SUBCOMMAND`                                | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
-| `UNKNOWN_OPTION` 等                                       | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                    | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                        |
-| `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`        | 插件往命令里加的子命令重名；要加进去的命令不存在，或者不收别的插件加的                                                                                                                                     |
-| `AFFECTED_NOT_GIT`                                        | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                                |
-| `AFFECTED_NO_BASE`                                        | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                             |
-| `CHECK_TURBO_NOT_FOUND`                                   | 有 `turbo.json` 却没装 turbo                                                                                                                                                                               |
-| `CHECK_TURBO_FAILED`                                      | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出                                                                                                                                         |
-| `CHECK_TOOL_NOT_FOUND`                                    | 要用的命令没装（pnpm）                                                                                                                                                                                     |
-| `TURBO_CONFIG_NOT_FOUND`                                  | `turbo-discover`：没找到 `turbo.json`                                                                                                                                                                      |
-| `TURBO_NOT_FOUND`、`TURBO_FAILED`                         | `turbo-discover`：没装 turbo、turbo 自己报错                                                                                                                                                               |
-| `TURBO_DISCOVER_SETTINGS`                                 | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                                 |
-| `INFO_DEPCRUISE_CONFIG_FAILED`                            | `info layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
-| `INFO_DEPCRUISE_OUTDATED`                                 | `info layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
-| `INFO_DEPCRUISE_MISMATCH`                                 | `info layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
-| `INFO_DEPCRUISE_BROKEN`                                   | `info layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
-| `RUN_UNKNOWN_PACKAGE`                                     | `run`：没有这个包（会提示相近的）                                                                                                                                                                          |
-| `RUN_UNKNOWN_SCRIPT`                                      | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                                |
-| `RUN_NO_TERMINAL`                                         | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                       |
-| `RUN_JSON_WITH_SCRIPT`                                    | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
-| `RUN_PNPM_NOT_FOUND`                                      | `run`：没装 pnpm                                                                                                                                                                                           |
-| `AI_ALREADY_INITIALIZED`                                  | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                                |
-| `AI_CLONE_FAILED`                                         | `ai init`：团队仓库克隆不下来                                                                                                                                                                              |
-| `AI_TEAM_INVALID`                                         | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                             |
-| `AI_NOT_INITIALIZED`                                      | `ai`：还没有 `init`                                                                                                                                                                                        |
-| `AI_TEAM_REPO_MISSING`                                    | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                            |
-| `AI_STATE_BROKEN`                                         | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                                 |
-| `AI_GIT_NOT_FOUND`                                        | `ai`：没装 git                                                                                                                                                                                             |
-| `GENERATE_NO_SOURCE`                                      | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
-| `GENERATE_FETCH_FAILED`                                   | `generate`：拉取模板仓库失败                                                                                                                                                                               |
-| `GENERATE_CONFIG_INVALID`                                 | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
-| `GENERATE_MANIFEST_INVALID`                               | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
-| `GENERATE_TEMPLATE_INVALID`                               | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
-| `GENERATE_UNKNOWN_GENERATOR`                              | `generate new`：没有这个生成器                                                                                                                                                                             |
-| `GENERATE_INVALID_NAME`                                   | `generate new`：名字不符合规则                                                                                                                                                                             |
-| `GENERATE_MALFORMED_SET` 等                               | `generate new`：`--set` 写错：没有 `=`、没有这个选项（`GENERATE_UNKNOWN_OPTION`）、重复（`GENERATE_DUPLICATE_OPTION`）、值不在可选范围里（`GENERATE_INVALID_CHOICE`）、缺必填（`GENERATE_MISSING_OPTION`） |
-| `GENERATE_INVALID_PATH`                                   | `generate new`：代入名字和选项后，路径写到了基准目录外面，或两个文件的路径撞上                                                                                                                             |
-| `GENERATE_UNKNOWN_PACKAGE`、`GENERATE_NO_PACKAGE`         | `generate new`：没有这个包；没写 `--package` 又认不出写到哪个包                                                                                                                                            |
-| `GENERATE_PACKAGE_UNUSED`                                 | `generate new`：写到仓库根目录的生成器不接受 `--package`                                                                                                                                                   |
-| `GENERATE_NO_FRAMEWORK`、`GENERATE_FRAMEWORK_UNSUPPORTED` | `generate new`：认不出目标包的框架；生成器没有这个框架的版本                                                                                                                                               |
-| `GENERATE_WRITE_FAILED`                                   | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
-| `GENERATE_PATCH_BINARY`                                   | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`                            | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                                                                                                                                                       |
+| code                                                                     | 什么时候                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_COMMAND`                                                        | 没有这个命令（会提示相近的）                                                                                                                                                                               |
+| `UNKNOWN_SUBCOMMAND`                                                     | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                     |
+| `MISSING_SUBCOMMAND`                                                     | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                                 |
+| `OPTION_BEFORE_SUBCOMMAND`                                               | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
+| `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                        |
+| `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`                       | 插件往命令里加的子命令重名；要加进去的命令不存在，或者不收别的插件加的                                                                                                                                     |
+| `AFFECTED_NOT_GIT`                                                       | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                                |
+| `AFFECTED_NO_BASE`                                                       | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                             |
+| `CHECK_TURBO_NOT_FOUND`                                                  | 有 `turbo.json` 却没装 turbo                                                                                                                                                                               |
+| `CHECK_TURBO_FAILED`                                                     | turbo 自己没跑起来（`turbo.json` 写错等），报错里带着 turbo 的输出                                                                                                                                         |
+| `CHECK_TOOL_NOT_FOUND`                                                   | 要用的命令没装（pnpm）                                                                                                                                                                                     |
+| `TURBO_CONFIG_NOT_FOUND`                                                 | `turbo-discover`：没找到 `turbo.json`                                                                                                                                                                      |
+| `TURBO_NOT_FOUND`、`TURBO_FAILED`                                        | `turbo-discover`：没装 turbo、turbo 自己报错                                                                                                                                                               |
+| `TURBO_DISCOVER_SETTINGS`                                                | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                                 |
+| `INFO_DEPCRUISE_CONFIG_FAILED`                                           | `info layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
+| `INFO_DEPCRUISE_OUTDATED`                                                | `info layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
+| `INFO_DEPCRUISE_MISMATCH`                                                | `info layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
+| `INFO_DEPCRUISE_BROKEN`                                                  | `info layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
+| `RUN_UNKNOWN_PACKAGE`                                                    | `run`：没有这个包（会提示相近的）                                                                                                                                                                          |
+| `RUN_UNKNOWN_SCRIPT`                                                     | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                                |
+| `RUN_NO_TERMINAL`                                                        | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                       |
+| `RUN_JSON_WITH_SCRIPT`                                                   | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
+| `RUN_PNPM_NOT_FOUND`                                                     | `run`：没装 pnpm                                                                                                                                                                                           |
+| `AI_ALREADY_INITIALIZED`                                                 | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                                |
+| `AI_CLONE_FAILED`                                                        | `ai init`：团队仓库克隆不下来                                                                                                                                                                              |
+| `AI_TEAM_INVALID`                                                        | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                             |
+| `AI_NOT_INITIALIZED`                                                     | `ai`：还没有 `init`                                                                                                                                                                                        |
+| `AI_TEAM_REPO_MISSING`                                                   | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                            |
+| `AI_STATE_BROKEN`                                                        | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                                 |
+| `AI_BUSY`                                                                | `ai`：另一个会写文件的子命令（或自动同步）运行了半分钟以上                                                                                                                                                 |
+| `AI_SCOPE_REQUIRED`                                                      | `ai role`、`pin`、`unpin`、`push`：两个范围都接入了，要写 `--scope`                                                                                                                                        |
+| `AI_TOOL_REQUIRED`、`AI_TOOL_NOT_CONNECTED`                              | `ai install`：没写 `--tool`；`ai uninstall`、`auto-sync`：写的工具没有接入                                                                                                                                 |
+| `AI_ROLE_NOT_FOUND`、`AI_ROLE_CONFLICT`                                  | `ai role`、`init --role`：团队仓库里没有这个角色；`--clear` 和角色名一起写了                                                                                                                               |
+| `AI_REF_NOT_FOUND`、`AI_REF_AMBIGUOUS`                                   | `ai pin`（和固定以后的 `pull`）：团队仓库里没有这个版本；有同名的分支和 tag                                                                                                                                |
+| `AI_FETCH_FAILED`                                                        | `ai pin`、`push`：团队仓库拉不下来                                                                                                                                                                         |
+| `AI_APPROVE_VERSION_REQUIRED`、`AI_APPROVE_BY_USER`、`AI_HOOK_NOT_FOUND` | `ai approve`：没有终端又没写 `名字@版本`；在 agent 里运行；没有这个还没同意的 hook                                                                                                                         |
+| `AI_AUTO_SYNC_STATE_REQUIRED`                                            | `ai auto-sync`：没写 `on` 或 `off`，或写了别的词                                                                                                                                                           |
+| `AI_PUSH_FILE_NOT_FOUND`                                                 | `ai push`：写的文件不存在                                                                                                                                                                                  |
+| `AI_PUSH_SECRET`                                                         | `ai push`：要推的内容里有密钥，报错里有文件和行号                                                                                                                                                          |
+| `AI_PUSH_INVALID`                                                        | `ai push`：推上去以后团队仓库会读不出来，报错里列出全部问题                                                                                                                                                |
+| `AI_PUSH_CONFIRM_REQUIRED`                                               | `ai push`：没有终端又没写 `--yes`                                                                                                                                                                          |
+| `AI_PUSH_DENIED`、`AI_PUSH_FAILED`                                       | `ai push`：没有写权限；提交或推送失败                                                                                                                                                                      |
+| `AI_GIT_NOT_FOUND`                                                       | `ai`：没装 git                                                                                                                                                                                             |
+| `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
+| `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
+| `GENERATE_CONFIG_INVALID`                                                | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
+| `GENERATE_MANIFEST_INVALID`                                              | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
+| `GENERATE_TEMPLATE_INVALID`                                              | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
+| `GENERATE_UNKNOWN_GENERATOR`                                             | `generate new`：没有这个生成器                                                                                                                                                                             |
+| `GENERATE_INVALID_NAME`                                                  | `generate new`：名字不符合规则                                                                                                                                                                             |
+| `GENERATE_MALFORMED_SET` 等                                              | `generate new`：`--set` 写错：没有 `=`、没有这个选项（`GENERATE_UNKNOWN_OPTION`）、重复（`GENERATE_DUPLICATE_OPTION`）、值不在可选范围里（`GENERATE_INVALID_CHOICE`）、缺必填（`GENERATE_MISSING_OPTION`） |
+| `GENERATE_INVALID_PATH`                                                  | `generate new`：代入名字和选项后，路径写到了基准目录外面，或两个文件的路径撞上                                                                                                                             |
+| `GENERATE_UNKNOWN_PACKAGE`、`GENERATE_NO_PACKAGE`                        | `generate new`：没有这个包；没写 `--package` 又认不出写到哪个包                                                                                                                                            |
+| `GENERATE_PACKAGE_UNUSED`                                                | `generate new`：写到仓库根目录的生成器不接受 `--package`                                                                                                                                                   |
+| `GENERATE_NO_FRAMEWORK`、`GENERATE_FRAMEWORK_UNSUPPORTED`                | `generate new`：认不出目标包的框架；生成器没有这个框架的版本                                                                                                                                               |
+| `GENERATE_WRITE_FAILED`                                                  | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
+| `GENERATE_PATCH_BINARY`                                                  | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它                                                                                                                                                       |
 
 内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`）在各插件里。

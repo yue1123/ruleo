@@ -419,7 +419,7 @@ export default defineConfig({
 
 ## 同步团队的 AI 配置 {#ai}
 
-团队的规则、skill 和 MCP 服务放在一个单独的 git 仓库里，`ruleo ai` 把它们按每个 AI 工具的格式写进这些工具读的位置：Claude Code、Cursor、GitHub Copilot、Codex、Antigravity。写一份规则，每个人用什么工具都拿得到。
+团队的规则、skill、MCP 服务和 hook 放在一个单独的 git 仓库里，`ruleo ai` 把它们按每个 AI 工具的格式写进这些工具读的位置：Claude Code、Cursor、GitHub Copilot、Codex、Antigravity。写一份规则，每个人用什么工具都拿得到。
 
 团队仓库长这样：
 
@@ -442,7 +442,7 @@ pnpm ruleo ai init git@example.com:team/ai.git
   团队仓库 git@example.com:team/ai.git @ e75faf2
   工具 Claude Code、Cursor、Codex
 
-接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。
+接入了。运行 pnpm ruleo ai pull 把团队的内容写进上面这些工具。
 ```
 
 「工具」一行是机器上装了的（家目录里有 `~/.claude`、`~/.cursor` 这些目录），没装的不写。然后同步：
@@ -487,14 +487,80 @@ pnpm ruleo ai pull
 | `pnpm ruleo ai pull --dry-run`                          | 拉取，列出会改什么，不写文件                        |
 | `pnpm ruleo ai init <仓库> --scope user`                | 写进家目录，所有项目都生效                          |
 | `pnpm ruleo ai init <仓库> --tool claude --tool cursor` | 只给这几个工具同步                                  |
-| `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的全部内容                            |
+| `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的内容；在终端里勾选卸载哪几个工具的  |
+| `pnpm ruleo ai uninstall --tool cursor`                 | 只撤 Cursor 的；`install --tool cursor` 加回来      |
+| `pnpm ruleo ai pin v1.2.0`                              | 固定在团队仓库的某个版本，`unpin` 解除              |
 
 MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处。Codex 和 Antigravity 不支持 SSE，`"transport": "sse"` 的服务不写给它们，也会警告。见 [团队仓库的布局](/reference/ruleo#ai-team)。
+
+### 只拿自己角色的内容 {#ai-role}
+
+团队仓库的 `roles/<角色>/` 下可以再放一套 `rules/`、`skills/`、`mcp/`、`hooks/`，只给选了这个角色的人，根目录的给所有人：
+
+```sh
+pnpm ruleo ai role web   # 可以写几个；不写时列出有哪些
+pnpm ruleo ai pull
+```
+
+### 团队的 hook：看过再同意 {#ai-hook}
+
+hook 会在你的机器上执行命令，所以第一次 `pull` 不写它，只提示：
+
+```
+✓ ai pull（ai）
+  - .cursor/hooks.json  运行 pnpm ruleo ai approve guard 看过内容再同意：团队的 hook guard 你还没有同意。
+```
+
+在终端里运行 `pnpm ruleo ai approve`，看它什么时候运行、执行什么，同意以后再 `pull`。团队改了 hook 的命令或脚本，要重新同意，在那之前用的还是你同意过的版本。hook 怎么写见 [参考：hooks](/reference/ruleo#ai-hooks)。
+
+### 会话开始时自动同步 {#ai-auto}
+
+```sh
+pnpm ruleo ai auto-sync on
+```
+
+```
+在 Codex 里运行 /hooks 信任新的 hook：Codex 不运行没信任过的，内容变了也要重新信任。
+✓ ai auto-sync（ai）
+项目 /…/app（--scope workspace）
+  团队仓库 git@example.com:team/ai.git @ 54020fc
+  工具 Claude Code、Cursor、Codex
+  自动同步 Claude Code、Cursor、Codex
+  角色 web
+  新增 .claude/settings.local.json 里的自动同步
+  新增 .codex/hooks.json 里的自动同步
+  新增 .cursor/hooks.json 里的自动同步
+  改了 3 处
+```
+
+以后每次打开这些工具的新会话，后台会拉一次团队仓库，10 分钟内不重复。它不拖慢会话，断网也不影响；做了什么写在 `~/.ruleo/ai/auto-sync.log` 里。`auto-sync off` 关掉。
+
+### 把改动推回团队 {#ai-push}
+
+在工具里直接改规则，觉得对大家都有用，就推回去：
+
+```sh
+pnpm ruleo ai push                            # 改过的规则和 skill
+pnpm ruleo ai push .claude/skills/review      # 新建的要写出来
+```
+
+它把改动还原成团队仓库的写法，和团队最新的内容合并，列出 diff 让你确认，然后推成一个新分支：
+
+```
+推到 git@github.com:team/ai.git 的新分支，合并到 main：
+  更新 rules/style.md（.cursor/rules/style.mdc）
+
+推好了：分支 ruleo/20261216-c2954760
+打开这个链接建合并请求：https://github.com/team/ai/compare/main...ruleo%2F20261216-c2954760?expand=1
+合并以后运行 pnpm ruleo ai pull，你改过的就和团队的一样了。
+```
+
+推之前会找密钥，找到就拒绝。`AGENTS.md` 里的规则、MCP 和 hook 是转换过的，推不回去，到团队仓库里改。
 
 每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/reference/ruleo#ai)。
 
 ::: info 为什么团队仓库和项目分开、生成的文件不提交
-照 [teamai-cli](https://github.com/Tencent/teamai-cli) 的做法：团队的约定跨很多项目，放在一个仓库里由团队评审；每个人机器上的工具不一样，生成的文件按人、按机器变，提交进项目只会互相覆盖。所以 ruleo 只改自己写过的东西，用账本认归属，写进项目的文件放进 `.git/info/exclude`。见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-ai)。
+照 [teamai-cli](https://github.com/Tencent/teamai-cli) 的做法：团队的约定跨很多项目，放在一个仓库里由团队评审；每个人机器上的工具不一样，生成的文件按人、按机器变，提交进项目只会互相覆盖。所以 ruleo 只改自己写过的东西，用账本认归属，写进项目的文件放进 `.git/info/exclude`。见架构决策：[新增 ai](/design/decisions/ruleo-cli#revision-ai)、[hook、自动同步和推回](/design/decisions/ruleo-cli#revision-ai-team)。
 :::
 
 ## 加自己的检查 {#plugins}
