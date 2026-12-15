@@ -2,8 +2,8 @@
  * `pnpm ruleo generate`：拉取模板仓库 → 读 generators.json，合进 ruleo.config.ts 的名字规则 → 列出生成器，
  * 或算出要生成的文件再写入（`--patch` 时输出补丁）。
  *
- * 读、写文件和拉取都在这里，算哪些文件、每个怎么处理在 plan.ts（纯函数）。默认只写新文件：
- * 已存在且内容相同的跳过，内容不同的算冲突，有冲突时一个文件都不写，所以重复运行总是收敛到同一个结果。
+ * 读、写文件和拉取都在这里，渲染出哪些文件在 plan.ts（纯函数）。默认只写新文件：已存在且内容相同的跳过，
+ * 内容不同的算冲突。先看完全部文件再写，有冲突时一个都不写，所以重复运行总是收敛到同一个结果。
  */
 
 import path from 'node:path'
@@ -14,17 +14,17 @@ import type { FetchedSource } from '@ruleo/create'
 import { CreateError, fetchSource, DEFAULT_SOURCE } from '@ruleo/create'
 
 import type { Manifest } from './manifest.ts'
+import type { RenderedFile } from './plan.ts'
 import type { TemplateFile } from './template.ts'
 import type { generateArguments } from './index.ts'
-import type { OnDisk, RenderedFile } from './plan.ts'
-import type { ListData, Generator, GenerateData } from './types.ts'
+import type { ListData, Generator, FileStatus, GenerateData } from './types.ts'
 import type { Result, Context, Framework, WorkspacePackage } from '../../index.ts'
 
+import { renderFiles } from './plan.ts'
 import { createPatch } from './patch.ts'
 import { defineRun } from '../../index.ts'
 import { generateError } from './errors.ts'
 import { resolveVariables } from './variables.ts'
-import { planFiles, renderFiles } from './plan.ts'
 import { withProjectNames } from './project-names.ts'
 import { readManifest, MANIFEST_FILE } from './manifest.ts'
 import {
@@ -40,7 +40,7 @@ type GenerateContext = Context<typeof generateArguments>
 
 const CONFLICT = '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。'
 /** 冲突可能有好几个，「一个都没写」只在正文里说一次 */
-const NOTHING_WRITTEN = '\n  有冲突，这次一个文件都没写。'
+const NOTHING_WRITTEN = '有冲突，这次一个文件都没写。'
 
 export const run = defineRun<typeof generateArguments>(async (context) => {
   const fetched = fetchTemplates(context)
@@ -82,7 +82,7 @@ async function generate(
   const variables = resolveVariables(generator, args.name, args.set)
   const target = await chooseTarget(context, generator)
   const rendered = renderFiles(readTemplates(fetched, target.directory), variables, target.base)
-  const planned = planFiles(rendered, readOnDisk(root, rendered))
+  const planned = rendered.map((file) => ({ ...file, status: fileStatus(root, file) }))
   const data: GenerateData = {
     generator: generator.generator,
     ...(target.framework !== undefined && { framework: target.framework }),
@@ -96,9 +96,9 @@ async function generate(
     // --patch 只输出补丁，issues 不出现：冲突写到 stderr，不然只看到一个空的补丁和退出码 1
     if (mode.patch) {
       for (const issue of issues) log.warn(`${issue.file}  ${issue.message}`)
-      log.warn(NOTHING_WRITTEN.trim())
+      log.warn(NOTHING_WRITTEN)
     }
-    return { ok: false, issues, data, text: NOTHING_WRITTEN }
+    return { ok: false, issues, data, text: `\n  ${NOTHING_WRITTEN}` }
   }
   const created = planned.filter((file) => file.status === 'create')
   if (mode.patch)
@@ -114,26 +114,18 @@ async function generate(
 
 /** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
 function fetchTemplates({ args, config, cwd, root }: GenerateContext): FetchedSource {
-  const configured = config.generate
-  // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时不跟过去（本地目录没写 ref 时读工作区）
-  const chosen =
-    args.source === undefined
-      ? {
-          source:
-            configured?.source === undefined
-              ? DEFAULT_SOURCE
-              : localOrRemote(configured.source, root),
-          ref: args.ref ?? configured?.ref,
-        }
-      : { source: localOrRemote(args.source, cwd), ref: args.ref }
-  if (chosen.source === undefined) {
+  // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时两个都不用（本地目录没写 ref 时读工作区）
+  const configured = args.source === undefined ? config.generate : undefined
+  const source = args.source ?? configured?.source ?? DEFAULT_SOURCE
+  if (source === undefined) {
     throw generateError(
       'NO_SOURCE',
       "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：还没有配置从哪个模板仓库拉取生成器。",
     )
   }
   try {
-    return fetchSource(chosen.source, chosen.ref)
+    const base = args.source === undefined ? root : cwd
+    return fetchSource(localOrRemote(source, base), args.ref ?? configured?.ref)
   } catch (error) {
     if (error instanceof CreateError) throw generateError('FETCH_FAILED', error.message, error)
     throw error
@@ -241,20 +233,13 @@ function readTemplates(fetched: FetchedSource, directory: string): TemplateFile[
   }))
 }
 
-function readOnDisk(root: string, rendered: readonly RenderedFile[]): Map<string, OnDisk> {
-  return new Map(
-    rendered.map(({ path: file }) => {
-      const absolute = path.join(root, file)
-      const stats = statSync(absolute, { throwIfNoEntry: false })
-      const existing: OnDisk =
-        stats === undefined
-          ? { kind: 'missing' }
-          : stats.isFile()
-            ? { kind: 'file', content: readFileSync(absolute, 'utf8') }
-            : { kind: 'other' }
-      return [file, existing]
-    }),
-  )
+/** 不存在 → 新建；是内容相同的文件 → 不动；其他（内容不同、是目录）→ 冲突 */
+function fileStatus(root: string, file: RenderedFile): FileStatus {
+  const absolute = path.join(root, file.path)
+  const stats = statSync(absolute, { throwIfNoEntry: false })
+  if (stats === undefined) return 'create'
+  const isSame = stats.isFile() && readFileSync(absolute, 'utf8') === file.content
+  return isSame ? 'unchanged' : 'conflict'
 }
 
 /** 按码点比较：结果不随机器的语言环境变 */

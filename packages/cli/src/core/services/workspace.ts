@@ -291,14 +291,7 @@ function localDependencies(manifest: Record<string, unknown>, names: Set<string>
 
 function detectFramework(manifest: Record<string, unknown>): Framework | undefined {
   const found = FRAMEWORKS.filter((framework) =>
-    RUNTIME_FIELDS.some((field) => {
-      const dependencies = manifest[field]
-      return (
-        typeof dependencies === 'object' &&
-        dependencies !== null &&
-        Object.hasOwn(dependencies, framework)
-      )
-    }),
+    RUNTIME_FIELDS.some((field) => Object.hasOwn(stringEntries(manifest[field]), framework)),
   )
   return found.length === 1 ? found[0] : undefined
 }

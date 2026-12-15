@@ -13,6 +13,7 @@ import {
   MANIFEST,
   readFile,
   appProject,
+  expectError,
   generateJson,
   templateRepository,
 } from './helpers.ts'
@@ -33,20 +34,6 @@ function webWith(names: Record<string, unknown>): string {
 /** packages/web 所在的仓库根目录 */
 function rootOf(web: string): string {
   return path.resolve(web, '../..')
-}
-
-/** 文字模式退出码 2、stderr 第一行是 message，--json 的 code 是 code */
-async function expectError(
-  cwd: string,
-  argv: string[],
-  code: string,
-  message: string,
-): Promise<void> {
-  const { exitCode, stdout, stderr } = await runCli(['generate', ...argv], { cwd })
-  expect({ exitCode, stdout }).toEqual({ exitCode: 2, stdout: '' })
-  expect(stderr.split('\n', 1)[0]).toBe(message)
-  const json = await generateJson(cwd, ...argv)
-  expect(json.error?.code).toBe(code)
 }
 
 describe('叠加在模板仓库的规则上：名字两边都要符合', () => {

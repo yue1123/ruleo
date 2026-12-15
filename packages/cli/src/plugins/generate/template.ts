@@ -8,11 +8,11 @@
  * - 用到没定义的变量、不认识的变换时报错，指出文件和占位符：这是模板仓库的问题，模板仓库的 CI 应该拦下
  */
 
-import { camelCase, kebabCase, pascalCase, constantCase } from 'es-toolkit'
+import { camelCase, kebabCase, pascalCase, constantCase } from 'es-toolkit/string'
 
 import { generateError } from './errors.ts'
 
-/** 模板里能用的变量：`path`、`name` 和生成器的每个选项 */
+/** 模板里能用的变量：`path`、`name`、`directory` 和生成器的每个选项 */
 export type Variables = ReadonlyMap<string, string>
 
 /** 生成器模板目录里的一个文件 */
@@ -35,6 +35,8 @@ const TRANSFORMS = new Map<string, (text: string) => string>([
 /** 变量名，后面可以接一个 `.变换` */
 const EXPRESSION = String.raw`[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z]+)?`
 const PATH_PLACEHOLDER = new RegExp(`__(${EXPRESSION})__`, 'gu')
+/** 每个 `<%` 都匹配到；后面不是完整的 `<%= 变量 %>` 时只匹配这两个字符，没有捕获组 */
+const CONTENT_PLACEHOLDER = new RegExp(String.raw`<%(?:=[ \t]*(${EXPRESSION})[ \t]*%>)?`, 'gu')
 const TEMPLATE_SUFFIX = '.template'
 
 /** 渲染出的路径相对模板目录，由调用方接到基准目录后面 */
@@ -52,23 +54,18 @@ export function renderTemplate(
 }
 
 function renderContent({ content, source }: TemplateFile, variables: Variables): string {
-  // 粘连匹配：从每个 `<%` 的位置起必须正好是一个 `<%= 变量 %>`
-  const placeholder = new RegExp(String.raw`<%=[ \t]*(${EXPRESSION})[ \t]*%>`, 'uy')
-  let output = ''
-  let copied = 0
-  for (let start = content.indexOf('<%'); start !== -1; start = content.indexOf('<%', copied)) {
-    const where = `${source} 第 ${String(lineOf(content, start))} 行`
-    placeholder.lastIndex = start
-    const match = placeholder.exec(content)
-    if (match?.[1] === undefined) {
-      throw templateError(
-        `在模板仓库里把 ${where}的 ${snippet(content, start)} 改成 <%= 变量 %>：模板只认这一种写法，不支持逻辑。`,
-      )
-    }
-    output += content.slice(copied, start) + evaluate(match[1], variables, `${where}的 ${match[0]}`)
-    copied = start + match[0].length
-  }
-  return output + content.slice(copied)
+  return content.replaceAll(
+    CONTENT_PLACEHOLDER,
+    (placeholder, expression: string | undefined, start: number) => {
+      const where = `${source} 第 ${String(lineOf(content, start))} 行`
+      if (expression === undefined) {
+        throw templateError(
+          `在模板仓库里把 ${where}的 ${snippet(content, start)} 改成 <%= 变量 %>：模板只认这一种写法，不支持逻辑。`,
+        )
+      }
+      return evaluate(expression, variables, `${where}的 ${placeholder}`)
+    },
+  )
 }
 
 function evaluate(expression: string, variables: Variables, where: string): string {

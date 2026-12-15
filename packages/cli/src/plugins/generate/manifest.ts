@@ -39,7 +39,6 @@ const OPTION_NAME = /^[a-z][a-zA-Z0-9]*$/u
 /** 内置的变量，选项不能和它们重名 */
 const BUILTIN_VARIABLES = new Set(['name', 'path', 'directory'])
 const FRAMEWORKS: readonly string[] = ['vue', 'react'] satisfies Framework[]
-const BASES: readonly unknown[] = ['package', 'root'] satisfies Generator['base'][]
 
 const TOP_KEYS = ['schemaVersion', 'generators']
 const GENERATOR_KEYS = ['description', 'name', 'options', 'files', 'frameworks', 'base']
@@ -212,7 +211,7 @@ function readChoices(value: unknown, where: string): string[] | undefined {
 
 function readBase(value: unknown, where: string): Generator['base'] {
   if (value === undefined) return 'package'
-  if (BASES.includes(value)) return value as Generator['base']
+  if (value === 'package' || value === 'root') return value
   throw invalid(
     `在模板仓库里把 ${where} 写成 "package"（目标包的目录，默认）或 "root"（仓库根目录）。`,
   )

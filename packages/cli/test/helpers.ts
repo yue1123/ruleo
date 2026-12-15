@@ -25,16 +25,23 @@ afterAll(() => {
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
 })
 
+/** 对象写成 JSON；`undefined` 表示不写这个文件（去掉默认的文件） */
+export type FileContent = Record<string, unknown> | string | undefined
+
 /** 建一个临时目录并写入文件（键是相对路径，可以带子目录），返回它的真实路径 */
-export function project(files: Record<string, string>): string {
+export function project(files: Record<string, FileContent>): string {
   const created = mkdtempSync(path.join(tmpdir(), 'ruleo-cli-'))
   // macOS 的临时目录是软链接：用真实路径，和 CLI 报出来的路径才对得上
   const root = realpathSync(created)
   temporaryDirectories.push(root)
   for (const [file, content] of Object.entries(files)) {
+    if (content === undefined) continue
     const target = path.join(root, file)
     mkdirSync(path.dirname(target), { recursive: true })
-    writeFileSync(target, content)
+    writeFileSync(
+      target,
+      typeof content === 'string' ? content : `${JSON.stringify(content, undefined, 2)}\n`,
+    )
   }
   return root
 }
@@ -45,16 +52,13 @@ function packageDirectory(name: string): string {
   return path.dirname(realpathSync(require.resolve(`${name}/package.json`)))
 }
 
-/** `undefined` 表示不写这个文件（去掉默认的根目录文件） */
-type FileContent = Record<string, unknown> | string | undefined
-
 /**
  * 建一个 pnpm + turbo 的临时仓库，链接本包安装的 turbo 和 typescript，可以在里面真实运行它们。
  * `packages/*` 是工作区，根目录 turbo.json 默认为空（传 `'turbo.json': undefined` 就是没有 turbo 的仓库）。
- * `files` 的键是相对路径，对象会写成 JSON。返回仓库根目录的真实路径。
+ * 返回仓库根目录的真实路径。
  */
 export function workspace(files: Record<string, FileContent>): string {
-  const allFiles: Record<string, FileContent> = {
+  const root = project({
     'package.json': { name: 'root', packageManager: 'pnpm@10.18.1', private: true },
     'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
@@ -62,17 +66,7 @@ export function workspace(files: Record<string, FileContent>): string {
     // 临时仓库要提交进 git 时，不带上链接进来的工具和 turbo 的缓存
     '.gitignore': 'node_modules\n.turbo\n',
     ...files,
-  }
-  const root = project(
-    Object.fromEntries(
-      Object.entries(allFiles).flatMap(([file, content]) => {
-        if (content === undefined) return []
-        const text =
-          typeof content === 'string' ? content : `${JSON.stringify(content, undefined, 2)}\n`
-        return [[file, text]]
-      }),
-    ),
-  )
+  })
   mkdirSync(path.join(root, 'node_modules/.bin'), { recursive: true })
   for (const [name, bin] of [
     ['turbo', 'bin/turbo'],

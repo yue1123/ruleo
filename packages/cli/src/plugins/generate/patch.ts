@@ -3,19 +3,15 @@
  * 只有新文件，直接拼出 git 的格式，不用起 git：没有 index 行，`git apply` 不需要它。
  */
 
-/** 新文件，路径相对仓库根目录 */
-interface NewFile {
-  path: string
-  content: string
-}
+import type { RenderedFile } from './plan.ts'
 
 const NO_FINAL_NEWLINE = String.raw`\ No newline at end of file`
 
-export function createPatch(files: readonly NewFile[]): string {
+export function createPatch(files: readonly RenderedFile[]): string {
   return files.map((file) => newFileDiff(file)).join('')
 }
 
-function newFileDiff({ path, content }: NewFile): string {
+function newFileDiff({ path, content }: RenderedFile): string {
   const header = `diff --git a/${path} b/${path}\nnew file mode 100644\n`
   // 和 git 一样：空文件只有文件头，没有内容的那几行
   if (content === '') return header

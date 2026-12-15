@@ -4,24 +4,13 @@
  */
 
 import path from 'node:path'
+import { expect } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
+
+import type { FileContent } from '../helpers.ts'
 
 import { API, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
-
-/** 值是对象时写成 JSON */
-type Files = Record<string, Record<string, unknown> | string>
-
-function write(files: Files): string {
-  return project(
-    Object.fromEntries(
-      Object.entries(files).map(([file, content]) => [
-        file,
-        typeof content === 'string' ? content : `${JSON.stringify(content, undefined, 2)}\n`,
-      ]),
-    ),
-  )
-}
 
 export const PAGE = {
   description: '新建一个页面（约定式路由）',
@@ -62,7 +51,7 @@ export const MANIFEST = {
 }
 
 /** 模板文件：带 .template 的、不带的（store）、没有结尾换行的、空文件都有 */
-const TEMPLATES: Files = {
+const TEMPLATES: Record<string, FileContent> = {
   'generators/page/vue/src/pages/__path__.vue.template': `<script setup lang="ts">
 import { use<%= api.pascal %>Query } from '@/api/<%= api.kebab %>'
 </script>
@@ -84,15 +73,8 @@ import { use<%= api.pascal %>Query } from '@/api/<%= api.kebab %>'
 }
 
 /** 生成器仓库：默认是上面的清单和模板，`files` 覆盖或增加（值为 undefined 时去掉） */
-export function templateRepository(files: Record<string, Files[string] | undefined> = {}): string {
-  const merged = { 'generators.json': MANIFEST, ...TEMPLATES, ...files }
-  return write(
-    Object.fromEntries(
-      Object.entries(merged).flatMap(([file, content]) =>
-        content === undefined ? [] : [[file, content]],
-      ),
-    ),
-  )
+export function templateRepository(files: Record<string, FileContent> = {}): string {
+  return project({ 'generators.json': MANIFEST, ...TEMPLATES, ...files })
 }
 
 /**
@@ -101,14 +83,14 @@ export function templateRepository(files: Record<string, Files[string] | undefin
  */
 export function appProject(
   source: string | undefined,
-  extra: Files = {},
+  extra: Record<string, FileContent> = {},
   names?: Record<string, unknown>,
 ): string {
   const generate =
     source === undefined
       ? ''
       : `generate: ${JSON.stringify({ source, ...(names !== undefined && { names }) })}`
-  return write({
+  return project({
     'package.json': { name: 'root', private: true },
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
     'packages/web/package.json': { name: '@x/web', dependencies: { vue: '^3.5.0' } },
@@ -134,6 +116,20 @@ export async function generateJson(
   const { exitCode, stdout } = await runCli(['generate', '--json', ...argv], { cwd })
   const output = JSON.parse(stdout) as JsonItem & { items?: JsonItem[] }
   return { exitCode, ...(output.items?.[0] ?? output) }
+}
+
+/** 文字模式退出码 2、stderr 第一行是 message，--json 的 code 是 code */
+export async function expectError(
+  cwd: string,
+  argv: string[],
+  code: string,
+  message: string,
+): Promise<void> {
+  const { exitCode, stdout, stderr } = await runCli(['generate', ...argv], { cwd })
+  expect({ exitCode, stdout }).toEqual({ exitCode: 2, stdout: '' })
+  expect(stderr.split('\n', 1)[0]).toBe(message)
+  const json = await generateJson(cwd, ...argv)
+  expect(json.error?.code).toBe(code)
 }
 
 /** 文件内容；不存在时是 undefined */

@@ -1,6 +1,5 @@
 /**
- * 算出要生成哪些文件、每个文件怎么处理。纯函数：读模板、读磁盘、写文件都由 run.ts 做，
- * 这里只拿它们的结果。先算完全部文件再决定写不写：有一个冲突就一个都不写，不会留下生成了一半的结果。
+ * 算出要生成哪些文件、写到哪里。纯函数：读模板、看磁盘上有什么、写文件都由 run.ts 做。
  */
 
 import path from 'node:path'
@@ -18,9 +17,6 @@ export interface RenderedFile {
   path: string
   content: string
 }
-
-/** 要写的路径上现在有什么 */
-export type OnDisk = { kind: 'file'; content: string } | { kind: 'missing' } | { kind: 'other' }
 
 export interface PlannedFile extends RenderedFile {
   status: FileStatus
@@ -56,29 +52,4 @@ export function renderFiles(
     sources.set(file, template.source)
     return { path: file, content: rendered.content }
   })
-}
-
-/** 不存在 → 新建；是内容相同的文件 → 不动；其他（内容不同、是目录）→ 冲突 */
-export function planFiles(
-  rendered: readonly RenderedFile[],
-  onDisk: ReadonlyMap<string, OnDisk>,
-): PlannedFile[] {
-  return rendered.map((file) => {
-    const existing = onDisk.get(file.path) ?? { kind: 'missing' }
-    return { ...file, status: statusOf(file, existing) }
-  })
-}
-
-function statusOf(file: RenderedFile, existing: OnDisk): FileStatus {
-  switch (existing.kind) {
-    case 'missing': {
-      return 'create'
-    }
-    case 'file': {
-      return existing.content === file.content ? 'unchanged' : 'conflict'
-    }
-    case 'other': {
-      return 'conflict'
-    }
-  }
 }

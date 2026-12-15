@@ -70,12 +70,7 @@ const GENERATE_KEYS = new Set(['source', 'ref', 'names'])
 function checkGenerate(generate: unknown, file: string): void {
   if (generate === undefined) return
   const where = `${file} 的 generate`
-  if (!isPlainObject(generate)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where} 要写成对象：{ source: '模板仓库的 git 地址或本地目录', ref: 'main' }。`,
-    )
-  }
+  requireObject(generate, where, "：{ source: '模板仓库的 git 地址或本地目录', ref: 'main' }。")
   // 键名写错（src、branch）时会悄悄拉错仓库或版本
   const unknown = Object.keys(generate).find((key) => !GENERATE_KEYS.has(key))
   if (unknown !== undefined) {
@@ -103,12 +98,11 @@ const NAME_RULE_KEYS = Object.keys(NAME_RULE_HINTS)
 /** generate.names 的形状：`{ 生成器名: { pattern: 正则, description: 说明, example?: 名字 } }` */
 function checkNames(names: unknown, where: string): void {
   if (names === undefined) return
-  if (!isPlainObject(names)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where} 要写成对象，键是生成器名：{ component: { pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰' } }。`,
-    )
-  }
+  requireObject(
+    names,
+    where,
+    "，键是生成器名：{ component: { pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰' } }。",
+  )
   for (const [generator, rule] of Object.entries(names)) {
     if (generator.trim() === '') {
       throw cliError(
@@ -121,12 +115,11 @@ function checkNames(names: unknown, where: string): void {
 }
 
 function checkNameRule(rule: unknown, where: string): void {
-  if (!isPlainObject(rule)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where} 要写成对象：{ pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰', example: 'UserCard' }。`,
-    )
-  }
+  requireObject(
+    rule,
+    where,
+    "：{ pattern: '[A-Z][A-Za-z0-9]*', description: '组件名，大驼峰', example: 'UserCard' }。",
+  )
   const unknown = Object.keys(rule).find((key) => !NAME_RULE_KEYS.includes(key))
   if (unknown !== undefined) {
     throw cliError(
@@ -154,6 +147,15 @@ function compilePattern(pattern: string, where: string): RegExp {
   }
 }
 
+/** `hint` 接在「要写成对象」后面，从标点开始 */
+function requireObject(
+  value: unknown,
+  where: string,
+  hint: string,
+): asserts value is Record<string, unknown> {
+  if (!isPlainObject(value)) throw cliError('CONFIG_INVALID', `${where} 要写成对象${hint}`)
+}
+
 function requireText(value: unknown, where: string, hint: string): asserts value is string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw cliError('CONFIG_INVALID', `${where} 要写成非空的字符串：${hint}。`)
@@ -166,12 +168,11 @@ const SCRIPT_INFO_KEYS = new Set(['common', 'packages'])
 function checkScriptInfo(scriptInfo: unknown, file: string): void {
   if (scriptInfo === undefined) return
   const where = `${file} 的 scriptInfo`
-  if (!isPlainObject(scriptInfo)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where} 要写成对象：{ common: { dev: '启动开发服务器' }, packages: { web: { dev: '…' } } }。`,
-    )
-  }
+  requireObject(
+    scriptInfo,
+    where,
+    "：{ common: { dev: '启动开发服务器' }, packages: { web: { dev: '…' } } }。",
+  )
   // 键名写错（package、Common）时说明会整段不生效，不能悄悄放过
   const unknown = Object.keys(scriptInfo).find((key) => !SCRIPT_INFO_KEYS.has(key))
   if (unknown !== undefined) {
@@ -182,12 +183,11 @@ function checkScriptInfo(scriptInfo: unknown, file: string): void {
   }
   checkRecord(scriptInfo.common, `${where}.common`)
   if (scriptInfo.packages === undefined) return
-  if (!isPlainObject(scriptInfo.packages)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where}.packages 要写成对象，键是包名：{ web: { dev: '启动 web' } }。`,
-    )
-  }
+  requireObject(
+    scriptInfo.packages,
+    `${where}.packages`,
+    "，键是包名：{ web: { dev: '启动 web' } }。",
+  )
   for (const [name, record] of Object.entries(scriptInfo.packages)) {
     checkRecord(record, `${where}.packages['${name}']`)
   }
@@ -196,12 +196,7 @@ function checkScriptInfo(scriptInfo: unknown, file: string): void {
 /** `{ 脚本名: 说明 }` */
 function checkRecord(record: unknown, where: string): void {
   if (record === undefined) return
-  if (!isPlainObject(record)) {
-    throw cliError(
-      'CONFIG_INVALID',
-      `${where} 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。`,
-    )
-  }
+  requireObject(record, where, "，键是脚本名、值是说明：{ dev: '启动开发服务器' }。")
   for (const [script, description] of Object.entries(record)) {
     if (typeof description !== 'string') {
       throw cliError('CONFIG_INVALID', `${where}['${script}'] 要写成字符串：脚本的说明。`)

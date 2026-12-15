@@ -7,7 +7,7 @@ import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 
 import { runCli } from '../../src/testing.ts'
-import { PAGE, MANIFEST, appProject, generateJson, templateRepository } from './helpers.ts'
+import { PAGE, MANIFEST, appProject, expectError, templateRepository } from './helpers.ts'
 
 const VUE_TEMPLATE = 'generators/page/vue/src/pages/__path__.vue.template'
 
@@ -322,11 +322,7 @@ describe('报错：第一句是改法', () => {
   it.each(CASES)('$name', async ({ argv, cwd = 'packages/web', repo, noSource, code, message }) => {
     const source = noSource === true ? undefined : templateRepository(repo)
     const directory = path.join(appProject(source), cwd)
-    const { exitCode, stdout, stderr } = await runCli(['generate', ...argv], { cwd: directory })
-    expect({ exitCode, stdout }).toEqual({ exitCode: 2, stdout: '' })
-    expect(stderr.split('\n', 1)[0]).toBe(message)
-    const json = await generateJson(directory, ...argv)
-    expect(json.error?.code).toBe(code)
+    await expectError(directory, argv, code, message)
   })
 
   it('没写名字的报错里带上这个生成器的完整用法', async () => {
