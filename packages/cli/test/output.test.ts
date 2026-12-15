@@ -79,7 +79,7 @@ describe('三种输出', () => {
     expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS)).toEqual({
       stdout:
         '✓ check.a（p）\n报告正文\n' +
-        '✗ check.b（p）\n  - 只有说明\n  - 带位置 a.ts\n' +
+        '✗ check.b（p）\n  - 只有说明\n  - a.ts  带位置\n' +
         '! check.c（q）出错了\n  第一行是改法\n  第二行是细节\n',
       stderr: '',
       exitCode: 2,
@@ -111,7 +111,7 @@ describe('三种输出', () => {
       `${styleText('bold', name, raw)}${styleText('dim', `（${plugin}）`, raw)}`
     expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS, true).stdout).toBe(
       `${styleText('green', '✓', raw)} ${source('check.a', 'p')}\n报告正文\n` +
-        `${styleText('red', '✗', raw)} ${source('check.b', 'p')}\n  - 只有说明\n  - 带位置 a.ts\n` +
+        `${styleText('red', '✗', raw)} ${source('check.b', 'p')}\n  - 只有说明\n  - a.ts  带位置\n` +
         `${styleText('red', '!', raw)} ${source('check.c', 'q')}出错了\n  第一行是改法\n  第二行是细节\n`,
     )
   })

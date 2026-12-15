@@ -36,8 +36,9 @@ import {
 
 type GenerateContext = Context<typeof generateArguments>
 
-const CONFLICT =
-  '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。有冲突时一个文件都不写'
+const CONFLICT = '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。'
+/** 冲突可能有好几个，「一个都没写」只在正文里说一次 */
+const NOTHING_WRITTEN = '\n  有冲突，这次一个文件都没写。'
 
 export const run = defineRun<typeof generateArguments>(async (context) => {
   const fetched = fetchTemplates(context)
@@ -88,8 +89,11 @@ async function generate(
   if (conflicts.length > 0) {
     const issues = conflicts.map((file) => ({ message: CONFLICT, file: file.path }))
     // --patch 只输出补丁，issues 不出现：冲突写到 stderr，不然只看到一个空的补丁和退出码 1
-    if (mode.patch) for (const issue of issues) log.warn(`${issue.message}：${issue.file}`)
-    return { ok: false, issues, data }
+    if (mode.patch) {
+      for (const issue of issues) log.warn(`${issue.file}  ${issue.message}`)
+      log.warn(NOTHING_WRITTEN.trim())
+    }
+    return { ok: false, issues, data, text: NOTHING_WRITTEN }
   }
   const created = planned.filter((file) => file.status === 'create')
   if (mode.patch)

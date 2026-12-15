@@ -374,7 +374,7 @@ describe('组命令', () => {
     const { exitCode, stdout } = await runCli(['hello:all'], { cwd: project(HELLO_PROJECT) })
     expect(exitCode).toBe(1)
     expect(stdout).toBe(
-      '✓ hello:all.pass（hello）\n✗ hello:all.issue（hello）\n  - 改成 xxx a.ts:1 [demo]\n',
+      '✓ hello:all.pass（hello）\n✗ hello:all.issue（hello）\n  - a.ts:1  改成 xxx [demo]\n',
     )
   })
 

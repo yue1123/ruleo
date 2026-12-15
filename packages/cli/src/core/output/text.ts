@@ -46,12 +46,13 @@ function formatOutcome(outcome: Outcome, paint: Paint): string {
       : []
   const issues = result.issues ?? []
   for (const issue of issues) {
+    // 位置写在前面（同 ESLint、tsc）：接在说明后面时，读起来像说明的最后一个词
     const location =
       issue.file === undefined
         ? ''
-        : ` ${issue.file}${issue.line === undefined ? '' : `:${String(issue.line)}`}`
+        : `${issue.file}${issue.line === undefined ? '' : `:${String(issue.line)}`}  `
     const rule = issue.rule === undefined ? '' : ` [${issue.rule}]`
-    lines.push(`  - ${issue.message}${location}${rule}`)
+    lines.push(`  - ${location}${issue.message}${rule}`)
   }
   const text = result.text?.trimEnd() ?? ''
   if (text !== '') lines.push(text)

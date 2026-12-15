@@ -226,11 +226,15 @@ describe('已有的文件', () => {
     })
     expect(issues).toEqual([
       {
-        message:
-          '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。有冲突时一个文件都不写',
+        message: '换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。',
         file: WEB_PAGE,
       },
     ])
+    // 文字：位置在前，「一个都没写」在正文里说一次
+    const { stdout } = await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
+    expect(stdout).toBe(
+      `✗ generate（generate）\n  - ${WEB_PAGE}  换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。\n\n  有冲突，这次一个文件都没写。\n`,
+    )
     expect(readFile(root, WEB_TEST)).toBeUndefined()
     expect(readFile(root, WEB_PAGE)).toBe('<template>我自己写的</template>\n')
 
@@ -302,7 +306,8 @@ describe('--patch', () => {
       exitCode: 1,
       stdout: '',
     })
-    expect(conflict.stderr).toContain(`有冲突时一个文件都不写：${WEB_PAGE}`)
+    expect(conflict.stderr).toContain(`${WEB_PAGE}  换一个名字`)
+    expect(conflict.stderr).toContain('有冲突，这次一个文件都没写。')
   })
 })
 
