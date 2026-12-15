@@ -930,6 +930,7 @@ ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件、每�
 
 - `--force` 让 `keep` 和 `skip` 也覆盖或删除，`unapproved` 不受它影响
 - 账本里没有的就不是 ruleo 的，内容恰好和团队的一样也不认领：报 `current`，但不记账、不列进 exclude，团队改了以后变成 `skip`，团队删了或 `uninstall` 时都留着。要交给 ruleo 管，运行一次 `pull --force`；账本丢了（删了 `~/.ruleo/ai/`）重新接入后也是这样认回来
+- skill 里的脚本在团队仓库里能直接执行的，副本也加上可执行权限；以前同步的、内容一样只差权限的，下次 `pull` 补上（报 `update`）。只加不去：你自己加的权限留着
 - MCP 配置里只改 ruleo 管的条目，别的键、别的条目、JSONC 的注释都留着；Codex 的 `config.toml` 只改 `[mcp_servers.<名字>]` 和它的子表，其余逐字节不动。`mcp_servers` 整个写成一行（`mcp_servers = { … }`）、有括号或引号没收尾的，报 `unreadable`
 - ruleo 新建的 `AGENTS.md`、MCP 和 hook 配置，内容删光以后连文件一起删；你往里面加了东西的留下，以后归你。项目原来就有的留下
 - 内容没变时不写文件，`pull` 运行几次结果都一样

@@ -13,11 +13,11 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { rm, mkdir, rmdir, readFile, writeFile } from 'node:fs/promises'
+import { rm, stat, mkdir, rmdir, chmod, readFile, writeFile } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
-import type { TeamHook } from './hooks.ts'
 import type { TeamContent } from './team.ts'
+import type { TeamHook, TeamFile } from './hooks.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 import type { HookEntry, HookMerge } from './hook-file.ts'
 import type { ToolId, McpFormat, RuleFormat } from './tools.ts'
@@ -79,6 +79,8 @@ interface CopySource {
 
 export interface DesiredCopy {
   content: Buffer
+  /** 团队那份能直接执行：副本也要能 */
+  isExecutable: boolean
   tools: Set<ToolId>
   source: CopySource
 }
@@ -128,10 +130,15 @@ export function emptyDesired(): Desired {
 export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLocation): Desired {
   const desired = emptyDesired()
   const at = (relative: string) => path.join(location.base, relative)
-  const addCopy = (file: string, content: Buffer, tool: ToolId, source: CopySource) => {
+  const addCopy = (
+    file: string,
+    { content, isExecutable }: TeamFile,
+    tool: ToolId,
+    source: CopySource,
+  ) => {
     const existing = desired.copies.get(file)
     if (existing === undefined)
-      desired.copies.set(file, { content, tools: new Set([tool]), source })
+      desired.copies.set(file, { content, isExecutable, tools: new Set([tool]), source })
     else existing.tools.add(tool)
   }
   for (const tool of tools) {
@@ -141,7 +148,8 @@ export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLo
       for (const rule of team.rules) {
         const { fileName, content } = renderRule(rules.format, rule)
         const source = { origin: rule.origin, format: rules.format }
-        addCopy(path.join(at(rules.directory), fileName), Buffer.from(content), tool, source)
+        const file = { content: Buffer.from(content), isExecutable: false }
+        addCopy(path.join(at(rules.directory), fileName), file, tool, source)
       }
     } else if (rules?.channel === 'agents-md') {
       desired.blocks.set(at(rules.file), { block: rulesBlock(team.rules), tools: [tool] })
@@ -149,9 +157,9 @@ export function desiredFor(team: TeamContent, tools: ToolId[], location: ScopeLo
     const skills = descriptor.skills[location.scope]
     if (skills !== undefined) {
       for (const skill of team.skills) {
-        for (const [relative, content] of skill.files) {
+        for (const [relative, copied] of skill.files) {
           const file = path.join(at(skills), skill.name, ...relative.split('/'))
-          addCopy(file, content, tool, { origin: `${skill.origin}/${relative}` })
+          addCopy(file, copied, tool, { origin: `${skill.origin}/${relative}` })
         }
       }
     }
@@ -203,6 +211,8 @@ export interface Plan {
   sharedHooks: { file: string; name: string }[]
   /** 绝对路径 → 新内容；undefined 表示删掉 */
   writes: Map<string, Buffer | undefined>
+  /** writes 里写完要能直接执行的 */
+  executables: Set<string>
   /** 执行完以后的账本（rev 由调用方填） */
   state: AiState
 }
@@ -238,6 +248,13 @@ async function readText(file: string): Promise<string | undefined> {
   return content?.toString('utf8')
 }
 
+/** 内容一样、只差可执行权限（以前同步时没有带上）。只加不去：你自己加的权限留着 */
+async function isMissingMode(file: string, isExecutable: boolean): Promise<boolean> {
+  if (!isExecutable) return false
+  const { mode } = await stat(file)
+  return (mode & 0o111) === 0
+}
+
 export function sha(content: Buffer | string): string {
   return createHash('sha256').update(content).digest('hex')
 }
@@ -247,6 +264,7 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
     changes: [],
     sharedHooks: [],
     writes: new Map(),
+    executables: new Set(),
     state: { files: {}, mcp: {}, hooks: {}, blocks: [], created: [] },
   }
   const planning: Planning = { ...input, plan, created: new Set(input.state.created) }
@@ -314,21 +332,36 @@ async function planCopies({ plan, desired, state, isForced }: Planning) {
       .map((file) => [file.toLowerCase(), file]),
   )
   const handled = new Set<string>()
-  for (const [file, { content, tools }] of desired.copies) {
+  for (const [file, { content, isExecutable, tools }] of desired.copies) {
     const disk = await readMaybe(file)
     const next = sha(content)
     const previous = disk === undefined ? undefined : retired.get(file.toLowerCase())
     const recorded = state.files[file] ?? (previous && state.files[previous])
-    const action = decideCopy(
+    const decided = decideCopy(
       { next, disk: disk && sha(disk), recorded, isRenamed: previous !== undefined },
       isForced,
     )
-    if (action === 'add' || action === 'update') plan.writes.set(file, content)
+    const isOurs = isForced || recorded !== undefined
+    const isModeMissing =
+      decided === 'current' && isOurs && (await isMissingMode(file, isExecutable))
+    const action = isModeMissing ? 'update' : decided
+    if (action === 'add' || action === 'update') {
+      plan.writes.set(file, content)
+      if (isExecutable) plan.executables.add(file)
+    }
     if (action === 'keep' && previous !== undefined) handled.add(previous)
     const owned = ledgerHash(action, { next, recorded, isForced })
     if (owned !== undefined) files[file] = owned
     plan.changes.push({ action, kind: 'file', file, tools: [...tools] })
   }
+  await planRetired({ plan, desired, state, isForced }, handled)
+}
+
+/** 团队不再发的：没改过的删掉，改过的留给你 */
+async function planRetired(
+  { plan, desired, state, isForced }: Pick<Planning, 'desired' | 'isForced' | 'plan' | 'state'>,
+  handled: Set<string>,
+) {
   for (const [file, recorded] of Object.entries(state.files)) {
     if (desired.copies.has(file) || handled.has(file)) continue
     const disk = await readMaybe(file)
@@ -526,7 +559,14 @@ export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {
     if (content === undefined) continue
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, content)
+    if (plan.executables.has(file)) await makeExecutable(file)
   }
+}
+
+/** 和 git 检出时一样：能读的人就能执行 */
+async function makeExecutable(file: string): Promise<void> {
+  const { mode } = await stat(file)
+  await chmod(file, mode | ((mode & 0o444) >> 2))
 }
 
 /** 从 directory 往上删空目录，碰到不空的或要留着的就停 */

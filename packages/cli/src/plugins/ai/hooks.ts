@@ -22,7 +22,8 @@ import { isRecord } from './mcp.ts'
 import { compare } from './compare.ts'
 import { isToolId, TOOL_IDS, HOOK_EVENTS } from './tools.ts'
 
-export interface HookFile {
+/** 团队仓库里原样复制的一个文件（skill、hook 的脚本） */
+export interface TeamFile {
   content: Buffer
   isExecutable: boolean
 }
@@ -41,7 +42,7 @@ export interface TeamHook {
   /** 只发给这些工具；不写时发给全部 */
   tools?: ToolId[]
   /** 目录里的全部文件（包括 hook.json）：相对路径 → 内容 */
-  files: Map<string, HookFile>
+  files: Map<string, TeamFile>
   /** 由全部内容算出来的哈希：同意的是它，脚本目录的名字里也是它 */
   version: string
 }
@@ -103,7 +104,7 @@ function checkMatcher({ matcher, event }: Record<string, unknown>): string | und
 export function parseHook(
   name: string,
   origin: string,
-  files: Map<string, HookFile>,
+  files: Map<string, TeamFile>,
   problems: string[],
 ): TeamHook | undefined {
   if (!HOOK_NAME.test(name)) {
@@ -141,7 +142,7 @@ export function parseHook(
   }
 }
 
-function versionOf(files: Map<string, HookFile>): string {
+function versionOf(files: Map<string, TeamFile>): string {
   const hash = createHash('sha256')
   const sorted = [...files].toSorted(([a], [b]) => compare(a, b))
   for (const [file, { content, isExecutable }] of sorted) {

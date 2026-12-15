@@ -15,7 +15,7 @@ import { stat, readdir, readFile } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
 import type { TeamRule } from './rules.ts'
-import type { TeamHook, HookFile } from './hooks.ts'
+import type { TeamHook, TeamFile } from './hooks.ts'
 
 import { isRecord } from './mcp.ts'
 import { parseHook } from './hooks.ts'
@@ -30,7 +30,7 @@ interface TeamSkill {
   /** 在团队仓库里的位置：`skills/<名字>`、`roles/<角色>/skills/<名字>` */
   origin: string
   /** 相对 skill 目录的路径（用 `/` 分隔）→ 内容 */
-  files: Map<string, Buffer>
+  files: Map<string, TeamFile>
 }
 
 export interface TeamContent {
@@ -132,14 +132,14 @@ async function readSkills({ root, prefix, problems }: Reading): Promise<TeamSkil
     if (!entry.isDirectory()) continue
     const origin = `${prefix}skills/${entry.name}`
     const directory = path.join(root, origin)
-    const files = new Map<string, Buffer>()
+    const files = new Map<string, TeamFile>()
     await collect(directory, '', files)
     const skill = files.get('SKILL.md')
     if (skill === undefined) {
       problems.push(`${origin}/SKILL.md：每个 skill 目录里要有 SKILL.md`)
       continue
     }
-    const { data } = parseFrontmatter(skill.toString('utf8'))
+    const { data } = parseFrontmatter(skill.content.toString('utf8'))
     for (const field of ['name', 'description']) {
       const value = data[field]
       if (typeof value !== 'string' || value === '') {
@@ -151,12 +151,16 @@ async function readSkills({ root, prefix, problems }: Reading): Promise<TeamSkil
   return skills.toSorted((a, b) => compare(a.name, b.name))
 }
 
-async function collect(directory: string, prefix: string, files: Map<string, Buffer>) {
+/** 目录里的全部文件：相对路径 → 内容和能不能直接执行 */
+async function collect(directory: string, prefix: string, files: Map<string, TeamFile>) {
   const entries = await entriesOf(directory)
   for (const entry of entries) {
     const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    if (entry.isDirectory()) await collect(path.join(directory, entry.name), relative, files)
-    else if (entry.isFile()) files.set(relative, await readFile(path.join(directory, entry.name)))
+    const file = path.join(directory, entry.name)
+    if (entry.isDirectory()) await collect(file, relative, files)
+    if (!entry.isFile()) continue
+    const { mode } = await stat(file)
+    files.set(relative, { content: await readFile(file), isExecutable: (mode & 0o111) !== 0 })
   }
 }
 
@@ -166,13 +170,8 @@ async function readHooks({ root, prefix, problems }: Reading): Promise<TeamHook[
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const origin = `${prefix}hooks/${entry.name}`
-    const contents = new Map<string, Buffer>()
-    await collect(path.join(root, origin), '', contents)
-    const files = new Map<string, HookFile>()
-    for (const [relative, content] of contents) {
-      const { mode } = await stat(path.join(root, origin, relative))
-      files.set(relative, { content, isExecutable: (mode & 0o111) !== 0 })
-    }
+    const files = new Map<string, TeamFile>()
+    await collect(path.join(root, origin), '', files)
     const hook = parseHook(entry.name, origin, files, problems)
     if (hook !== undefined) hooks.push(hook)
   }
