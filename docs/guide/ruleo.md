@@ -4,6 +4,8 @@
 
 动手之前想知道项目长什么样、代码该放哪，用 [`pnpm ruleo info`](#info)。
 
+要新建页面、组件、接口模块，用 [`pnpm ruleo generate`](#generate)，不用从头写。
+
 另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。
 
 ::: tip 生成的项目里还没有带
@@ -344,6 +346,74 @@ export default defineConfig({
 
 ::: info 为什么在包目录里起 pnpm run，而不是 pnpm --filter
 实测 `pnpm --filter` 会多出 `npm_config_recursive=true`，`INIT_CWD` 也随起始目录变；进到包目录再 `pnpm run`，从哪里起都和手动 `cd` 过去一样。按 `Ctrl+C` 时由脚本自己收尾，ruleo 等它退出再退出。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-run)。
+:::
+
+## 用生成器写代码 {#generate}
+
+```sh
+pnpm ruleo generate page orders/index --set title=订单
+```
+
+```
+✓ generate（generate）
+
+  新建  src/pages/orders/index.vue
+
+  接着运行 pnpm ruleo check --changed，检查生成的文件。
+```
+
+页面、组件、接口模块这类常用代码不用从头写：放哪个目录、叫什么、里面怎么写，都由模板仓库里的生成器决定。先不带参数运行一次，看有哪些生成器、每个怎么用：
+
+```
+$ pnpm ruleo generate
+✓ generate（generate）
+
+  生成器来自 git@git.example.com:web/templates.git#v1.2.0
+
+  page  新建一个页面（约定式路由，src/pages/ 下）
+    用法  pnpm ruleo generate page 'users/[id]' --set title=<值>
+    名字  页面路径，相对 src/pages/，不带扩展名
+    写到  目标包的目录，按包的框架选 vue 版本
+    选项  --set title=<值>            页面标题（必填）
+          --set layout=default|blank  页面布局（默认 default）
+  ……
+```
+
+agent 用 `pnpm ruleo generate --json` 拿到同一份内容：名字的写法和例子、每个选项的可选值，照着填，不用猜。名字写错时，报错的第一句就是改法：
+
+```
+换一个名字：OrderCard 不符合写法 [a-z0-9/-]+/[A-Z][A-Za-z0-9]*。生成器 component 的名字是页面目录/组件名，组件名大驼峰，如 users/UserCard。
+```
+
+它只新建文件，从不覆盖：再运行一次同样的命令，显示「已存在且相同」。文件已经被改过时算冲突，一个文件都不写：
+
+```
+✗ generate（generate）
+  - src/pages/orders/index.vue  换一个名字，或先删掉、挪走这个文件：它已经存在，内容和要生成的不一样。
+
+  有冲突，这次一个文件都没写。
+```
+
+想先看会生成什么，加 `--patch`：不写文件，输出 git diff。
+
+### 配置模板仓库 {#generate-source}
+
+在项目根目录的 `ruleo.config.ts` 里写从哪个仓库、哪个版本拉取生成器：
+
+```ts
+import { defineConfig } from '@ruleo/cli'
+
+export default defineConfig({
+  generate: { source: 'git@git.example.com:web/templates.git', ref: 'v1.2.0' },
+})
+```
+
+`ref` 写成 tag 或 commit，同一个项目每次生成的结果才一样。项目有自己的命名习惯时，在 `generate.names` 里按生成器加规则（只能比模板仓库更严），写法见 [参考：来源和名字规则](/reference/ruleo#generate-config)。
+
+要写自己的生成器，在模板仓库根目录加 `generators.json` 和模板文件，格式见 [参考：generators.json](/reference/ruleo#generators-json)。调试时用 `--source ../templates` 读本地目录，不用先提交。
+
+::: info 为什么只新建文件，不改已有的
+修改已有文件要先找到插入的位置，文件被改过以后就可能找不到或插错，而且不容易发现。只新建文件，结果只有「写好了」和「一个都没写」两种，agent 重试也不会出错。Vue 项目用约定式路由，新建页面不用再去改路由表。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-generate)。
 :::
 
 ## 加自己的检查 {#plugins}

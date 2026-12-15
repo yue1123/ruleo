@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run` 四个内置命令；`explain`、`sync` 还没做。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`generate` 五个内置命令；`explain`、`sync` 还没做。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -22,6 +22,8 @@ pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输�
 pnpm ruleo run                 # 搜索、选一个包的脚本运行（要接着终端）
 pnpm ruleo run cli test -- test/run  # 直接运行 @ruleo/cli 的 test 脚本，-- 后面的参数原样交给脚本
 pnpm ruleo run --json          # 列出根目录和各包的全部脚本
+pnpm ruleo generate            # 列出模板仓库里的生成器，加 --json 给程序读
+pnpm ruleo generate page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的单项调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
@@ -110,7 +112,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 参数用 `defineArguments` 单独声明，`context.args` 的类型从它推出；`run` 指向的模块和声明对不上时编译失败
 - 传给插件工厂的选项经 `context.options` 交给 `run`
 - `run` 返回 `{ ok, issues?, data?, text?, patch?, exitCode? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`。设了 `exitCode` 就按它退出、不输出状态行（组命令的单项不能设）
-- 上下文：`args`、`options`、`cwd`、`root`、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
+- 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
 - 要把终端交给子进程（运行使用者的脚本）时用 `foreground(命令, 参数, { cwd })`，它返回子进程的退出码；子进程运行期间 Ctrl+C 由子进程处理，ruleo 等它退出。`terminal` 只在接着终端、且不是 CI 和 agent 时才有，自己读按键时用它，调 `foreground` 之前还原
 - 往 `check` 里加的单项，`args` 是 `check` 的参数：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 声明里写 `group: true`（不写 `run`）的是组命令，其他插件用 `items` 往里加单项

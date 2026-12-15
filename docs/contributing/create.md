@@ -30,6 +30,8 @@ packages/create/
 
 **不加关闭质量工具的开关。** 用哪些工具由模板的 `layers` 决定。将来要加创建选项，只加业务上的选择（路由、状态管理、CSS 方案），实现方式是在 `templates.json` 里为模板声明可选的层。原因见 [架构决策：创建项目](/design/decisions/create)。
 
+`ruleo generate` 的生成器也放在模板仓库里（根目录的 `generators.json`），由 `@ruleo/cli` 读取，这个包不管；它复用这里导出的 `fetchSource`、`listTemplateFiles`、`PathRegistry`，改它们时也要跑 `@ruleo/cli` 的测试。
+
 **冲突时报错，不覆盖。** 组合规则只有「`package.json` 深合并」和「其他文件不能重复」两条。想加新的合并规则（比如合并别的 JSON 文件）时，先想清楚注释怎么办：`.vscode/*.json`、`.oxlintrc.json` 都是带注释的 JSONC，解析再序列化会丢掉注释。
 
 **报错第一行是一句完整的修改方法。** 用 `CreateError`，CLI 只打印 `message`，不打印堆栈。
