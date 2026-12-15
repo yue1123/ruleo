@@ -19,6 +19,7 @@ import {
 
 const STDIO: McpServer = {
   name: 'docs',
+  origin: 'mcp/mcp.json',
   transport: 'stdio',
   command: 'npx',
   args: ['-y', 'docs-mcp', '${ROOT}'],
@@ -26,6 +27,7 @@ const STDIO: McpServer = {
 }
 const HTTP: McpServer = {
   name: 'search',
+  origin: 'mcp/mcp.json',
   transport: 'http',
   url: 'https://example.com/${PATH}',
   headers: { Authorization: 'Bearer ${KEY}' },

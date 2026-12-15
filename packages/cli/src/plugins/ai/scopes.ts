@@ -56,6 +56,7 @@ export function describeScope(
         ? []
         : selectedTools(config).filter((tool) => !active.includes(tool)),
     excludedTools: config.excludedTools ?? [],
+    roles: config.roles ?? [],
   }
 }
 

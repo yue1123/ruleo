@@ -22,6 +22,11 @@ export interface AiChangeJson {
   reason?: string
 }
 
+export interface ShadowedJson {
+  skipped: string
+  used: string
+}
+
 export interface AiScopeJson {
   scope: Scope
   /** 写进去的位置：项目根目录或家目录 */
@@ -38,11 +43,17 @@ export interface AiScopeJson {
   missingTools: ToolId[]
   /** 单独卸载过、不再同步的工具 */
   excludedTools: ToolId[]
+  /** 选了哪些角色，先选的优先 */
+  roles: string[]
+  /** 团队仓库里有哪些角色；uninstall 不读团队仓库，没有这一项 */
+  availableRoles?: string[]
+  /** 因为同名没有用的，和用了哪一份（都是团队仓库里的位置）；uninstall 没有 */
+  shadowed?: ShadowedJson[]
   changes: AiChangeJson[]
 }
 
 export interface AiJson {
-  action: 'init' | 'install' | 'pin' | 'pull' | 'status' | 'uninstall' | 'unpin'
+  action: 'init' | 'install' | 'pin' | 'pull' | 'role' | 'status' | 'uninstall' | 'unpin'
   /** 只看不改：status，或写了 --dry-run */
   dryRun: boolean
   /** install、uninstall 只处理了这些工具；全部卸载时没有 */

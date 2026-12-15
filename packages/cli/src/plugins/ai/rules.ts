@@ -18,16 +18,18 @@ import { pathsOf, normalize, parseFrontmatter } from './frontmatter.ts'
 export interface TeamRule {
   /** 文件名去掉 .md */
   name: string
+  /** 在团队仓库里的位置：`rules/<名字>.md`、`roles/<角色>/rules/<名字>.md` */
+  origin: string
   /** 原文（BOM、CRLF 已经规范掉） */
   source: string
   body: string
   paths: string[]
 }
 
-export function parseRule(name: string, source: string): TeamRule {
+export function parseRule(name: string, source: string, origin = `rules/${name}.md`): TeamRule {
   const text = normalize(source)
   const { data, body } = parseFrontmatter(text)
-  return { name, source: text, body, paths: pathsOf(data) }
+  return { name, origin, source: text, body, paths: pathsOf(data) }
 }
 
 export interface RenderedRule {

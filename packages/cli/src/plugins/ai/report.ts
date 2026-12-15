@@ -127,7 +127,15 @@ function summaryVerb({ action, dryRun }: Report): string {
 const NEXT_STEPS: Partial<Record<AiJson['action'], string>> = {
   init: '接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。',
   pin: '固定好了。运行 pnpm ruleo ai pull 换成这个版本的内容。',
+  role: '运行 pnpm ruleo ai pull 按选的角色同步。',
   unpin: '解除了固定。运行 pnpm ruleo ai pull 换成默认分支的内容。',
+}
+
+/** 选了哪些角色；团队仓库里没有角色时不提 */
+function rolesText({ roles, availableRoles = [] }: AiScopeJson): string | undefined {
+  if (roles.length > 0) return roles.join('、')
+  if (availableRoles.length === 0) return undefined
+  return `没选（有 ${availableRoles.join('、')}，运行 pnpm ruleo ai role <角色> 选）`
 }
 
 const PIN_KINDS: Record<Pin['kind'], string> = { branch: '分支', commit: '提交', tag: 'tag' }
@@ -150,6 +158,12 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   ]
   if (scope.missingTools.length > 0) {
     lines.push(`  没装、跳过 ${scope.missingTools.map((tool) => TOOLS[tool].label).join('、')}`)
+  }
+  const roles = rolesText(scope)
+  if (roles !== undefined) lines.push(`  角色 ${roles}`)
+  const shadowed = scope.shadowed ?? []
+  for (const { skipped, used } of shadowed) {
+    lines.push(`  同名、没有用 ${skipped}（用的是 ${used}）`)
   }
   if (scope.excludedTools.length > 0) {
     lines.push(

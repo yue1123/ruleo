@@ -75,6 +75,7 @@ describe('子命令', () => {
       'ai init',
       'ai pull',
       'ai status',
+      'ai role',
       'ai pin',
       'ai unpin',
       'ai install',

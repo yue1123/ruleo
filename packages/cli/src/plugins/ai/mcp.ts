@@ -27,6 +27,8 @@ import { findTable, unclosedLine, isInlineTable } from './toml.ts'
 
 export interface McpServer {
   name: string
+  /** 写在团队仓库的哪个文件里 */
+  origin: string
   transport: Transport
   command?: string
   args?: string[]

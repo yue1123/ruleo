@@ -38,10 +38,10 @@ export async function synchronize(
     for (const tool of description.missingTools) {
       log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
     }
-    const desired = await desiredOf(context, scope, description.tools)
+    const { desired, distribution } = await desiredOf(context, scope, description.tools)
     const state = await readState(location)
     const { changes } = await apply(context, location, { desired, state, rev, isForced, isDryRun })
-    scopes.push({ ...description, changes })
+    scopes.push({ ...description, ...distribution, changes })
   }
   return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
 }

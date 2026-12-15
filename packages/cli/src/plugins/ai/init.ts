@@ -11,6 +11,7 @@ import type { initArguments } from './index.ts'
 
 import { readTeam } from './team.ts'
 import { toResult } from './report.ts'
+import { requireRoles } from './roles.ts'
 import { describeScope } from './scopes.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { revisionOf, cloneTeamRepository } from './git.ts'
@@ -31,13 +32,15 @@ export const run = defineRun<typeof initArguments>(async (context) => {
   const local = path.resolve(cwd, args.repo)
   const repository = existsSync(local) ? local : args.repo
 
+  const roles = [...new Set(args.role)]
   // 先克隆到旁边、检查过再换上：失败时原来的接入不受影响
   const target = teamRepositoryOf(location)
   const incoming = `${target}.incoming`
   await rm(incoming, { recursive: true, force: true })
   await cloneTeamRepository(repository, incoming, context)
   try {
-    await readTeam(incoming)
+    const team = await readTeam(incoming)
+    requireRoles(roles, team)
   } catch (error) {
     await rm(incoming, { recursive: true, force: true })
     throw error
@@ -47,7 +50,13 @@ export const run = defineRun<typeof initArguments>(async (context) => {
 
   // 全新的接入：以前单独卸载过哪些工具不再算数
   const tools = args.tool.length === 0 ? undefined : [...new Set(args.tool)]
-  const config: AiConfig = { version: 1, scope, repo: repository, tools }
+  const config: AiConfig = {
+    version: 1,
+    scope,
+    repo: repository,
+    tools,
+    ...(roles.length > 0 && { roles }),
+  }
   await writeConfig(location, config)
 
   const rev = await revisionOf(target, context)

@@ -215,35 +215,65 @@ function writeWhole({ plan, created }: Planning, file: string, text: string, isE
   }
 }
 
+interface CopyHashes {
+  next: string
+  disk: string | undefined
+  recorded: string | undefined
+  /** 只改了文件名的大小写 */
+  isRenamed: boolean
+}
+
+function decideCopy(
+  { next, disk, recorded, isRenamed }: CopyHashes,
+  isForced: boolean,
+): 'add' | 'current' | 'keep' | 'skip' | 'update' {
+  if (disk === undefined) return 'add'
+  const isOurs = isForced || disk === recorded
+  // 旧名字的会被删掉，内容一样也要重新写：先删后写，文件名的大小写跟着换过来
+  if (isRenamed && isOurs) return 'update'
+  if (disk === next) return 'current'
+  if (isOurs) return 'update'
+  return recorded === undefined ? 'skip' : 'keep'
+}
+
+/** 这个文件在账本里记成什么；undefined 是不记 */
+function ledgerHash(
+  action: ChangeAction,
+  { next, recorded, isForced }: { next: string; recorded: string | undefined; isForced: boolean },
+): string | undefined {
+  // 你改过的：还记着 ruleo 上次写的，下次照样认得出是你改过
+  if (action === 'keep' || action === 'skip') return recorded
+  // 恰好一样、但账本里没有的不是 ruleo 写的：不记（--force 才认领）
+  if (action === 'current' && recorded === undefined && !isForced) return undefined
+  return next
+}
+
 async function planCopies({ plan, desired, state, isForced }: Planning) {
   const files = plan.state.files
+  // 团队不再发的文件，键是小写的：Style.md 改名成 style.md 时，在 macOS、Windows 上新旧是同一个文件
+  const retired = new Map(
+    Object.keys(state.files)
+      .filter((file) => !desired.copies.has(file))
+      .map((file) => [file.toLowerCase(), file]),
+  )
+  const handled = new Set<string>()
   for (const [file, { content, tools }] of desired.copies) {
     const disk = await readMaybe(file)
-    const diskHash = disk === undefined ? undefined : sha(disk)
     const next = sha(content)
-    const recorded = state.files[file]
-    let action: ChangeAction
-    if (diskHash === next) {
-      action = 'current'
-      if (recorded !== undefined || isForced) files[file] = next
-    } else if (
-      disk === undefined ||
-      isForced ||
-      (recorded !== undefined && diskHash === recorded)
-    ) {
-      action = disk === undefined ? 'add' : 'update'
-      plan.writes.set(file, content)
-      files[file] = next
-    } else if (recorded === undefined) {
-      action = 'skip'
-    } else {
-      action = 'keep'
-      files[file] = recorded
-    }
+    const previous = disk === undefined ? undefined : retired.get(file.toLowerCase())
+    const recorded = state.files[file] ?? (previous && state.files[previous])
+    const action = decideCopy(
+      { next, disk: disk && sha(disk), recorded, isRenamed: previous !== undefined },
+      isForced,
+    )
+    if (action === 'add' || action === 'update') plan.writes.set(file, content)
+    if (action === 'keep' && previous !== undefined) handled.add(previous)
+    const owned = ledgerHash(action, { next, recorded, isForced })
+    if (owned !== undefined) files[file] = owned
     plan.changes.push({ action, kind: 'file', file, tools: [...tools] })
   }
   for (const [file, recorded] of Object.entries(state.files)) {
-    if (desired.copies.has(file)) continue
+    if (desired.copies.has(file) || handled.has(file)) continue
     const disk = await readMaybe(file)
     if (disk === undefined) continue
     if (isForced || sha(disk) === recorded) {
@@ -361,14 +391,16 @@ export function hasUnresolved({ state }: Plan): boolean {
 }
 
 export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {
+  // 先删后写：只改了大小写的文件名，新旧是同一个文件
   for (const [file, content] of plan.writes) {
-    if (content === undefined) {
-      await rm(file, { force: true })
-      await pruneEmpty(path.dirname(file), kept)
-    } else {
-      await mkdir(path.dirname(file), { recursive: true })
-      await writeFile(file, content)
-    }
+    if (content !== undefined) continue
+    await rm(file, { force: true })
+    await pruneEmpty(path.dirname(file), kept)
+  }
+  for (const [file, content] of plan.writes) {
+    if (content === undefined) continue
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, content)
   }
 }
 

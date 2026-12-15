@@ -4,6 +4,7 @@
  *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
+ *   pnpm ruleo ai role <角色>       选角色：团队仓库 roles/<角色>/ 下的只给选了它的人
  *   pnpm ruleo ai pin <版本>        固定在团队仓库的某个分支、tag 或提交（unpin 解除）
  *   pnpm ruleo ai uninstall          撤回 ruleo 写过的内容，可以选只撤哪几个工具的
  *   pnpm ruleo ai install            把单独卸载过的工具加回来
@@ -36,6 +37,11 @@ export const initArguments = defineArguments({
       choices: TOOL_IDS,
       description: '只给这些工具同步；不写时给机器上装了的全部',
     },
+    role: {
+      type: 'string',
+      multiple: true,
+      description: '选角色（团队仓库 roles/ 下的目录名），先写的优先',
+    },
     force: { type: 'boolean', description: '已经接入过时，换成这个团队仓库' },
   },
 })
@@ -52,6 +58,16 @@ export const pullArguments = defineArguments({
 })
 
 export const statusArguments = defineArguments({ options: { scope: SCOPE } })
+
+export const roleArguments = defineArguments({
+  positionals: [
+    { name: 'roles', description: '选哪些角色，先写的优先；不写时只列出来', variadic: true },
+  ],
+  options: {
+    scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了、要改的时候必须写' },
+    clear: { type: 'boolean', description: '一个角色都不选，只要公共的' },
+  },
+})
 
 export const pinArguments = defineArguments({
   positionals: [
@@ -119,6 +135,11 @@ export const ai = definePlugin({
           description: '不拉取，列出和团队仓库还差什么；有差别时退出码 1',
           args: statusArguments,
           run: () => import('./status.ts'),
+        },
+        role: {
+          description: '看有哪些角色、选自己的角色，下次 pull 生效',
+          args: roleArguments,
+          run: () => import('./role.ts'),
         },
         pin: {
           description: '固定在团队仓库的某个分支、tag 或提交，下次 pull 生效',

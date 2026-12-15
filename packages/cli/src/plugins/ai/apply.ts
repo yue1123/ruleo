@@ -6,6 +6,7 @@
 import path from 'node:path'
 
 import type { ToolId } from './tools.ts'
+import type { Distribution } from './roles.ts'
 import type { Change, Desired } from './sync.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
@@ -13,6 +14,7 @@ import type { AiContext, ConnectedScope } from './scopes.ts'
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
 import { writeState } from './state.ts'
+import { distribute } from './roles.ts'
 import { mergeLedgers } from './ledger.ts'
 import { literalVariables } from './mcp.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
@@ -28,17 +30,21 @@ import {
   keptDirectories,
 } from './sync.ts'
 
-/** 团队仓库（上次拉下来的版本）要给这些工具写什么；写不了的地方警告 */
+/** 团队仓库（上次拉下来的版本）按选的角色要给这些工具写什么；写不了的地方警告 */
 export async function desiredOf(
   { log }: Pick<AiContext, 'log'>,
   scope: ConnectedScope,
   tools: ToolId[],
-): Promise<Desired> {
+): Promise<{ desired: Desired; distribution: Distribution }> {
   const team = await readTeam(requireTeamRepository(scope))
-  const desired = desiredFor(team, tools, scope.location)
+  const { content, missing, ...distribution } = distribute(team, scope.config.roles ?? [])
+  for (const role of missing) {
+    log.warn(`运行 pnpm ruleo ai role 重新选：团队仓库里没有角色 ${role} 了，按没选它处理。`)
+  }
+  const desired = desiredFor(content, tools, scope.location)
   for (const warning of unsupportedWarnings(desired)) log.warn(warning)
   for (const warning of literalVariableWarnings(desired)) log.warn(warning)
-  return desired
+  return { desired, distribution }
 }
 
 export interface ApplyInput {
@@ -81,7 +87,7 @@ function unsupportedWarnings(desired: Desired): string[] {
   return desired.unsupported.map(({ tool, server }) => {
     const { label, unsupportedTransports = [] } = TOOLS[tool]
     const supported = TRANSPORTS.filter((transport) => !unsupportedTransports.includes(transport))
-    return `在团队仓库的 mcp/mcp.json 里把 ${server.name} 的 transport 换成 ${supported.join('、')}，或用 tools 不发给 ${label}：${label} 不支持 ${server.transport}，没有写 ${server.name}。`
+    return `在团队仓库的 ${server.origin} 里把 ${server.name} 的 transport 换成 ${supported.join('、')}，或用 tools 不发给 ${label}：${label} 不支持 ${server.transport}，没有写 ${server.name}。`
   })
 }
 
@@ -94,8 +100,9 @@ function literalVariableWarnings(desired: Desired): string[] {
     literalVariables(server).map((place) => `${server.name} 的 ${place}`),
   )
   if (places.length === 0) return []
+  const origins = [...new Set(codex.map((server) => server.origin))].join('、')
   return [
-    `在团队仓库的 mcp/mcp.json 里换个写法，或用 tools 不发给 Codex：Codex 不展开 \${变量}，${places.join('、')} 会原样传给服务；它只认同名的 env（"KEY": "\${KEY}"）、整个是 \${变量} 的请求头和 Authorization 的 "Bearer \${变量}"。`,
+    `在团队仓库的 ${origins} 里换个写法，或用 tools 不发给 Codex：Codex 不展开 \${变量}，${places.join('、')} 会原样传给服务；它只认同名的 env（"KEY": "\${KEY}"）、整个是 \${变量} 的请求头和 Authorization 的 "Bearer \${变量}"。`,
   ]
 }
 

@@ -53,7 +53,7 @@ export const run = defineRun<typeof installArguments>(async (context) => {
         `${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}）：记下了，装好以后运行 pnpm ruleo ai pull`,
       )
     }
-    const desired = await desiredOf(context, scope, present)
+    const { desired, distribution } = await desiredOf(context, scope, present)
     const state = await readState(location)
     const { taken, rest } = splitLedger(state, (file) =>
       ownersOf(location, file).some((tool) => present.includes(tool)),
@@ -67,7 +67,7 @@ export const run = defineRun<typeof installArguments>(async (context) => {
       isForced: args.force === true,
       isDryRun,
     })
-    scopes.push({ ...describeScope(scope, rev), changes })
+    scopes.push({ ...describeScope(scope, rev), ...distribution, changes })
   }
   return toResult({ action: 'install', dryRun: isDryRun, scopes, only: tools }, mode)
 })
