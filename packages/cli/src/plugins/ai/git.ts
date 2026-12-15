@@ -55,19 +55,180 @@ export async function cloneTeamRepository(
   }
 }
 
-/** 拉到团队仓库的最新提交；失败时返回原因，调用方警告后用上次拉下来的版本 */
-export async function refreshTeamRepository(
-  directory: string,
-  context: GitContext,
-): Promise<string | undefined> {
+/** 固定在团队仓库的哪个版本 */
+export interface Pin {
+  /** 使用者写的：分支名、tag 名、提交号，或 refs/heads/…、refs/tags/… */
+  ref: string
+  kind: 'branch' | 'commit' | 'tag'
+  /** tag 和提交固定下来时指向的提交；分支跟着新提交走，没有这一项 */
+  commit?: string
+}
+
+/** 拉下远端的全部分支和 tag；失败时返回原因 */
+async function fetchAll(directory: string, context: GitContext): Promise<string | undefined> {
   try {
-    await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
-    await git(directory, ['reset', '--hard', '--quiet', 'FETCH_HEAD'], context)
+    const heads = '+refs/heads/*:refs/remotes/origin/*'
+    const parameters = ['fetch', '--quiet', '--prune', '--tags', '--force', 'origin', heads]
+    await git(directory, parameters, context)
     return undefined
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
     return failure(error)
   }
+}
+
+/** 一个 git 对象名对应的提交；没有时 undefined */
+async function commitOf(
+  directory: string,
+  name: string,
+  context: GitContext,
+): Promise<string | undefined> {
+  try {
+    // eslint-disable-next-line unicorn/no-incorrect-template-string-interpolation -- ^{commit} 是 git 的写法：tag 换成它指向的提交
+    const parameters = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]
+    return await git(directory, parameters, context)
+  } catch {
+    return undefined
+  }
+}
+
+/** 名字能不能当分支、tag 名：`main~1`、`--all` 这样带运算符的、像参数的都不行 */
+async function isReferenceName(
+  directory: string,
+  name: string,
+  context: GitContext,
+): Promise<boolean> {
+  // origin/HEAD 是远端默认分支的别名，不是分支
+  if (name === 'HEAD') return false
+  try {
+    await git(directory, ['check-ref-format', `refs/heads/${name}`], context)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 使用者写的版本是哪一种、指向哪个提交（已经拉下来的里面找）；没有时 undefined */
+async function resolveReference(
+  directory: string,
+  reference: string,
+  context: GitContext,
+): Promise<(Pin & { commit: string }) | undefined> {
+  const [, prefix, name = reference] = /^refs\/(heads|tags)\/(.+)$/u.exec(reference) ?? []
+  if (await isReferenceName(directory, name, context)) {
+    const branch =
+      prefix === 'tags'
+        ? undefined
+        : await commitOf(directory, `refs/remotes/origin/${name}`, context)
+    const tag =
+      prefix === 'heads' ? undefined : await commitOf(directory, `refs/tags/${name}`, context)
+    if (branch !== undefined && tag !== undefined) {
+      throw new UsageError(
+        `写清楚是哪一个：refs/heads/${name} 或 refs/tags/${name}。团队仓库里有同名的分支和 tag。`,
+        { code: 'AI_REF_AMBIGUOUS' },
+      )
+    }
+    if (branch !== undefined) return { ref: reference, kind: 'branch', commit: branch }
+    if (tag !== undefined) return { ref: reference, kind: 'tag', commit: tag }
+  }
+  if (!/^[\da-f]{7,64}$/iu.test(reference)) return undefined
+  const commit = await commitOf(directory, reference, context)
+  if (commit === undefined) return undefined
+  // 克隆里还留着、远端已经没有的提交不算：别人那里找不到它
+  const holders = ['for-each-ref', '--contains', commit, 'refs/remotes/origin', 'refs/tags']
+  return (await git(directory, holders, context)) === ''
+    ? undefined
+    : { ref: reference, kind: 'commit', commit }
+}
+
+function referenceNotFound(reference: string): UsageError {
+  return new UsageError(
+    `换成团队仓库里有的分支、tag 或提交号（至少 7 位）：找不到 ${reference}，原来的内容没有动。`,
+    { code: 'AI_REF_NOT_FOUND' },
+  )
+}
+
+async function reset(directory: string, commit: string, context: GitContext): Promise<void> {
+  await git(directory, ['reset', '--hard', '--quiet', commit], context)
+}
+
+/**
+ * 把克隆切到 `ref`，返回要记下来的固定信息；找不到、拉不下来都报错。
+ * `check` 检查那个版本的内容，没通过时切回原来的版本。
+ */
+export async function pinTeamRepository(
+  directory: string,
+  reference: string,
+  check: () => Promise<unknown>,
+  context: GitContext,
+): Promise<Pin> {
+  const problem = await fetchAll(directory, context)
+  if (problem !== undefined) {
+    throw new UsageError(`检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`, {
+      code: 'AI_FETCH_FAILED',
+    })
+  }
+  const found = await resolveReference(directory, reference, context)
+  if (found === undefined) throw referenceNotFound(reference)
+  const before = await git(directory, ['rev-parse', 'HEAD'], context)
+  await reset(directory, found.commit, context)
+  try {
+    await check()
+  } catch (error) {
+    await reset(directory, before, context)
+    throw error
+  }
+  return found.kind === 'branch' ? { ref: reference, kind: found.kind } : found
+}
+
+/**
+ * 把克隆更新到该用的版本：没固定时是远端默认分支的最新提交，固定了分支时是它的最新提交，
+ * 固定了 tag、提交时一直是固定那时的提交。拉不下来时用本地有的，固定的分支、tag 在远端没有了时报错。
+ * 返回要警告的话。
+ */
+export async function refreshTeamRepository(
+  directory: string,
+  pin: Pin | undefined,
+  context: GitContext,
+): Promise<string[]> {
+  if (pin === undefined) return refreshDefault(directory, context)
+  const warnings: string[] = []
+  const problem = await fetchAll(directory, context)
+  if (problem !== undefined) warnings.push(fetchWarning(problem))
+  const found = await resolveReference(directory, pin.ref, context)
+  if (found === undefined) throw referenceNotFound(pin.ref)
+  if (pin.commit !== undefined && found.commit !== pin.commit) {
+    warnings.push(
+      `要用新的就重新运行 pnpm ruleo ai pin ${pin.ref}：${pin.ref} 指向了别的提交，现在还用固定时的 ${pin.commit.slice(0, 7)}。`,
+    )
+  }
+  await reset(directory, pin.commit ?? found.commit, context)
+  return warnings
+}
+
+async function refreshDefault(directory: string, context: GitContext): Promise<string[]> {
+  try {
+    await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
+    await reset(directory, 'FETCH_HEAD', context)
+    return []
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
+    return [fetchWarning(failure(error))]
+  }
+}
+
+function fetchWarning(problem: string): string {
+  return `拉取团队仓库失败，用的是上次拉下来的版本：${problem}`
+}
+
+/** 解除固定：克隆回到远端的默认分支；拉不下来时用本地记着的那个位置 */
+export async function unpinTeamRepository(
+  directory: string,
+  context: GitContext,
+): Promise<string[]> {
+  const local = await commitOf(directory, 'refs/remotes/origin/HEAD', context)
+  if (local !== undefined) await reset(directory, local, context)
+  return refreshDefault(directory, context)
 }
 
 export async function revisionOf(

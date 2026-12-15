@@ -48,6 +48,7 @@ export function describeScope(
     base: location.base,
     repo: config.repo,
     rev,
+    pin: config.pin,
     tools: active,
     // 没写 --tool 就是「装了的都给」，没装的不用提
     missingTools:
@@ -82,6 +83,16 @@ export async function connectedScopes(
     })
   }
   return found
+}
+
+/** 一次只能改一个范围的设置（固定版本）：两个都接入了时要写 --scope */
+export async function onlyScope(root: string, scope: Scope | undefined): Promise<ConnectedScope> {
+  const [first, second] = await connectedScopes(root, scope)
+  if (first !== undefined && second === undefined) return first
+  throw new UsageError(
+    '写上 --scope workspace 或 --scope user：项目和家目录都接入了团队仓库，一次只改一个。',
+    { code: 'AI_SCOPE_REQUIRED' },
+  )
 }
 
 /** 团队仓库的克隆所在的目录；克隆不见了时报错 */

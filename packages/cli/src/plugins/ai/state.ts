@@ -3,7 +3,7 @@
  *
  *   user/                          --scope user
  *   projects/<目录名>-<哈希>/       --scope workspace，每个项目一份，按项目根目录的绝对路径区分
- *     config.json                  接入的团队仓库、范围、选了哪些工具、单独卸载过哪些
+ *     config.json                  接入的团队仓库、范围、选了哪些工具、单独卸载过哪些、固定在哪个版本
  *     state.json                   账本：写过哪些文件（哈希）、哪些 MCP 条目、哪些文件是 ruleo 新建的
  *     team-repo/                   团队仓库的克隆
  */
@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { rm, mkdir, readFile, writeFile } from 'node:fs/promises'
 
+import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
 import { UsageError } from '../../index.ts'
@@ -26,6 +27,8 @@ export interface AiConfig {
   tools?: ToolId[]
   /** 用 uninstall --tool 单独卸载过的：以后 pull 和 status 都跳过，install --tool 加回来 */
   excludedTools?: ToolId[]
+  /** 固定在团队仓库的哪个版本；不写时跟着默认分支 */
+  pin?: Pin
 }
 
 export interface AiState {

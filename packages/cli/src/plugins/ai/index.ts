@@ -4,6 +4,7 @@
  *   pnpm ruleo ai init <团队仓库>   接入：把团队仓库拉到 ~/.ruleo/ai/ 下，记下配置，不写任何工具的文件
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
+ *   pnpm ruleo ai pin <版本>        固定在团队仓库的某个分支、tag 或提交（unpin 解除）
  *   pnpm ruleo ai uninstall          撤回 ruleo 写过的内容，可以选只撤哪几个工具的
  *   pnpm ruleo ai install            把单独卸载过的工具加回来
  *
@@ -51,6 +52,17 @@ export const pullArguments = defineArguments({
 })
 
 export const statusArguments = defineArguments({ options: { scope: SCOPE } })
+
+export const pinArguments = defineArguments({
+  positionals: [
+    { name: 'ref', description: '团队仓库的分支、tag 或提交号（至少 7 位）', required: true },
+  ],
+  options: { scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' } },
+})
+
+export const unpinArguments = defineArguments({
+  options: { scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' } },
+})
 
 export const uninstallArguments = defineArguments({
   options: {
@@ -107,6 +119,16 @@ export const ai = definePlugin({
           description: '不拉取，列出和团队仓库还差什么；有差别时退出码 1',
           args: statusArguments,
           run: () => import('./status.ts'),
+        },
+        pin: {
+          description: '固定在团队仓库的某个分支、tag 或提交，下次 pull 生效',
+          args: pinArguments,
+          run: () => import('./pin.ts'),
+        },
+        unpin: {
+          description: '解除固定，跟着团队仓库的默认分支',
+          args: unpinArguments,
+          run: () => import('./unpin.ts'),
         },
         install: {
           description: '把单独卸载过的工具加回来',

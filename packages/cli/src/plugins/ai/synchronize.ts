@@ -30,10 +30,8 @@ export async function synchronize(
     const { location } = scope
     const repository = requireTeamRepository(scope)
     if (action === 'pull') {
-      const failure = await refreshTeamRepository(repository, context)
-      if (failure !== undefined) {
-        log.warn(`拉取团队仓库失败，用的是上次拉下来的版本：${failure}`)
-      }
+      const warnings = await refreshTeamRepository(repository, scope.config.pin, context)
+      for (const warning of warnings) log.warn(warning)
     }
     const rev = await revisionOf(repository, context)
     const description = describeScope(scope, rev)

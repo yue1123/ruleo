@@ -9,6 +9,7 @@ import path from 'node:path'
 import { homedir } from 'node:os'
 import { styleText } from 'node:util'
 
+import type { Pin } from './git.ts'
 import type { Change } from './sync.ts'
 import type { Scope } from './tools.ts'
 import type { Mode, Issue, Result } from '../../index.ts'
@@ -47,9 +48,10 @@ function changeJson(report: ScopeReport, change: Change): AiChangeJson {
 export function toResult(report: Report, mode: Mode): Result {
   const data: AiJson = {
     ...report,
-    scopes: report.scopes.map(({ rev, ...scope }) => ({
+    scopes: report.scopes.map(({ rev, pin, ...scope }) => ({
       ...scope,
       ...(rev !== undefined && { rev }),
+      ...(pin !== undefined && { pin }),
       changes: scope.changes.map((change) => changeJson(scope, change)),
     })),
   }
@@ -121,6 +123,19 @@ function summaryVerb({ action, dryRun }: Report): string {
   return action === 'uninstall' ? '要撤回' : '还差'
 }
 
+/** 只改 ruleo 自己的设置、不写工具文件的子命令：接下来做什么 */
+const NEXT_STEPS: Partial<Record<AiJson['action'], string>> = {
+  init: '接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。',
+  pin: '固定好了。运行 pnpm ruleo ai pull 换成这个版本的内容。',
+  unpin: '解除了固定。运行 pnpm ruleo ai pull 换成默认分支的内容。',
+}
+
+const PIN_KINDS: Record<Pin['kind'], string> = { branch: '分支', commit: '提交', tag: 'tag' }
+
+function pinText({ pin }: AiScopeJson): string {
+  return pin === undefined ? '' : `（固定在 ${PIN_KINDS[pin.kind]} ${pin.ref}）`
+}
+
 function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   const paint = (format: Parameters<typeof styleText>[0], text: string) =>
     mode.color ? styleText(format, text, { validateStream: false }) : text
@@ -130,7 +145,7 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   const tools = scope.tools.map((tool) => TOOLS[tool].label).join('、')
   const lines = [
     `${where}`,
-    `  团队仓库 ${scope.repo}${scope.rev === undefined ? '' : paint('dim', ` @ ${scope.rev}`)}`,
+    `  团队仓库 ${scope.repo}${scope.rev === undefined ? '' : paint('dim', ` @ ${scope.rev}`)}${pinText(scope)}`,
     `  工具 ${tools === '' ? '（没有装任何支持的工具）' : tools}`,
   ]
   if (scope.missingTools.length > 0) {
@@ -141,8 +156,9 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
       `  卸载了、不同步 ${scope.excludedTools.map((tool) => TOOLS[tool].label).join('、')}`,
     )
   }
-  if (report.action === 'init') {
-    lines.push('', '接入了。运行 pnpm ruleo ai pull 把 rules、skills 和 MCP 写进上面这些工具。')
+  const next = NEXT_STEPS[report.action]
+  if (next !== undefined) {
+    lines.push('', next)
     return lines.join('\n')
   }
   const pending = changes.filter((change) => VERBS[change.action] !== undefined)

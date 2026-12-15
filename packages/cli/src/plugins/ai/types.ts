@@ -1,5 +1,6 @@
 /** `pnpm ruleo ai --json` 里 `data` 的形状：改字段要同步 docs/reference/ruleo.md 的 ai 一节 */
 
+import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 import type { ChangeKind, ChangeAction } from './sync.ts'
 
@@ -29,6 +30,8 @@ export interface AiScopeJson {
   repo: string
   /** 团队仓库当前的提交 */
   rev?: string
+  /** 固定在哪个版本；跟着默认分支时没有 */
+  pin?: Pin
   /** 这次同步给了哪些工具（选中的、并且装了的） */
   tools: ToolId[]
   /** init 时选了、但机器上没装的工具 */
@@ -39,7 +42,7 @@ export interface AiScopeJson {
 }
 
 export interface AiJson {
-  action: 'init' | 'install' | 'pull' | 'status' | 'uninstall'
+  action: 'init' | 'install' | 'pin' | 'pull' | 'status' | 'uninstall' | 'unpin'
   /** 只看不改：status，或写了 --dry-run */
   dryRun: boolean
   /** install、uninstall 只处理了这些工具；全部卸载时没有 */
