@@ -34,6 +34,8 @@ describe('帮助', () => {
     expect(stdout).toMatch(/^ {2}check +跑所有检查单项，汇总结果（check）$/mu)
     expect(stdout).toMatch(/^ {4}hello:all\.issue +总是发现一个问题（hello）$/mu)
     expect(stdout).toMatch(/^ {2}hello:greet +打个招呼（hello）$/mu)
+    expect(stdout).toMatch(/^ {2}hello:sub +带子命令（hello）$/mu)
+    expect(stdout).toMatch(/^ {4}hello:sub echo +原样返回参数（hello）$/mu)
   })
 
   it('不写命令和写 --help 一样', async () => {
@@ -59,6 +61,25 @@ describe('帮助', () => {
     expect(stdout).toMatch(/issue\s+总是发现一个问题（hello）/u)
   })
 
+  it('带子命令的命令的帮助列出子命令和默认的那条', async () => {
+    const { stdout } = await runCli(['hello:sub', '--help'], { cwd: project(HELLO_PROJECT) })
+    expect(stdout).toContain('用法：pnpm ruleo hello:sub [子命令] [参数]')
+    expect(stdout).toContain('子命令（不写时执行 echo）：')
+    expect(stdout).toMatch(/^ {2}pass +总是通过$/mu)
+    expect(stdout).toContain('运行 pnpm ruleo hello:sub <子命令> --help 查看子命令的参数。')
+  })
+
+  it('子命令的帮助只有它自己的参数', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const { stdout } = await runCli(['hello:sub', 'echo', '--help'], { cwd })
+    expect(stdout).toContain('用法：pnpm ruleo hello:sub echo [--word <值>]')
+    expect(stdout).toContain('原样返回参数（hello）')
+    expect(stdout).toContain('-w, --word <值>')
+    expect(stdout).not.toContain('pass')
+    const pass = await runCli(['hello:sub', 'pass', '--help'], { cwd })
+    expect(pass.stdout).not.toContain('--word')
+  })
+
   it('看帮助时不校验别的参数', async () => {
     const { exitCode } = await runCli(['hello:greet', '--nope', '--help'], {
       cwd: project(HELLO_PROJECT),
@@ -82,11 +103,41 @@ describe('帮助', () => {
       ['hello:context', 'hello', false],
       ['hello:broken', 'hello', false],
       ['hello:all', 'hello', true],
+      ['hello:sub', 'hello', false],
     ])
-    expect(commands.at(-1)?.items?.map((item) => item.name)).toEqual([
-      'hello:all.pass',
-      'hello:all.issue',
-    ])
+    const group = commands.find((command) => command.name === 'hello:all')
+    expect(group?.items?.map((item) => item.name)).toEqual(['hello:all.pass', 'hello:all.issue'])
+    expect(commands.at(-1)).toMatchObject({
+      defaultSubcommand: 'echo',
+      subcommands: [
+        {
+          name: 'hello:sub echo',
+          plugin: 'hello',
+          args: { options: { word: { type: 'string' } }, positionals: [] },
+        },
+        { name: 'hello:sub pass', plugin: 'hello', args: { options: {}, positionals: [] } },
+      ],
+    })
+  })
+
+  it('子命令的 --help --json 只有这一条，name 是全名', async () => {
+    const { stdout } = await runCli(['hello:sub', 'echo', '--help', '--json'], {
+      cwd: project(HELLO_PROJECT),
+    })
+    expect(JSON.parse(stdout)).toEqual({
+      commands: [
+        {
+          name: 'hello:sub echo',
+          description: '原样返回参数',
+          plugin: 'hello',
+          group: false,
+          args: {
+            options: { word: { type: 'string', short: 'w', description: '要返回的词' } },
+            positionals: [],
+          },
+        },
+      ],
+    })
   })
 
   it('没有配置文件时只有内置命令', async () => {
@@ -318,7 +369,7 @@ export default defineConfig({
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 6 个插件、9 条命令')
+    expect(stderr).toContain('注册了 6 个插件、10 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
@@ -366,6 +417,54 @@ export default { plugins: [paint] }
     })
     expect(stdout).toBe(stripVTControlCharacters(stdout))
     expect(JSON.parse(stdout)).toMatchObject({ items: [{ text: 'color=false' }] })
+  })
+})
+
+describe('子命令', () => {
+  it('执行写了的子命令，--json 里 name 是全名「命令 子命令」', async () => {
+    const json = await runJson(project(HELLO_PROJECT), 'hello:sub', 'echo', '-w', 'hi')
+    expect(json).toMatchObject({
+      ok: true,
+      exitCode: 0,
+      items: [{ name: 'hello:sub echo', plugin: 'hello', data: { args: { word: 'hi' } } }],
+    })
+  })
+
+  it('不写子命令时执行默认的那条，参数也归它', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const json = await runJson(cwd, 'hello:sub', '--word', 'hi')
+    expect(json.items).toMatchObject([{ name: 'hello:sub echo', data: { args: { word: 'hi' } } }])
+    const text = await runCli(['hello:sub'], { cwd })
+    expect(text).toMatchObject({ exitCode: 0, stdout: '✓ hello:sub echo（hello）\n' })
+  })
+
+  it('文字模式的状态行写全名', async () => {
+    const { stdout } = await runCli(['hello:sub', 'pass'], { cwd: project(HELLO_PROJECT) })
+    expect(stdout).toBe('✓ hello:sub pass（hello）\n')
+  })
+
+  it('--debug 的步骤里看得出是哪条子命令', async () => {
+    const { stderr } = await runCli(['hello:sub', '--debug'], { cwd: project(HELLO_PROJECT) })
+    expect(stderr).toContain('命令 hello:sub echo，仓库根目录')
+    expect(stderr).toContain('加载 hello:sub echo 的模块')
+    expect(stderr).toContain('执行 hello:sub echo')
+  })
+
+  it('只加载执行到的那条子命令的模块', async () => {
+    const files = {
+      'ruleo.config.ts': `
+export default {
+  plugins: [{
+    name: 'p', apiVersion: 1,
+    commands: { go: { description: 'x', subcommands: {
+      ok: { description: '通过', run: async () => ({ run: () => ({ ok: true }) }) },
+      broken: { description: '一加载就抛错', run: async () => { throw new Error('broken 被加载了') } },
+    } } },
+  }],
+}
+`,
+    }
+    expect(await runCli(['go', 'ok'], { cwd: project(files) })).toMatchObject({ exitCode: 0 })
   })
 })
 
@@ -541,6 +640,29 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['hello:all', 'isue'],
         'UNKNOWN_ITEM',
         'hello:all 里没有 isue 这个单项，你是不是想写 issue：运行 pnpm ruleo hello:all --help 查看所有单项。',
+      ],
+      [
+        '子命令不存在',
+        HELLO_PROJECT,
+        ['hello:sub', 'ecoh'],
+        'UNKNOWN_SUBCOMMAND',
+        'hello:sub 没有 ecoh 这个子命令，你是不是想写 echo：可以写 echo、pass，运行 pnpm ruleo hello:sub --help 查看各自做什么。',
+      ],
+      [
+        '没写子命令，也没有默认的',
+        PLUGIN(
+          `commands: { go: { description: 'x', subcommands: { a: { description: 'a', run: run(() => ({ ok: true })) } } } }`,
+        ),
+        ['go'],
+        'MISSING_SUBCOMMAND',
+        'go 后面要写子命令：pnpm ruleo go <子命令>，可以写 a；运行 pnpm ruleo go --help 查看各自做什么。',
+      ],
+      [
+        '用了别的子命令的参数',
+        HELLO_PROJECT,
+        ['hello:sub', 'pass', '--word', 'hi'],
+        'UNKNOWN_OPTION',
+        'hello:sub pass 没有 --word 这个参数（它是 hello:sub echo 的参数）：运行 pnpm ruleo hello:sub pass --help 查看用法。',
       ],
       [
         '命令的参数写在了命令名前面',

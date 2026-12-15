@@ -8,7 +8,7 @@ import { CliError } from '../src/core/errors.ts'
 import { closest } from '../src/core/command-line/suggest.ts'
 import { createRegistry } from '../src/core/registry/create.ts'
 import { parseCommandLine } from '../src/core/command-line/parse.ts'
-import { split, peekGlobalFlags } from '../src/core/command-line/split.ts'
+import { split, peekGlobalFlags, splitSubcommand } from '../src/core/command-line/split.ts'
 
 const load = (): Promise<unknown> => Promise.resolve({ run: () => ({ ok: true }) })
 
@@ -35,6 +35,30 @@ const PLUGIN: Plugin = {
       run: load,
     },
     lint: { description: '检查', group: true },
+    ai: {
+      description: 'AI 配置',
+      default: 'status',
+      subcommands: {
+        pull: {
+          description: '拉取',
+          args: {
+            positionals: [{ name: 'source', description: '从哪里拉' }],
+            options: { force: { type: 'boolean', short: 'f', description: '强制' } },
+          },
+          run: load,
+        },
+        status: {
+          description: '状态',
+          args: { options: { verbose: { type: 'boolean', description: '详细' } } },
+          run: load,
+        },
+      },
+    },
+    // 没有默认的子命令
+    tool: {
+      description: '工具',
+      subcommands: { a: { description: 'A', run: load }, b: { description: 'B', run: load } },
+    },
   },
   items: { lint: { css: { description: 'CSS', run: load }, js: { description: 'JS', run: load } } },
 }
@@ -44,15 +68,20 @@ function parse(...argv: string[]): ReturnType<typeof parseCommandLine> {
   return parseCommandLine(argv, registry)
 }
 
-/** 解析出错时的 code */
-function codeOf(...argv: string[]): string {
+/** 解析出错时的报错 */
+function failure(...argv: string[]): { code: string; message: string } {
   try {
     parse(...argv)
   } catch (error) {
-    if (error instanceof CliError) return error.code
+    if (error instanceof CliError) return { code: error.code, message: error.message }
     throw error
   }
-  return '没有报错'
+  return { code: '没有报错', message: '' }
+}
+
+/** 解析出错时的 code */
+function codeOf(...argv: string[]): string {
+  return failure(...argv).code
 }
 
 describe('split：找出命令名', () => {
@@ -171,6 +200,104 @@ describe('组命令：位置参数是单项的名字', () => {
 
   it('名字不对时报 UNKNOWN_ITEM', () => {
     expect(codeOf('lint', 'ts')).toBe('UNKNOWN_ITEM')
+  })
+})
+
+describe('子命令', () => {
+  /** 选中了哪条子命令、参数是什么 */
+  const chosen = (...argv: string[]): unknown => {
+    const invocation = parse(...argv)
+    return invocation.kind === 'run'
+      ? { subcommand: invocation.subcommand?.name, args: invocation.args }
+      : invocation.kind
+  }
+
+  it.each([
+    [[], { subcommand: undefined, rest: [], json: false }],
+    [['pull', 'a'], { subcommand: 'pull', rest: ['a'], json: false }],
+    // 子命令名前面只认全局参数
+    [['--json', 'pull', '--force'], { subcommand: 'pull', rest: ['--force'], json: true }],
+    // 以 - 开头的词说明没写子命令：剩下的原样留给默认的子命令，不去猜 --x 带不带值
+    [['--force', 'pull'], { subcommand: undefined, rest: ['--force', 'pull'], json: false }],
+    [['--', 'pull'], { subcommand: undefined, rest: ['--', 'pull'], json: false }],
+  ])('splitSubcommand %j', (argv, expected) => {
+    const { flags, subcommand, rest } = splitSubcommand(argv)
+    expect({ subcommand, rest, json: flags.json }).toEqual(expected)
+  })
+
+  it('参数按子命令自己的声明解析', () => {
+    expect(chosen('ai', 'pull', 'git', '-f')).toEqual({
+      subcommand: 'ai pull',
+      args: { source: 'git', force: true },
+    })
+    expect(chosen('ai', 'status', '--verbose')).toEqual({
+      subcommand: 'ai status',
+      args: { verbose: true },
+    })
+  })
+
+  it('不写子命令时执行默认的那条，参数也归它', () => {
+    expect(chosen('ai')).toEqual({ subcommand: 'ai status', args: {} })
+    expect(chosen('ai', '--verbose')).toEqual({ subcommand: 'ai status', args: { verbose: true } })
+    expect(parse('ai', '--json')).toMatchObject({ kind: 'run', flags: { json: true } })
+  })
+
+  it('全局参数写在命令名、子命令名前后都行', () => {
+    expect(parse('--debug', 'ai', '--json', 'pull', '--patch')).toMatchObject({
+      subcommand: { name: 'ai pull' },
+      flags: { debug: true, json: true, patch: true },
+    })
+  })
+
+  it('子命令名写错时报 UNKNOWN_SUBCOMMAND，给出最像的，列出所有子命令', () => {
+    expect(failure('ai', 'pul')).toEqual({
+      code: 'UNKNOWN_SUBCOMMAND',
+      message:
+        'ai 没有 pul 这个子命令，你是不是想写 pull：可以写 pull、status，运行 pnpm ruleo ai --help 查看各自做什么。',
+    })
+    // 有默认的子命令也一样：不带 - 的词总是子命令名
+    expect(codeOf('ai', 'git')).toBe('UNKNOWN_SUBCOMMAND')
+  })
+
+  it('没有默认的子命令时要写子命令，否则报 MISSING_SUBCOMMAND 并列出子命令', () => {
+    expect(failure('tool')).toEqual({
+      code: 'MISSING_SUBCOMMAND',
+      message:
+        'tool 后面要写子命令：pnpm ruleo tool <子命令>，可以写 a、b；运行 pnpm ruleo tool --help 查看各自做什么。',
+    })
+    expect(failure('tool', '--x', 'a')).toEqual({
+      code: 'MISSING_SUBCOMMAND',
+      message: '子命令名要紧跟在 tool 后面：pnpm ruleo tool <子命令> --x，可以写 a、b。',
+    })
+  })
+
+  it('用了别的子命令的参数：UNKNOWN_OPTION，说明是谁的参数', () => {
+    expect(failure('ai', 'status', '--force')).toEqual({
+      code: 'UNKNOWN_OPTION',
+      message:
+        'ai status 没有 --force 这个参数（它是 ai pull 的参数）：运行 pnpm ruleo ai status --help 查看用法。',
+    })
+    expect(failure('ai', '-f').message).toContain('（它是 ai pull 的参数）')
+    expect(codeOf('ai', 'pull', 'a', 'b')).toBe('UNEXPECTED_ARGUMENT')
+  })
+
+  it('--help：写了子命令名只看它，没写就看整条命令', () => {
+    expect(parse('ai', 'pull', '--help')).toMatchObject({
+      kind: 'help',
+      command: { name: 'ai' },
+      subcommand: { name: 'ai pull' },
+    })
+    expect(parse('ai', '-h', 'pull')).toMatchObject({ subcommand: { name: 'ai pull' } })
+    expect(parse('ai', '--help')).toMatchObject({ kind: 'help', subcommand: undefined })
+    // 看帮助时不校验，也不要求写子命令
+    expect(parse('ai', '--nope', '--help')).toMatchObject({ kind: 'help', subcommand: undefined })
+    expect(parse('tool', '--help')).toMatchObject({ kind: 'help', command: { name: 'tool' } })
+    // 子命令名写错照样报：和不存在的命令看帮助一样
+    expect(codeOf('ai', 'nope', '--help')).toBe('UNKNOWN_SUBCOMMAND')
+  })
+
+  it('没有子命令的命令，subcommand 是 undefined', () => {
+    expect(parse('build', 'a')).toMatchObject({ kind: 'run', subcommand: undefined })
   })
 })
 

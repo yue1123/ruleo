@@ -1,10 +1,11 @@
 /**
  * 第一步：把命令行分成「全局参数、命令名、其余」。语法固定为
  *
- *   ruleo [全局参数] <命令> [命令的参数和全局参数]
+ *   ruleo [全局参数] <命令> [子命令] [参数和全局参数]
  *
  * 命令名是全局参数之后的第一个词。命令的参数要等查到命令、拿到它的声明才能解析，
  * 所以命令名前面只认全局参数，其他以 - 开头的词直接报错：不去猜它带不带值。
+ * 命令带子命令时，子命令名也要紧跟在命令名后面（中间只能有全局参数），见 splitSubcommand。
  */
 
 import type { GlobalFlag, GlobalFlags } from '../reserved.ts'
@@ -46,6 +47,34 @@ export function split(argv: string[]): Split {
     return { flags, command: word, rest: argv.slice(index + 1) }
   }
   return { flags, command: undefined, rest: [] }
+}
+
+export interface SubcommandSplit {
+  /** 写在命令名和子命令名之间的全局参数 */
+  flags: GlobalFlags
+  /** 没写子命令时是 undefined */
+  subcommand: string | undefined
+  /** 子命令名后面的部分；没写子命令时是全局参数之后的全部 */
+  rest: string[]
+}
+
+/**
+ * 命令带子命令时再分一次：跳过全局参数，下一个词不以 - 开头就是子命令名。
+ * 以 - 开头（参数或 `--`）说明没写子命令，剩下的原样留给默认的子命令：
+ * 子命令的参数要等知道是哪条子命令才能解析，同样不去猜 `--x y` 里的 y 是不是子命令名。
+ */
+export function splitSubcommand(rest: string[]): SubcommandSplit {
+  const flags = noFlags()
+  for (const [index, word] of rest.entries()) {
+    const flag = SPELLINGS.get(word)
+    if (flag !== undefined) {
+      flags[flag] = true
+      continue
+    }
+    if (word.startsWith('-')) return { flags, subcommand: undefined, rest: rest.slice(index) }
+    return { flags, subcommand: word, rest: rest.slice(index + 1) }
+  }
+  return { flags, subcommand: undefined, rest: [] }
 }
 
 function beforeCommand(word: string): Error {

@@ -8,9 +8,11 @@ import type { GlobalFlags } from '../src/core/reserved.ts'
 import type { RegisteredCommand } from '../src/core/registry/create.ts'
 
 import { cliError } from '../src/core/errors.ts'
+import { renderHelp } from '../src/core/output/help.ts'
 import { renderError } from '../src/core/output/error.ts'
 import { exitCodeOf } from '../src/core/output/exit-code.ts'
 import { renderOutcomes } from '../src/core/output/render.ts'
+import { createRegistry } from '../src/core/registry/create.ts'
 
 const COMMAND: RegisteredCommand = {
   name: 'check',
@@ -21,6 +23,8 @@ const COMMAND: RegisteredCommand = {
   run: undefined,
   group: true,
   items: new Map(),
+  subcommands: new Map(),
+  defaultSubcommand: undefined,
 }
 const FLAGS: GlobalFlags = { help: false, json: false, patch: false, debug: false }
 
@@ -170,6 +174,85 @@ describe('三种输出', () => {
       stderr: '第一行是改法\n第二行是细节\n',
       exitCode: 2,
     })
+  })
+})
+
+describe('子命令', () => {
+  const load = (): Promise<unknown> => Promise.resolve({ run: () => ({ ok: true }) })
+  const registry = createRegistry([
+    {
+      name: 'ai',
+      apiVersion: 1,
+      commands: {
+        ai: {
+          description: 'AI 配置',
+          default: 'status',
+          subcommands: {
+            pull: {
+              description: '拉取',
+              args: { options: { force: { type: 'boolean', description: '强制' } } },
+              run: load,
+            },
+            status: { description: '状态', run: load },
+          },
+        },
+        tool: { description: '工具', subcommands: { a: { description: 'A', run: load } } },
+      },
+    },
+  ])
+  const ai = registry.commands.get('ai')
+  const help = (options: Partial<Parameters<typeof renderHelp>[1]>): string =>
+    renderHelp(registry, { command: undefined, json: false, ...options })
+
+  it('概览里子命令缩进列在命令下面，写全名、标出插件', () => {
+    expect(help({})).toContain('pnpm ruleo <命令> <子命令> --help 查看子命令的。')
+    expect(help({})).toContain(
+      [
+        '  ai                  AI 配置（ai）',
+        '    ai pull           拉取（ai）',
+        '    ai status         状态（ai）',
+      ].join('\n'),
+    )
+  })
+
+  it('命令的帮助列出子命令；有默认的子命令时子命令可以不写', () => {
+    expect(help({ command: ai })).toBe(
+      [
+        '用法：pnpm ruleo ai [子命令] [参数] [--json] [--patch] [--debug]',
+        '',
+        'AI 配置（ai）',
+        '',
+        '子命令（不写时执行 status）：',
+        '  pull                拉取',
+        '  status              状态',
+        '',
+        '运行 pnpm ruleo ai <子命令> --help 查看子命令的参数。',
+        '',
+      ].join('\n'),
+    )
+    expect(help({ command: registry.commands.get('tool') })).toContain(
+      '用法：pnpm ruleo tool <子命令> [参数]',
+    )
+  })
+
+  it('子命令的帮助按它自己的声明列参数', () => {
+    const text = help({ command: ai, subcommand: ai?.subcommands.get('pull') })
+    expect(text).toContain(
+      '用法：pnpm ruleo ai pull [--force] [--json] [--patch] [--debug]\n\n拉取（ai）',
+    )
+    expect(text).toContain('  --force             强制')
+  })
+
+  it('--json 里 name 是全名「命令 子命令」', () => {
+    const outcome: Outcome = {
+      name: 'ai pull',
+      plugin: 'ai',
+      status: 'ok',
+      durationMs: 1,
+      result: { ok: true },
+    }
+    const { stdout } = renderOutcomes(COMMAND, [outcome], { ...FLAGS, json: true })
+    expect(JSON.parse(stdout)).toMatchObject({ items: [{ name: 'ai pull', plugin: 'ai' }] })
   })
 })
 

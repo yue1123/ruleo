@@ -1,5 +1,5 @@
 /**
- * 第二步：按命令声明的 `args` 解析命令名后面的部分。
+ * 第二步：按命令（或子命令）声明的 `args` 解析命令名后面的部分。
  *
  * `node:util` 的 `parseArgs` 只用来分词（非 strict、要 tokens）：哪个词是参数、带不带值、
  * `--no-x`、`-abc`、`--` 都由它认。校验自己做：必填、choices、数字、位置参数个数本来就得自己查，
@@ -39,6 +39,9 @@ export interface Tokens {
   words: string[]
 }
 
+/** 按谁的声明解析：命令或子命令。`name` 写进报错里的用法（`pnpm ruleo <name> --help`） */
+type Declared = Pick<RegisteredCommand, 'args' | 'name'>
+
 /** 全局参数也声明给 parseArgs：它才知道 `-h` 是 `--help`、这些参数不带值 */
 const GLOBAL_OPTIONS: ParseArgsOptionsConfig = Object.fromEntries(
   Object.entries(GLOBAL_FLAGS).map(([name, { short }]) => [
@@ -48,7 +51,7 @@ const GLOBAL_OPTIONS: ParseArgsOptionsConfig = Object.fromEntries(
 )
 
 /** 分词，不校验：只看帮助时命令行里别的地方写错了也不报 */
-export function tokenize(command: RegisteredCommand, rest: string[]): Tokens {
+export function tokenize(command: Declared, rest: string[]): Tokens {
   const declared = Object.entries(command.args.options ?? {}).map(([name, option]) => [
     name,
     {
@@ -82,17 +85,29 @@ export function tokenize(command: RegisteredCommand, rest: string[]): Tokens {
   return result
 }
 
-/** 参数的值，键是声明的名字；没写的参数是 undefined，可以写多次的是空数组 */
-export function readOptions(command: RegisteredCommand, tokens: OptionToken[]): ArgumentValues {
+/**
+ * 参数的值，键是声明的名字；没写的参数是 undefined，可以写多次的是空数组。
+ * `siblings` 是同一条命令的其他子命令：写了它们的参数时，报错里说是谁的
+ */
+export function readOptions(
+  command: Declared,
+  tokens: OptionToken[],
+  siblings: Declared[] = [],
+): ArgumentValues {
   const declared = command.args.options ?? {}
   const values: ArgumentValues = {}
   for (const token of tokens) {
     const option = declared[token.name]
     if (option === undefined) {
       const names = [...Object.keys(declared), ...Object.keys(GLOBAL_FLAGS)]
+      const owner = siblings.find((sibling) => hasOption(sibling, token))
+      const hint =
+        owner === undefined
+          ? suggestion(token.name, names, (name) => `--${name}`)
+          : `（它是 ${owner.name} 的参数）`
       throw cliError(
         'UNKNOWN_OPTION',
-        `${command.name} 没有 ${token.rawName} 这个参数${suggestion(token.name, names, (name) => `--${name}`)}：${seeHelp(command)}`,
+        `${command.name} 没有 ${token.rawName} 这个参数${hint}：${seeHelp(command)}`,
       )
     }
     if (option.type === 'boolean') {
@@ -122,11 +137,7 @@ export function readOptions(command: RegisteredCommand, tokens: OptionToken[]): 
   return values
 }
 
-function readValue(
-  command: RegisteredCommand,
-  token: OptionToken,
-  option: OptionSpec,
-): number | string {
+function readValue(command: Declared, token: OptionToken, option: OptionSpec): number | string {
   const { name, value } = token
   const usage = optionUsage(command, name, option)
   if (isNegated(token)) {
@@ -161,7 +172,7 @@ function readValue(
 }
 
 /** 位置参数按声明的顺序取值；少了必填的、多出来的都报错 */
-export function readPositionals(command: RegisteredCommand, words: string[]): ArgumentValues {
+export function readPositionals(command: Declared, words: string[]): ArgumentValues {
   const declared = command.args.positionals ?? []
   const values: ArgumentValues = {}
   let used = 0
@@ -188,7 +199,15 @@ export function readPositionals(command: RegisteredCommand, words: string[]): Ar
   return values
 }
 
-function switchWithValue(command: RegisteredCommand, token: OptionToken): Error {
+/** 这条（别的）子命令声明了这个参数：按名字或简写认 */
+function hasOption(command: Declared, token: OptionToken): boolean {
+  return Object.entries(command.args.options ?? {}).some(
+    ([name, option]) =>
+      name === token.name || (option.short !== undefined && token.rawName === `-${option.short}`),
+  )
+}
+
+function switchWithValue(command: Declared, token: OptionToken): Error {
   return cliError(
     'UNEXPECTED_VALUE',
     `参数 ${token.rawName} 是开关，不带值：直接写 ${token.rawName}，${seeHelp(command)}`,
@@ -209,11 +228,11 @@ function isNumeric(option: OptionSpec, value: string): boolean {
   return option.type === 'number' && value.trim() !== '' && Number.isFinite(Number(value))
 }
 
-function seeHelp(command: RegisteredCommand): string {
+function seeHelp(command: Declared): string {
   return `运行 pnpm ruleo ${command.name} --help 查看用法。`
 }
 
 /** 一个参数的写法，如 `pnpm ruleo deploy --env <值>（部署到哪个环境）` */
-function optionUsage(command: RegisteredCommand, name: string, option: OptionSpec): string {
+function optionUsage(command: Declared, name: string, option: OptionSpec): string {
   return `pnpm ruleo ${command.name} ${optionSyntax(name, option)}（${option.description}）`
 }

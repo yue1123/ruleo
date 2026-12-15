@@ -92,7 +92,7 @@ export interface CommandRun {
 }
 
 /**
- * 执行插件的一条命令，或一个单项（名字写全名 `组命令.单项`）。`plugin` 是调用工厂得到的，选项随它带进来：
+ * 执行插件的一条命令、一条子命令（名字写全名 `命令 子命令`，和命令行上一样），或一个单项（全名 `组命令.单项`）。`plugin` 是调用工厂得到的，选项随它带进来：
  * `runCommand(deploy({ target: 'staging' }), 'deploy:preview', { args: { app: 'web' } })`。
  * `run` 抛出的异常和内核真实运行时一样，包成带 code 的报错再抛出。
  */
@@ -206,16 +206,24 @@ function pipedForeground(
 function findRun(plugin: Plugin, name: string): { load: () => Promise<unknown>; role: Role } {
   const command = plugin.commands?.[name]?.run
   if (command !== undefined) return { load: command, role: 'command' }
+  // 子命令按命令行上的写法 `命令 子命令`：子命令和普通命令一样，能设 exitCode
+  const space = name.indexOf(' ')
+  const subcommand =
+    plugin.commands?.[name.slice(0, space)]?.subcommands?.[name.slice(space + 1)]?.run
+  if (space !== -1 && subcommand !== undefined) return { load: subcommand, role: 'command' }
   const separator = name.indexOf('.')
   const item = plugin.items?.[name.slice(0, separator)]?.[name.slice(separator + 1)]?.run
   if (separator !== -1 && item !== undefined) return { load: item, role: 'item' }
   const available = [
-    ...Object.entries(plugin.commands ?? {}).flatMap(([key, value]) => (value.run ? [key] : [])),
+    ...Object.entries(plugin.commands ?? {}).flatMap(([key, value]) => [
+      ...(value.run ? [key] : []),
+      ...Object.keys(value.subcommands ?? {}).map((child) => `${key} ${child}`),
+    ]),
     ...Object.entries(plugin.items ?? {}).flatMap(([group, items]) =>
       Object.keys(items).map((key) => `${group}.${key}`),
     ),
   ]
   throw new Error(
-    `插件「${plugin.name}」里没有 ${name} 这条命令或单项，可以执行的有：${available.join('、') || '（没有）'}。`,
+    `插件「${plugin.name}」里没有 ${name} 这条命令、子命令或单项，可以执行的有：${available.join('、') || '（没有）'}。`,
   )
 }

@@ -7,6 +7,10 @@ const ERROR_KINDS = {
   OPTION_BEFORE_COMMAND: 'usage',
   UNKNOWN_COMMAND: 'usage',
   UNKNOWN_ITEM: 'usage',
+  /** 命令带子命令，写的子命令名不对 */
+  UNKNOWN_SUBCOMMAND: 'usage',
+  /** 命令带子命令、没有默认的子命令，却没写子命令名 */
+  MISSING_SUBCOMMAND: 'usage',
   UNKNOWN_OPTION: 'usage',
   MISSING_VALUE: 'usage',
   UNEXPECTED_VALUE: 'usage',

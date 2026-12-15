@@ -290,6 +290,45 @@ interface Result {
 
 **组命令**：声明里写 `group: true`、不写 `run`，执行的是各插件用 `items` 加进来的单项。`check` 就是内置插件 `check` 声明的一个组命令，内核里没有它的特例；`info` 也是这样写的，`sync` 需要汇总各插件的内容时照这个写。`pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的。
 
+**子命令**：一条命令下面挂几条有名字的子命令，写成 `pnpm ruleo <命令> <子命令> [参数]`，和 `pnpm ruleo check lint` 的习惯一致。每条子命令有自己的说明、参数声明和 `run`，`context.args` 按它自己的 `args` 推出类型；`default` 指定只写命令名时执行哪一条：
+
+```ts
+export const publishArguments = defineArguments({
+  positionals: [{ name: 'app', description: '发布哪个应用', required: true }],
+  options: { tag: { type: 'string', default: 'latest', description: '发布到哪个 tag' } },
+})
+
+export const release = definePlugin({
+  name: 'release',
+  apiVersion: 1,
+  commands: {
+    release: {
+      description: '发布相关的操作',
+      default: 'status', // pnpm ruleo release 等于 pnpm ruleo release status；不写时要求写子命令
+      subcommands: {
+        publish: {
+          description: '发布一个应用',
+          args: publishArguments,
+          run: () => import('./publish.ts'), // defineRun<typeof publishArguments>(…)
+        },
+        status: { description: '各应用最近一次发布的版本', run: () => import('./status.ts') },
+      },
+    },
+  },
+})
+```
+
+| 约定     | 内容                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 命令本身 | 只有 `description`、`subcommands` 和可选的 `default`，不能有自己的 `run`、`args`，也不能同时是组命令；写错在注册时报 `PLUGIN_INVALID`           |
+| 子命令名 | 和命令名同样的规则；子命令下面不再分组、不再分子命令。子命令只能由声明命令的插件写，别的插件不能往里加（要汇总各插件的内容用组命令）            |
+| 命令行   | 子命令名紧跟在命令名后面，中间只能有全局参数；命令名后面第一个以 `-` 开头的词说明没写子命令，剩下的都交给 `default` 那一条                      |
+| 参数     | 按子命令自己的声明校验；写了别的子命令的参数报 `UNKNOWN_OPTION`，报错里说是谁的参数                                                             |
+| 名字     | 全名是 `命令 子命令`（中间一个空格）：`--json` 的 `name`、文字输出的状态行、`--debug` 的步骤、`runCommand` 的第二个参数都用它                   |
+| 报错     | 子命令名写错报 `UNKNOWN_SUBCOMMAND`（带最相近的名字），没写又没有 `default` 报 `MISSING_SUBCOMMAND`，两种都列出所有子命令                       |
+| `run`    | 和普通命令一样，可以设 `exitCode`                                                                                                               |
+| `--help` | `pnpm ruleo --help` 把子命令缩进列在命令下面；`pnpm ruleo release --help` 列出子命令和默认的那条；`pnpm ruleo release publish --help` 只有它的参数 |
+
 **单项读组命令的参数**：单项拿到的 `context.args` 是所在组命令的参数（`check` 的是 `--changed`）。组命令在别的插件里时不能引用它的声明，把用到的那几个按原样写成类型：
 
 ```ts
@@ -479,7 +518,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 | 进程     | `process.test.ts`                                                                  | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存                              | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                      |
 | 类型     | `types.test.ts`                                                                    | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                             | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                             |
 | 构建     | `build.test.ts`                                                                    | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                                        | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                |
-| 插件     | `testing.test.ts`                                                                  | 一条命令或一个单项的 `run`                                                                         | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程       |
+| 插件     | `testing.test.ts`                                                                  | 一条命令、子命令（全名 `命令 子命令`）或单项的 `run`                                               | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程       |
 | 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`、`test/run/`、`test/generate/` | 单项在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构；`run` 的搜索、列表的按键 | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git |
 | 伪终端   | `test/run/process.test.ts`                                                         | 选择列表、把终端交给子进程、Ctrl+C、stty 前后一致；和 `cd 包目录 && pnpm run` 对照                 | python3 的 `pty` 模块起会话首进程（没有 python3 时跳过）                                   |
 

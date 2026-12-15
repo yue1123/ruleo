@@ -29,11 +29,31 @@
 运行 pnpm ruleo <命令> --help 查看命令的参数。
 ```
 
-命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令的参数、单项和来自哪个插件）。
+命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令的参数、单项、子命令和来自哪个插件，默认的子命令在 `defaultSubcommand`）。
 
 ## 所有命令共用的约定 {#conventions}
 
-语法是 `pnpm ruleo [全局参数] <命令> [参数]`。全局参数写在命令名前后都行，命令自己的参数写在命令名后面。
+语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`。全局参数写在哪里都行，命令自己的参数写在命令名后面。
+
+有的命令下面挂着子命令（插件用 `subcommands` 声明，`pnpm ruleo --help` 里缩进列在命令下面，写成 `命令 子命令`）。下面的 `release` 是 [实施方案](/contributing/ruleo-cli#plugin-api) 里的示例插件：
+
+- 子命令名紧跟在命令名后面，中间只能有全局参数：`pnpm ruleo release publish web`、`pnpm ruleo --json release publish web`
+- 每条子命令有自己的参数，`pnpm ruleo release publish --help` 只列它的；写了别的子命令的参数报 `UNKNOWN_OPTION`
+- 只写命令名时执行插件指定的默认子命令（`pnpm ruleo release` 等于 `pnpm ruleo release status`），命令名后面直接写的参数也交给它；没有指定默认的，要写子命令
+- `--json` 里这一项的 `name` 是全名，如 `"release publish"`
+
+```
+$ pnpm ruleo release --help
+用法：pnpm ruleo release [子命令] [参数] [--json] [--patch] [--debug]
+
+发布相关的操作（release）
+
+子命令（不写时执行 status）：
+  publish             发布一个应用
+  status              各应用最近一次发布的版本
+
+运行 pnpm ruleo release <子命令> --help 查看子命令的参数。
+```
 
 | 全局参数       | 作用                                                                              |
 | -------------- | --------------------------------------------------------------------------------- |
@@ -560,6 +580,8 @@ export default defineConfig({
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `UNKNOWN_COMMAND`                                         | 没有这个命令（会提示相近的）                                                                                                                                                                           |
 | `UNKNOWN_ITEM`                                            | 组命令里没有这个单项                                                                                                                                                                                   |
+| `UNKNOWN_SUBCOMMAND`                                      | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                 |
+| `MISSING_SUBCOMMAND`                                      | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                             |
 | `UNKNOWN_OPTION` 等                                       | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                               |
 | `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                    | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                    |
 | `AFFECTED_NOT_GIT`                                        | 用了 `--changed`，但不在 git 仓库里、还没有提交，或没装 git                                                                                                                                            |

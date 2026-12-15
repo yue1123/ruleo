@@ -63,6 +63,16 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
   if (command.group !== undefined && command.group !== true) {
     throw fail(where, 'group 只能写 true；不是组命令就去掉它。')
   }
+  if (command.subcommands !== undefined) {
+    validateSubcommands(name, command, fail)
+    return
+  }
+  if (command.default !== undefined) {
+    throw fail(
+      where,
+      'default 说的是不写子命令时执行哪一条，只有写了 subcommands 的命令能用：去掉 default。',
+    )
+  }
   const isGroup = command.group === true
   if (isGroup && command.run !== undefined) {
     throw fail(
@@ -71,8 +81,69 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
     )
   }
   if (!isGroup) requireRun(command, where, fail)
+  validateArguments(command.args, { isGroup }, where, fail)
+}
 
-  const spec = command.args ?? {}
+/** 带子命令的命令：自己只是个名字和说明，参数和 run 都在子命令里 */
+function validateSubcommands(name: string, command: Fields, fail: Fail): void {
+  const where = `的命令 ${name}`
+  if (command.group === true) {
+    throw fail(
+      where,
+      '组命令和子命令只能选一种：执行各插件加进来的单项就去掉 subcommands，否则去掉 group: true。',
+    )
+  }
+  if (command.run !== undefined) {
+    throw fail(
+      where,
+      '带子命令的命令执行的是子命令，不能有自己的 run：把它挪进一条子命令，再用 default 指定只写命令名时执行这一条。',
+    )
+  }
+  if (command.args !== undefined) {
+    throw fail(where, '带子命令的命令不能有自己的 args：参数写进用到它的子命令里。')
+  }
+  const { subcommands } = command
+  if (!isRecord(subcommands) || Object.keys(subcommands).length === 0) {
+    throw fail(where, "subcommands 写成非空的对象 { '子命令名': { description, run } }。")
+  }
+  for (const [shortName, subcommand] of Object.entries(subcommands)) {
+    const subcommandWhere = `的子命令 ${name} ${shortName}`
+    if (!COMMAND_NAME.test(shortName)) {
+      throw fail(
+        subcommandWhere,
+        '子命令名和命令名的规则一样：小写字母、数字和 -，以字母开头，可以用 : 分段。',
+      )
+    }
+    if (!isRecord(subcommand)) throw fail(subcommandWhere, '写成对象 { description, run }。')
+    for (const field of ['group', 'subcommands', 'default']) {
+      if (subcommand[field] !== undefined) {
+        throw fail(subcommandWhere, `子命令下面不再分组、也不再分子命令：去掉 ${field}。`)
+      }
+    }
+    requireDescription(subcommand, subcommandWhere, fail)
+    requireRun(subcommand, subcommandWhere, fail)
+    validateArguments(subcommand.args, { isGroup: false }, subcommandWhere, fail)
+  }
+  const fallback = command.default
+  if (
+    fallback !== undefined &&
+    (typeof fallback !== 'string' || !Object.hasOwn(subcommands, fallback))
+  ) {
+    throw fail(
+      where,
+      `default 要写成一条子命令的名字（${Object.keys(subcommands).join('、')}），或者去掉它、要求使用者写子命令。`,
+    )
+  }
+}
+
+/** 命令或子命令的 args */
+function validateArguments(
+  declared: unknown,
+  { isGroup }: { isGroup: boolean },
+  where: string,
+  fail: Fail,
+): void {
+  const spec = declared ?? {}
   if (!isRecord(spec)) {
     throw fail(where, 'args 写成 defineArguments({ options, positionals })。')
   }

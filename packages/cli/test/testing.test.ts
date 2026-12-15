@@ -41,6 +41,23 @@ const release = definePlugin({
           ),
         }),
     },
+    channel: {
+      description: '管理发布渠道',
+      subcommands: {
+        list: {
+          description: '列出渠道',
+          run: () =>
+            Promise.resolve({
+              run: defineRun<Record<never, never>, Options>(({ options }) => ({
+                ok: true,
+                data: [options.registry],
+                // 子命令和普通命令一样能设 exitCode
+                exitCode: 0,
+              })),
+            }),
+        },
+      },
+    },
     broken: {
       description: '返回值不对',
       run: () =>
@@ -129,6 +146,11 @@ describe('runCommand', () => {
     expect(empty.data).toEqual({})
   })
 
+  it('子命令用全名「命令 子命令」，和命令行上的写法一样', async () => {
+    const { result } = await runCommand(plugin, 'channel list')
+    expect(result).toEqual({ ok: true, data: ['https://registry.example'], exitCode: 0 })
+  })
+
   it('changedFiles：假的改动文件，workspace.affected() 按真实的规则算影响到的包，不碰 git', async () => {
     const packages = [...PACKAGES, { name: 'app', dir: 'apps/app', dependencies: ['@x/ui'] }]
     const changed = async (changedFiles?: string[]) => {
@@ -168,7 +190,7 @@ describe('runCommand', () => {
 
   it('名字不对时列出可以执行的', async () => {
     await expect(runCommand(plugin, 'publsh')).rejects.toThrow(
-      '插件「release」里没有 publsh 这条命令或单项，可以执行的有：publish、broken、check.versions、check.changed、check.settings。',
+      '插件「release」里没有 publsh 这条命令、子命令或单项，可以执行的有：publish、channel list、broken、check.versions、check.changed、check.settings。',
     )
   })
 })

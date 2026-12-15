@@ -7,13 +7,32 @@ import type { LoadRun } from './command.ts'
 import type { ContextOf } from './context.ts'
 import type { NoArguments, ArgumentsSpec, InferArguments } from './arguments.ts'
 
-/** 插件新增的命令。组命令（`group: true`）自己不带 `run`，执行的是各插件加进来的单项 */
+/**
+ * 插件新增的命令，三种写法选一种：
+ * - 普通命令：写 `run`
+ * - 组命令（`group: true`）：自己不带 `run`，执行的是各插件加进来的单项
+ * - 带子命令（`subcommands`）：自己不带 `run` 和 `args`，`pnpm ruleo 命令 子命令` 执行那条子命令
+ */
 interface CommandDeclaration {
   description: string
   /** 组命令的参数由所有单项共用，不能有位置参数（位置参数用来选单项） */
   args?: ArgumentsSpec
   run?: () => Promise<unknown>
   group?: true
+  /** 键是子命令名，命令行上写在命令名后面：`pnpm ruleo ai pull` */
+  subcommands?: Record<string, SubcommandDeclaration>
+  /** 只写命令名、不写子命令时执行哪一条；不写时要求写子命令 */
+  default?: string
+}
+
+/**
+ * 一条子命令：和普通命令一样有自己的参数和 `run`。
+ * `run` 在这里是可选的、由 `Checked` 要求：写成必填的话，漏写 run 会让整份声明推不出来，别处的错跟着报不出来
+ */
+interface SubcommandDeclaration {
+  description: string
+  args?: ArgumentsSpec
+  run?: () => Promise<unknown>
 }
 
 /** 往组命令里加的单项，全名是 `组命令.单项` */
@@ -84,6 +103,15 @@ type ArgumentsOf<Command> = Command extends { args: infer Arguments extends Argu
   ? Arguments
   : NoArguments
 
+/** 一条命令的子命令的 `run` */
+type SubcommandLoads<Command> = Command extends {
+  subcommands: infer Subcommands extends Record<string, unknown>
+}
+  ? {
+      [Name in keyof Subcommands]: Subcommands[Name] extends { run: infer Load } ? Load : never
+    }[keyof Subcommands]
+  : never
+
 /** 插件里所有的 `run` */
 type Loads<Declaration extends PluginDeclaration> =
   | {
@@ -100,7 +128,7 @@ type Loads<Declaration extends PluginDeclaration> =
         run: infer Load
       }
         ? Load
-        : never
+        : SubcommandLoads<Declaration['commands'][Name]>
     }[keyof Declaration['commands']]
 
 /** 一个 `run` 要求的选项；没用到选项的是 unknown */
@@ -124,9 +152,26 @@ type OptionsOf<Declaration extends PluginDeclaration> = (
   ? Options
   : unknown
 
+interface CheckedRun<Command, Options> {
+  run: LoadRun<InferArguments<ArgumentsOf<Command>>, Options>
+}
+
+/**
+ * 不该写的字段。不写成 never：和声明取交集时，写了的值（如 `'x'`）和 never 对不上，
+ * TypeScript 会把整条命令的类型化成 never，报错落到每个字段上；换成带说明的对象，报错只落在这个字段上、带着说明
+ */
+type Forbidden<Reason extends string> = { [Key in Reason]: never }
+
 type CheckedCommand<Command, Options> = Command extends { group: true }
-  ? { run?: never }
-  : { run: LoadRun<InferArguments<ArgumentsOf<Command>>, Options> }
+  ? { run?: never; subcommands?: Forbidden<'组命令不能有子命令'>; default?: never }
+  : Command extends { subcommands: infer Subcommands extends Record<string, unknown> }
+    ? {
+        run?: Forbidden<'带子命令的命令不能有自己的 run'>
+        args?: Forbidden<'带子命令的命令不能有自己的 args'>
+        default?: Forbidden<'default 要写成一条子命令的名字'> | keyof Subcommands
+        subcommands: { [Name in keyof Subcommands]: CheckedRun<Subcommands[Name], Options> }
+      }
+    : CheckedRun<Command, Options> & { default?: Forbidden<'只有带子命令的命令能写 default'> }
 
 /** 和声明取交集：`run` 指向的模块不是按这条命令的 `args` 写的，报错落在 `run` 那一行 */
 export interface Checked<Declaration extends PluginDeclaration> {

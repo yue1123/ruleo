@@ -142,7 +142,8 @@ export function runBin(
 }
 
 /**
- * 一个什么都有的插件：带各种参数的命令、用到选项的命令、自己的组命令 hello:all 和里面的两个单项。
+ * 一个什么都有的插件：带各种参数的命令、用到选项的命令、自己的组命令 hello:all 和里面的两个单项、
+ * 带子命令的 hello:sub（不写子命令时执行 echo）。
  * 用自己的组命令而不是内置的 check：内核的用例不该随内置单项的增减而变（往 check 里加单项在 test/check/ 里测）
  */
 export const HELLO_PROJECT = {
@@ -175,6 +176,10 @@ export const greetArguments = defineArguments({
   },
 })
 
+export const echoArguments = defineArguments({
+  options: { word: { type: 'string', short: 'w', description: '要返回的词' } },
+})
+
 export const hello = definePlugin({
   name: 'hello',
   apiVersion: 1,
@@ -186,6 +191,14 @@ export const hello = definePlugin({
       run: () => import('./broken.ts'),
     },
     'hello:all': { description: '跑 hello 的全部单项', group: true },
+    'hello:sub': {
+      description: '带子命令',
+      default: 'echo',
+      subcommands: {
+        echo: { description: '原样返回参数', args: echoArguments, run: () => import('./echo.ts') },
+        pass: { description: '总是通过', run: () => import('./pass.ts') },
+      },
+    },
   },
   items: {
     'hello:all': {
@@ -218,6 +231,13 @@ export const run = defineRun(async ({ cwd, root, config, mode, options, log, sig
   const data = { cwd, root, config, mode, options, aborted: signal.aborted, packages: packages.map((item) => item.dir), hasTerminal: terminal !== undefined }
   return { ok: true, data, patch: JSON.stringify(mode) }
 })
+`,
+  'echo.ts': `
+import type { echoArguments } from './hello.ts'
+
+import { defineRun } from '${API}'
+
+export const run = defineRun<typeof echoArguments>(({ args }) => ({ ok: true, data: { args }, text: args.word }))
 `,
   'pass.ts': `export function run() { return { ok: true } }`,
   'issue.ts': String.raw`export function run() { return { ok: false, issues: [{ message: '改成 xxx', file: 'a.ts', line: 1, rule: 'demo' }], patch: 'diff --git a/a.ts b/a.ts\n' } }`,

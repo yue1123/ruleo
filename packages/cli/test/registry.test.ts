@@ -27,6 +27,14 @@ function failure(...plugins: Plugin[]): { code: string; message: string } {
 function command(spec: unknown): Plugin {
   return plugin({ commands: { go: { description: '去', args: spec, run } } })
 }
+/** 带子命令的命令：`fields` 覆盖命令本身的字段，`subcommand` 覆盖子命令 pull 的字段 */
+function withSubcommands(
+  fields: Record<string, unknown> = {},
+  subcommand: Record<string, unknown> = {},
+): Plugin {
+  const subcommands = { pull: { description: '拉取', run, ...subcommand } }
+  return plugin({ commands: { ai: { description: 'AI', subcommands, ...fields } } })
+}
 function option(spec: Record<string, unknown>, name = 'x'): Plugin {
   return command({ options: { [name]: { type: 'string', description: '说明', ...spec } } })
 }
@@ -49,6 +57,42 @@ describe('合法的声明', () => {
       plugin: 'adder',
       options: { depth: 2 },
     })
+  })
+
+  it('子命令记下全名、短名、自己的参数和插件的选项', () => {
+    const ai = {
+      ...plugin(
+        {
+          commands: {
+            ai: {
+              description: 'AI 配置',
+              default: 'status',
+              subcommands: {
+                pull: {
+                  description: '拉取',
+                  args: { options: { force: { type: 'boolean', description: '强制' } } },
+                  run,
+                },
+                status: { description: '状态', run },
+              },
+            },
+          },
+        },
+        'ai',
+      ),
+      options: { team: 'web' },
+    }
+    const command = createRegistry([ai]).commands.get('ai')
+    expect(command).toMatchObject({ run: undefined, group: false, defaultSubcommand: 'status' })
+    expect([...(command?.subcommands.keys() ?? [])]).toEqual(['pull', 'status'])
+    expect(command?.subcommands.get('pull')).toMatchObject({
+      name: 'ai pull',
+      shortName: 'pull',
+      plugin: 'ai',
+      args: { options: { force: { type: 'boolean' } } },
+      options: { team: 'web' },
+    })
+    expect(command?.subcommands.get('status')?.args).toEqual({})
   })
 
   it('参数的各种写法都能注册', () => {
@@ -202,6 +246,48 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       }),
       '必填的位置参数要写在可选的前面',
     ],
+    ['subcommands 不是对象', withSubcommands({ subcommands: [] }), 'subcommands 写成非空的对象'],
+    ['subcommands 是空的', withSubcommands({ subcommands: {} }), 'subcommands 写成非空的对象'],
+    ['组命令又写了子命令', withSubcommands({ group: true }), '组命令和子命令只能选一种'],
+    ['带子命令的命令有自己的 run', withSubcommands({ run }), '不能有自己的 run'],
+    ['带子命令的命令有自己的 args', withSubcommands({ args: {} }), '不能有自己的 args'],
+    [
+      'default 不是子命令的名字',
+      withSubcommands({ default: 'push' }),
+      'default 要写成一条子命令的名字（pull）',
+    ],
+    [
+      '没有子命令却写了 default',
+      plugin({ commands: { go: { description: 'x', default: 'a', run } } }),
+      '只有写了 subcommands 的命令能用',
+    ],
+    [
+      '子命令名有大写',
+      withSubcommands({ subcommands: { Pull: { description: 'x', run } } }),
+      '子命令名和命令名的规则一样',
+    ],
+    [
+      '子命令不是对象',
+      withSubcommands({ subcommands: { pull: 'x' } }),
+      '写成对象 { description, run }',
+    ],
+    ['子命令没有 description', withSubcommands({}, { description: undefined }), '加上 description'],
+    [
+      '子命令没有 run',
+      withSubcommands({}, { run: undefined }),
+      "run 写成 () => import('./模块.ts')",
+    ],
+    ['子命令写了 group', withSubcommands({}, { group: true }), '去掉 group'],
+    [
+      '子命令下面又有子命令',
+      withSubcommands({}, { subcommands: { a: { description: 'x', run } } }),
+      '去掉 subcommands',
+    ],
+    [
+      '子命令的参数写错，报错里有子命令的全名',
+      withSubcommands({}, { args: { options: { dryRun: { type: 'boolean', description: 'x' } } } }),
+      '的子命令 ai pull声明的参数 --dryRun',
+    ],
     ['items 不是对象', plugin({ items: [] }), 'items 写错了'],
     [
       '单项名不对',
@@ -234,6 +320,21 @@ describe('插件之间', () => {
     ['单项重名', [group, item('a'), item('b')], 'ITEM_CONFLICT'],
     ['单项指向的命令不存在', [item('a')], 'ITEM_WITHOUT_GROUP'],
     ['单项指向的不是组命令', [leaf, item('a', 'build')], 'ITEM_WITHOUT_GROUP'],
+    [
+      '单项指向带子命令的命令',
+      [
+        plugin(
+          {
+            commands: {
+              ai: { description: 'AI', subcommands: { pull: { description: 'x', run } } },
+            },
+          },
+          'ai',
+        ),
+        item('a', 'ai'),
+      ],
+      'ITEM_WITHOUT_GROUP',
+    ],
   ])('%s → %s', (_, plugins, code) => {
     expect(failure(...plugins).code).toBe(code)
   })

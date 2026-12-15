@@ -62,12 +62,17 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
 
   const invocation = parseCommandLine(argv, registry)
   if (invocation.kind === 'help') {
-    const help = renderHelp(registry, { command: invocation.command, json: invocation.flags.json })
+    const help = renderHelp(registry, {
+      command: invocation.command,
+      subcommand: invocation.subcommand,
+      json: invocation.flags.json,
+    })
     return { stdout: help, stderr: '', exitCode: 0 }
   }
   const { command, flags } = invocation
   const root = findRoot(cwd, file)
-  trace.step(`命令 ${command.name}，仓库根目录 ${root}`)
+  // 带子命令时写全名，看得出执行的是哪一条（包括默认的）
+  trace.step(`命令 ${invocation.subcommand?.name ?? command.name}，仓库根目录 ${root}`)
 
   const isColored = shouldColor(io)
   const environment = {

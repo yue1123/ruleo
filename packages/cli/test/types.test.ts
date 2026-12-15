@@ -139,3 +139,67 @@ it('声明和 run 对不上时编译失败，报错落在 run 上', () => {
     return { ok: args.env === 'test' }
   })
 })
+
+it('子命令：args 按各自的声明推出，default 只能写子命令的名字', () => {
+  const pullArguments = defineArguments({
+    options: { force: { type: 'boolean', description: '强制' } },
+  })
+  const pullRun = defineRun<typeof pullArguments, { team: string }>(({ args, options }) => ({
+    ok: args.force === true && options.team !== '',
+  }))
+  const ai = definePlugin({
+    name: 'ai',
+    apiVersion: 1,
+    commands: {
+      ai: {
+        description: '同步团队的 AI 配置',
+        default: 'status',
+        subcommands: {
+          pull: { description: '拉取', args: pullArguments, run: load({ run: pullRun }) },
+          status: { description: '状态', run: load({ run: plainRun }) },
+        },
+      },
+    },
+  })
+  // 子命令的 run 要求的选项也算进工厂的参数
+  expectTypeOf(ai).parameters.toEqualTypeOf<[options: { team: string }]>()
+
+  definePlugin({
+    name: 'wrong',
+    apiVersion: 1,
+    commands: {
+      mismatch: {
+        description: '子命令的参数对不上',
+        subcommands: {
+          // @ts-expect-error run 是按 deployArguments 写的，这条子命令声明的是 pullArguments
+          pull: { description: '拉取', args: pullArguments, run: load({ run: deployRun }) },
+        },
+      },
+      missing: {
+        description: '子命令没有 run',
+        // @ts-expect-error 子命令必须有 run
+        subcommands: { pull: { description: '拉取' } },
+      },
+      fallback: {
+        description: 'default 不是子命令的名字',
+        // @ts-expect-error 没有 statsu 这条子命令
+        default: 'statsu',
+        subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
+      },
+      own: {
+        description: '自己也有 run',
+        // @ts-expect-error 带子命令的命令不能有自己的 run
+        run: load({ run: plainRun }),
+        subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
+      },
+      both: {
+        description: '既是组命令又有子命令',
+        group: true,
+        // @ts-expect-error 组命令不能有子命令
+        subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
+      },
+      // @ts-expect-error 没有子命令的命令不能写 default
+      plain: { description: '普通命令', default: 'x', run: load({ run: plainRun }) },
+    },
+  })
+})
