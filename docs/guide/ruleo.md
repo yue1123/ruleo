@@ -464,7 +464,7 @@ pnpm ruleo ai pull
   新增 .codex/config.toml docs
   新增 .cursor/mcp.json docs
   新增 .mcp.json docs
-  新增 AGENTS.md
+  新增 AGENTS.md 里的团队规则
   改了 10 处
 ```
 

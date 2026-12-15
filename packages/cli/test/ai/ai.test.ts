@@ -275,7 +275,7 @@ describe('pull：写进各工具的项目目录', () => {
 
     expect(pull.stdout).toContain('新增 .claude/rules/commit.md')
     expect(pull.stdout).toContain('新增 .mcp.json docs')
-    expect(pull.stdout).toContain('新增 AGENTS.md')
+    expect(pull.stdout).toContain('新增 AGENTS.md 里的团队规则\n')
   })
 
   it('写进去的文件都进 .git/info/exclude，git status 是干净的', async () => {
@@ -837,6 +837,10 @@ describe('uninstall', () => {
     write(cwd, '.cursor/rules/commit.mdc', '改过\n')
     const preview = await ai(cwd, 'uninstall', '--dry-run')
     expect(preview.stdout).toContain('要删除 .claude/rules/commit.md')
+    expect(preview.stdout).toMatch(/^ {2}要撤回 \d+ 处$/mu)
+    expect(preview.stdout).not.toContain('还差')
+    // 只去掉 ruleo 那一段，文件还在
+    expect(preview.stdout).toContain('要删除 AGENTS.md 里的团队规则\n')
     expect(hasFile(cwd, '.claude/rules/commit.md')).toBe(true)
 
     const { exitCode, item } = await aiJson(cwd, 'uninstall')

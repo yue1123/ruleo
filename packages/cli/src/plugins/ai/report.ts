@@ -109,6 +109,18 @@ const VERBS: Partial<
   remove: { done: '删除', planned: '要删除', color: 'red' },
 }
 
+/** 改的是文件里的哪一部分：写明白，免得以为整个文件被新增或删掉；整个文件时是空的 */
+function partOf(change: AiChangeJson): string {
+  if (change.kind === 'rules-block') return ' 里的团队规则'
+  return change.name === undefined ? '' : ` ${change.name}`
+}
+
+/** 汇总里「N 处」前面的说法 */
+function summaryVerb({ action, dryRun }: Report): string {
+  if (!dryRun) return '改了'
+  return action === 'uninstall' ? '要撤回' : '还差'
+}
+
 function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
   const paint = (format: Parameters<typeof styleText>[0], text: string) =>
     mode.color ? styleText(format, text, { validateStream: false }) : text
@@ -133,8 +145,7 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
     const verb = VERBS[change.action]
     if (verb === undefined) continue
     const label = paint(verb.color, report.dryRun ? verb.planned : verb.done)
-    const name = change.name === undefined ? '' : ` ${change.name}`
-    lines.push(`  ${label} ${change.path}${name}`)
+    lines.push(`  ${label} ${change.path}${partOf(change)}`)
   }
   const current = changes.filter((change) => change.action === 'current').length
   const summary =
@@ -142,7 +153,7 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
       ? report.action === 'uninstall'
         ? '没有要撤回的内容'
         : `已经是最新的（${String(current)} 处）`
-      : `${report.dryRun ? '还差' : '改了'} ${String(pending.length)} 处${current > 0 ? `，${String(current)} 处已经是最新的` : ''}`
+      : `${summaryVerb(report)} ${String(pending.length)} 处${current > 0 ? `，${String(current)} 处已经是最新的` : ''}`
   lines.push(`  ${summary}`)
   if (report.action === 'status' && pending.length > 0)
     lines.push('', '运行 pnpm ruleo ai pull 同步。')
