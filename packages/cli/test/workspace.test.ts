@@ -96,6 +96,30 @@ describe('packages', () => {
     expect(await directories(settings)).toEqual(['.'])
   })
 
+  it('框架看 dependencies 和 peerDependencies，只在 devDependencies 里的不算，两个都有时不猜', async () => {
+    const root = project({
+      'package.json': manifest('root'),
+      'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+      'packages/site/package.json': manifest('site', { dependencies: { vue: '^3.5.0' } }),
+      'packages/ui/package.json': manifest('ui', {
+        peerDependencies: { react: '>=18' },
+        devDependencies: { react: '^19.0.0' },
+      }),
+      'packages/lint/package.json': manifest('lint', { devDependencies: { vue: '^3.5.0' } }),
+      'packages/both/package.json': manifest('both', {
+        dependencies: { vue: '^3.5.0', react: '^19.0.0' },
+      }),
+    })
+    const packages = await createWorkspace(root).packages()
+    expect(packages.map((item) => [item.name, item.framework])).toEqual([
+      ['root', undefined],
+      ['both', undefined],
+      ['lint', undefined],
+      ['site', 'vue'],
+      ['ui', 'react'],
+    ])
+  })
+
   it('一次运行只读一次：之后的调用拿到同一份结果', async () => {
     const root = project({ 'package.json': manifest('single') })
     const workspace = createWorkspace(root)

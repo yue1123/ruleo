@@ -12,7 +12,7 @@ import { execFile } from 'node:child_process'
 import { globSync, existsSync, readFileSync } from 'node:fs'
 
 import type { Config } from '../../api/plugin.ts'
-import type { Affected, Workspace, WorkspacePackage } from '../../api/context.ts'
+import type { Affected, Framework, Workspace, WorkspacePackage } from '../../api/context.ts'
 
 import { findAffected } from './affected.ts'
 import { cliError, errorMessage } from '../errors.ts'
@@ -25,6 +25,9 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
   'optionalDependencies',
 ] as const
+const FRAMEWORKS: readonly Framework[] = ['vue', 'react']
+/** 认框架只看这两处，原因见 WorkspacePackage.framework */
+const RUNTIME_FIELDS = ['dependencies', 'peerDependencies'] as const
 
 /** ruleo.config.ts 里和包有关的设置 */
 type Settings = Pick<Config, 'scriptInfo'>
@@ -105,6 +108,7 @@ async function listPackages(root: string): Promise<Listed[]> {
     manifest,
     scripts: stringEntries(manifest.scripts),
     dependencies: localDependencies(manifest, names),
+    framework: detectFramework(manifest),
   }))
 }
 
@@ -283,6 +287,20 @@ function localDependencies(manifest: Record<string, unknown>, names: Set<string>
     }
   }
   return [...found].toSorted((left, right) => compareStrings(left, right))
+}
+
+function detectFramework(manifest: Record<string, unknown>): Framework | undefined {
+  const found = FRAMEWORKS.filter((framework) =>
+    RUNTIME_FIELDS.some((field) => {
+      const dependencies = manifest[field]
+      return (
+        typeof dependencies === 'object' &&
+        dependencies !== null &&
+        Object.hasOwn(dependencies, framework)
+      )
+    }),
+  )
+  return found.length === 1 ? found[0] : undefined
 }
 
 function stringEntries(value: unknown): Record<string, string> {

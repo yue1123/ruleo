@@ -45,6 +45,9 @@ export interface Logger {
   debug: (message: string) => void
 }
 
+/** 按依赖认出来的框架 */
+export type Framework = 'vue' | 'react'
+
 export interface WorkspacePackage {
   /** package.json 的 name；没写时是 `dir` */
   name: string
@@ -62,6 +65,12 @@ export interface WorkspacePackage {
   scriptInfo: Record<string, string>
   /** 用 `workspace:` 依赖了哪些本地包（包名） */
   dependencies: string[]
+  /**
+   * 按依赖认出来的框架：`dependencies` / `peerDependencies` 里有 vue 或 react。
+   * 不看 `devDependencies`：只在那里出现的多半是测试样例或文档站用的（如共享 lint 配置的包、VitePress 的文档站），
+   * 包本身不是这个框架的应用或组件库。都没有、或两个都有时是 undefined：不猜
+   */
+  framework: Framework | undefined
 }
 
 /**

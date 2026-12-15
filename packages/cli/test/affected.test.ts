@@ -27,6 +27,7 @@ function fakePackage(
     scripts: {},
     scriptInfo: {},
     dependencies,
+    framework: undefined,
   }
 }
 

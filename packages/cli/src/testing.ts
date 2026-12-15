@@ -125,6 +125,7 @@ export async function runCommand(
     scripts: {},
     scriptInfo: {},
     dependencies: [],
+    framework: undefined,
     ...item,
   }))
   const workspace =

@@ -3,8 +3,7 @@
  * 改了同步 docs/reference/ruleo.md 的字段表。
  */
 
-/** 按依赖认出来的框架 */
-export type Framework = 'vue' | 'react'
+import type { Framework } from '../../index.ts'
 
 /** `info.project` 的 data */
 export interface ProjectInfo {

@@ -9,7 +9,6 @@ import type { ProjectInfo } from './types.ts'
 import { isRecord } from './guards.ts'
 import { createStyle } from './style.ts'
 import { defineRun } from '../../index.ts'
-import { detectFramework } from './framework.ts'
 import { SEPARATOR, formatTable, formatWords, paintSeparators } from './layout.ts'
 
 const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc']
@@ -24,15 +23,12 @@ export const run = defineRun(async ({ root, mode, workspace }) => {
     turbo: TURBO_CONFIG_FILES.some((name) => existsSync(path.join(root, name))),
     ...(typeof packageManager === 'string' && { packageManager }),
     ...(node !== undefined && { node }),
-    packages: packages.map((item) => {
-      const framework = detectFramework(item)
-      return {
-        name: item.name,
-        dir: item.dir,
-        ...(framework !== undefined && { framework }),
-        scripts: Object.keys(item.scripts),
-      }
-    }),
+    packages: packages.map(({ name, dir, framework, scripts }) => ({
+      name,
+      dir,
+      ...(framework !== undefined && { framework }),
+      scripts: Object.keys(scripts),
+    })),
   }
   return { ok: true, data, text: formatProject(data, createStyle(mode.color)) }
 })

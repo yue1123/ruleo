@@ -13,6 +13,7 @@ export type {
   Affected,
   Terminal,
   Workspace,
+  Framework,
   Foreground,
   WorkspacePackage,
 } from './api/context.ts'
