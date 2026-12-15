@@ -32,7 +32,7 @@ const RUNTIME_FIELDS = ['dependencies', 'peerDependencies'] as const
 /** ruleo.config.ts 里和包有关的设置 */
 type Settings = Pick<Config, 'scriptInfo'>
 
-/** 第一次调用才读，之后都用同一份结果：同一次运行里多个单项共用 */
+/** 第一次调用才读，之后都用同一份结果：同一次运行里几条子命令共用 */
 export function createWorkspace(root: string, settings: Settings = {}): Workspace {
   let cached: Promise<Described> | undefined
   const described = (): Promise<Described> => {

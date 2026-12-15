@@ -6,9 +6,10 @@
 const ERROR_KINDS = {
   OPTION_BEFORE_COMMAND: 'usage',
   UNKNOWN_COMMAND: 'usage',
-  UNKNOWN_ITEM: 'usage',
   /** 命令带子命令，写的子命令名不对 */
   UNKNOWN_SUBCOMMAND: 'usage',
+  /** 每次只执行一条的子命令：参数写在了子命令名前面 */
+  OPTION_BEFORE_SUBCOMMAND: 'usage',
   /** 命令带子命令、没有默认的子命令，却没写子命令名 */
   MISSING_SUBCOMMAND: 'usage',
   UNKNOWN_OPTION: 'usage',
@@ -34,8 +35,9 @@ const ERROR_KINDS = {
   PLUGIN_API_VERSION: 'plugin',
   PLUGIN_INVALID: 'plugin',
   COMMAND_CONFLICT: 'plugin',
-  ITEM_CONFLICT: 'plugin',
-  ITEM_WITHOUT_GROUP: 'plugin',
+  SUBCOMMAND_CONFLICT: 'plugin',
+  /** 往别的命令里加子命令，那个命令不存在，或者不收 */
+  SUBCOMMAND_TARGET_INVALID: 'plugin',
   PLUGIN_LOAD_FAILED: 'plugin',
   PLUGIN_INVALID_MODULE: 'plugin',
   PLUGIN_INVALID_RESULT: 'plugin',

@@ -11,25 +11,18 @@ interface HelpArguments {
   positionals: readonly PositionalSpec[]
 }
 
-/** 一条子命令；名字是全名 `命令 子命令` */
-interface SubcommandEntry {
-  name: string
-  description: string
-  plugin: string
-  args: HelpArguments
-}
-
+/** 一条命令或子命令；子命令的名字是全名 `命令 子命令` */
 interface HelpEntry {
   name: string
   description: string
   plugin: string
-  group: boolean
+  /** 命令行上按它解析；`multiple` 的命令和它的子命令是同一份 */
   args: HelpArguments
-  /** 组命令里各插件加的单项 */
-  items?: { name: string; description: string; plugin: string }[]
-  /** 命令的子命令 */
-  subcommands?: SubcommandEntry[]
-  /** 只写命令名时执行的子命令（短名） */
+  /** 下面三个只有带子命令的命令有 */
+  subcommands?: HelpEntry[]
+  /** 一次可以执行几条，不写时全部执行 */
+  multiple?: boolean
+  /** 每次只执行一条时，只写命令名执行哪一条（短名） */
   defaultSubcommand?: string
 }
 
@@ -42,56 +35,39 @@ export function renderHelp(
     json: boolean
   },
 ): string {
-  if (options.subcommand !== undefined) {
-    // 和命令的帮助同一个形状：输出的是这一条，name 是全名
-    const entry: HelpEntry = { ...describeSubcommand(options.subcommand), group: false }
-    return options.json
-      ? `${JSON.stringify({ commands: [entry] }, undefined, 2)}\n`
-      : formatCommand(entry)
+  const { command, subcommand, json } = options
+  if (command === undefined) {
+    const entries = Array.from(registry.commands.values(), (each) => describeCommand(each))
+    return json ? formatJson(entries) : formatOverview(entries)
   }
-  const commands =
-    options.command === undefined
-      ? [...registry.commands].map(([, command]) => command)
-      : [options.command]
-  const entries = commands.map((command) => describe(command))
-  if (options.json) return `${JSON.stringify({ commands: entries }, undefined, 2)}\n`
-  const [entry] = entries
-  return entry === undefined || options.command === undefined
-    ? formatOverview(entries)
-    : formatCommand(entry)
+  const entry = subcommand === undefined ? describeCommand(command) : describe(subcommand)
+  return json ? formatJson([entry]) : formatCommand(entry)
 }
 
-function describe(command: RegisteredCommand): HelpEntry {
-  const subcommands = Array.from(command.subcommands.values(), (subcommand) =>
-    describeSubcommand(subcommand),
-  )
+function formatJson(commands: HelpEntry[]): string {
+  return `${JSON.stringify({ commands }, undefined, 2)}\n`
+}
+
+function describeCommand(command: RegisteredCommand): HelpEntry {
+  const entry = describe(command)
+  if (command.subcommands === undefined) return entry
+  const { subcommands, multiple, defaultSubcommand } = command
   return {
-    name: command.name,
-    description: command.description,
-    plugin: command.plugin,
-    group: command.group,
-    args: describeArguments(command),
-    ...(subcommands.length > 0 && { subcommands }),
-    ...(command.defaultSubcommand !== undefined && {
-      defaultSubcommand: command.defaultSubcommand,
-    }),
-    ...(command.group && {
-      items: Array.from(command.items.values(), ({ name, description, plugin }) => ({
-        name,
-        description,
-        plugin,
-      })),
-    }),
+    ...entry,
+    subcommands: Array.from(subcommands.values(), (subcommand) => describe(subcommand)),
+    multiple,
+    ...(defaultSubcommand !== undefined && { defaultSubcommand }),
   }
 }
 
-function describeSubcommand(subcommand: RegisteredSubcommand): SubcommandEntry {
-  const { name, description, plugin } = subcommand
-  return { name, description, plugin, args: describeArguments(subcommand) }
-}
-
-function describeArguments({ args }: { args: RegisteredCommand['args'] }): HelpArguments {
-  return { options: args.options ?? {}, positionals: args.positionals ?? [] }
+function describe(target: RegisteredCommand | RegisteredSubcommand): HelpEntry {
+  const { name, description, plugin, args } = target
+  return {
+    name,
+    description,
+    plugin,
+    args: { options: args.options ?? {}, positionals: args.positionals ?? [] },
+  }
 }
 
 const GLOBAL_USAGE = Object.keys(GLOBAL_FLAGS)
@@ -103,33 +79,28 @@ function formatOverview(entries: HelpEntry[]): string {
   const lines = [`用法：pnpm ruleo <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
   for (const entry of entries) {
     lines.push(row(entry.name, `${entry.description}（${entry.plugin}）`))
-    // 单项和子命令都缩进列在命令下面
-    const children = [...(entry.items ?? []), ...(entry.subcommands ?? [])]
-    for (const child of children) {
-      lines.push(row(child.name, `${child.description}（${child.plugin}）`, 4))
+    const subcommands = entry.subcommands ?? []
+    for (const subcommand of subcommands) {
+      lines.push(row(subcommand.name, `${subcommand.description}（${subcommand.plugin}）`, 4))
     }
   }
   lines.push('', '全局参数：')
   for (const [name, { short, description }] of Object.entries(GLOBAL_FLAGS)) {
     lines.push(row(`${short === undefined ? '' : `-${short}, `}--${name}`, description))
   }
-  const hasSubcommands = entries.some((entry) => entry.subcommands !== undefined)
   lines.push(
     '',
-    hasSubcommands
-      ? '运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。'
-      : '运行 pnpm ruleo <命令> --help 查看命令的参数。',
+    '运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。',
   )
   return `${lines.join('\n')}\n`
 }
 
 function formatCommand(entry: HelpEntry): string {
-  if (entry.subcommands !== undefined) return formatSubcommands(entry, entry.subcommands)
   const options = Object.entries(entry.args.options)
   const { positionals } = entry.args
   const usage = [
     `pnpm ruleo ${entry.name}`,
-    ...(entry.group ? ['[单项...]'] : []),
+    ...subcommandUsage(entry),
     ...positionals.map((positional) =>
       positional.required === true ? placeholder(positional) : `[${placeholder(positional)}]`,
     ),
@@ -156,34 +127,41 @@ function formatCommand(entry: HelpEntry): string {
       )
     }
   }
-  if (entry.items !== undefined) {
-    lines.push('', '单项（不写就全部执行，写名字只执行写的那几个）：')
-    for (const item of entry.items) {
-      const shortName = item.name.slice(entry.name.length + 1)
-      lines.push(row(shortName, `${item.description}（${item.plugin}）`))
-    }
-    if (entry.items.length === 0) lines.push('  还没有，插件在 items 里添加')
-  }
+  if (entry.subcommands !== undefined) lines.push(...formatSubcommands(entry, entry.subcommands))
   return `${lines.join('\n')}\n`
 }
 
-/** 带子命令的命令：自己没有参数，列出子命令 */
-function formatSubcommands(entry: HelpEntry, subcommands: SubcommandEntry[]): string {
-  const fallback = entry.defaultSubcommand
-  const placeholder = fallback === undefined ? '<子命令>' : '[子命令]'
-  const lines = [
-    `用法：pnpm ruleo ${entry.name} ${placeholder} [参数] ${GLOBAL_USAGE}`,
-    '',
-    `${entry.description}（${entry.plugin}）`,
-    '',
-    fallback === undefined ? '子命令：' : `子命令（不写时执行 ${fallback}）：`,
-  ]
-  for (const subcommand of subcommands) {
-    const shortName = subcommand.name.slice(entry.name.length + 1)
-    lines.push(row(shortName, subcommand.description))
+/** 用法里子命令的写法；每次只执行一条时，参数在各条子命令上，这里只写 `[参数]` */
+function subcommandUsage({ subcommands, multiple, defaultSubcommand }: HelpEntry): string[] {
+  if (subcommands === undefined) return []
+  if (multiple === true) return ['[子命令...]']
+  return [defaultSubcommand === undefined ? '<子命令>' : '[子命令]', '[参数]']
+}
+
+function formatSubcommands(entry: HelpEntry, subcommands: HelpEntry[]): string[] {
+  if (subcommands.length === 0) {
+    return ['', `还没有子命令，插件在 subcommands.${entry.name} 里添加。`]
   }
-  lines.push('', `运行 pnpm ruleo ${entry.name} <子命令> --help 查看子命令的参数。`)
-  return `${lines.join('\n')}\n`
+  const fallback = entry.defaultSubcommand
+  const note =
+    entry.multiple === true
+      ? '（不写时全部执行，可以写几条）'
+      : fallback === undefined
+        ? ''
+        : `（不写时执行 ${fallback}）`
+  return [
+    '',
+    `子命令${note}：`,
+    ...subcommands.map(({ name, description, plugin }) =>
+      row(
+        name.slice(entry.name.length + 1),
+        // 别的插件加进来的标出来源
+        plugin === entry.plugin ? description : `${description}（${plugin}）`,
+      ),
+    ),
+    '',
+    `运行 pnpm ruleo ${entry.name} <子命令> --help 查看子命令的参数。`,
+  ]
 }
 
 /** 参数说明后面的补充：必填、可选值、默认值、能不能写多次 */

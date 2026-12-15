@@ -1,4 +1,4 @@
-/** `run` 拿到的上下文：这次调用的信息、通道和仓库。只放内核本来就知道、或多个单项要共用一份的东西 */
+/** `run` 拿到的上下文：这次调用的信息、通道和仓库。只放内核本来就知道、或几条子命令要共用一份的东西 */
 
 import type { ProjectConfig } from './plugin.ts'
 import type { ArgumentsSpec, InferArguments } from './arguments.ts'
@@ -89,13 +89,13 @@ export interface Affected {
   all: boolean
 }
 
-/** 仓库里的包。第一次调用才读，一次运行只读一次，多个单项共用 */
+/** 仓库里的包。第一次调用才读，一次运行只读一次，几条子命令共用 */
 export interface Workspace {
   /** 所有包，根目录排第一个，其余按目录排序；不是 monorepo 时只有根目录 */
   packages: () => Promise<WorkspacePackage[]>
   /** 文件属于哪个包；相对路径按仓库根目录算，不在仓库里时是 undefined */
   packageOf: (file: string) => Promise<WorkspacePackage | undefined>
-  /** 这次改动影响到哪些包（要在 git 仓库里）：只查改动的部分时用，各单项算出来的范围一致 */
+  /** 这次改动影响到哪些包（要在 git 仓库里）：只查改动的部分时用，几条子命令算出来的范围一致 */
   affected: () => Promise<Affected>
   /**
    * `ruleo.config.ts` 的 `scriptInfo` 里对不上的地方（写了没有的包、包里没有的脚本），每条第一句是改法。
@@ -109,7 +109,7 @@ export interface Workspace {
  * 分成两层是为了让类型检查比较的是推出来的 `args`，而不是声明本身。
  */
 export interface ContextOf<Values, Options> {
-  /** 声明过的参数；单项拿到的是所在组命令的参数 */
+  /** 声明过的参数；`multiple` 的命令里，几条子命令拿到的都是命令上共用的那份 */
   args: Values
   /** `ruleo.config.ts` 里传给这个插件的选项 */
   options: Options

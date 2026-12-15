@@ -2,7 +2,7 @@
  * 构建产物：发布出去的是 tsdown 打包的 dist/，入口、分块和仓库里直接跑源码时不一样。
  * 构建到临时目录后真实运行一遍，不安装依赖：唯一的运行时依赖 jsonc-parser 只有 `turbo-discover --patch` 用到，
  * 这里不测它（打包后装进临时项目的测试在实施方案的阶段 5）。
- * `info.layers` 要读项目里装的 @ruleo/depcruise-config，那个包也按发布的形态构建一份放进临时项目。
+ * `info layers` 要读项目里装的 @ruleo/depcruise-config，那个包也按发布的形态构建一份放进临时项目。
  */
 
 import path from 'node:path'
@@ -104,7 +104,7 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     expect(crashed.stderr).toMatch(/at cliError \(.*src\/core\/errors\.ts:\d+:\d+\)/u)
   })
 
-  it('内置插件的 run 模块都打进了产物：turbo-discover 和 check 的单项能运行', () => {
+  it('内置插件的 run 模块都打进了产物：turbo-discover 和 check 的子命令能运行', () => {
     const cwd = workspace({
       'turbo.json': { tasks: { lint: {}, 'lint:fix': {} } },
       'packages/a/package.json': packageJson('a', {
@@ -119,15 +119,15 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     const checked = run(cwd, 'check')
     expect(checked.stderr).toBe('')
     expect(checked.status).toBe(1)
-    expect(checked.stdout).toContain('✗ check.lint（check）')
+    expect(checked.stdout).toContain('✗ check lint（check）')
     expect(checked.stdout).toContain('    a 的 lint 报错')
     expect(checked.stdout).toContain(
-      '✓ check.knip（check）\n  跳过：根目录的 package.json 没有 knip 脚本',
+      '✓ check knip（check）\n  跳过：根目录的 package.json 没有 knip 脚本',
     )
-    expect(checked.stdout).toContain('✗ check.turbo（turbo-discover）')
+    expect(checked.stdout).toContain('✗ check turbo（turbo-discover）')
   })
 
-  it('info.layers 读得出按发布形态装进项目的 @ruleo/depcruise-config', () => {
+  it('info layers 读得出按发布形态装进项目的 @ruleo/depcruise-config', () => {
     const cwd = project({
       'package.json': JSON.stringify({ name: 'installed', type: 'module' }),
       '.dependency-cruiser.ts': depcruiseConfig(`{ framework: 'vue' }`),
@@ -164,7 +164,7 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
       items: { data: { packages: { layers: { name: string; directories: unknown }[] }[] } }[]
     }
     expect(items[0]).toMatchObject({
-      name: 'info.layers',
+      name: 'info layers',
       status: 'ok',
       data: { packages: [{ config: '.dependency-cruiser.ts', framework: 'vue' }] },
     })

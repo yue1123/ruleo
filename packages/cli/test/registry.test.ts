@@ -40,23 +40,43 @@ function option(spec: Record<string, unknown>, name = 'x'): Plugin {
 }
 
 describe('合法的声明', () => {
-  it('记下每条命令和单项来自哪个插件、带着哪份选项', () => {
-    const group = plugin({ commands: { scan: { description: '扫描', group: true } } }, 'group')
+  it('别的插件加进来的子命令：记下来自哪个插件、带着哪份选项，参数是命令上共用的那份', () => {
+    const shared = { options: { depth: { type: 'number', description: '深度' } } }
+    const owner = plugin(
+      {
+        commands: {
+          scan: {
+            description: '扫描',
+            multiple: true,
+            args: shared,
+            subcommands: { links: { description: '链接', run } },
+          },
+        },
+      },
+      'owner',
+    )
     const adder = {
-      ...plugin({ items: { scan: { files: { description: '文件', run } } } }, 'adder'),
+      ...plugin({ subcommands: { scan: { files: { description: '文件', run } } } }, 'adder'),
       options: { depth: 2 },
     }
-    // 加单项的插件排在组命令前面也行
-    const registry = createRegistry([adder, group])
-    expect(registry.plugins).toEqual(['adder', 'group'])
+    // 加子命令的插件排在声明命令的插件前面也行；命令自己的子命令总是排在前面
+    const registry = createRegistry([adder, owner])
+    expect(registry.plugins).toEqual(['adder', 'owner'])
     const scan = registry.commands.get('scan')
-    expect(scan).toMatchObject({ plugin: 'group', group: true, run: undefined })
-    expect(scan?.items.get('files')).toMatchObject({
-      name: 'scan.files',
+    expect(scan).toMatchObject({ plugin: 'owner', multiple: true, args: shared })
+    expect([...(scan?.subcommands?.keys() ?? [])]).toEqual(['links', 'files'])
+    expect(scan?.subcommands?.get('files')).toMatchObject({
+      name: 'scan files',
       shortName: 'files',
       plugin: 'adder',
+      args: shared,
       options: { depth: 2 },
     })
+  })
+
+  it('一次可以执行几条的命令，自己可以还没有子命令', () => {
+    const scan = { description: '扫描', multiple: true, subcommands: {} }
+    expect(failure(plugin({ commands: { scan } }))).toMatchObject({ code: '没有报错' })
   })
 
   it('子命令记下全名、短名、自己的参数和插件的选项', () => {
@@ -83,16 +103,16 @@ describe('合法的声明', () => {
       options: { team: 'web' },
     }
     const command = createRegistry([ai]).commands.get('ai')
-    expect(command).toMatchObject({ run: undefined, group: false, defaultSubcommand: 'status' })
-    expect([...(command?.subcommands.keys() ?? [])]).toEqual(['pull', 'status'])
-    expect(command?.subcommands.get('pull')).toMatchObject({
+    expect(command).toMatchObject({ multiple: false, defaultSubcommand: 'status' })
+    expect([...(command?.subcommands?.keys() ?? [])]).toEqual(['pull', 'status'])
+    expect(command?.subcommands?.get('pull')).toMatchObject({
       name: 'ai pull',
       shortName: 'pull',
       plugin: 'ai',
       args: { options: { force: { type: 'boolean' } } },
       options: { team: 'web' },
     })
-    expect(command?.subcommands.get('status')?.args).toEqual({})
+    expect(command?.subcommands?.get('status')?.args).toEqual({})
   })
 
   it('参数的各种写法都能注册', () => {
@@ -142,27 +162,9 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       "run 写成 () => import('./模块.ts')",
     ],
     [
-      'group 写了别的值',
-      plugin({ commands: { go: { description: 'x', group: 'yes' } } }),
-      'group 只能写 true',
-    ],
-    [
-      '组命令带了 run',
-      plugin({ commands: { go: { description: 'x', group: true, run } } }),
-      '不能有 run',
-    ],
-    [
-      '组命令声明了位置参数',
-      plugin({
-        commands: {
-          go: {
-            description: 'x',
-            group: true,
-            args: { positionals: [{ name: 'a', description: 'x' }] },
-          },
-        },
-      }),
-      '不能自己声明',
+      '插件上有不认识的字段：不能悄悄忽略，里面声明的东西会少掉',
+      plugin({ items: { check: { a: { description: 'x', run } } } }),
+      '的 items 不认识：插件只能写 name、apiVersion、commands、subcommands',
     ],
     ['args 不是对象', command('--x'), 'args 写成 defineArguments'],
     ['options 不是对象', command({ options: [] }), 'args.options 写成对象'],
@@ -248,9 +250,36 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
     ],
     ['subcommands 不是对象', withSubcommands({ subcommands: [] }), 'subcommands 写成非空的对象'],
     ['subcommands 是空的', withSubcommands({ subcommands: {} }), 'subcommands 写成非空的对象'],
-    ['组命令又写了子命令', withSubcommands({ group: true }), '组命令和子命令只能选一种'],
     ['带子命令的命令有自己的 run', withSubcommands({ run }), '不能有自己的 run'],
-    ['带子命令的命令有自己的 args', withSubcommands({ args: {} }), '不能有自己的 args'],
+    [
+      '每次只执行一条子命令的命令有自己的 args',
+      withSubcommands({ args: {} }),
+      '参数写进用到它的子命令里',
+    ],
+    ['multiple 写了别的值', withSubcommands({ multiple: 'yes' }), 'multiple 只能写 true'],
+    [
+      '没有子命令却写了 multiple',
+      plugin({ commands: { go: { description: 'x', multiple: true } } }),
+      '只有写了 subcommands 的命令能用',
+    ],
+    [
+      'multiple 和 default 都写了',
+      withSubcommands({ multiple: true, default: 'pull' }),
+      '不写子命令时全部执行',
+    ],
+    [
+      '一次可以执行几条的命令声明了位置参数',
+      withSubcommands({
+        multiple: true,
+        args: { positionals: [{ name: 'a', description: 'x' }] },
+      }),
+      '位置参数是子命令的名字',
+    ],
+    [
+      '一次可以执行几条的命令，子命令有自己的 args',
+      withSubcommands({ multiple: true }, { args: {} }),
+      '参数由几条子命令共用',
+    ],
     [
       'default 不是子命令的名字',
       withSubcommands({ default: 'push' }),
@@ -277,7 +306,7 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       withSubcommands({}, { run: undefined }),
       "run 写成 () => import('./模块.ts')",
     ],
-    ['子命令写了 group', withSubcommands({}, { group: true }), '去掉 group'],
+    ['子命令写了 multiple', withSubcommands({}, { multiple: true }), '去掉 multiple'],
     [
       '子命令下面又有子命令',
       withSubcommands({}, { subcommands: { a: { description: 'x', run } } }),
@@ -288,16 +317,26 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       withSubcommands({}, { args: { options: { dryRun: { type: 'boolean', description: 'x' } } } }),
       '的子命令 ai pull声明的参数 --dryRun',
     ],
-    ['items 不是对象', plugin({ items: [] }), 'items 写错了'],
+    ['插件的 subcommands 不是对象', plugin({ subcommands: [] }), 'subcommands 写错了'],
     [
-      '单项名不对',
-      plugin({ items: { check: { 'A.b': { description: 'x', run } } } }),
-      '单项名只能用小写字母',
+      '插件的 subcommands 少写了一层',
+      plugin({ subcommands: { check: 'a' } }),
+      '的 subcommands.check 写错了',
     ],
     [
-      '单项没有 run',
-      plugin({ items: { check: { a: { description: 'x' } } } }),
+      '加进去的子命令名不对',
+      plugin({ subcommands: { check: { 'A.b': { description: 'x', run } } } }),
+      '子命令名和命令名的规则一样',
+    ],
+    [
+      '加进去的子命令没有 run',
+      plugin({ subcommands: { check: { a: { description: 'x' } } } }),
       "run 写成 () => import('./模块.ts')",
+    ],
+    [
+      '加进去的子命令有自己的 args',
+      plugin({ subcommands: { check: { a: { description: 'x', args: {}, run } } } }),
+      '参数由几条子命令共用',
     ],
   ])('%s', (_, declared, message) => {
     const { code, message: actual } = failure(declared)
@@ -308,20 +347,23 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
 })
 
 describe('插件之间', () => {
-  const group = plugin({ commands: { scan: { description: '扫描', group: true } } }, 'group')
+  const owner = plugin(
+    { commands: { scan: { description: '扫描', multiple: true, subcommands: {} } } },
+    'owner',
+  )
   const leaf = plugin({ commands: { build: { description: '构建', run } } }, 'leaf')
-  const item = (name: string, target = 'scan'): Plugin =>
-    plugin({ items: { [target]: { files: { description: '文件', run } } } }, name)
+  const adder = (name: string, target = 'scan'): Plugin =>
+    plugin({ subcommands: { [target]: { files: { description: '文件', run } } } }, name)
 
   it.each([
     ['两个插件同名', [leaf, leaf], 'PLUGIN_DUPLICATE'],
     ['API 版本不对', [{ ...leaf, apiVersion: 2 }], 'PLUGIN_API_VERSION'],
     ['命令重名', [leaf, { ...leaf, name: 'other' }], 'COMMAND_CONFLICT'],
-    ['单项重名', [group, item('a'), item('b')], 'ITEM_CONFLICT'],
-    ['单项指向的命令不存在', [item('a')], 'ITEM_WITHOUT_GROUP'],
-    ['单项指向的不是组命令', [leaf, item('a', 'build')], 'ITEM_WITHOUT_GROUP'],
+    ['子命令重名', [owner, adder('a'), adder('b')], 'SUBCOMMAND_CONFLICT'],
+    ['往不存在的命令里加子命令', [adder('a')], 'SUBCOMMAND_TARGET_INVALID'],
+    ['往普通命令里加子命令', [leaf, adder('a', 'build')], 'SUBCOMMAND_TARGET_INVALID'],
     [
-      '单项指向带子命令的命令',
+      '往每次只执行一条子命令的命令里加',
       [
         plugin(
           {
@@ -331,9 +373,9 @@ describe('插件之间', () => {
           },
           'ai',
         ),
-        item('a', 'ai'),
+        adder('a', 'ai'),
       ],
-      'ITEM_WITHOUT_GROUP',
+      'SUBCOMMAND_TARGET_INVALID',
     ],
   ])('%s → %s', (_, plugins, code) => {
     expect(failure(...plugins).code).toBe(code)

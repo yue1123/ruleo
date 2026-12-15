@@ -1,4 +1,4 @@
-/** 单项 `info.project`：仓库形态和每个包。只读 package.json 和 turbo.json 在不在，不调用任何工具 */
+/** 子命令 `info project`：仓库形态和每个包。只读 package.json 和 turbo.json 在不在，不调用任何工具 */
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'

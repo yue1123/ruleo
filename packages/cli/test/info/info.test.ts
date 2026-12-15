@@ -41,8 +41,8 @@ async function infoJson(cwd: string, ...parameters: string[]) {
   return {
     exitCode,
     items,
-    project: find('info.project') as JsonItem<ProjectInfo> | undefined,
-    layers: find('info.layers') as JsonItem<LayersInfo> | undefined,
+    project: find('info project') as JsonItem<ProjectInfo> | undefined,
+    layers: find('info layers') as JsonItem<LayersInfo> | undefined,
   }
 }
 
@@ -99,7 +99,7 @@ describe('单包项目', () => {
     const at = stdout.indexOf(title)
     expect(stdout.slice(0, at + title.length)).toBe(
       [
-        '✓ info.project（info）',
+        '✓ info project（info）',
         '',
         '  单包项目 · pnpm@10.18.1 · Node >=24',
         '',
@@ -109,7 +109,7 @@ describe('单包项目', () => {
         '  脚本',
         '    .  dev typecheck depcheck',
         '',
-        '✓ info.layers（info）',
+        '✓ info layers（info）',
         '',
         '  根目录 · my-app',
         '  vue 预设 · 源码目录 src · 配置 .dependency-cruiser.ts',
@@ -155,7 +155,7 @@ describe('单包项目', () => {
     expect(stdout.endsWith('\n\n')).toBe(false)
   })
 
-  it('--json：每个单项有名字、来源，data 是声明过类型的结构', async () => {
+  it('--json：每条子命令有名字、来源，data 是声明过类型的结构', async () => {
     const {
       exitCode,
       items,
@@ -164,8 +164,8 @@ describe('单包项目', () => {
     } = await infoJson(projectWithDepcruise(files))
     expect(exitCode).toBe(0)
     expect(items.map((item) => [item.name, item.plugin, item.status])).toEqual([
-      ['info.project', 'info', 'ok'],
-      ['info.layers', 'info', 'ok'],
+      ['info project', 'info', 'ok'],
+      ['info layers', 'info', 'ok'],
     ])
     expect(projectItem?.data).toEqual({
       monorepo: false,
@@ -213,8 +213,8 @@ describe('单包项目', () => {
       cwd: projectWithDepcruise(files),
     })
     expect(exitCode).toBe(0)
-    expect(stdout.split('\n', 1)[0]).toBe('✓ info.project（info）')
-    expect(stdout).not.toContain('info.layers')
+    expect(stdout.split('\n', 1)[0]).toBe('✓ info project（info）')
+    expect(stdout).not.toContain('info layers')
   })
 
   it('接着终端才上色；去掉颜色码以后，和不上色时一个字不差', async () => {
@@ -443,7 +443,7 @@ describe('monorepo', () => {
   }
   const create = () => projectWithDepcruise(files, ['apps/admin', 'apps/site'])
 
-  it('info.project：整个仓库一份，列出所有包和各自的框架', async () => {
+  it('info project：整个仓库一份，列出所有包和各自的框架', async () => {
     const { project: projectItem } = await infoJson(create())
     expect(projectItem?.data).toEqual({
       monorepo: true,
@@ -461,7 +461,7 @@ describe('monorepo', () => {
     const { stdout } = await runCli(['info', 'project'], { cwd: create() })
     expect(stdout).toBe(
       [
-        '✓ info.project（info）',
+        '✓ info project（info）',
         '',
         '  monorepo · 5 个子包 · Turborepo',
         '',
@@ -485,7 +485,7 @@ describe('monorepo', () => {
     expect(stripVTControlCharacters(colored.stdout)).toBe(stdout)
   })
 
-  it('info.layers：每个配了依赖检查的包一张表，目录建没建按各自的包目录看', async () => {
+  it('info layers：每个配了依赖检查的包一张表，目录建没建按各自的包目录看', async () => {
     const root = create()
     const { layers } = await infoJson(root)
     const packages = layers?.data?.packages ?? []
@@ -505,7 +505,7 @@ describe('monorepo', () => {
     const { stdout } = await runCli(['info', 'layers'], { cwd: root })
     // 每个包一块，块之间空一行
     expect(stdout).toContain(
-      '✓ info.layers（info）\n\n  apps/admin · @x/admin\n  react 预设 · 源码目录 src · 配置 .dependency-cruiser.ts\n',
+      '✓ info layers（info）\n\n  apps/admin · @x/admin\n  react 预设 · 源码目录 src · 配置 .dependency-cruiser.ts\n',
     )
     expect(stdout).toContain(
       '\n\n  apps/site · @x/site\n  vue 预设 · 源码目录 src · 配置 .dependency-cruiser.ts\n',
@@ -521,20 +521,20 @@ describe('monorepo', () => {
 })
 
 describe('没有配依赖检查', () => {
-  it('info.layers 跳过并写明原因，不算出错', async () => {
+  it('info layers 跳过并写明原因，不算出错', async () => {
     const root = project({ 'package.json': JSON.stringify({ name: 'plain' }) })
     const { exitCode, stdout } = await runCli(['info'], { cwd: root })
     expect(exitCode).toBe(0)
     expect(stdout).toBe(
       [
-        '✓ info.project（info）',
+        '✓ info project（info）',
         '',
         '  单包项目',
         '',
         '  包',
         '    .  plain',
         '',
-        '✓ info.layers（info）',
+        '✓ info layers（info）',
         '  跳过：没有包配了依赖检查（包目录下没有 .dependency-cruiser.*）',
         '',
       ].join('\n'),
@@ -586,7 +586,7 @@ describe('配置不是 @ruleo/depcruise-config 生成的：不算错，单独列
 
     const { stdout } = await runCli(['info', 'layers'], { cwd: root })
     expect(stdout).toContain(
-      `✓ info.layers（info）\n\n  根目录 · plain\n  读不出分层（${config}）：`,
+      `✓ info layers（info）\n\n  根目录 · plain\n  读不出分层（${config}）：`,
     )
     expect(squash(stdout)).toContain(squash(REASON))
     expect(widest(stdout)).toBeLessThanOrEqual(100)
@@ -619,7 +619,7 @@ describe('配置不是 @ruleo/depcruise-config 生成的：不算错，单独列
   })
 })
 
-describe('依赖检查的配置加载不了：info.layers 报错，第一行是改法，info.project 照常', () => {
+describe('依赖检查的配置加载不了：info layers 报错，第一行是改法，info project 照常', () => {
   const manifest = { 'package.json': JSON.stringify({ name: 'broken' }) }
   const cases: [title: string, create: () => string, code: string, firstLine: string][] = [
     [
@@ -679,7 +679,7 @@ describe('依赖检查的配置加载不了：info.layers 报错，第一行是�
     expect(layers?.error?.message.split('\n', 1)[0]).toBe(firstLine)
 
     const { stdout } = await runCli(['info'], { cwd: root })
-    expect(stdout).toContain(`! info.layers（info）出错了\n  ${firstLine}`)
+    expect(stdout).toContain(`! info layers（info）出错了\n  ${firstLine}`)
   })
 
   it('加载失败时带上原因；monorepo 里报错写的是相对仓库根目录的路径', async () => {
@@ -708,7 +708,7 @@ import { definePlugin, defineConfig } from '${API}'
 const team = definePlugin({
   name: 'team',
   apiVersion: 1,
-  items: {
+  subcommands: {
     info: {
       '${name}': {
         description: '多语言：文案放在哪、有哪些语言',
@@ -736,34 +736,34 @@ export default defineConfig({ plugins: [team()] })
     const { exitCode, stdout } = await runCli(['info'], { cwd: root })
     expect(exitCode).toBe(0)
     expect(stdout.trimEnd().split('\n').slice(-2)).toEqual([
-      '✓ info.i18n（team）',
+      '✓ info i18n（team）',
       '  文案在 src/locales/，语言：zh、en',
     ])
 
     const { items } = await infoJson(root)
     expect(items.map((item) => [item.name, item.plugin])).toEqual([
-      ['info.project', 'info'],
-      ['info.layers', 'info'],
-      ['info.i18n', 'team'],
+      ['info project', 'info'],
+      ['info layers', 'info'],
+      ['info i18n', 'team'],
     ])
     expect(items[2]?.data).toEqual({ locales: ['zh', 'en'], directory: 'src/locales', packages: 1 })
 
     const help = await runCli(['info', '--help'], { cwd: root })
-    expect(help.stdout).toMatch(/project\s+仓库形态，每个包的目录、框架和脚本（info）/u)
+    expect(help.stdout).toMatch(/project\s+仓库形态，每个包的目录、框架和脚本$/mu)
     expect(help.stdout).toMatch(/i18n\s+多语言：文案放在哪、有哪些语言（team）/u)
   })
 
   it('只看插件加的那一块', async () => {
     const { items } = await infoJson(project(plugin('i18n')), 'i18n')
-    expect(items.map((item) => item.name)).toEqual(['info.i18n'])
+    expect(items.map((item) => item.name)).toEqual(['info i18n'])
   })
 
-  it('和内置单项重名时报错，不按加载顺序决定谁生效', async () => {
+  it('和内置的子命令重名时报错，不按加载顺序决定谁生效', async () => {
     const { exitCode, stdout, stderr } = await runCli(['info'], { cwd: project(plugin('layers')) })
     expect(exitCode).toBe(2)
     expect(stdout).toBe('')
     expect(stderr.trim()).toBe(
-      '插件「team」和「info」都注册了单项 info.layers：给其中一个换个名字。',
+      '插件「team」和「info」都注册了子命令 info layers：给其中一个换个名字。',
     )
   })
 })

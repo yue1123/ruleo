@@ -177,7 +177,7 @@ describe('affected：在 git 仓库里算这次改动', () => {
     expect(everything.packages.map((item) => item.name)).toEqual(['root', 'a', 'b', 'c'])
   })
 
-  it('一次运行只算一次，多个单项共用同一份结果', async () => {
+  it('一次运行只算一次，几条子命令共用同一份结果', async () => {
     const workspace = createWorkspace(repository())
     expect(await workspace.affected()).toBe(await workspace.affected())
   })

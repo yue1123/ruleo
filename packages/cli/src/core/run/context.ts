@@ -19,7 +19,7 @@ export interface Environment {
   flags: GlobalFlags
   trace: Trace
   workspace: Workspace
-  /** 文字输出上不上色：一次运行只判断一次，状态行和各单项的正文用同一个结果 */
+  /** 文字输出上不上色：一次运行只判断一次，状态行和各条的正文用同一个结果 */
   isColored: boolean
 }
 
@@ -36,7 +36,7 @@ function createMode({ io, flags, trace, isColored }: Environment): Mode {
   }
 }
 
-/** `label` 写在每行日志前面：组命令的单项并发执行，要看得出是谁说的 */
+/** `label` 写在每行日志前面：几条子命令同时跑时，要看得出是谁说的 */
 export function createLogger(io: Io, isDebug: boolean, label?: string): Logger {
   const prefix = label === undefined ? '' : `[${label}] `
   const write = (message: string): void => {
@@ -55,7 +55,7 @@ export function createLogger(io: Io, isDebug: boolean, label?: string): Logger {
 
 export function createContext(
   environment: Environment,
-  target: { args: ArgumentValues; options: unknown; label?: string },
+  target: { args: ArgumentValues; options: unknown; label: string | undefined },
 ): ContextOf<ArgumentValues, unknown> {
   const { io, cwd, root, config, trace, workspace } = environment
   const mode = createMode(environment)

@@ -45,7 +45,18 @@ const PLUGIN: Plugin = {
       },
       run: load,
     },
-    lint: { description: '检查', group: true },
+    // 一次可以执行几条
+    lint: {
+      description: '检查',
+      multiple: true,
+      args: {
+        options: {
+          changed: { type: 'boolean', short: 'c', description: '只看改动' },
+          level: { type: 'string', description: '级别' },
+        },
+      },
+      subcommands: { css: { description: 'CSS', run: load }, js: { description: 'JS', run: load } },
+    },
     ai: {
       description: 'AI 配置',
       default: 'status',
@@ -54,15 +65,39 @@ const PLUGIN: Plugin = {
           description: '拉取',
           args: {
             positionals: [{ name: 'source', description: '从哪里拉' }],
-            options: { force: { type: 'boolean', short: 'f', description: '强制' } },
+            options: {
+              force: { type: 'boolean', short: 'f', description: '强制' },
+              tool: { type: 'string', multiple: true, description: '给哪些工具' },
+            },
           },
           run: load,
         },
         status: {
           description: '状态',
-          args: { options: { verbose: { type: 'boolean', description: '详细' } } },
+          args: {
+            options: {
+              verbose: { type: 'boolean', description: '详细' },
+              scope: { type: 'string', description: '范围' },
+            },
+          },
           run: load,
         },
+      },
+    },
+    // 默认的子命令带位置参数
+    open: {
+      description: '打开',
+      default: 'file',
+      subcommands: {
+        file: {
+          description: '文件',
+          args: {
+            positionals: [{ name: 'path', description: '哪个文件' }],
+            options: { line: { type: 'number', description: '第几行' } },
+          },
+          run: load,
+        },
+        recent: { description: '最近的', run: load },
       },
     },
     // 没有默认的子命令
@@ -71,7 +106,6 @@ const PLUGIN: Plugin = {
       subcommands: { a: { description: 'A', run: load }, b: { description: 'B', run: load } },
     },
   },
-  items: { lint: { css: { description: 'CSS', run: load }, js: { description: 'JS', run: load } } },
 }
 const registry = createRegistry([PLUGIN])
 
@@ -199,36 +233,72 @@ describe('参数的值', () => {
   })
 })
 
-describe('组命令：位置参数是单项的名字', () => {
-  const selected = (...argv: string[]): string[] => {
-    const invocation = parse('lint', ...argv)
-    return invocation.kind === 'run' ? (invocation.items ?? []).map((item) => item.name) : []
-  }
+/** 选中了哪几条、参数是什么 */
+function chosen(...argv: string[]): unknown {
+  const invocation = parse(...argv)
+  return invocation.kind === 'run'
+    ? { selected: invocation.selected.map((runnable) => runnable.name), args: invocation.args }
+    : invocation.kind
+}
 
-  it('不写就是全部，写了按写的顺序，重复的只算一次', () => {
-    expect(selected()).toEqual(['lint.css', 'lint.js'])
-    expect(selected('js')).toEqual(['lint.js'])
-    expect(selected('js', 'lint.css', 'js')).toEqual(['lint.js', 'lint.css'])
-  })
-
-  it('普通命令没有 items', () => {
-    expect(parse('build', 'a')).toMatchObject({ kind: 'run', items: undefined })
-  })
-
-  it('名字不对时报 UNKNOWN_ITEM', () => {
-    expect(codeOf('lint', 'ts')).toBe('UNKNOWN_ITEM')
+it('普通命令选中的就是它自己', () => {
+  expect(chosen('copy', 'a', 'b')).toEqual({
+    selected: ['copy'],
+    args: { from: 'a', to: 'b', files: [] },
   })
 })
 
-describe('子命令', () => {
-  /** 选中了哪条子命令、参数是什么 */
-  const chosen = (...argv: string[]): unknown => {
-    const invocation = parse(...argv)
-    return invocation.kind === 'run'
-      ? { subcommand: invocation.subcommand?.name, args: invocation.args }
-      : invocation.kind
-  }
+describe('一次可以执行几条的子命令（multiple）', () => {
+  it('不写就是全部，写了按写的顺序，重复的只算一次', () => {
+    expect(chosen('lint')).toEqual({ selected: ['lint css', 'lint js'], args: {} })
+    expect(chosen('lint', 'js')).toEqual({ selected: ['lint js'], args: {} })
+    expect(chosen('lint', 'js', 'css', 'js')).toEqual({
+      selected: ['lint js', 'lint css'],
+      args: {},
+    })
+  })
 
+  it('参数声明在命令上、几条共用：写在子命令名前后都行，带值的参数不会把名字吃掉', () => {
+    const expected = { selected: ['lint js'], args: { changed: true, level: 'high' } }
+    expect(chosen('lint', 'js', '-c', '--level', 'high')).toEqual(expected)
+    expect(chosen('lint', '--changed', '--level', 'high', 'js')).toEqual(expected)
+    expect(chosen('lint', '--level=high', 'js', '--changed')).toEqual(expected)
+    // 值恰好是子命令名时还是值
+    expect(chosen('lint', '--level', 'css', 'js')).toEqual({
+      selected: ['lint js'],
+      args: { level: 'css' },
+    })
+  })
+
+  it('名字写错时报 UNKNOWN_SUBCOMMAND，和别的子命令一样', () => {
+    expect(failure('lint', 'csss')).toEqual({
+      code: 'UNKNOWN_SUBCOMMAND',
+      message:
+        'lint 没有 csss 这个子命令，你是不是想写 css：可以写 css、js，运行 pnpm ruleo lint --help 查看各自做什么。',
+    })
+    // 原来的全名写法
+    expect(codeOf('lint', 'lint.css')).toBe('UNKNOWN_SUBCOMMAND')
+  })
+
+  it('参数名写错时先报参数：它的值不会被当成子命令名', () => {
+    expect(failure('lint', '--leve', 'high', 'js').message).toContain(
+      'lint 没有 --leve 这个参数，你是不是想写 --level',
+    )
+  })
+
+  it('--help：写了一条看那一条，没写或写了几条看整条命令', () => {
+    expect(parse('lint', 'css', '--help')).toMatchObject({
+      kind: 'help',
+      command: { name: 'lint' },
+      subcommand: { name: 'lint css' },
+    })
+    expect(parse('lint', '--help')).toMatchObject({ kind: 'help', subcommand: undefined })
+    expect(parse('lint', 'css', 'js', '-h')).toMatchObject({ kind: 'help', subcommand: undefined })
+    expect(codeOf('lint', 'nope', '--help')).toBe('UNKNOWN_SUBCOMMAND')
+  })
+})
+
+describe('每次只执行一条的子命令', () => {
   it.each([
     [[], { subcommand: undefined, rest: [], json: false }],
     [['pull', 'a'], { subcommand: 'pull', rest: ['a'], json: false }],
@@ -244,24 +314,29 @@ describe('子命令', () => {
 
   it('参数按子命令自己的声明解析', () => {
     expect(chosen('ai', 'pull', 'git', '-f')).toEqual({
-      subcommand: 'ai pull',
-      args: { source: 'git', force: true },
+      selected: ['ai pull'],
+      args: { source: 'git', force: true, tool: [] },
     })
     expect(chosen('ai', 'status', '--verbose')).toEqual({
-      subcommand: 'ai status',
+      selected: ['ai status'],
       args: { verbose: true },
     })
   })
 
   it('不写子命令时执行默认的那条，参数也归它', () => {
-    expect(chosen('ai')).toEqual({ subcommand: 'ai status', args: {} })
-    expect(chosen('ai', '--verbose')).toEqual({ subcommand: 'ai status', args: { verbose: true } })
+    expect(chosen('ai')).toEqual({ selected: ['ai status'], args: {} })
+    expect(chosen('ai', '--verbose')).toEqual({ selected: ['ai status'], args: { verbose: true } })
+    // 参数的值恰好是子命令名时还是值
+    expect(chosen('ai', '--scope', 'pull')).toEqual({
+      selected: ['ai status'],
+      args: { scope: 'pull' },
+    })
     expect(parse('ai', '--json')).toMatchObject({ kind: 'run', flags: { json: true } })
   })
 
   it('全局参数写在命令名、子命令名前后都行', () => {
     expect(parse('--debug', 'ai', '--json', 'pull', '--patch')).toMatchObject({
-      subcommand: { name: 'ai pull' },
+      selected: [{ name: 'ai pull' }],
       flags: { debug: true, json: true, patch: true },
     })
   })
@@ -282,9 +357,42 @@ describe('子命令', () => {
       message:
         'tool 后面要写子命令：pnpm ruleo tool <子命令>，可以写 a、b；运行 pnpm ruleo tool --help 查看各自做什么。',
     })
-    expect(failure('tool', '--x', 'a')).toEqual({
-      code: 'MISSING_SUBCOMMAND',
-      message: '子命令名要紧跟在 tool 后面：pnpm ruleo tool <子命令> --x，可以写 a、b。',
+    expect(codeOf('tool', '--x', 'c')).toBe('MISSING_SUBCOMMAND')
+  })
+
+  it.each([
+    // 默认的子命令认得这个参数，也不把后面的名字当成它的位置参数
+    [['ai', '--scope', 'x', 'pull', 'git'], 'pull', 'pnpm ruleo ai pull --scope x git'],
+    [
+      ['--json', 'ai', '--debug', '--verbose', 'pull'],
+      'pull',
+      'pnpm ruleo --json ai pull --debug --verbose',
+    ],
+    // 参数是后面那条子命令的：知道它带值，不会把值当成名字
+    [['ai', '--tool', 'status', 'pull'], 'pull', 'pnpm ruleo ai pull --tool status'],
+    [['ai', '-f', 'pull', '--json'], 'pull', 'pnpm ruleo ai pull -f --json'],
+    // 默认的子命令有位置参数时也一样：不带 - 的子命令名总是子命令名
+    [['open', '--line', '3', 'recent'], 'recent', 'pnpm ruleo open recent --line 3'],
+    // 没有默认的子命令
+    [['tool', '--x', 'a'], 'a', 'pnpm ruleo tool a --x'],
+    // 照着敲要能用：带空格的值加上引号
+    [['ai', '--scope', 'a b', 'pull'], 'pull', "pnpm ruleo ai pull --scope 'a b'"],
+  ])('参数写在子命令名前面 %j：说明要挪到哪，给出改好的命令', (argv, name, fixed) => {
+    const command = argv.find((word) => !word.startsWith('-')) ?? ''
+    expect(failure(...argv)).toEqual({
+      code: 'OPTION_BEFORE_SUBCOMMAND',
+      message: `把子命令名 ${name} 挪到 ${command} 后面、参数前面：${fixed}。`,
+    })
+  })
+
+  it('默认子命令的位置参数：参数后面的词不是子命令名、或写在 -- 后面时照常收下', () => {
+    expect(chosen('open', '--line', '3', 'a.ts')).toEqual({
+      selected: ['open file'],
+      args: { path: 'a.ts', line: 3 },
+    })
+    expect(chosen('open', '--line', '3', '--', 'recent')).toEqual({
+      selected: ['open file'],
+      args: { path: 'recent', line: 3 },
     })
   })
 
@@ -311,10 +419,6 @@ describe('子命令', () => {
     expect(parse('tool', '--help')).toMatchObject({ kind: 'help', command: { name: 'tool' } })
     // 子命令名写错照样报：和不存在的命令看帮助一样
     expect(codeOf('ai', 'nope', '--help')).toBe('UNKNOWN_SUBCOMMAND')
-  })
-
-  it('没有子命令的命令，subcommand 是 undefined', () => {
-    expect(parse('build', 'a')).toMatchObject({ kind: 'run', subcommand: undefined })
   })
 })
 

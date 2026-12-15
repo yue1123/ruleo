@@ -1,6 +1,5 @@
-/** 执行一项：加载模块、调用、检查返回值，并把各种失败归类成带 code 的 CliError */
+/** 执行一条命令或子命令：加载模块、调用、检查返回值，并把各种失败归类成带 code 的 CliError */
 
-import type { Role } from './result.ts'
 import type { Trace } from '../trace.ts'
 import type { Finished } from './outcome.ts'
 import type { ContextOf } from '../../api/context.ts'
@@ -13,12 +12,15 @@ import { formatDuration } from '../trace.ts'
 import { isUsageError } from '../../api/errors.ts'
 import { CliError, cliError, errorMessage } from '../errors.ts'
 
-/** 失败时抛 CliError：普通命令让它一路抛到最外层，组命令在 group.ts 里接住、记到这一项上 */
+/**
+ * 失败时抛 CliError：一次只执行一条的让它一路抛到最外层，几条一起执行的在 concurrent.ts 里接住、记到这一条上。
+ * `canSetExitCode`：几条一起跑时没法各按各的退出码退出，设了就算返回值不对
+ */
 export async function invoke(
   runnable: Runnable,
   context: ContextOf<ArgumentValues, unknown>,
   trace: Trace,
-  role: Role,
+  { canSetExitCode }: { canSetExitCode: boolean },
 ): Promise<Finished> {
   const { name, plugin } = runnable
   const start = performance.now()
@@ -32,7 +34,7 @@ export async function invoke(
   } catch (error) {
     throw fromPlugin(runnable, error)
   }
-  const result = checkResult(runnable, returned, role)
+  const result = checkResult(runnable, returned, canSetExitCode)
   const end = performance.now()
   trace.step(`执行 ${name}（${formatDuration(end - loaded)}）`)
   return { name, plugin, status: result.ok ? 'ok' : 'issues', durationMs: end - start, result }

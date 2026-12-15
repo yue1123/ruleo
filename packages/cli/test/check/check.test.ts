@@ -1,5 +1,5 @@
 /**
- * check 内置的单项：在临时仓库里真实运行各包的脚本（经 turbo，或逐包 pnpm run）。
+ * check 内置的子命令：在临时仓库里真实运行各包的脚本（经 turbo，或逐包 pnpm run）。
  * 脚本用 node -e 模拟工具：打印一行，按需要以 0 或 1 退出。
  */
 
@@ -33,8 +33,8 @@ interface JsonItem {
 async function checkJson(cwd: string, ...parameters: string[]) {
   const { exitCode, stdout } = await runCli(['check', '--json', ...parameters], { cwd })
   const { items } = JSON.parse(stdout) as { items: JsonItem[] }
-  const byName = Object.fromEntries(items.map((item) => [item.name.slice('check.'.length), item]))
-  /** 这个单项跑了哪些包 */
+  const byName = Object.fromEntries(items.map((item) => [item.name.slice('check '.length), item]))
+  /** 这条子命令跑了哪些包 */
   const ran = (name: string) => byName[name]?.data?.packages.map((item) => item.name)
   return { exitCode, items, byName, ran }
 }
@@ -48,41 +48,41 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
     'packages/b/package.json': packageJson('b', { lint: PASS, test: fail('b 的 test 报错') }),
   }
 
-  it('每个单项一行状态，失败的列出是哪个包和工具的原始输出，没有脚本的跳过', async () => {
+  it('每条子命令一行状态，失败的列出是哪个包和工具的原始输出，没有脚本的跳过', async () => {
     const { exitCode, stdout, stderr } = await runCli(['check'], { cwd: workspace(files) })
     expect(stderr).toBe('')
     expect(exitCode).toBe(1)
     expect(stdout).toBe(
       [
-        '✓ check.typecheck（check）',
-        '✗ check.lint（check）',
+        '✓ check typecheck（check）',
+        '✗ check lint（check）',
         '  - 按下面的输出修复 packages/a（a）的 lint 报错。',
         '  packages/a（a）：',
         '    a 的 lint 报错',
-        '✓ check.depcheck（check）',
+        '✓ check depcheck（check）',
         '  跳过：没有包提供 depcheck 脚本',
-        '✓ check.knip（check）',
-        '✗ check.test（check）',
+        '✓ check knip（check）',
+        '✗ check test（check）',
         '  - 按下面的输出修复 packages/b（b）的 test 报错。',
         '  packages/b（b）：',
         '    b 的 test 报错',
-        '✓ check.turbo（turbo-discover）',
+        '✓ check turbo（turbo-discover）',
         '  跳过：没有 turbo.json',
         '',
       ].join('\n'),
     )
   })
 
-  it('--json：每个单项有名字、来源、结果，data 里是每个包跑得怎么样', async () => {
+  it('--json：每条子命令有名字、来源、结果，data 里是每个包跑得怎么样', async () => {
     const { exitCode, items, byName } = await checkJson(workspace(files))
     expect(exitCode).toBe(1)
     expect(items.map((item) => [item.name, item.plugin, item.status])).toEqual([
-      ['check.typecheck', 'check', 'ok'],
-      ['check.lint', 'check', 'issues'],
-      ['check.depcheck', 'check', 'ok'],
-      ['check.knip', 'check', 'ok'],
-      ['check.test', 'check', 'issues'],
-      ['check.turbo', 'turbo-discover', 'ok'],
+      ['check typecheck', 'check', 'ok'],
+      ['check lint', 'check', 'issues'],
+      ['check depcheck', 'check', 'ok'],
+      ['check knip', 'check', 'ok'],
+      ['check test', 'check', 'issues'],
+      ['check turbo', 'turbo-discover', 'ok'],
     ])
     expect(byName.lint?.data).toEqual({
       script: 'lint',
@@ -99,7 +99,7 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
   it('写了名字只跑写的那几个', async () => {
     const { exitCode, items } = await checkJson(workspace(files), 'typecheck', 'knip')
     expect(exitCode).toBe(0)
-    expect(items.map((item) => item.name)).toEqual(['check.typecheck', 'check.knip'])
+    expect(items.map((item) => item.name)).toEqual(['check typecheck', 'check knip'])
   })
 
   it('根目录是应用（dependencies 用 workspace: 依赖了子包）：根目录自己的脚本也跑', async () => {
@@ -115,7 +115,7 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
     const { stdout } = await runCli(['check', 'lint'], { cwd: root })
     expect(stdout).toBe(
       [
-        '✗ check.lint（check）',
+        '✗ check lint（check）',
         '  - 按下面的输出修复 根目录（app）的 lint 报错。',
         '  根目录（app）：',
         '    应用的 lint 报错',
@@ -268,7 +268,7 @@ describe('--changed：只查这次改动影响到的包', () => {
     expect(ran('lint')).toEqual(['docs'])
   })
 
-  it('什么都没改、或只改了根目录的文档：各单项都跳过', async () => {
+  it('什么都没改、或只改了根目录的文档：各条子命令都跳过', async () => {
     const root = repository(false)
     writeFileSync(path.join(root, 'README.md'), '# 改了\n')
     const { exitCode, stdout } = await runCli(['check', '--changed', 'lint', 'knip'], {
@@ -277,9 +277,9 @@ describe('--changed：只查这次改动影响到的包', () => {
     expect(exitCode).toBe(0)
     expect(stdout).toBe(
       [
-        '✓ check.lint（check）',
+        '✓ check lint（check）',
         '  跳过：这次改动没有影响到任何包',
-        '✓ check.knip（check）',
+        '✓ check knip（check）',
         '  跳过：这次改动没有影响到任何包',
         '',
       ].join('\n'),
@@ -290,7 +290,7 @@ describe('--changed：只查这次改动影响到的包', () => {
     const root = repository(false)
     writeFileSync(path.join(root, 'packages/ui/src/index.ts'), 'export const ui = 2\n')
     const { stdout } = await runCli(['check', '--changed', 'test'], { cwd: root })
-    expect(stdout).toBe('✓ check.test（check）\n  跳过：这次改动影响到的包里没有 test 脚本\n')
+    expect(stdout).toBe('✓ check test（check）\n  跳过：这次改动影响到的包里没有 test 脚本\n')
   })
 
   it('改了不属于任何子包的根目录文件：查所有包', async () => {
@@ -300,12 +300,12 @@ describe('--changed：只查这次改动影响到的包', () => {
     expect(ran('lint')).toEqual(['app', 'docs', 'ui'])
   })
 
-  it('check.turbo：这次改动没碰 package.json、turbo.json 和 tsconfig 时跳过，碰了才跑', async () => {
+  it('check turbo：这次改动没碰 package.json、turbo.json 和 tsconfig 时跳过，碰了才跑', async () => {
     const root = repository(true)
     writeFileSync(path.join(root, 'packages/ui/src/index.ts'), 'export const ui = 2\n')
     const untouched = await runCli(['check', '--changed', 'turbo'], { cwd: root })
     expect(untouched.stdout).toBe(
-      '✓ check.turbo（turbo-discover）\n  跳过：这次改动没有碰 package.json、turbo.json 和 tsconfig\n',
+      '✓ check turbo（turbo-discover）\n  跳过：这次改动没有碰 package.json、turbo.json 和 tsconfig\n',
     )
 
     // lint:fix 会改源码却开了缓存：配置可疑
@@ -316,10 +316,10 @@ describe('--changed：只查这次改动影响到的包', () => {
     )
     const touched = await runCli(['check', '--changed', 'turbo'], { cwd: root })
     expect(touched.exitCode).toBe(1)
-    expect(touched.stdout).toContain('✗ check.turbo（turbo-discover）')
+    expect(touched.stdout).toContain('✗ check turbo（turbo-discover）')
   })
 
-  it('不在 git 仓库里：每个要算改动的单项都报同一个错，第一行是改法', async () => {
+  it('不在 git 仓库里：每个要算改动的子命令都报同一个错，第一行是改法', async () => {
     const root = workspace({
       'turbo.json': undefined,
       'packages/a/package.json': packageJson('a', { lint: PASS }),
@@ -330,7 +330,7 @@ describe('--changed：只查这次改动影响到的包', () => {
   })
 })
 
-describe('其他插件往 check 里加单项', () => {
+describe('其他插件往 check 里加子命令', () => {
   const plugin = (name: string): Record<string, string> => ({
     'ruleo.config.ts': `
 import { definePlugin, defineConfig } from '${API}'
@@ -338,11 +338,11 @@ import { definePlugin, defineConfig } from '${API}'
 const team = definePlugin({
   name: 'team',
   apiVersion: 1,
-  items: {
+  subcommands: {
     check: {
       '${name}': {
         description: '多语言文案的键是否齐全',
-        // 单项拿到的是 check 的参数
+        // 子命令拿到的是 check 的参数
         run: async () => ({ run: ({ args }) => ({ ok: true, data: { changed: args.changed ?? false } }) }),
       },
     },
@@ -353,7 +353,7 @@ export default defineConfig({ plugins: [team()] })
 `,
   })
 
-  it('排在内置单项后面，输出里标明来自哪个插件，也拿得到 --changed', async () => {
+  it('排在内置的子命令后面，输出里标明来自哪个插件，也拿得到 --changed', async () => {
     const root = workspace({
       'turbo.json': undefined,
       ...plugin('i18n-keys'),
@@ -362,10 +362,10 @@ export default defineConfig({ plugins: [team()] })
     commitAll(root)
     const { exitCode, stdout } = await runCli(['check'], { cwd: root })
     expect(exitCode).toBe(0)
-    expect(stdout.trimEnd().split('\n').at(-1)).toBe('✓ check.i18n-keys（team）')
+    expect(stdout.trimEnd().split('\n').at(-1)).toBe('✓ check i18n-keys（team）')
 
     const help = await runCli(['check', '--help'], { cwd: root })
-    expect(help.stdout).toMatch(/lint\s+lint：各包的 lint 脚本（check）/u)
+    expect(help.stdout).toMatch(/lint\s+lint：各包的 lint 脚本$/mu)
     expect(help.stdout).toMatch(/turbo\s+.*（turbo-discover）/u)
     expect(help.stdout).toMatch(/i18n-keys\s+多语言文案的键是否齐全（team）/u)
     expect(help.stdout).toContain('[--changed]')
@@ -374,16 +374,16 @@ export default defineConfig({ plugins: [team()] })
       cwd: root,
     })
     expect(JSON.parse(json)).toMatchObject({
-      items: [{ name: 'check.i18n-keys', plugin: 'team', data: { changed: true } }],
+      items: [{ name: 'check i18n-keys', plugin: 'team', data: { changed: true } }],
     })
   })
 
-  it('和内置单项重名时报错，不按加载顺序决定谁生效', async () => {
+  it('和内置的子命令重名时报错，不按加载顺序决定谁生效', async () => {
     const root = workspace({ 'turbo.json': undefined, ...plugin('lint') })
     const { exitCode, stderr } = await runCli(['check'], { cwd: root })
     expect(exitCode).toBe(2)
     expect(stderr.trim()).toBe(
-      '插件「team」和「check」都注册了单项 check.lint：给其中一个换个名字。',
+      '插件「team」和「check」都注册了子命令 check lint：给其中一个换个名字。',
     )
   })
 })

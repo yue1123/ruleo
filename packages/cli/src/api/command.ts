@@ -1,5 +1,5 @@
 /**
- * 命令和单项执行时的契约：`run` 模块导出什么、返回什么。
+ * 命令和子命令执行时的契约：`run` 模块导出什么、返回什么。
  *
  * 这里的类型都按「args 的类型」参数化，不按参数的声明：按声明参数化的函数类型别名，
  * TypeScript 判断不出它随声明怎么变，会把按不同声明写的 run 当成可以互相替换。
@@ -30,7 +30,7 @@ export interface Result {
   patch?: string
   /**
    * 进程按这个退出码退出（0–255 的整数），文字模式下不输出状态行：命令把终端交给了子进程（`foreground`）、
-   * 或被使用者取消时用。只有普通命令能设，组命令的单项不能
+   * 或被使用者取消时用。只有一次只执行一条的能设：`multiple` 的命令里的子命令不能
    */
   exitCode?: number
 }
@@ -44,7 +44,7 @@ interface RunModule<Values = ArgumentValues, Options = unknown> {
   run: Handler<Values, Options>
 }
 
-/** 写成 `() => import('./xxx.ts')`：执行到这一项时内核才调用 */
+/** 写成 `() => import('./xxx.ts')`：执行到这一条时内核才调用 */
 export type LoadRun<Values = ArgumentValues, Options = unknown> = () => Promise<
   RunModule<Values, Options>
 >

@@ -1,11 +1,11 @@
 /**
- * 按脚本名运行各包的同名脚本，汇总成一个单项的结果。check 内置的单项共用。
+ * 按脚本名运行各包的同名脚本，汇总成一条子命令的结果。check 内置的子命令共用。
  *
  * 怎么运行（和 @ruleo/lefthook-config 的 typecheck 选法一致）：
  *   1. 仓库根目录有 turbo.json：`turbo run <脚本>`，由 turbo 按依赖顺序调度，没变的包直接命中缓存
  *   2. 没有 turbo，或 turbo.json 里没声明这个任务：在每个有这个脚本的包里 `pnpm run <脚本>`
  *
- * 查哪些包：默认全部，`--changed` 时只有这次改动影响到的（`workspace.affected()`，各单项算出来的一致）。
+ * 查哪些包：默认全部，`--changed` 时只有这次改动影响到的（`workspace.affected()`，几条算出来的一致）。
  * monorepo 的根目录不算一个包（它的同名脚本一般是「跑全部包」），除非它本身是应用：没有 turbo，
  * 而且 package.json 的 dependencies 用 workspace: 依赖了子包。
  *
@@ -263,8 +263,8 @@ function capture(
 }
 
 /**
- * 内置的单项一个一个跑，不同时起：每个都会用满 CPU（turbo、vitest 自己就是并发的），
- * 叠在一起只会互相拖慢，还会让测试超时。所以排在后面的单项，耗时里包含等前面的时间。
+ * 内置的子命令一个一个跑，不同时起：每个都会用满 CPU（turbo、vitest 自己就是并发的），
+ * 叠在一起只会互相拖慢，还会让测试超时。所以排在后面的，耗时里包含等前面的时间。
  */
 const state: { last: Promise<void> } = { last: Promise.resolve() }
 

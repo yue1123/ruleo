@@ -9,11 +9,13 @@ import type { Plugin } from '../../api/plugin.ts'
 import { cliError } from '../errors.ts'
 import { isGlobalFlag, isGlobalShort } from '../reserved.ts'
 
-/** 命令名：小写字母、数字和 `-`，可以用 `:` 分段 */
+/** 命令名、子命令名：小写字母、数字和 `-`，可以用 `:` 分段 */
 const COMMAND_NAME = /^[a-z][\da-z-]*(?::[a-z][\da-z-]*)*$/u
-/** 参数名、位置参数名、单项名 */
+/** 参数名、位置参数名 */
 const WORD = /^[a-z][\da-z]*(?:-[\da-z]+)*$/u
 const TYPES = new Set(['boolean', 'number', 'string'])
+/** 插件上能写的字段。`options` 是工厂放进去的，不由插件作者写 */
+const PLUGIN_FIELDS = ['name', 'apiVersion', 'commands', 'subcommands']
 
 type Fields = Record<string, unknown>
 /** 第一个参数说哪里错了（接在「插件「x」」后面），第二个是改法 */
@@ -23,30 +25,36 @@ export function validatePlugin(plugin: Plugin): void {
   const fail: Fail = (where, fix) =>
     cliError('PLUGIN_INVALID', `插件「${plugin.name}」${where}：${fix}`)
 
+  // 不认识的字段不能悄悄忽略：写在里面的命令和检查会不声不响地少掉
+  const unknown = Object.keys(plugin).find(
+    (field) => field !== 'options' && !PLUGIN_FIELDS.includes(field),
+  )
+  if (unknown !== undefined) {
+    throw fail(
+      `的 ${unknown} 不认识`,
+      `插件只能写 ${PLUGIN_FIELDS.join('、')}；往别的命令里加子命令写在 subcommands 里。`,
+    )
+  }
+
   const commands: unknown = plugin.commands ?? {}
   if (!isRecord(commands)) {
     throw fail('的 commands 写错了', "写成对象 commands: { '命令名': { description, run } }。")
   }
   for (const [name, command] of Object.entries(commands)) validateCommand(name, command, fail)
 
-  const groups: unknown = plugin.items ?? {}
-  if (!isRecord(groups)) {
+  const targets: unknown = plugin.subcommands ?? {}
+  if (!isRecord(targets)) {
     throw fail(
-      '的 items 写错了',
-      "写成对象 items: { '组命令': { '单项名': { description, run } } }。",
+      '的 subcommands 写错了',
+      "写成对象 subcommands: { '命令名': { '子命令名': { description, run } } }。",
     )
   }
-  for (const [group, items] of Object.entries(groups)) {
-    if (!isRecord(items)) {
-      throw fail(`的 items.${group} 写错了`, "写成对象 { '单项名': { description, run } }。")
+  for (const [name, subcommands] of Object.entries(targets)) {
+    if (!isRecord(subcommands)) {
+      throw fail(`的 subcommands.${name} 写错了`, "写成对象 { '子命令名': { description, run } }。")
     }
-    for (const [name, item] of Object.entries(items)) {
-      const where = `的单项 ${group}.${name}`
-      if (!WORD.test(name)) throw fail(where, '单项名只能用小写字母、数字和 -，以字母开头。')
-      if (!isRecord(item)) throw fail(where, '写成对象 { description, run }。')
-      requireDescription(item, where, fail)
-      requireRun(item, where, fail)
-    }
+    // 能往里加的命令都是 multiple 的：不是的话，注册时报那个命令不收
+    validateSubcommands(name, subcommands, { isMultiple: true }, fail)
   }
 }
 
@@ -60,69 +68,57 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
   }
   if (!isRecord(command)) throw fail(where, '写成对象 { description, run }。')
   requireDescription(command, where, fail)
-  if (command.group !== undefined && command.group !== true) {
-    throw fail(where, 'group 只能写 true；不是组命令就去掉它。')
-  }
   if (command.subcommands !== undefined) {
-    validateSubcommands(name, command, fail)
+    validateParent(name, command, fail)
     return
   }
-  if (command.default !== undefined) {
-    throw fail(
-      where,
-      'default 说的是不写子命令时执行哪一条，只有写了 subcommands 的命令能用：去掉 default。',
-    )
+  for (const field of ['multiple', 'default']) {
+    if (command[field] !== undefined) {
+      throw fail(
+        where,
+        `${field} 说的是怎么选子命令，只有写了 subcommands 的命令能用：去掉 ${field}，或写上 subcommands。`,
+      )
+    }
   }
-  const isGroup = command.group === true
-  if (isGroup && command.run !== undefined) {
-    throw fail(
-      where,
-      '组命令执行的是各插件加进来的单项，不能有 run：去掉 run，或去掉 group: true。',
-    )
-  }
-  if (!isGroup) requireRun(command, where, fail)
-  validateArguments(command.args, { isGroup }, where, fail)
+  requireRun(command, where, fail)
+  validateArguments(command.args, where, fail)
 }
 
-/** 带子命令的命令：自己只是个名字和说明，参数和 run 都在子命令里 */
-function validateSubcommands(name: string, command: Fields, fail: Fail): void {
+/** 带子命令的命令：自己不执行，`multiple` 决定参数写在哪、没写子命令时执行谁 */
+function validateParent(name: string, command: Fields, fail: Fail): void {
   const where = `的命令 ${name}`
-  if (command.group === true) {
-    throw fail(
-      where,
-      '组命令和子命令只能选一种：执行各插件加进来的单项就去掉 subcommands，否则去掉 group: true。',
-    )
+  const { subcommands, multiple } = command
+  if (multiple !== undefined && multiple !== true) {
+    throw fail(where, 'multiple 只能写 true；每次只执行一条子命令就去掉它。')
   }
   if (command.run !== undefined) {
     throw fail(
       where,
-      '带子命令的命令执行的是子命令，不能有自己的 run：把它挪进一条子命令，再用 default 指定只写命令名时执行这一条。',
+      '带子命令的命令执行的是子命令，不能有自己的 run：把它挪进一条子命令，或去掉 subcommands。',
     )
   }
-  if (command.args !== undefined) {
-    throw fail(where, '带子命令的命令不能有自己的 args：参数写进用到它的子命令里。')
-  }
-  const { subcommands } = command
-  if (!isRecord(subcommands) || Object.keys(subcommands).length === 0) {
+  const isMultiple = multiple === true
+  // multiple 的可以先空着：子命令都由别的插件加
+  if (!isRecord(subcommands) || (!isMultiple && Object.keys(subcommands).length === 0)) {
     throw fail(where, "subcommands 写成非空的对象 { '子命令名': { description, run } }。")
   }
-  for (const [shortName, subcommand] of Object.entries(subcommands)) {
-    const subcommandWhere = `的子命令 ${name} ${shortName}`
-    if (!COMMAND_NAME.test(shortName)) {
+  validateSubcommands(name, subcommands, { isMultiple }, fail)
+
+  if (isMultiple) {
+    if (command.default !== undefined) {
+      throw fail(where, 'multiple 的命令不写子命令时全部执行，没有默认的那一条：去掉 default。')
+    }
+    validateArguments(command.args, where, fail)
+    if (isRecord(command.args) && command.args.positionals !== undefined) {
       throw fail(
-        subcommandWhere,
-        '子命令名和命令名的规则一样：小写字母、数字和 -，以字母开头，可以用 : 分段。',
+        where,
+        'multiple 的命令，位置参数是子命令的名字，不能自己声明：去掉 args.positionals。',
       )
     }
-    if (!isRecord(subcommand)) throw fail(subcommandWhere, '写成对象 { description, run }。')
-    for (const field of ['group', 'subcommands', 'default']) {
-      if (subcommand[field] !== undefined) {
-        throw fail(subcommandWhere, `子命令下面不再分组、也不再分子命令：去掉 ${field}。`)
-      }
-    }
-    requireDescription(subcommand, subcommandWhere, fail)
-    requireRun(subcommand, subcommandWhere, fail)
-    validateArguments(subcommand.args, { isGroup: false }, subcommandWhere, fail)
+    return
+  }
+  if (command.args !== undefined) {
+    throw fail(where, '每次只执行一条子命令的命令不能有自己的 args：参数写进用到它的子命令里。')
   }
   const fallback = command.default
   if (
@@ -136,13 +132,38 @@ function validateSubcommands(name: string, command: Fields, fail: Fail): void {
   }
 }
 
-/** 命令或子命令的 args */
-function validateArguments(
-  declared: unknown,
-  { isGroup }: { isGroup: boolean },
-  where: string,
+/** 一条命令的子命令，写在声明命令的地方或由别的插件加进来的都一样查 */
+function validateSubcommands(
+  command: string,
+  subcommands: Fields,
+  { isMultiple }: { isMultiple: boolean },
   fail: Fail,
 ): void {
+  for (const [shortName, subcommand] of Object.entries(subcommands)) {
+    const where = `的子命令 ${command} ${shortName}`
+    if (!COMMAND_NAME.test(shortName)) {
+      throw fail(
+        where,
+        '子命令名和命令名的规则一样：小写字母、数字和 -，以字母开头，可以用 : 分段。',
+      )
+    }
+    if (!isRecord(subcommand)) throw fail(where, '写成对象 { description, run }。')
+    for (const field of ['subcommands', 'multiple', 'default']) {
+      if (subcommand[field] !== undefined) {
+        throw fail(where, `子命令下面不再分子命令：去掉 ${field}。`)
+      }
+    }
+    requireDescription(subcommand, where, fail)
+    requireRun(subcommand, where, fail)
+    if (isMultiple && subcommand.args !== undefined) {
+      throw fail(where, `参数由几条子命令共用，写在命令 ${command} 的 args 里：去掉这里的 args。`)
+    }
+    validateArguments(subcommand.args, where, fail)
+  }
+}
+
+/** 命令或子命令的 args */
+function validateArguments(declared: unknown, where: string, fail: Fail): void {
   const spec = declared ?? {}
   if (!isRecord(spec)) {
     throw fail(where, 'args 写成 defineArguments({ options, positionals })。')
@@ -156,9 +177,6 @@ function validateArguments(
   const positionals = spec.positionals ?? []
   if (!Array.isArray(positionals)) {
     throw fail(where, 'args.positionals 写成数组 [{ name, description }]。')
-  }
-  if (isGroup && positionals.length > 0) {
-    throw fail(where, '组命令的位置参数用来选要跑的单项，不能自己声明：去掉 args.positionals。')
   }
   validatePositionals(positionals, new Set(Object.keys(options)), where, fail)
 }

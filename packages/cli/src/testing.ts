@@ -2,7 +2,7 @@
  * 测试用的入口（`@ruleo/cli/testing`）：不起进程，在当前进程里运行 CLI 或单个命令，可以直接打断点。
  *
  * - `runCli`：走完整的流程（读配置、注册、解析、执行、输出），拿到退出码和输出。测内核和整条命令行用
- * - `runCommand`：只执行插件的一条命令或一个单项，上下文是假的。插件作者测自己的 `run` 用
+ * - `runCommand`：只执行插件的一条命令或子命令，上下文是假的。插件作者测自己的 `run` 用
  */
 
 import path from 'node:path'
@@ -10,7 +10,6 @@ import { spawn } from 'node:child_process'
 
 import type { Io } from './core/io.ts'
 import type { Result } from './api/command.ts'
-import type { Role } from './core/run/result.ts'
 import type { ArgumentValues } from './api/arguments.ts'
 import type { Plugin, ProjectConfig } from './api/plugin.ts'
 import type { Mode, Terminal, WorkspacePackage } from './api/context.ts'
@@ -65,7 +64,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
 }
 
 export interface RunCommandOptions {
-  /** 已经解析好的参数，键是声明里的名字；单项拿到的是组命令的参数 */
+  /** 已经解析好的参数，键是声明里的名字；几条子命令共用命令的参数时，写的是那一份 */
   args?: Record<string, unknown>
   /** 默认是当前进程的 cwd */
   cwd?: string
@@ -94,7 +93,8 @@ export interface CommandRun {
 }
 
 /**
- * 执行插件的一条命令、一条子命令（名字写全名 `命令 子命令`，和命令行上一样），或一个单项（全名 `组命令.单项`）。`plugin` 是调用工厂得到的，选项随它带进来：
+ * 执行插件的一条命令或子命令，名字和命令行上一样：`命令`、`命令 子命令`（往别的命令里加的也是，如 `check i18n-keys`）。
+ * `plugin` 是调用工厂得到的，选项随它带进来：
  * `runCommand(deploy({ target: 'staging' }), 'deploy:preview', { args: { app: 'web' } })`。
  * `run` 抛出的异常和内核真实运行时一样，包成带 code 的报错再抛出。
  */
@@ -103,7 +103,7 @@ export async function runCommand(
   name: string,
   options: RunCommandOptions = {},
 ): Promise<CommandRun> {
-  const { load, role } = findRun(plugin, name)
+  const { load, canSetExitCode } = findRun(plugin, name)
   const cwd = options.cwd ?? process.cwd()
   const root = options.root ?? cwd
   const isDebug = options.mode?.debug ?? false
@@ -174,7 +174,9 @@ export async function runCommand(
     run: load,
     options: plugin.options,
   }
-  const { result } = await invoke(runnable, context, createTrace(false, io.stderr), role)
+  const { result } = await invoke(runnable, context, createTrace(false, io.stderr), {
+    canSetExitCode,
+  })
   return { result, logs }
 }
 
@@ -206,27 +208,41 @@ function pipedForeground(
     })
 }
 
-function findRun(plugin: Plugin, name: string): { load: () => Promise<unknown>; role: Role } {
-  const command = plugin.commands?.[name]?.run
-  if (command !== undefined) return { load: command, role: 'command' }
-  // 子命令按命令行上的写法 `命令 子命令`：子命令和普通命令一样，能设 exitCode
-  const space = name.indexOf(' ')
-  const subcommand =
-    plugin.commands?.[name.slice(0, space)]?.subcommands?.[name.slice(space + 1)]?.run
-  if (space !== -1 && subcommand !== undefined) return { load: subcommand, role: 'command' }
-  const separator = name.indexOf('.')
-  const item = plugin.items?.[name.slice(0, separator)]?.[name.slice(separator + 1)]?.run
-  if (separator !== -1 && item !== undefined) return { load: item, role: 'item' }
-  const available = [
-    ...Object.entries(plugin.commands ?? {}).flatMap(([key, value]) => [
-      ...(value.run ? [key] : []),
-      ...Object.keys(value.subcommands ?? {}).map((child) => `${key} ${child}`),
-    ]),
-    ...Object.entries(plugin.items ?? {}).flatMap(([group, items]) =>
-      Object.keys(items).map((key) => `${group}.${key}`),
-    ),
-  ]
+interface Candidate {
+  name: string
+  load: () => Promise<unknown>
+  canSetExitCode: boolean
+}
+
+function findRun(plugin: Plugin, name: string): Candidate {
+  const candidates: Candidate[] = []
+  const add = (
+    candidate: string,
+    { run }: { run?: () => Promise<unknown> },
+    canSetExitCode: boolean,
+  ): void => {
+    if (run !== undefined) candidates.push({ name: candidate, load: run, canSetExitCode })
+  }
+  const commands = Object.entries(plugin.commands ?? {})
+  for (const [command, declaration] of commands) {
+    add(command, declaration, true)
+    const subcommands = Object.entries(declaration.subcommands ?? {})
+    for (const [shortName, subcommand] of subcommands) {
+      add(`${command} ${shortName}`, subcommand, declaration.multiple !== true)
+    }
+  }
+  const extensions = Object.entries(plugin.subcommands ?? {})
+  for (const [command, subcommands] of extensions) {
+    // 能往里加的命令都是一次可以执行几条的
+    for (const [shortName, subcommand] of Object.entries(subcommands)) {
+      add(`${command} ${shortName}`, subcommand, false)
+    }
+  }
+
+  const found = candidates.find((candidate) => candidate.name === name)
+  if (found !== undefined) return found
+  const available = candidates.map((candidate) => candidate.name).join('、')
   throw new Error(
-    `插件「${plugin.name}」里没有 ${name} 这条命令、子命令或单项，可以执行的有：${available.join('、') || '（没有）'}。`,
+    `插件「${plugin.name}」里没有 ${name} 这条命令或子命令，可以执行的有：${available === '' ? '（没有）' : available}。`,
   )
 }

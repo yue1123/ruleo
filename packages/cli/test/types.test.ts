@@ -81,9 +81,9 @@ it('插件工厂的参数是各个 run 要求的选项', () => {
       deploy: { description: '部署', args: deployArguments, run: load({ run: deployRun }) },
       // 不用选项的 run 可以和用选项的放在同一个插件里
       status: { description: '状态', run: load({ run: plainRun }) },
-      all: { description: '组命令', group: true },
+      all: { description: '一次可以执行几条', multiple: true, subcommands: {} },
     },
-    items: {
+    subcommands: {
       all: {
         cleanup: {
           description: '另一个 run 要求别的选项',
@@ -125,8 +125,6 @@ it('声明和 run 对不上时编译失败，报错落在 run 上', () => {
       result: { description: '返回值不对', run: load({ run: () => ({ success: true }) }) },
       // @ts-expect-error 模块没有导出 run
       module: { description: '没有 run', run: load({ handler: plainRun }) },
-      // @ts-expect-error 组命令不能有 run
-      group: { description: '组命令', group: true, run: load({ run: plainRun }) },
       // @ts-expect-error 普通命令必须有 run
       empty: { description: '没有 run' },
     },
@@ -192,14 +190,88 @@ it('子命令：args 按各自的声明推出，default 只能写子命令的名
         run: load({ run: plainRun }),
         subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
       },
-      both: {
-        description: '既是组命令又有子命令',
-        group: true,
-        // @ts-expect-error 组命令不能有子命令
+      shared: {
+        description: '每次只执行一条，却有自己的 args',
+        // @ts-expect-error 参数写进用到它的子命令里
+        args: pullArguments,
         subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
       },
       // @ts-expect-error 没有子命令的命令不能写 default
       plain: { description: '普通命令', default: 'x', run: load({ run: plainRun }) },
+      // @ts-expect-error 没有子命令的命令不能写 multiple
+      several: { description: '普通命令', multiple: true, run: load({ run: plainRun }) },
+    },
+  })
+})
+
+it('一次可以执行几条的子命令：run 按命令上共用的 args 写', () => {
+  const scanArguments = defineArguments({
+    options: { changed: { type: 'boolean', description: '只看改动' } },
+  })
+  const scanRun = defineRun<typeof scanArguments, { depth: number }>(({ args, options }) => ({
+    ok: args.changed === true && options.depth > 0,
+  }))
+  const scan = definePlugin({
+    name: 'scan',
+    apiVersion: 1,
+    commands: {
+      scan: {
+        description: '扫描',
+        multiple: true,
+        args: scanArguments,
+        subcommands: {
+          files: { description: '文件', run: load({ run: scanRun }) },
+          links: { description: '链接，用不到参数', run: load({ run: plainRun }) },
+        },
+      },
+    },
+  })
+  expectTypeOf(scan).parameters.toEqualTypeOf<[options: { depth: number }]>()
+
+  definePlugin({
+    name: 'wrong',
+    apiVersion: 1,
+    commands: {
+      mismatch: {
+        description: '子命令不是按共用的参数写的',
+        multiple: true,
+        args: scanArguments,
+        subcommands: {
+          // @ts-expect-error run 是按 deployArguments 写的，命令上声明的是 scanArguments
+          files: { description: '文件', run: load({ run: deployRun }) },
+        },
+      },
+      own: {
+        description: '子命令有自己的 args',
+        multiple: true,
+        subcommands: {
+          files: {
+            description: '文件',
+            // @ts-expect-error 参数由几条子命令共用，写在命令上
+            args: scanArguments,
+            run: load({ run: plainRun }),
+          },
+        },
+      },
+      fallback: {
+        description: '又写了 default',
+        multiple: true,
+        // @ts-expect-error 不写子命令时全部执行，没有默认的那一条
+        default: 'files',
+        subcommands: { files: { description: '文件', run: load({ run: plainRun }) } },
+      },
+    },
+    subcommands: {
+      check: {
+        own: {
+          description: '往别的命令里加的也不能有自己的 args',
+          // @ts-expect-error 参数由几条子命令共用，写在声明命令的插件里
+          args: scanArguments,
+          run: load({ run: plainRun }),
+        },
+        // @ts-expect-error 模块没有导出 run
+        module: { description: '没有 run', run: load({ handler: plainRun }) },
+      },
     },
   })
 })

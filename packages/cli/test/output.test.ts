@@ -19,24 +19,21 @@ const COMMAND: RegisteredCommand = {
   plugin: 'check',
   description: '检查',
   args: {},
-  options: undefined,
-  run: undefined,
-  group: true,
-  items: new Map(),
   subcommands: new Map(),
+  multiple: true,
   defaultSubcommand: undefined,
 }
 const FLAGS: GlobalFlags = { help: false, json: false, patch: false, debug: false }
 
 const passed: Outcome = {
-  name: 'check.a',
+  name: 'check a',
   plugin: 'p',
   status: 'ok',
   durationMs: 1.4,
   result: { ok: true, text: '报告正文\n\n', patch: 'patch-a\n' },
 }
 const found: Outcome = {
-  name: 'check.b',
+  name: 'check b',
   plugin: 'p',
   status: 'issues',
   durationMs: 2.6,
@@ -47,7 +44,7 @@ const found: Outcome = {
   },
 }
 const crashed: Outcome = {
-  name: 'check.c',
+  name: 'check c',
   plugin: 'q',
   status: 'error',
   durationMs: 3,
@@ -82,9 +79,9 @@ describe('三种输出', () => {
   it('文字：每项一行状态，问题缩进列出，正文去掉末尾的空行，出错的项带上报错', () => {
     expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS)).toEqual({
       stdout:
-        '✓ check.a（p）\n报告正文\n' +
-        '✗ check.b（p）\n  - 只有说明\n  - a.ts  带位置\n' +
-        '! check.c（q）出错了\n  第一行是改法\n  第二行是细节\n',
+        '✓ check a（p）\n报告正文\n' +
+        '✗ check b（p）\n  - 只有说明\n  - a.ts  带位置\n' +
+        '! check c（q）出错了\n  第一行是改法\n  第二行是细节\n',
       stderr: '',
       exitCode: 2,
     })
@@ -99,13 +96,13 @@ describe('三种输出', () => {
       result: { ok: true, text: '\n  第一段\n\n  第二段\n' },
     })
     expect(
-      renderOutcomes(COMMAND, [sectioned('info.a'), passed, sectioned('info.b')], FLAGS).stdout,
+      renderOutcomes(COMMAND, [sectioned('info a'), passed, sectioned('info b')], FLAGS).stdout,
     ).toBe(
-      '✓ info.a（p）\n\n  第一段\n\n  第二段\n' +
+      '✓ info a（p）\n\n  第一段\n\n  第二段\n' +
         '\n' +
         // 只有一段的正文照旧紧挨着下一项
-        '✓ check.a（p）\n报告正文\n' +
-        '✓ info.b（p）\n\n  第一段\n\n  第二段\n',
+        '✓ check a（p）\n报告正文\n' +
+        '✓ info b（p）\n\n  第一段\n\n  第二段\n',
     )
   })
 
@@ -114,9 +111,9 @@ describe('三种输出', () => {
     const source = (name: string, plugin: string): string =>
       `${styleText('bold', name, raw)}${styleText('dim', `（${plugin}）`, raw)}`
     expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS, true).stdout).toBe(
-      `${styleText('green', '✓', raw)} ${source('check.a', 'p')}\n报告正文\n` +
-        `${styleText('red', '✗', raw)} ${source('check.b', 'p')}\n  - 只有说明\n  - a.ts  带位置\n` +
-        `${styleText('red', '!', raw)} ${source('check.c', 'q')}出错了\n  第一行是改法\n  第二行是细节\n`,
+      `${styleText('green', '✓', raw)} ${source('check a', 'p')}\n报告正文\n` +
+        `${styleText('red', '✗', raw)} ${source('check b', 'p')}\n  - 只有说明\n  - a.ts  带位置\n` +
+        `${styleText('red', '!', raw)} ${source('check c', 'q')}出错了\n  第一行是改法\n  第二行是细节\n`,
     )
   })
 
@@ -148,7 +145,7 @@ describe('三种输出', () => {
       ok: false,
       items: [
         {
-          name: 'check.a',
+          name: 'check a',
           plugin: 'p',
           status: 'ok',
           durationMs: 1,
@@ -157,7 +154,7 @@ describe('三种输出', () => {
           patch: 'patch-a\n',
         },
         {
-          name: 'check.c',
+          name: 'check c',
           plugin: 'q',
           status: 'error',
           durationMs: 3,
@@ -177,7 +174,7 @@ describe('三种输出', () => {
   })
 })
 
-describe('子命令', () => {
+describe('帮助里的子命令', () => {
   const load = (): Promise<unknown> => Promise.resolve({ run: () => ({ ok: true }) })
   const registry = createRegistry([
     {
@@ -197,7 +194,18 @@ describe('子命令', () => {
           },
         },
         tool: { description: '工具', subcommands: { a: { description: 'A', run: load } } },
+        scan: {
+          description: '扫描',
+          multiple: true,
+          args: { options: { changed: { type: 'boolean', description: '只看改动' } } },
+          subcommands: { css: { description: 'CSS', run: load } },
+        },
       },
+    },
+    {
+      name: 'team',
+      apiVersion: 1,
+      subcommands: { scan: { i18n: { description: '文案', run: load } } },
     },
   ])
   const ai = registry.commands.get('ai')
@@ -235,8 +243,43 @@ describe('子命令', () => {
     )
   })
 
+  it('一次可以执行几条的：命令的帮助带上共用的参数，别的插件加进来的子命令标出来源', () => {
+    expect(help({ command: registry.commands.get('scan') })).toBe(
+      [
+        '用法：pnpm ruleo scan [子命令...] [--changed] [--json] [--patch] [--debug]',
+        '',
+        '扫描（ai）',
+        '',
+        '参数：',
+        '  --changed           只看改动',
+        '',
+        '子命令（不写时全部执行，可以写几条）：',
+        '  css                 CSS',
+        '  i18n                文案（team）',
+        '',
+        '运行 pnpm ruleo scan <子命令> --help 查看子命令的参数。',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('一次可以执行几条的：子命令的帮助里是命令上共用的参数', () => {
+    const command = registry.commands.get('scan')
+    expect(help({ command, subcommand: command?.subcommands?.get('i18n') })).toBe(
+      [
+        '用法：pnpm ruleo scan i18n [--changed] [--json] [--patch] [--debug]',
+        '',
+        '文案（team）',
+        '',
+        '参数：',
+        '  --changed           只看改动',
+        '',
+      ].join('\n'),
+    )
+  })
+
   it('子命令的帮助按它自己的声明列参数', () => {
-    const text = help({ command: ai, subcommand: ai?.subcommands.get('pull') })
+    const text = help({ command: ai, subcommand: ai?.subcommands?.get('pull') })
     expect(text).toContain(
       '用法：pnpm ruleo ai pull [--force] [--json] [--patch] [--debug]\n\n拉取（ai）',
     )

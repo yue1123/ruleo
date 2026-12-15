@@ -347,7 +347,7 @@ describe('命令行：pnpm ruleo turbo-discover', () => {
   })
 })
 
-describe('单项 check.turbo', () => {
+describe('子命令 check turbo', () => {
   const check = (cwd: string, ...parameters: string[]) =>
     runCli(['check', 'turbo', ...parameters], { cwd })
 
@@ -361,7 +361,7 @@ describe('单项 check.turbo', () => {
     })
     const result = await check(bad)
     expect(result.exitCode).toBe(1)
-    expect(result.stdout).toContain('✗ check.turbo（turbo-discover）')
+    expect(result.stdout).toContain('✗ check turbo（turbo-discover）')
     expect(result.stdout).toContain(
       'a#lint:fix 会改源码或有副作用，但开了缓存：命中缓存时整个任务会被跳过 [turbo-discover]',
     )
@@ -374,7 +374,7 @@ describe('单项 check.turbo', () => {
     })
     expect(await check(good)).toMatchObject({
       exitCode: 0,
-      stdout: '✓ check.turbo（turbo-discover）\n',
+      stdout: '✓ check turbo（turbo-discover）\n',
     })
   })
 
@@ -382,7 +382,7 @@ describe('单项 check.turbo', () => {
     const root = workspace({ 'turbo.json': undefined })
     expect(await check(root)).toMatchObject({
       exitCode: 0,
-      stdout: '✓ check.turbo（turbo-discover）\n  跳过：没有 turbo.json\n',
+      stdout: '✓ check turbo（turbo-discover）\n  跳过：没有 turbo.json\n',
     })
   })
 })

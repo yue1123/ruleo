@@ -142,9 +142,9 @@ export function runBin(
 }
 
 /**
- * 一个什么都有的插件：带各种参数的命令、用到选项的命令、自己的组命令 hello:all 和里面的两个单项、
- * 带子命令的 hello:sub（不写子命令时执行 echo）。
- * 用自己的组命令而不是内置的 check：内核的用例不该随内置单项的增减而变（往 check 里加单项在 test/check/ 里测）
+ * 一个什么都有的插件：带各种参数的命令、用到选项的命令、一次可以跑几条子命令的 hello:all（里面两条）、
+ * 每次只执行一条子命令的 hello:sub（不写子命令时执行 echo）。
+ * 用自己的命令而不是内置的 check：内核的用例不该随内置子命令的增减而变（往 check 里加子命令在 test/check/ 里测）
  */
 export const HELLO_PROJECT = {
   'package.json': JSON.stringify({ name: 'fixture', private: true, type: 'module' }),
@@ -190,7 +190,14 @@ export const hello = definePlugin({
       description: '模块一加载就抛错，用来确认别的命令不会加载它',
       run: () => import('./broken.ts'),
     },
-    'hello:all': { description: '跑 hello 的全部单项', group: true },
+    'hello:all': {
+      description: '跑 hello 的全部子命令',
+      multiple: true,
+      subcommands: {
+        pass: { description: '总是通过', run: () => import('./pass.ts') },
+        issue: { description: '总是发现一个问题', run: () => import('./issue.ts') },
+      },
+    },
     'hello:sub': {
       description: '带子命令',
       default: 'echo',
@@ -198,12 +205,6 @@ export const hello = definePlugin({
         echo: { description: '原样返回参数', args: echoArguments, run: () => import('./echo.ts') },
         pass: { description: '总是通过', run: () => import('./pass.ts') },
       },
-    },
-  },
-  items: {
-    'hello:all': {
-      pass: { description: '总是通过', run: () => import('./pass.ts') },
-      issue: { description: '总是发现一个问题', run: () => import('./issue.ts') },
     },
   },
 })

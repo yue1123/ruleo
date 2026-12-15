@@ -28,11 +28,11 @@ async function runJson(cwd: string, ...argv: string[]): Promise<JsonOutput & { e
 }
 
 describe('帮助', () => {
-  it('列出命令、单项和各自来自哪个插件', async () => {
+  it('列出命令、子命令和各自来自哪个插件', async () => {
     const { exitCode, stdout, stderr } = await runCli(['--help'], { cwd: project(HELLO_PROJECT) })
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' })
-    expect(stdout).toMatch(/^ {2}check +跑所有检查单项，汇总结果（check）$/mu)
-    expect(stdout).toMatch(/^ {4}hello:all\.issue +总是发现一个问题（hello）$/mu)
+    expect(stdout).toMatch(/^ {2}check +跑所有检查，汇总结果（check）$/mu)
+    expect(stdout).toMatch(/^ {4}hello:all issue +总是发现一个问题（hello）$/mu)
     expect(stdout).toMatch(/^ {2}hello:greet +打个招呼（hello）$/mu)
     expect(stdout).toMatch(/^ {2}hello:sub +带子命令（hello）$/mu)
     expect(stdout).toMatch(/^ {4}hello:sub echo +原样返回参数（hello）$/mu)
@@ -55,10 +55,15 @@ describe('帮助', () => {
     expect(stdout).toContain('谁说的（必填）')
   })
 
-  it('组命令的帮助列出单项', async () => {
-    const { stdout } = await runCli(['hello:all', '--help'], { cwd: project(HELLO_PROJECT) })
-    expect(stdout).toContain('用法：pnpm ruleo hello:all [单项...]')
-    expect(stdout).toMatch(/issue\s+总是发现一个问题（hello）/u)
+  it('一次可以执行几条的命令：帮助列出子命令，写了一条只看那一条', async () => {
+    const cwd = project(HELLO_PROJECT)
+    const { stdout } = await runCli(['hello:all', '--help'], { cwd })
+    expect(stdout).toContain('用法：pnpm ruleo hello:all [子命令...]')
+    expect(stdout).toMatch(/^ {2}issue +总是发现一个问题$/mu)
+    const issue = await runCli(['hello:all', 'issue', '--help'], { cwd })
+    expect(issue.stdout).toBe(
+      '用法：pnpm ruleo hello:all issue [--json] [--patch] [--debug]\n\n总是发现一个问题（hello）\n',
+    )
   })
 
   it('带子命令的命令的帮助列出子命令和默认的那条', async () => {
@@ -90,24 +95,27 @@ describe('帮助', () => {
   it('--help --json 输出结构化的命令列表', async () => {
     const { stdout } = await runCli(['--help', '--json'], { cwd: project(HELLO_PROJECT) })
     const { commands } = JSON.parse(stdout) as {
-      commands: { name: string; plugin: string; group: boolean; items?: { name: string }[] }[]
+      commands: { name: string; plugin: string; multiple?: boolean }[]
     }
-    // 内置的排在前面，后面是配置里的插件
-    expect(commands.map((command) => [command.name, command.plugin, command.group])).toEqual([
+    // 内置的排在前面，后面是配置里的插件；multiple 只有带子命令的命令有
+    expect(commands.map((command) => [command.name, command.plugin, command.multiple])).toEqual([
       ['check', 'check', true],
       ['info', 'info', true],
-      ['turbo-discover', 'turbo-discover', false],
-      ['run', 'run', false],
+      ['turbo-discover', 'turbo-discover', undefined],
+      ['run', 'run', undefined],
       ['generate', 'generate', false],
       ['ai', 'ai', false],
-      ['hello:greet', 'hello', false],
-      ['hello:context', 'hello', false],
-      ['hello:broken', 'hello', false],
+      ['hello:greet', 'hello', undefined],
+      ['hello:context', 'hello', undefined],
+      ['hello:broken', 'hello', undefined],
       ['hello:all', 'hello', true],
       ['hello:sub', 'hello', false],
     ])
-    const group = commands.find((command) => command.name === 'hello:all')
-    expect(group?.items?.map((item) => item.name)).toEqual(['hello:all.pass', 'hello:all.issue'])
+    const all = commands.find((command) => command.name === 'hello:all')
+    expect(all).toMatchObject({
+      subcommands: [{ name: 'hello:all pass' }, { name: 'hello:all issue' }],
+    })
+    expect(all).not.toHaveProperty('defaultSubcommand')
     expect(commands.at(-1)).toMatchObject({
       defaultSubcommand: 'echo',
       subcommands: [
@@ -131,7 +139,6 @@ describe('帮助', () => {
           name: 'hello:sub echo',
           description: '原样返回参数',
           plugin: 'hello',
-          group: false,
           args: {
             options: { word: { type: 'string', short: 'w', description: '要返回的词' } },
             positionals: [],
@@ -421,7 +428,7 @@ export default { plugins: [paint] }
   })
 })
 
-describe('子命令', () => {
+describe('子命令：每次执行一条', () => {
   it('执行写了的子命令，--json 里 name 是全名「命令 子命令」', async () => {
     const json = await runJson(project(HELLO_PROJECT), 'hello:sub', 'echo', '-w', 'hi')
     expect(json).toMatchObject({
@@ -469,26 +476,31 @@ export default {
   })
 })
 
-describe('组命令', () => {
-  it('跑所有单项，发现问题时退出码 1', async () => {
+describe('子命令：一次执行几条', () => {
+  it('不写子命令时全部执行，发现问题时退出码 1', async () => {
     const { exitCode, stdout } = await runCli(['hello:all'], { cwd: project(HELLO_PROJECT) })
     expect(exitCode).toBe(1)
     expect(stdout).toBe(
-      '✓ hello:all.pass（hello）\n✗ hello:all.issue（hello）\n  - a.ts:1  改成 xxx [demo]\n',
+      '✓ hello:all pass（hello）\n✗ hello:all issue（hello）\n  - a.ts:1  改成 xxx [demo]\n',
     )
   })
 
-  it('写了名字只跑写的那几个，短名和全名都行，顺序按写的来', async () => {
+  it('写了名字只跑写的那几条，顺序按写的来，重复的只算一次', async () => {
     const cwd = project(HELLO_PROJECT)
     const one = await runJson(cwd, 'hello:all', 'pass')
     expect(one.exitCode).toBe(0)
-    expect(one.items.map((item) => item.name)).toEqual(['hello:all.pass'])
+    expect(one.items.map((item) => item.name)).toEqual(['hello:all pass'])
 
-    const both = await runJson(cwd, 'hello:all', 'hello:all.issue', 'pass', 'issue')
+    const both = await runJson(cwd, 'hello:all', 'issue', 'pass', 'issue')
     expect(both.items.map((item) => [item.name, item.status])).toEqual([
-      ['hello:all.issue', 'issues'],
-      ['hello:all.pass', 'ok'],
+      ['hello:all issue', 'issues'],
+      ['hello:all pass', 'ok'],
     ])
+  })
+
+  it('--debug 的步骤里列出要执行哪几条', async () => {
+    const { stderr } = await runCli(['hello:all', '--debug'], { cwd: project(HELLO_PROJECT) })
+    expect(stderr).toContain('命令 hello:all pass、hello:all issue，仓库根目录')
   })
 
   it('--patch 只输出各项给出的改法', async () => {
@@ -499,71 +511,73 @@ describe('组命令', () => {
     expect(stdout).toBe('diff --git a/a.ts b/a.ts\n')
   })
 
-  it('一项出错不影响其他项：其他项照常给出结果，退出码 2', async () => {
+  it('一条出错不影响其他的：其他的照常给出结果，退出码 2', async () => {
     const cwd = project({
       ...HELLO_PROJECT,
       'ruleo.config.ts': `
 import { hello } from './hello.ts'
-const crash = { name: 'crash', apiVersion: 1, items: { 'hello:all': { boom: { description: '会抛错', run: () => import('./boom.ts') } } } }
+const crash = { name: 'crash', apiVersion: 1, subcommands: { 'hello:all': { boom: { description: '会抛错', run: () => import('./boom.ts') } } } }
 export default { plugins: [hello({ greeting: 'hi' }), crash] }
 `,
       'boom.ts': `export function run() { throw new Error('炸了') }`,
     })
     const text = await runCli(['hello:all'], { cwd })
     expect(text.exitCode).toBe(2)
-    expect(text.stdout).toContain('✓ hello:all.pass（hello）')
+    expect(text.stdout).toContain('✓ hello:all pass（hello）')
     expect(text.stdout).toContain(
-      '! hello:all.boom（crash）出错了\n  插件「crash」的 hello:all.boom 出错了',
+      '! hello:all boom（crash）出错了\n  插件「crash」的 hello:all boom 出错了',
     )
 
     const json = await runJson(cwd, 'hello:all')
     expect(json.exitCode).toBe(2)
     expect(json.ok).toBe(false)
     expect(json.items.map((item) => [item.name, item.status])).toEqual([
-      ['hello:all.pass', 'ok'],
-      ['hello:all.issue', 'issues'],
-      ['hello:all.boom', 'error'],
+      ['hello:all pass', 'ok'],
+      ['hello:all issue', 'issues'],
+      ['hello:all boom', 'error'],
     ])
     expect(json.items[2]?.error).toMatchObject({ code: 'PLUGIN_CRASHED', kind: 'plugin' })
   })
 
-  it('单项不能设 exitCode：这一项算出错，其他项照常', async () => {
+  it('不能设 exitCode：设了的那一条算出错，其他的照常，只选它一条也一样', async () => {
     const cwd = project({
       ...HELLO_PROJECT,
       'ruleo.config.ts': `
 import { hello } from './hello.ts'
-const exiting = { name: 'exiting', apiVersion: 1, items: { 'hello:all': { exit: { description: '设了 exitCode', run: async () => ({ run: () => ({ ok: true, exitCode: 0 }) }) } } } }
+const exiting = { name: 'exiting', apiVersion: 1, subcommands: { 'hello:all': { exit: { description: '设了 exitCode', run: async () => ({ run: () => ({ ok: true, exitCode: 0 }) }) } } } }
 export default { plugins: [hello({ greeting: 'hi' }), exiting] }
 `,
     })
     const json = await runJson(cwd, 'hello:all')
     expect(json.exitCode).toBe(2)
     expect(json.items.map((item) => [item.name, item.status])).toEqual([
-      ['hello:all.pass', 'ok'],
-      ['hello:all.issue', 'issues'],
-      ['hello:all.exit', 'error'],
+      ['hello:all pass', 'ok'],
+      ['hello:all issue', 'issues'],
+      ['hello:all exit', 'error'],
     ])
     expect(json.items[2]?.error).toMatchObject({
       code: 'PLUGIN_INVALID_RESULT',
-      message: expect.stringContaining('exitCode 只有普通命令能设，组命令的单项不能') as string,
+      message: expect.stringContaining('exitCode 只有一次只执行一条的命令和子命令能设') as string,
     })
+    const alone = await runJson(cwd, 'hello:all', 'exit')
+    expect(alone).toMatchObject({ exitCode: 2, items: [{ status: 'error' }] })
   })
 
-  it('单项拿到组命令的参数和自己插件的选项，日志带上单项的名字', async () => {
+  it('拿到命令上共用的参数和自己插件的选项，日志带上子命令的全名；参数写在名字前面也行', async () => {
     const cwd = project({
       'ruleo.config.ts': `
-const group = {
-  name: 'group',
+const owner = {
+  name: 'owner',
   apiVersion: 1,
-  commands: { scan: { description: '扫描', group: true, args: { options: { depth: { type: 'number', default: 1, description: '深度' } } } } },
+  commands: { scan: { description: '扫描', multiple: true, args: { options: { depth: { type: 'number', default: 1, description: '深度' } } }, subcommands: {} } },
 }
 const one = {
   name: 'one',
   apiVersion: 1,
   options: { color: 'red' },
-  items: { scan: { files: { description: '扫文件', run: async () => ({ run: ({ args, options, log }) => { log.info('开始'); return { ok: true, data: { args, options } } } }) } } },
+  subcommands: { scan: { files: { description: '扫文件', run: async () => ({ run: ({ args, options, log }) => { log.info('开始'); return { ok: true, data: { args, options } } } }) } } },
 }
-export default { plugins: [one, group] }
+export default { plugins: [one, owner] }
 `,
     })
     const { exitCode, stdout, stderr } = await runCli(['scan', '--depth', '3', '--json'], { cwd })
@@ -572,16 +586,19 @@ export default { plugins: [one, group] }
       args: { depth: 3 },
       options: { color: 'red' },
     })
-    expect(stderr).toBe('[scan.files] 开始\n')
+    expect(stderr).toBe('[scan files] 开始\n')
+
+    const before = await runJson(cwd, 'scan', '--depth', '3', 'files')
+    expect(before.items).toMatchObject([{ name: 'scan files', data: { args: { depth: 3 } } }])
   })
 
-  it('还没有单项时说明怎么加，退出码 0', async () => {
+  it('还没有子命令时说明怎么加，退出码 0', async () => {
     const cwd = project({
-      'ruleo.config.ts': `export default { plugins: [{ name: 'p', apiVersion: 1, commands: { audit: { description: '审查', group: true } } }] }`,
+      'ruleo.config.ts': `export default { plugins: [{ name: 'p', apiVersion: 1, commands: { audit: { description: '审查', multiple: true, subcommands: {} } } }] }`,
     })
     const { exitCode, stdout } = await runCli(['audit'], { cwd })
     expect(exitCode).toBe(0)
-    expect(stdout).toBe('audit 里还没有单项：插件在 items.audit 里添加。\n')
+    expect(stdout).toBe('audit 还没有子命令：插件在 subcommands.audit 里添加。\n')
   })
 })
 
@@ -636,11 +653,18 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         '没有 nope 这个命令',
       ],
       [
-        '单项不存在',
+        '一次可以执行几条时，其中一条不存在',
         HELLO_PROJECT,
-        ['hello:all', 'isue'],
-        'UNKNOWN_ITEM',
-        'hello:all 里没有 isue 这个单项，你是不是想写 issue：运行 pnpm ruleo hello:all --help 查看所有单项。',
+        ['hello:all', 'pass', 'isue'],
+        'UNKNOWN_SUBCOMMAND',
+        'hello:all 没有 isue 这个子命令，你是不是想写 issue：可以写 pass、issue，运行 pnpm ruleo hello:all --help 查看各自做什么。',
+      ],
+      [
+        '参数写在了子命令名前面',
+        HELLO_PROJECT,
+        ['hello:sub', '--word', 'hi', 'pass'],
+        'OPTION_BEFORE_SUBCOMMAND',
+        '把子命令名 pass 挪到 hello:sub 后面、参数前面：pnpm ruleo ',
       ],
       [
         '子命令不存在',
@@ -927,11 +951,29 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         '插件「p」和「check」都注册了命令 check：给其中一个换个名字。',
       ],
       [
-        '往不存在的命令里加单项',
-        PLUGIN(`items: { chekc: { a: { description: 'x', run: run(() => ({ ok: true })) } } }`),
+        '往不存在的命令里加子命令',
+        PLUGIN(
+          `subcommands: { chekc: { a: { description: 'x', run: run(() => ({ ok: true })) } } }`,
+        ),
         ['--help'],
-        'ITEM_WITHOUT_GROUP',
-        '插件「p」往 chekc 里加了单项，但没有 chekc 这个命令',
+        'SUBCOMMAND_TARGET_INVALID',
+        '插件「p」往 chekc 里加了子命令，但没有 chekc 这个命令',
+      ],
+      [
+        '往每次只执行一条的命令里加子命令',
+        PLUGIN(`subcommands: { ai: { a: { description: 'x', run: run(() => ({ ok: true })) } } }`),
+        ['--help'],
+        'SUBCOMMAND_TARGET_INVALID',
+        '插件「p」往 ai 里加了子命令，但 ai 不收别的插件加的子命令',
+      ],
+      [
+        '和内置的子命令重名',
+        PLUGIN(
+          `subcommands: { check: { lint: { description: 'x', run: run(() => ({ ok: true })) } } }`,
+        ),
+        ['--help'],
+        'SUBCOMMAND_CONFLICT',
+        '插件「p」和「check」都注册了子命令 check lint：给其中一个换个名字。',
       ],
       [
         'run 抛出 UsageError 时原样输出，code 由插件定',

@@ -12,9 +12,9 @@
 
 ```sh
 pnpm ruleo --help              # 命令列表和每个命令来自哪个插件，加 --json 输出结构化的列表
-pnpm ruleo <命令> --help       # 命令的参数、位置参数，组命令的单项
-pnpm ruleo check               # 跑全部单项：typecheck、lint、depcheck、knip、test、turbo，加上插件加进来的
-pnpm ruleo check lint test     # 只跑写了名字的单项
+pnpm ruleo <命令> --help       # 命令的参数、位置参数、子命令；子命令也有自己的：pnpm ruleo check lint --help
+pnpm ruleo check               # 全部检查：typecheck、lint、depcheck、knip、test、turbo，加上插件加进来的
+pnpm ruleo check lint test     # 只跑写了名字的几条
 pnpm ruleo check --changed     # 只查这次改动影响到的包
 pnpm ruleo info                # 项目结构：仓库形态、每个包的框架和脚本、分层表、目录约定
 pnpm ruleo info layers --json  # 只看分层，给程序读
@@ -29,13 +29,13 @@ pnpm ruleo ai pull             # 把团队的 rules、skills、MCP 写进 Claude
 pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的全部内容
 ```
 
-`package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的单项调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
+`package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的子命令调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
 
 `ai` 只改自己写过的东西：账本记下写进去的每个文件和 MCP 条目的哈希，你改过的保留、不是 ruleo 写的跳过（`--force` 才动），写进项目的文件列进 `.git/info/exclude`。
 
 `info` 的分层表来自项目自己的 `.dependency-cruiser.*`：加载它，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，给出的是实际生效的分层，每一层标出目录建了没有。没配依赖检查的项目这一块写「跳过」。
 
-语法是 `pnpm ruleo [全局参数] <命令> [参数]`，全局参数写在命令名前后都行，命令自己的参数写在命令名后面。
+语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`，全局参数写在哪里都行，命令自己的参数写在命令名后面。`check`、`info` 一次可以执行几条子命令，不写就全部执行；`generate`、`ai` 每次执行一条，子命令名要紧跟在命令名后面。
 
 | 全局参数       | 作用                                                       |
 | -------------- | ---------------------------------------------------------- |
@@ -89,7 +89,8 @@ export const deploy = definePlugin({
       run: () => import('./preview.ts'),
     },
   },
-  items: {
+  // 往别的命令里加子命令：pnpm ruleo check i18n-keys
+  subcommands: {
     check: {
       'i18n-keys': { description: '多语言文案的键是否齐全', run: () => import('./i18n-keys.ts') },
     },
@@ -116,15 +117,15 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - `run` 一律写成动态 import：插件入口只放声明，`--help` 和别的命令都不会加载这个模块
 - 参数用 `defineArguments` 单独声明，`context.args` 的类型从它推出；`run` 指向的模块和声明对不上时编译失败
 - 传给插件工厂的选项经 `context.options` 交给 `run`
-- `run` 返回 `{ ok, issues?, data?, text?, patch?, exitCode? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`。设了 `exitCode` 就按它退出、不输出状态行（组命令的单项不能设）
+- `run` 返回 `{ ok, issues?, data?, text?, patch?, exitCode? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`。设了 `exitCode` 就按它退出、不输出状态行（和别的几条一起执行的子命令不能设）
 - 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
 - 要把终端交给子进程（运行使用者的脚本）时用 `foreground(命令, 参数, { cwd })`，它返回子进程的退出码；子进程运行期间 Ctrl+C 由子进程处理，ruleo 等它退出。`terminal` 只在接着终端、且不是 CI 和 agent 时才有，自己读按键时用它，调 `foreground` 之前还原
-- 往 `check` 里加的单项，`args` 是 `check` 的参数：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
-- 声明里写 `group: true`（不写 `run`）的是组命令，其他插件用 `items` 往里加单项
-- 往 `info` 里加的单项（`items: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
+- 往 `check` 里加的子命令，`args` 是 `check` 的参数（几条共用）：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
+- 命令不写 `run`、写 `subcommands` 就是带子命令的命令。默认每次只执行一条，各有自己的 `args`，`default` 指定只写命令名时执行哪一条；写了 `multiple: true` 的，不写子命令时全部执行，参数声明在命令上、几条共用，别的插件能往里加
+- 往 `info` 里加的子命令（`subcommands: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
 - `text` 要带颜色时看 `mode.color`：只在它是 true 时加（终端里才是），用 `node:util` 的 `styleText(…, { validateStream: false })`；管道、`--json` 和 agent 拿到的必须是纯文本
 
-插件能新增命令、往组命令里加单项；任何重名都报错，不能替换或关闭别人的命令和单项。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
+插件能新增命令、往声明了 `multiple: true` 的命令里加子命令；任何重名都报错，不能替换或关闭别人的命令和子命令。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
 
 ## 测试插件
 

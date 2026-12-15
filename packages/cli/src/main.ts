@@ -69,10 +69,11 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
     })
     return { stdout: help, stderr: '', exitCode: 0 }
   }
-  const { command, flags } = invocation
+  const { command, selected, flags } = invocation
   const root = findRoot(cwd, file)
-  // 带子命令时写全名，看得出执行的是哪一条（包括默认的）
-  trace.step(`命令 ${invocation.subcommand?.name ?? command.name}，仓库根目录 ${root}`)
+  // 写全名：看得出执行的是哪几条子命令（包括默认的）
+  const names = selected.map((runnable) => runnable.name).join('、')
+  trace.step(`命令 ${names === '' ? command.name : names}，仓库根目录 ${root}`)
 
   const isColored = shouldColor(io)
   const environment = {

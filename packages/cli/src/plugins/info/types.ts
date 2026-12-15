@@ -1,11 +1,11 @@
 /**
- * `pnpm ruleo info --json` 里每个单项的 `data`。字段改名、删除对读这份 JSON 的脚本和 agent 是破坏性改动；
+ * `pnpm ruleo info --json` 里每条子命令的 `data`。字段改名、删除对读这份 JSON 的脚本和 agent 是破坏性改动；
  * 改了同步 docs/reference/ruleo.md 的字段表。
  */
 
 import type { Framework } from '../../index.ts'
 
-/** `info.project` 的 data */
+/** `info project` 的 data */
 export interface ProjectInfo {
   /** 仓库里除了根目录还有别的包 */
   monorepo: boolean
@@ -29,7 +29,7 @@ interface PackageInfo {
   scripts: string[]
 }
 
-/** `info.layers` 的 data */
+/** `info layers` 的 data */
 export interface LayersInfo {
   /** 没有包配了依赖检查时写着原因，此时 `packages` 是空的 */
   skipped?: string

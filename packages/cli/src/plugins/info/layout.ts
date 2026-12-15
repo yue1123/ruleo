@@ -134,7 +134,7 @@ const OPENING = new Set('（「『《')
 
 /**
  * 中文分词用 Node 自带的 ICU 词典，不用装分词库。第一次要折中文时才建：
- * 它是进程里第一次用到 Intl，要初始化 ICU（约 7ms），只看 info.project、没有包配依赖检查的运行用不到
+ * 它是进程里第一次用到 Intl，要初始化 ICU（约 7ms），只看 info project、没有包配依赖检查的运行用不到
  */
 const segmenter: { words?: Intl.Segmenter } = {}
 

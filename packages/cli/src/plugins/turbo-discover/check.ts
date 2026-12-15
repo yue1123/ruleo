@@ -1,5 +1,5 @@
 /**
- * 单项 `check.turbo`：和 `pnpm ruleo turbo-discover --check` 的判断一致，只有「配置可疑」算发现问题，
+ * 子命令 `check turbo`：和 `pnpm ruleo turbo-discover --check` 的判断一致，只有「配置可疑」算发现问题，
  * 建议加入、需要人判断都不算。不是 Turborepo 仓库时跳过。
  */
 
@@ -14,7 +14,7 @@ import { findTurboRoot } from './turbo.ts'
 const RELEVANT = /(?:^|\/)(?:package\.json|turbo\.jsonc?|tsconfig[^/]*\.json)$/u
 
 /**
- * 组命令 check 的参数里这个单项用到的。check 在另一个插件里，不能引用它的声明，
+ * check 的参数里这条子命令用到的。check 在另一个插件里，不能引用它的声明，
  * 所以把用到的那一个按原样写成类型。
  */
 interface CheckArguments {

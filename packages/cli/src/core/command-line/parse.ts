@@ -1,15 +1,17 @@
 /**
- * argv → Invocation（执行哪个命令的哪条子命令或哪些单项、带什么参数）。只解析，不执行：插件的 `run` 由 run 阶段加载。
+ * argv → Invocation（执行哪几条、带什么参数）。只解析，不执行：插件的 `run` 由 run 阶段加载。
  *
- * 分三步：split.ts 找出命令名（带子命令的再找出子命令名），arguments.ts 按命令或子命令的声明分词和校验，
- * 最后在这里选出组命令要跑的单项。
+ * 分三步：split.ts 找出命令名，这里选出子命令，arguments.ts 按声明分词和校验。
+ * 两种带子命令的命令只在「名字写在哪、按谁的声明解析」上不同（locate），选出来以后的步骤都一样。
  */
 
 import type { GlobalFlags } from '../reserved.ts'
-import type { ArgumentValues } from '../../api/arguments.ts'
+import type { Tokens, Declared } from './arguments.ts'
+import type { OptionSpec, ArgumentValues } from '../../api/arguments.ts'
 import type {
   Registry,
-  RegisteredItem,
+  Runnable,
+  ParentCommand,
   RegisteredCommand,
   RegisteredSubcommand,
 } from '../registry/create.ts'
@@ -22,7 +24,7 @@ import { tokenize, readOptions, readPositionals } from './arguments.ts'
 export type Invocation =
   /**
    * 没写命令或写了 `--help`：只看帮助，`command` 是要看哪个命令；
-   * 写了子命令名时 `subcommand` 是那条子命令，只看它的参数
+   * 只写了一条子命令时 `subcommand` 是那一条，只看它
    */
   | {
       kind: 'help'
@@ -33,10 +35,11 @@ export type Invocation =
   | {
       kind: 'run'
       command: RegisteredCommand
-      /** 要执行的子命令（写了的，或者默认的）；命令没有子命令时是 undefined */
-      subcommand: RegisteredSubcommand | undefined
-      /** 组命令要跑的单项；不是组命令时是 undefined */
-      items: RegisteredItem[] | undefined
+      /**
+       * 要执行的：普通命令自己，或选中的子命令（写了的，或者默认的）。
+       * 只有 `multiple` 的命令可以有几条，还没有子命令时是空的
+       */
+      selected: Runnable[]
       args: ArgumentValues
       flags: GlobalFlags
     }
@@ -54,74 +57,148 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
       `没有 ${name} 这个命令${suggestion(name, registry.commands.keys())}：运行 pnpm ruleo --help 查看所有命令。`,
     )
   }
-  if (command.subcommands.size > 0) return parseSubcommand(command, rest, leading)
+  if (command.subcommands !== undefined) {
+    const words = argv.slice(0, argv.length - rest.length - 1)
+    return parseSubcommands(command, { flags: leading, words }, rest)
+  }
 
   const tokens = tokenize(command, rest)
   const flags = mergeFlags(leading, tokens.flags)
   // 看帮助时不校验：多半就是因为参数不会写才来看的
   if (flags.help) return { kind: 'help', command, subcommand: undefined, flags }
-
-  const options = readOptions(command, tokens.options)
-  const base = { kind: 'run', command, subcommand: undefined, flags } as const
-  if (command.group) {
-    return { ...base, items: selectItems(command, tokens.words), args: options }
+  const values = {
+    ...readOptions(command, tokens.options),
+    ...readPositionals(command, tokens.words),
   }
-  const values = { ...options, ...readPositionals(command, tokens.words) }
-  return { ...base, items: undefined, args: values }
+  return { kind: 'run', command, selected: [command], args: values, flags }
 }
 
-/** 带子命令的命令：参数按子命令自己的声明解析，别的子命令的参数不认 */
-function parseSubcommand(
-  command: RegisteredCommand,
-  words: string[],
-  leading: GlobalFlags,
-): Invocation {
-  const { flags: between, subcommand: name, rest } = splitSubcommand(words)
-  const written = name === undefined ? undefined : findSubcommand(command, name)
+/** 写在命令名前面的：全局参数，以及原来的写法（报错里给出改好的命令时用） */
+interface Leading {
+  flags: GlobalFlags
+  words: string[]
+}
+
+function parseSubcommands(command: ParentCommand, leading: Leading, rest: string[]): Invocation {
+  const { names, declared, tokens } = locate(command, rest)
+  const flags = mergeFlags(leading.flags, tokens.flags)
+  if (flags.help) {
+    // 没写子命令名、或写了几个时，看的是整条命令的帮助：列出有哪些子命令
+    const [first, ...others] = names.map((name) => findSubcommand(command, name))
+    return { kind: 'help', command, subcommand: others.length === 0 ? first : undefined, flags }
+  }
+  if (!command.multiple && names.length === 0) rejectMisplaced(command, leading, rest)
+  if (declared === undefined) throw missingSubcommand(command)
+
+  // 先查参数再认名字：multiple 的命令里参数名写错时，它的值会落进 names
+  const values = {
+    ...readOptions(declared, tokens.options, subcommandsOf(command)),
+    ...readPositionals(declared, tokens.words),
+  }
+  const selected = new Set(names.map((name) => findSubcommand(command, name)))
+  return {
+    kind: 'run',
+    command,
+    selected: selected.size > 0 ? [...selected] : defaultSubcommands(command),
+    args: values,
+    flags,
+  }
+}
+
+interface Located {
+  /** 写了哪些子命令名；没写时是空的 */
+  names: string[]
+  /** 参数按谁的声明解析；没写子命令名、也没有默认的那一条时是 undefined */
+  declared: Declared | undefined
+  tokens: Tokens
+}
+
+/** 找出子命令名，并按对应的声明分词。两种带子命令的命令只在这里不同 */
+function locate(command: ParentCommand, rest: string[]): Located {
+  if (command.multiple) {
+    // 几条共用命令的参数：不用先知道选了谁就能分词，名字写在参数前后都行
+    const tokens = tokenize(command, rest)
+    return {
+      names: tokens.words.map((word) => word.value),
+      declared: command,
+      tokens: { ...tokens, words: [] },
+    }
+  }
+  // 每条有自己的参数：要先知道是哪条才能分词，所以名字要紧跟在命令名后面
+  const { flags, subcommand: name, rest: after } = splitSubcommand(rest)
+  const declared =
+    name === undefined ? defaultSubcommands(command)[0] : findSubcommand(command, name)
+  const tokens = tokenize(declared ?? { name: command.name, args: {} }, after)
+  return {
+    names: name === undefined ? [] : [name],
+    declared,
+    tokens: { ...tokens, flags: mergeFlags(flags, tokens.flags) },
+  }
+}
+
+function subcommandsOf(command: ParentCommand): RegisteredSubcommand[] {
+  return [...command.subcommands].map(([, subcommand]) => subcommand)
+}
+
+/** 不写子命令名时执行哪几条；空的是要求写（或者还没有子命令） */
+function defaultSubcommands(command: ParentCommand): RegisteredSubcommand[] {
+  if (command.multiple) return subcommandsOf(command)
   const fallback =
     command.defaultSubcommand === undefined
       ? undefined
       : command.subcommands.get(command.defaultSubcommand)
-  const subcommand = written ?? fallback
-  const tokens = tokenize(subcommand ?? command, rest)
-  const flags = mergeFlags(leading, between, tokens.flags)
-  // 没写子命令名时看的是整条命令的帮助：列出有哪些子命令
-  if (flags.help) return { kind: 'help', command, subcommand: written, flags }
-  if (subcommand === undefined) throw missingSubcommand(command, rest)
-
-  const siblings = [...command.subcommands]
-    .map(([, other]) => other)
-    .filter((other) => other !== subcommand)
-  const values = {
-    ...readOptions(subcommand, tokens.options, siblings),
-    ...readPositionals(subcommand, tokens.words),
-  }
-  return { kind: 'run', command, subcommand, items: undefined, args: values, flags }
+  return fallback === undefined ? [] : [fallback]
 }
 
-function findSubcommand(command: RegisteredCommand, name: string): RegisteredSubcommand {
+/**
+ * 命令名后面先写了参数，再写子命令名：报错里给出改好的命令。不查的话，名字会被当成默认那条的位置参数，
+ * 报的是「默认那条不接受这个位置参数」。
+ * 分词用全部子命令的参数，才分得出哪个词是参数的值；同名的以默认那条为准，它合法的写法不会报错。
+ */
+function rejectMisplaced(command: ParentCommand, leading: Leading, rest: string[]): void {
+  const declarations = [...subcommandsOf(command), ...defaultSubcommands(command)]
+  const options = Object.assign(
+    {},
+    ...declarations.map(({ args }) => args.options ?? {}),
+  ) as Record<string, OptionSpec>
+  const { words } = tokenize({ name: command.name, args: { options } }, rest)
+  const misplaced = words.find((word) => !word.isEscaped && command.subcommands.has(word.value))
+  if (misplaced === undefined) return
+  const others = rest.filter((_, index) => index !== misplaced.index)
+  const fixed = [...leading.words, command.name, misplaced.value, ...others]
+    .map((word) => quote(word))
+    .join(' ')
+  throw cliError(
+    'OPTION_BEFORE_SUBCOMMAND',
+    `把子命令名 ${misplaced.value} 挪到 ${command.name} 后面、参数前面：pnpm ruleo ${fixed}。`,
+  )
+}
+
+/** 照着敲能用：有空格、引号这类字符的词加上单引号 */
+function quote(word: string): string {
+  return /^[\w%+,./:=@-]+$/u.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`
+}
+
+function findSubcommand(command: ParentCommand, name: string): RegisteredSubcommand {
   const subcommand = command.subcommands.get(name)
   if (subcommand !== undefined) return subcommand
+  const names = subcommandsOf(command).map((each) => each.shortName)
+  const available = names.length === 0 ? '' : `可以写 ${names.join('、')}，`
   throw cliError(
     'UNKNOWN_SUBCOMMAND',
-    `${command.name} 没有 ${name} 这个子命令${suggestion(name, command.subcommands.keys())}：可以写 ${subcommandList(command)}，运行 pnpm ruleo ${command.name} --help 查看各自做什么。`,
+    `${command.name} 没有 ${name} 这个子命令${suggestion(name, names)}：${available}运行 pnpm ruleo ${command.name} --help 查看各自做什么。`,
   )
 }
 
 /** 没写子命令、也没有默认的子命令 */
-function missingSubcommand(command: RegisteredCommand, rest: string[]): Error {
-  const [first] = rest
-  const usage = `pnpm ruleo ${command.name} <子命令>`
+function missingSubcommand(command: ParentCommand): Error {
+  const names = subcommandsOf(command)
+    .map((each) => each.shortName)
+    .join('、')
   return cliError(
     'MISSING_SUBCOMMAND',
-    first === undefined
-      ? `${command.name} 后面要写子命令：${usage}，可以写 ${subcommandList(command)}；运行 pnpm ruleo ${command.name} --help 查看各自做什么。`
-      : `子命令名要紧跟在 ${command.name} 后面：${usage} ${first}，可以写 ${subcommandList(command)}。`,
+    `${command.name} 后面要写子命令：pnpm ruleo ${command.name} <子命令>，可以写 ${names}；运行 pnpm ruleo ${command.name} --help 查看各自做什么。`,
   )
-}
-
-function subcommandList(command: RegisteredCommand): string {
-  return [...command.subcommands].map(([name]) => name).join('、')
 }
 
 function mergeFlags(...sources: GlobalFlags[]): GlobalFlags {
@@ -131,24 +208,4 @@ function mergeFlags(...sources: GlobalFlags[]): GlobalFlags {
     patch: sources.some((flags) => flags.patch),
     debug: sources.some((flags) => flags.debug),
   }
-}
-
-/** 组命令的位置参数是单项的名字：不写就跑全部，写了只跑写的那几个（短名或全名都行） */
-function selectItems(command: RegisteredCommand, words: string[]): RegisteredItem[] {
-  if (words.length === 0) return [...command.items].map(([, item]) => item)
-  const selected = new Set<RegisteredItem>()
-  for (const word of words) {
-    const shortName = word.startsWith(`${command.name}.`)
-      ? word.slice(command.name.length + 1)
-      : word
-    const item = command.items.get(shortName)
-    if (item === undefined) {
-      throw cliError(
-        'UNKNOWN_ITEM',
-        `${command.name} 里没有 ${word} 这个单项${suggestion(shortName, command.items.keys())}：运行 pnpm ruleo ${command.name} --help 查看所有单项。`,
-      )
-    }
-    selected.add(item)
-  }
-  return [...selected]
 }

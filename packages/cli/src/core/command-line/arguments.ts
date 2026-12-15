@@ -36,16 +36,25 @@ interface OptionToken {
   inlineValue: boolean | undefined
 }
 
+/** 不带 `-` 的词，或 `--` 之后的词 */
+interface WordToken {
+  value: string
+  /** 是传给 tokenize 的第几个词 */
+  index: number
+  /** 写在 `--` 之后：使用者写明了它不是参数，也不是子命令名 */
+  isEscaped: boolean
+}
+
 export interface Tokens {
   /** 写在命令名后面的全局参数 */
   flags: GlobalFlags
   options: OptionToken[]
-  /** 不带 `-` 的词和 `--` 之后的词，按出现顺序 */
-  words: string[]
+  /** 按出现顺序 */
+  words: WordToken[]
 }
 
 /** 按谁的声明解析：命令或子命令。`name` 写进报错里的用法（`pnpm ruleo <name> --help`） */
-type Declared = Pick<RegisteredCommand, 'args' | 'name'>
+export type Declared = Pick<RegisteredCommand, 'args' | 'name'>
 
 /** 全局参数也声明给 parseArgs：它才知道 `-h` 是 `--help`、这些参数不带值 */
 const GLOBAL_OPTIONS: ParseArgsOptionsConfig = Object.fromEntries(
@@ -76,10 +85,13 @@ export function tokenize(command: Declared, rest: string[]): Tokens {
   })
 
   const result: Tokens = { flags: noFlags(), options: [], words: [] }
+  let isEscaped = false
   for (const token of tokens) {
-    if (token.kind === 'positional') result.words.push(token.value)
-    if (token.kind !== 'option') continue
-    if (!isGlobalFlag(token.name)) {
+    if (token.kind === 'option-terminator') {
+      isEscaped = true
+    } else if (token.kind === 'positional') {
+      result.words.push({ value: token.value, index: token.index, isEscaped })
+    } else if (!isGlobalFlag(token.name)) {
       result.options.push(token)
     } else if (token.value === undefined) {
       result.flags[token.name] = !isNegated(token)
@@ -92,7 +104,7 @@ export function tokenize(command: Declared, rest: string[]): Tokens {
 
 /**
  * 参数的值，键是声明的名字；没写的参数是 undefined，可以写多次的是空数组。
- * `siblings` 是同一条命令的其他子命令：写了它们的参数时，报错里说是谁的
+ * `siblings` 是同一条命令的全部子命令：写了别的子命令的参数时，报错里说是谁的
  */
 export function readOptions(
   command: Declared,
@@ -177,7 +189,8 @@ function readValue(command: Declared, token: OptionToken, option: OptionSpec): n
 }
 
 /** 位置参数按声明的顺序取值；少了必填的、多出来的都报错 */
-export function readPositionals(command: Declared, words: string[]): ArgumentValues {
+export function readPositionals(command: Declared, tokens: WordToken[]): ArgumentValues {
+  const words = tokens.map((token) => token.value)
   const declared = command.args.positionals ?? []
   const values: ArgumentValues = {}
   let used = 0

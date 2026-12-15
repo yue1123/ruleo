@@ -1,5 +1,5 @@
 /**
- * 文字输出：每一项一行状态，标上来自哪个插件，后面是它的问题和正文。
+ * 文字输出：每一条一行状态，标上来自哪个插件，后面是它的问题和正文。
  * 正文自己分了段（里面有空行）的，和下一项之间也空一行：不然下一项的状态行会贴在它最后一段后面。
  */
 
@@ -19,8 +19,8 @@ export function formatText(
   outcomes: Outcome[],
   isColored: boolean,
 ): string {
-  if (command.group && outcomes.length === 0) {
-    return `${command.name} 里还没有单项：插件在 items.${command.name} 里添加。\n`
+  if (outcomes.length === 0) {
+    return `${command.name} 还没有子命令：插件在 subcommands.${command.name} 里添加。\n`
   }
   // validateStream: false：要不要上色已经按 Io 判断过了，不让 Node 再去看 process.stdout
   const paint: Paint = (format, text) =>

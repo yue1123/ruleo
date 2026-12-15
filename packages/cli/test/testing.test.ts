@@ -51,7 +51,7 @@ const release = definePlugin({
               run: defineRun<Record<never, never>, Options>(({ options }) => ({
                 ok: true,
                 data: [options.registry],
-                // 子命令和普通命令一样能设 exitCode
+                // 一次只执行一条的子命令和普通命令一样能设 exitCode
                 exitCode: 0,
               })),
             }),
@@ -64,7 +64,7 @@ const release = definePlugin({
         Promise.resolve({ run: defineRun(() => ({ ok: true, text: 1 as unknown as string })) }),
     },
   },
-  items: {
+  subcommands: {
     check: {
       versions: {
         description: '版本号一致',
@@ -133,16 +133,16 @@ describe('runCommand', () => {
     expect(logs).toEqual(['发布 root', '调试信息'])
   })
 
-  it('单项用全名', async () => {
-    const { result } = await runCommand(plugin, 'check.versions', { packages: PACKAGES })
+  it('往别的命令里加的子命令也用全名', async () => {
+    const { result } = await runCommand(plugin, 'check versions', { packages: PACKAGES })
     expect(result).toEqual({ ok: true, data: ['root', '@x/ui'] })
   })
 
   it('config：传给 context.config，不写时是空对象', async () => {
     const generate = { source: 'git@example.com:team/templates.git', ref: 'v1' }
-    const { result } = await runCommand(plugin, 'check.settings', { config: { generate } })
+    const { result } = await runCommand(plugin, 'check settings', { config: { generate } })
     expect(result.data).toEqual({ generate })
-    const { result: empty } = await runCommand(plugin, 'check.settings')
+    const { result: empty } = await runCommand(plugin, 'check settings')
     expect(empty.data).toEqual({})
   })
 
@@ -154,7 +154,7 @@ describe('runCommand', () => {
   it('changedFiles：假的改动文件，workspace.affected() 按真实的规则算影响到的包，不碰 git', async () => {
     const packages = [...PACKAGES, { name: 'app', dir: 'apps/app', dependencies: ['@x/ui'] }]
     const changed = async (changedFiles?: string[]) => {
-      const { result } = await runCommand(plugin, 'check.changed', {
+      const { result } = await runCommand(plugin, 'check changed', {
         packages,
         ...(changedFiles !== undefined && { changedFiles }),
       })
@@ -190,7 +190,7 @@ describe('runCommand', () => {
 
   it('名字不对时列出可以执行的', async () => {
     await expect(runCommand(plugin, 'publsh')).rejects.toThrow(
-      '插件「release」里没有 publsh 这条命令、子命令或单项，可以执行的有：publish、channel list、broken、check.versions、check.changed、check.settings。',
+      '插件「release」里没有 publsh 这条命令或子命令，可以执行的有：publish、channel list、broken、check versions、check changed、check settings。',
     )
   })
 })

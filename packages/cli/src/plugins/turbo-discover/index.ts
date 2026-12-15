@@ -3,7 +3,7 @@
  * 只给建议，不改 turbo.json；`--patch` 把确定的改法输出成 git diff。
  *
  * 入口只放声明：发现程序（discover.ts 和它引用的模块）执行到时才加载。
- * 同一套判断也作为单项 `check.turbo` 加进 check。
+ * 同一套判断也作为子命令 `check turbo` 加进 check。
  */
 
 import { definePlugin, defineArguments } from '../../index.ts'
@@ -25,7 +25,7 @@ export const turboDiscover = definePlugin({
       run: () => import('./run.ts'),
     },
   },
-  items: {
+  subcommands: {
     check: {
       turbo: {
         description: 'turbo 里声明的任务，配置和脚本实际做的事对得上',

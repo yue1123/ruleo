@@ -8,37 +8,35 @@ import type { ContextOf } from './context.ts'
 import type { NoArguments, ArgumentsSpec, InferArguments } from './arguments.ts'
 
 /**
- * 插件新增的命令，三种写法选一种：
+ * 插件新增的命令，两种写法选一种：
  * - 普通命令：写 `run`
- * - 组命令（`group: true`）：自己不带 `run`，执行的是各插件加进来的单项
- * - 带子命令（`subcommands`）：自己不带 `run` 和 `args`，`pnpm ruleo 命令 子命令` 执行那条子命令
+ * - 带子命令的命令（`subcommands`）：自己不带 `run`，执行的是子命令，命令行上写 `pnpm ruleo 命令 子命令`。
+ *   默认每次只执行一条；写了 `multiple: true` 时一次可以执行几条
  */
 interface CommandDeclaration {
   description: string
-  /** 组命令的参数由所有单项共用，不能有位置参数（位置参数用来选单项） */
+  /** 普通命令的参数；`multiple` 时由几条子命令共用，不能有位置参数（位置参数是子命令的名字） */
   args?: ArgumentsSpec
   run?: () => Promise<unknown>
-  group?: true
-  /** 键是子命令名，命令行上写在命令名后面：`pnpm ruleo ai pull` */
+  /** 键是子命令名。`multiple` 的命令可以写成 `{}`：子命令都由别的插件加 */
   subcommands?: Record<string, SubcommandDeclaration>
-  /** 只写命令名、不写子命令时执行哪一条；不写时要求写子命令 */
+  /**
+   * 一次可以执行几条子命令：不写子命令名时全部执行，写几个名字就执行那几条（同时跑，互不影响，不能设 exitCode）；
+   * 别的插件能用 `subcommands` 往里加。参数由几条共用，写在命令的 `args` 里，不写在子命令上
+   */
+  multiple?: true
+  /** 每次只执行一条时，只写命令名执行哪一条；不写时要求写子命令 */
   default?: string
 }
 
 /**
- * 一条子命令：和普通命令一样有自己的参数和 `run`。
+ * 一条子命令。参数写在这里；所在的命令是 `multiple` 的时，参数写在命令上，`run` 按那一份写。
  * `run` 在这里是可选的、由 `Checked` 要求：写成必填的话，漏写 run 会让整份声明推不出来，别处的错跟着报不出来
  */
-interface SubcommandDeclaration {
+export interface SubcommandDeclaration {
   description: string
   args?: ArgumentsSpec
   run?: () => Promise<unknown>
-}
-
-/** 往组命令里加的单项，全名是 `组命令.单项` */
-interface ItemDeclaration {
-  description: string
-  run: () => Promise<unknown>
 }
 
 export interface PluginDeclaration {
@@ -46,8 +44,11 @@ export interface PluginDeclaration {
   /** 插件按哪个版本的插件 API 写，不兼容时 CLI 报错 */
   apiVersion: number
   commands?: Record<string, CommandDeclaration>
-  /** 第一层是组命令的名字，第二层是单项的名字；只能新增，和已有单项重名时报错 */
-  items?: Record<string, Record<string, ItemDeclaration>>
+  /**
+   * 往别的命令里加子命令：第一层是命令名，第二层是子命令名，如 `{ check: { 'i18n-keys': { … } } }`。
+   * 那个命令要声明了 `multiple: true`；只能新增，和已有的子命令重名时报错
+   */
+  subcommands?: Record<string, Record<string, SubcommandDeclaration>>
 }
 
 /** `ruleo.config.ts` 的 plugins 里放的东西：声明加上使用方传的选项 */
@@ -103,32 +104,24 @@ type ArgumentsOf<Command> = Command extends { args: infer Arguments extends Argu
   ? Arguments
   : NoArguments
 
-/** 一条命令的子命令的 `run` */
-type SubcommandLoads<Command> = Command extends {
-  subcommands: infer Subcommands extends Record<string, unknown>
-}
-  ? {
-      [Name in keyof Subcommands]: Subcommands[Name] extends { run: infer Load } ? Load : never
-    }[keyof Subcommands]
-  : never
+/** 一组子命令的 `run` */
+type SubcommandLoads<Subcommands> = {
+  [Name in keyof Subcommands]: Subcommands[Name] extends { run: infer Load } ? Load : never
+}[keyof Subcommands]
 
 /** 插件里所有的 `run` */
 type Loads<Declaration extends PluginDeclaration> =
   | {
-      [Group in keyof Declaration['items']]: {
-        [Name in keyof Declaration['items'][Group]]: Declaration['items'][Group][Name] extends {
-          run: infer Load
-        }
-          ? Load
-          : never
-      }[keyof Declaration['items'][Group]]
-    }[keyof Declaration['items']]
+      [Name in keyof Declaration['subcommands']]: SubcommandLoads<Declaration['subcommands'][Name]>
+    }[keyof Declaration['subcommands']]
   | {
       [Name in keyof Declaration['commands']]: Declaration['commands'][Name] extends {
         run: infer Load
       }
         ? Load
-        : SubcommandLoads<Declaration['commands'][Name]>
+        : Declaration['commands'][Name] extends { subcommands: infer Subcommands }
+          ? SubcommandLoads<Subcommands>
+          : never
     }[keyof Declaration['commands']]
 
 /** 一个 `run` 要求的选项；没用到选项的是 unknown */
@@ -162,16 +155,33 @@ interface CheckedRun<Command, Options> {
  */
 type Forbidden<Reason extends string> = { [Key in Reason]: never }
 
-type CheckedCommand<Command, Options> = Command extends { group: true }
-  ? { run?: never; subcommands?: Forbidden<'组命令不能有子命令'>; default?: never }
-  : Command extends { subcommands: infer Subcommands extends Record<string, unknown> }
-    ? {
-        run?: Forbidden<'带子命令的命令不能有自己的 run'>
-        args?: Forbidden<'带子命令的命令不能有自己的 args'>
-        default?: Forbidden<'default 要写成一条子命令的名字'> | keyof Subcommands
-        subcommands: { [Name in keyof Subcommands]: CheckedRun<Subcommands[Name], Options> }
-      }
-    : CheckedRun<Command, Options> & { default?: Forbidden<'只有带子命令的命令能写 default'> }
+/** `multiple` 的命令里的子命令：`args` 在命令上，`Load` 按它写 */
+interface CheckedSharing<Load> {
+  args?: Forbidden<'multiple 的命令，参数由几条子命令共用：写在命令的 args 里'>
+  run: Load
+}
+
+type CheckedCommand<Command, Options> = Command extends {
+  subcommands: infer Subcommands extends Record<string, unknown>
+}
+  ? { run?: Forbidden<'带子命令的命令不能有自己的 run'> } & (Command extends { multiple: true }
+      ? {
+          default?: Forbidden<'multiple 的命令不写子命令时全部执行，没有 default'>
+          subcommands: {
+            [Name in keyof Subcommands]: CheckedSharing<
+              LoadRun<InferArguments<ArgumentsOf<Command>>, Options>
+            >
+          }
+        }
+      : {
+          args?: Forbidden<'每次只执行一条子命令的命令不能有自己的 args：写进用到它的子命令里'>
+          default?: Forbidden<'default 要写成一条子命令的名字'> | keyof Subcommands
+          subcommands: { [Name in keyof Subcommands]: CheckedRun<Subcommands[Name], Options> }
+        })
+  : CheckedRun<Command, Options> & {
+      multiple?: Forbidden<'只有带子命令的命令能写 multiple'>
+      default?: Forbidden<'只有带子命令的命令能写 default'>
+    }
 
 /** 和声明取交集：`run` 指向的模块不是按这条命令的 `args` 写的，报错落在 `run` 那一行 */
 export interface Checked<Declaration extends PluginDeclaration> {
@@ -181,10 +191,12 @@ export interface Checked<Declaration extends PluginDeclaration> {
       OptionsOf<Declaration>
     >
   }
-  items?: {
-    [Group in keyof Declaration['items']]: {
-      // 单项按组命令的 args 写，组命令可能在别的插件里：这里不检查 args，只检查选项
-      [Name in keyof Declaration['items'][Group]]: { run: LoadRun<never, OptionsOf<Declaration>> }
+  subcommands?: {
+    [Command in keyof Declaration['subcommands']]: {
+      // 按那个命令的 args 写，命令可能在别的插件里：这里不检查 args，只检查选项
+      [Name in keyof Declaration['subcommands'][Command]]: CheckedSharing<
+        LoadRun<never, OptionsOf<Declaration>>
+      >
     }
   }
 }
