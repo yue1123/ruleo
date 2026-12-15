@@ -177,7 +177,7 @@ const CASES: Case[] = [
     argv: ARGS,
     repo: { [VUE_TEMPLATE]: '<h1>\n<%= titel %></h1>\n' },
     code: 'GENERATE_TEMPLATE_INVALID',
-    message: `在模板仓库里改 ${VUE_TEMPLATE} 第 2 行的 <%= titel %>：没有 titel 这个变量，能用的有 path、name、title、layout、api。`,
+    message: `在模板仓库里改 ${VUE_TEMPLATE} 第 2 行的 <%= titel %>：没有 titel 这个变量，能用的有 path、name、directory、title、layout、api。`,
   },
   {
     name: '文件名里用了没定义的变量',
@@ -185,7 +185,7 @@ const CASES: Case[] = [
     repo: { 'generators/page/vue/src/__titel__.ts': '' },
     code: 'GENERATE_TEMPLATE_INVALID',
     message:
-      '在模板仓库里改 generators/page/vue/src/__titel__.ts 的文件名里的 __titel__：没有 titel 这个变量，能用的有 path、name、title、layout、api。',
+      '在模板仓库里改 generators/page/vue/src/__titel__.ts 的文件名里的 __titel__：没有 titel 这个变量，能用的有 path、name、directory、title、layout、api。',
   },
   {
     name: '不认识的变换',
@@ -314,7 +314,7 @@ const CASES: Case[] = [
     },
     code: 'GENERATE_MANIFEST_INVALID',
     message:
-      '在模板仓库里给 generators.json 的 generators.page.options 的 name 换个名字：name 和 path 是内置的变量（名字的最后一段和整个名字）。',
+      '在模板仓库里给 generators.json 的 generators.page.options 的 name 换个名字：path、name、directory 是内置的变量（整个名字、名字的最后一段、去掉最后一段的部分）。',
   },
 ]
 

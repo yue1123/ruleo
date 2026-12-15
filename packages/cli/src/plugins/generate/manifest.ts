@@ -37,7 +37,7 @@ const GENERATOR_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 /** 选项名是模板里的变量名 */
 const OPTION_NAME = /^[a-z][a-zA-Z0-9]*$/u
 /** 内置的变量，选项不能和它们重名 */
-const BUILTIN_VARIABLES = new Set(['name', 'path'])
+const BUILTIN_VARIABLES = new Set(['name', 'path', 'directory'])
 const FRAMEWORKS: readonly string[] = ['vue', 'react'] satisfies Framework[]
 const BASES: readonly unknown[] = ['package', 'root'] satisfies Generator['base'][]
 
@@ -164,7 +164,7 @@ function readOption(key: string, value: unknown, parent: string): GeneratorOptio
   }
   if (BUILTIN_VARIABLES.has(key)) {
     throw invalid(
-      `在模板仓库里给 ${parent} 的 ${key} 换个名字：name 和 path 是内置的变量（名字的最后一段和整个名字）。`,
+      `在模板仓库里给 ${parent} 的 ${key} 换个名字：path、name、directory 是内置的变量（整个名字、名字的最后一段、去掉最后一段的部分）。`,
     )
   }
   const where = `${parent}.${key}`

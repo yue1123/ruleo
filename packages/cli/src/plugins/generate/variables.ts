@@ -10,7 +10,10 @@ import type { Variables } from './template.ts'
 import { nameProblem } from './names.ts'
 import { generateError } from './errors.ts'
 
-/** `path` 是名字原样，`name` 是名字的最后一段，其余是生成器的选项 */
+/**
+ * `path` 是名字原样，`name` 是名字的最后一段，`directory` 是去掉最后一段的部分（`users/UserCard` 的 `users`，
+ * 只有一段时是空字符串），其余是生成器的选项
+ */
 export function resolveVariables(
   generator: Generator,
   name: string,
@@ -24,9 +27,11 @@ export function resolveVariables(
     )
   }
   const given = parseSettings(generator, settings)
+  const separator = name.lastIndexOf('/')
   const variables = new Map([
     ['path', name],
-    ['name', name.split('/').at(-1) ?? name],
+    ['name', name.slice(separator + 1)],
+    ['directory', separator === -1 ? '' : name.slice(0, separator)],
   ])
   for (const [key, option] of Object.entries(generator.options)) {
     const value = given.get(key) ?? option.default

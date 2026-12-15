@@ -153,6 +153,21 @@ describe('生成', () => {
     expect(readFile(root, 'packages/web/packages/date-utils/package.json')).toBeUndefined()
   })
 
+  it('directory 是名字去掉最后一段；只有一段时是空的，放进路径会拼出空的段而报错', async () => {
+    const repository = templateRepository({
+      'generators/api/src/pages/__directory__/components/__name__.ts':
+        "export const directory = '<%= directory %>'\n",
+    })
+    const root = appProject(repository)
+    const library = path.join(root, 'packages/lib')
+    await generateJson(library, 'api', 'users/admin/user-card')
+    expect(readFile(root, 'packages/lib/src/pages/users/admin/components/user-card.ts')).toBe(
+      "export const directory = 'users/admin'\n",
+    )
+    const { exitCode, error } = await generateJson(library, 'api', 'user-card')
+    expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_INVALID_PATH' })
+  })
+
   it('--set 写的值代替默认值', async () => {
     const { root, web } = setup()
     await generateJson(web, ...PAGE_ARGUMENTS, '--set', 'layout=blank', '--set', 'title=用户')
