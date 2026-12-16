@@ -199,7 +199,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，阶段 4 的 `sync` 由 `ai` 取代并已完成，另外加了 `run` 和 `generate`；剩下的（`explain`、skill、插件 API 对外）还没做。实施方案、包结构和插件 API 见 `docs/contributing/ruleo-cli.md`，为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订；用法在 `docs/guide/ruleo.md`、`docs/reference/ruleo.md`
 - 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档、帮助和报错里一律写 `pnpm ruleo <命令>`
 - 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往命令里加子命令（`check turbo` 是 turbo-discover 插件加的）
-- `check` 的内置子命令（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 经 turbo（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有或任务没声明时逐包 `pnpm run`；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）。几条一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
+- `check` 的内置子命令（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 先问 turbo 会安排哪些包（`--dry=json`）再经 turbo 跑（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有 turbo 或 turbo 没安排的包逐包 `pnpm run`，**不能确认跑过的包不算通过**；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）或 turbo.json 声明了 `//#脚本名`。几条一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
 - `check --changed` 的范围由内核服务 `workspace.affected()` 算（`src/core/services/affected.ts`），几条子命令共用一份：改动 = 当前分支从主分支（origin/HEAD，其次 main、master）分叉后的提交 + 未提交的改动 + 未跟踪的文件；影响到的包 = 改动所在的包 + 依赖它们的包；不属于任何子包的文件改了算所有包受影响，只有 `*.md` 例外。改规则时先改 `test/affected.test.ts`
 - 内核服务抛的 `CliError` 经插件的 `run` 原样往外传（`core/run/invoke.ts`），不算插件出错
 - 要把终端交给子进程时用上下文的 `foreground(命令, 参数, { cwd })`，不要自己 `spawn` 再 `stdio: 'inherit'`：子进程运行期间 bin.ts 不理 SIGINT（由子进程收尾）、把 SIGTERM 转给它；要按子进程的退出码退出就返回 `Result.exitCode`（`multiple` 的命令里的子命令不能设）。上下文的 `terminal` 只在接着终端、且不是 CI 和 agent 时才有
@@ -211,7 +211,9 @@ router → pages → components → hooks → api / stores → types / utils
   - 会在使用者机器上执行的东西不能自己写进去：hook 要 `approve` 过这个版本（哈希，agent 里一律拒绝），自动同步不写新增、改过的 stdio MCP 服务。放宽之前先和用户确认
   - Claude Code、Codex 的 hook 写在主检出里，几个 worktree 共用：改 hook 的合并逻辑时考虑别的范围的账本（`others`）
   - 自动同步的入口脚本在 `launcher.ts`（POSIX sh，改了用 dash 也跑一遍）：必须马上返回、退出码 0、没有输出；写进工具的命令是固定的一句，**不要改它**，一改 Codex 的使用者就要重新信任
-  - 会写文件的子命令用 `withLock` 包起来，`--dry-run` 和 `status` 不拿锁、不改文件
+  - 会写文件、会动团队仓库克隆的子命令用 `withLock` 包起来（`pull --dry-run` 要 reset 克隆，也拿锁）；`status`、`install` / `uninstall` 的 `--dry-run` 不拿锁、不改文件
+  - 运行 git 只经过 `git.ts` 的 `git` / `gitBytes`：它去掉继承来的 `GIT_DIR` 等变量（在 git hook 里运行时指向使用者的项目，`reset --hard` 会打过去），并把报错里的密码去掉。被中断以后 git 的结果都不可信，写文件之前要 `signal.throwIfAborted()`。输出团队仓库地址时用 `redact`
+  - 写文件用 `files.ts` 的 `writeFileSafely`（先写旁边再改名），不直接 `writeFile`：`~/.claude.json` 写坏一半就丢了使用者的全部设置
   - `push` 不碰 `team-repo/` 的工作区（pull 会 `reset --hard`），在临时 worktree 里做。改了 `renderRule` 的格式要同步 `restore.ts`；密钥只认格式明确的（`secrets.ts`），没有跳过的参数，所以宁可漏也不要误报。测试里的假密钥要拼接着写，否则过不了提交前的密钥检查
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开

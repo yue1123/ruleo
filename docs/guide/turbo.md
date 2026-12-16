@@ -164,7 +164,6 @@ turbo 配置里有 1 个脚本的配置和它实际做的事对不上，按下�
           ]
         }
       }
-      注意：build 如果写在包自己的 turbo.json 里，改那里
 
 上面对 turbo.json 的改法可以直接拿到补丁：pnpm ruleo turbo-discover --patch > turbo.patch，再 git apply turbo.patch。
 
@@ -212,7 +211,9 @@ git apply --check turbo.patch && git apply turbo.patch
 ```
 
 - 只改要改的那几处，文件里的注释、缩进、键的顺序都不动
+- 改在声明这个任务的地方：包自己的 `turbo.json`、根目录的 `包名#任务名`，或者根目录的 `任务名`（几个包共用的一份）
 - 包里要另放一份 `turbo.json` 时，补丁里就是新建这个文件
+- 在仓库根目录应用：`git apply` 会跳过当前目录以外的文件，而且不报错
 - 「需要人判断」的脚本没有确定的答案，不进补丁；[写下判断](#manual) 之后再跑一次，它的改法才会出现
 - `git apply --check` 失败说明文件在扫描之后变过，重新生成一次
 
@@ -279,8 +280,9 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 
 常见的构建、检查工具它都认识（vite、tsc、vue-tsc、tsdown、eslint、oxlint、stylelint、prettier、vitest、depcruise 等）。报告和脚本实际做的事对不上时，用上面的写法告诉它。
 
-::: details 判断不准的几种情况：改过输出目录、先清理再构建、参数挡住了子命令、少见的 shell 写法
+::: details 判断不准的几种情况：结果写到文件、改过输出目录、先清理再构建、参数挡住了子命令、少见的 shell 写法
 
+- **结果写到文件**：`eslint -o report.json` 这类检查会产出文件，归为「需要人判断」，写成 `build` 并带上 `outputs`
 - **改过输出目录**：产出目录按工具的默认值推断（vite 的 `dist`、vitepress 的 `.vitepress/dist`），在 `vite.config`、`tsdown.config` 里改过就会推断错。命令行写了 `--outDir` 时以命令行为准
 - **先清理再构建**：`rimraf dist && vite build` 会被当成有副作用，`build` 开着缓存就报「配置可疑」。在这个包的 `turboDiscover.scripts` 里写 `"build": { "category": "build", "outputs": ["dist/**"] }`
 - **参数挡住了子命令**：`vite --mode staging build` 这类常见参数（`--mode`、`--config` / `-c`、`--port` 等）的值它认得，会跳过；子命令前面是它不认识的参数（`vite --open build`）时，分不清 `build` 是参数的值还是子命令，归为「需要人判断」。把子命令写在最前面（`vite build --mode staging`）就不会有这个问题

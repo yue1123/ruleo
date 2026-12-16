@@ -270,6 +270,7 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `options`    | `ruleo.config.ts` 里传给这个插件的选项                                                                                                                                                                                                                                                                  |
 | `cwd`        | 在哪个目录运行的                                                                                                                                                                                                                                                                                       |
 | `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                                                                                                                                                                                |
+| `config`     | `ruleo.config.ts` 里 `plugins` 以外的设置（`scriptInfo`、`generate`），已经校验过；没有配置文件时是 `{}`                                                                                                                                                                                                |
 | `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                                                                                                                                                                                 |
 | `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；几条子命令一起执行时，每行带上自己的全名                                                                                                                                                                                        |
 | `env`        | 环境变量。起子进程要改其中几个时用 `{ ...env, 名字: 值 }`，不要读 `process.env`；颜色、agent、CI 看 `mode`                                                                                                                                                                                             |
@@ -409,7 +410,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 **插件作者能依赖的行为**（改动时同步这里和以后的「写一个插件」）：
 
-- 插件运行期间 `console.log` / `info` / `debug` 改写到 stderr，stdout 上只有内核输出的结果。管不到的：直接写 `process.stdout`、让子进程继承 stdout
+- 从加载 `ruleo.config.ts` 到执行完，`console` 里写到 stdout 的方法（`log`、`info`、`debug`、`dir`、`table` 等）都改写到 stderr，stdout 上只有内核输出的结果。管不到的：直接写 `process.stdout`、让子进程继承 stdout
 - 结果输出完进程就退出，不等插件留下的定时器和连接；要收尾的事放在 `run` 返回之前
 - 收到 Ctrl+C / SIGTERM 时触发 `context.signal`，最多等 1 秒，然后以 130 / 143 退出，不输出结果；等待期间再收到一次就立刻退出
 - `foreground` 起的子进程运行期间不是这样：Ctrl+C 交给子进程自己处理（终端把 SIGINT 发给整个前台进程组），只发给 ruleo 的 SIGTERM 转给子进程，ruleo 等它退出；要按子进程的退出码退出就返回 `{ ok, exitCode }`
@@ -470,9 +471,9 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 **已完成**，输出只做了下表的「先」这一步。和下面的计划不一样的地方：
 
 - `check turbo` 不在内置插件 `check` 里，由 turbo-discover 插件加进来：内置插件之间不互相引用，`check` 调不到发现程序
-- 子命令怎么运行脚本（`src/plugins/check/script.ts`）：有 turbo.json 时 `turbo run <脚本>`，按输出里 `包名:脚本: ` 的前缀认出失败的包；没有 turbo、或 turbo.json 里没声明这个任务时，在每个包里 `pnpm run <脚本>`。monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）
+- 子命令怎么运行脚本（`src/plugins/check/script.ts`）：有 turbo.json 时先用 `--dry=json` 问 turbo 会安排哪些包，再对它们 `turbo run <脚本>`，按输出里 `包名:脚本: ` 的前缀认出失败的包；没有 turbo、或 turbo 没有安排某个包的这个任务时，在那些包里 `pnpm run <脚本>`，不能确认跑过的包不算通过。monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则），或 `turbo.json` 里声明了 `//#脚本名`
 - 内置的子命令一个一个跑，不同时起：每个都会用满 CPU，叠在一起会让测试超时。所以排在后面的，`durationMs` 里包含等前面的时间
-- `--changed` 的规则见 [插件 API](#plugin-api) 里的 `workspace.affected()`。Knip 看的是整个仓库，只要有包受影响就整个跑；`check turbo` 只在改动碰了 `package.json`、`turbo.json`、`tsconfig` 时才跑
+- `--changed` 的规则见 [插件 API](#plugin-api) 里的 `workspace.affected()`。Knip 看的是整个仓库，只要有包受影响就整个跑；`check turbo` 只在改动碰了 JSON 文件时才跑（tsconfig 的 `extends` 能指向任何名字的 JSON）
 
 **做什么**：
 

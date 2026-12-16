@@ -159,13 +159,15 @@ pnpm ruleo check typecheck --json
 flowchart LR
   c["pnpm ruleo check"] --> q{"根目录有<br/>turbo.json？"}
   q -->|有| t["turbo run 脚本名<br/>没变的包命中缓存"]
+  t -->|turbo 没安排的包| p
   q -->|没有| p["每个包里<br/>pnpm run 脚本名"]
   t --> r["每个包：通过 / 失败<br/>和工具的输出"]
   p --> r
   class r ghHit
 ```
 
-- monorepo 里，根目录的同名脚本不跑：它一般是「跑全部包」的入口。例外是根目录本身就是应用的项目（没有 turbo，根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包）
+- monorepo 里，根目录的同名脚本不跑：它一般是「跑全部包」的入口。例外有两种：根目录本身就是应用（没有 turbo，根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包），或者 `turbo.json` 里声明了 `//#脚本名`
+- 有 turbo 但它没有安排某个包的这个脚本时（`turbo.json` 里没声明，或只给别的包声明了），那个包改用 `pnpm run`，不会漏掉
 - 几项检查一个接一个跑，不同时起：每个工具自己就会用满 CPU
 
 ## 看项目的结构 {#info}
@@ -285,10 +287,10 @@ pnpm ruleo run
 ↑↓ select  ·  ⏎ run  ·  esc exit
 ```
 
-- 搜索只看包名和脚本名，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
+- 搜索看包名、脚本名和 [脚本说明](/reference/ruleo#script-descriptions)，不看命令，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
 - 同一个包的脚本排在一起，包名只写在第一行（去掉 `@scope/`），每个包一种颜色（由包名算出，包不超过 16 个时互不相同；终端要支持 256 色），光标的竖线也是这个颜色；当前目录所在的包排在最前，标着 `◉` 和 `cwd`，其余的组按组里最匹配的一个排
 - 命中的字母加下划线，光标所在的那一行在后面显示命令
-- `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消
+- `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消，取消后屏幕上什么都不留
 
 回车以后列表收起，只留下选中的那一行，接着是实际运行的命令：
 
