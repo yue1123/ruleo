@@ -202,6 +202,16 @@ describe('packageOf', () => {
     expect(await owner('tsconfig.json')).toBe('root')
     expect(await owner('../outside.ts')).toBeUndefined()
   })
+
+  it('目录名只有一个字符的包：和根目录的 `.` 一样长，也比根目录深', async () => {
+    const root = project({
+      'package.json': manifest('root'),
+      'pnpm-workspace.yaml': "packages:\n  - 'a'\n",
+      'a/package.json': manifest('a'),
+    })
+    const owner = await createWorkspace(root).packageOf('a/src/x.ts')
+    expect(owner?.name).toBe('a')
+  })
 })
 
 describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {

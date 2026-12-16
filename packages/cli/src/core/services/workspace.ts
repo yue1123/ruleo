@@ -69,17 +69,14 @@ export function findPackage(
 ): WorkspacePackage | undefined {
   const relative = toPosix(path.relative(root, path.resolve(root, file)))
   if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return undefined
+  // 包含这个文件的目录一个套着一个，越深路径越长；根目录的 `.` 不是路径，单独放在最后
   let found: WorkspacePackage | undefined
   for (const candidate of packages) {
-    const isInside =
-      candidate.dir === '.' ||
-      relative === candidate.dir ||
-      relative.startsWith(`${candidate.dir}/`)
-    if (isInside && (found === undefined || candidate.dir.length > found.dir.length)) {
-      found = candidate
-    }
+    const { dir } = candidate
+    if (dir === '.' || (relative !== dir && !relative.startsWith(`${dir}/`))) continue
+    if (found === undefined || dir.length > found.dir.length) found = candidate
   }
-  return found
+  return found ?? packages.find(({ dir }) => dir === '.')
 }
 
 interface Described {
