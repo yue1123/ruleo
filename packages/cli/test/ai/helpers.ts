@@ -6,10 +6,8 @@
  */
 
 import path from 'node:path'
-import { PassThrough } from 'node:stream'
 import { vi, afterEach, beforeEach } from 'vitest'
-import { stripVTControlCharacters } from 'node:util'
-import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { Terminal } from '../../src/index.ts'
 import type { ToolId } from '../../src/plugins/ai/tools.ts'
@@ -17,7 +15,8 @@ import type { AiJson } from '../../src/plugins/ai/types.ts'
 
 import { runCli } from '../../src/testing.ts'
 import { compareStrings } from '../../src/index.ts'
-import { git, project, commitAll } from '../helpers.ts'
+import { git, write, project, commitAll } from '../helpers.ts'
+import { press, waitUntil, fakeTerminal } from '../terminal.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 
 /** 每个用例一个新的家目录：HOME 指向它，os.homedir() 和 git 都用它 */
@@ -82,17 +81,14 @@ export function workspaceProject(files: Record<string, string> = {}): string {
   return directory
 }
 
+export { write } from '../helpers.ts'
+
 export function read(directory: string, file: string): string {
   return readFileSync(path.join(directory, file), 'utf8')
 }
 
 export function hasFile(directory: string, file: string): boolean {
   return existsSync(path.join(directory, file))
-}
-
-export function write(directory: string, file: string, content: string): void {
-  mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
-  writeFileSync(path.join(directory, file), content)
 }
 
 interface JsonItem {
@@ -109,19 +105,15 @@ const SELF = {
   script: path.resolve(import.meta.dirname, '../../src/bin.ts'),
 }
 
-/** git 要用的环境变量：不带上运行测试的环境里别的（CI、agent） */
-function environment(): Record<string, string | undefined> {
-  return { PATH: process.env.PATH, HOME: process.env.HOME }
+/** 在 cwd 里进程内运行 `ruleo ai …`。环境变量只给 git 要用的：不带上运行测试的环境里别的（CI、agent） */
+function runAi(cwd: string, parameters: string[], terminal?: Terminal) {
+  const environment = { PATH: process.env.PATH, HOME: process.env.HOME }
+  return runCli(['ai', ...parameters], { cwd, env: environment, self: SELF, terminal })
 }
 
 /** 运行 `ruleo ai …`，返回退出码、文字输出和 --json 的那一项 */
-export async function ai(cwd: string, ...parameters: string[]) {
-  const { exitCode, stdout, stderr } = await runCli(['ai', ...parameters], {
-    cwd,
-    env: environment(),
-    self: SELF,
-  })
-  return { exitCode, stdout, stderr }
+export function ai(cwd: string, ...parameters: string[]) {
+  return runAi(cwd, parameters)
 }
 
 /** 接入并同步一次，返回项目和团队仓库 */
@@ -154,44 +146,19 @@ export async function aiInTerminal(
   { until, keys }: { until: string; keys: string[] },
   ...parameters: string[]
 ) {
-  const { terminal, input, text } = fakeTerminal()
-  const running = runCli(['ai', ...parameters], { cwd, env: environment(), self: SELF, terminal })
+  const { terminal, input, text } = fakeTerminal(100)
+  const running = runAi(cwd, parameters, terminal)
   const state = { isDone: false }
   void running.finally(() => {
     state.isDone = true
   })
-  while (!text().includes(until) && !state.isDone) {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 5)
-    })
-  }
-  for (const key of keys) {
-    input.write(key)
-    await new Promise((resolve) => {
-      setImmediate(resolve)
-    })
-  }
-  const { exitCode, stdout, stderr } = await running
-  return { exitCode, stdout, stderr, screen: text() }
-}
-
-function fakeTerminal() {
-  const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => input })
-  const output = Object.assign(new PassThrough(), { isTTY: true, columns: 100, rows: 40 })
-  let written = ''
-  output.setEncoding('utf8').on('data', (chunk: string) => {
-    written += chunk
-  })
-  const terminal = { input, output } as unknown as Terminal
-  return { terminal, input, text: () => stripVTControlCharacters(written) }
+  await waitUntil(() => text().includes(until) || state.isDone)
+  await press(input, ...keys)
+  return { ...(await running), screen: text() }
 }
 
 export async function aiJson(cwd: string, ...parameters: string[]) {
-  const { exitCode, stdout, stderr } = await runCli(['ai', '--json', ...parameters], {
-    cwd,
-    env: environment(),
-    self: SELF,
-  })
+  const { exitCode, stdout, stderr } = await ai(cwd, '--json', ...parameters)
   const parsed = JSON.parse(stdout) as {
     ok: boolean
     items?: JsonItem[]

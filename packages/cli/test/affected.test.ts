@@ -4,15 +4,15 @@
  */
 
 import path from 'node:path'
+import { rmSync } from 'node:fs'
 import { it, vi, expect, describe } from 'vitest'
-import { rmSync, mkdirSync, writeFileSync } from 'node:fs'
 
 import type { WorkspacePackage } from '../src/index.ts'
 
 import { CliError } from '../src/core/errors.ts'
 import { affectedBy } from '../src/core/services/affected.ts'
-import { git, project, commitAll, failureOf } from './helpers.ts'
 import { createWorkspace } from '../src/core/services/workspace.ts'
+import { git, write, project, commitAll, failureOf } from './helpers.ts'
 
 function fakePackage(
   name: string,
@@ -97,11 +97,6 @@ function repository(): string {
   })
   commitAll(root)
   return root
-}
-
-function write(root: string, file: string, content: string): void {
-  mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
-  writeFileSync(path.join(root, file), content)
 }
 
 async function affected(root: string): Promise<{ files: string[]; packages: string[] }> {

@@ -4,14 +4,13 @@
  */
 
 import { it, expect, describe } from 'vitest'
-import { Writable, PassThrough } from 'node:stream'
 import { stripVTControlCharacters } from 'node:util'
 
-import type { Terminal } from '../../src/index.ts'
 import type { ScriptEntry } from '../../src/plugins/run/search.ts'
 
 import { ENTRIES } from './workspace-scripts.ts'
 import { pickScript } from '../../src/plugins/run/picker.ts'
+import { press, waitUntil, fakeTerminal } from '../terminal.ts'
 
 const UP = '\u{1B}[A'
 const DOWN = '\u{1B}[B'
@@ -19,63 +18,37 @@ const LEFT = '\u{1B}[D'
 const ENTER = '\r'
 const BACKSPACE = '\u{7F}'
 
-/** 假终端：记下 raw mode 的切换和写出的内容 */
-function fakeTerminal(columns: number) {
-  const rawModes: boolean[] = []
-  const input = Object.assign(new PassThrough(), {
-    isTTY: true,
-    setRawMode(isRaw: boolean) {
-      rawModes.push(isRaw)
-      return input
-    },
-  })
-  let written = ''
-  const writable = new Writable({
-    write(chunk: Buffer, _, callback) {
-      written += chunk.toString()
-      callback()
-    },
-  })
-  const output = Object.assign(writable, { isTTY: true, columns, rows: 30 })
-  const terminal = { input, output } as unknown as Terminal
-  /** 写出的文字，去掉颜色和光标移动 */
-  const text = (): string => stripVTControlCharacters(written)
-  return { terminal, input, rawModes, text, raw: () => written }
-}
-
-/** 一个按键一个 tick：分开写更像真人 */
-async function press(input: PassThrough, ...keys: string[]): Promise<void> {
-  for (const key of keys) {
-    input.write(key)
-    await new Promise((resolve) => {
-      setImmediate(resolve)
-    })
-  }
-}
-
 function idOf(entry: ScriptEntry | undefined): string | undefined {
   return entry === undefined ? undefined : `${entry.package.name} ${entry.script}`
 }
 
-async function open(
-  query = '',
+interface OpenOptions {
+  query?: string
+  columns?: number
+  signal?: AbortSignal
+  color?: boolean
+  entries?: ScriptEntry[]
+  currentPackage?: string
+  /** 画面里出现它才算画好了第一帧，默认是最后一行的按键提示；终端太窄时提示会被截断 */
+  until?: string
+}
+
+async function open({
+  entries = ENTRIES,
   columns = 100,
-  signal = new AbortController().signal,
-  isColored = true,
-) {
+  until = 'esc exit',
+  ...rest
+}: OpenOptions = {}) {
   const fake = fakeTerminal(columns)
-  const picked = pickScript(ENTRIES, {
+  const picked = pickScript(entries, {
     terminal: fake.terminal,
-    query,
-    color: isColored,
-    currentPackage: undefined,
-    signal,
+    query: rest.query ?? '',
+    color: rest.color ?? true,
+    currentPackage: rest.currentPackage,
+    signal: rest.signal ?? new AbortController().signal,
   })
-  // clack 是动态 import 的：等它画出第一帧（最后一行是按键提示）再按键
-  while (!fake.text().includes('esc exit'))
-    await new Promise((resolve) => {
-      setTimeout(resolve, 5)
-    })
+  // clack 是动态 import 的：等它画出第一帧再按键
+  await waitUntil(() => fake.text().includes(until))
   return { ...fake, picked }
 }
 
@@ -100,19 +73,19 @@ describe('按键', () => {
   })
 
   it('预先填好的词可以用 Backspace 删掉再输入', async () => {
-    const { input, picked } = await open('vue')
+    const { input, picked } = await open({ query: 'vue' })
     await press(input, BACKSPACE, BACKSPACE, BACKSPACE, ...'frm tst', ENTER)
     expect(idOf(await picked)).toBe('@ruleo/frame test')
   })
 
   it('预先填好的词直接回车：选中最匹配的', async () => {
-    const { input, picked } = await open('frame test')
+    const { input, picked } = await open({ query: 'frame test' })
     await press(input, ENTER)
     expect(idOf(await picked)).toBe('@ruleo/frame test')
   })
 
   it('没有匹配时回车不结束，删掉多余的字以后照常选中', async () => {
-    const { input, picked, text } = await open('cli zz')
+    const { input, picked, text } = await open({ query: 'cli zz' })
     let isSettled = false
     void picked.then(() => {
       isSettled = true
@@ -129,7 +102,7 @@ describe('按键', () => {
     ['Esc', 'dev', '\u{1B}'],
     ['搜索框空着时 Ctrl+D', '', '\u{4}'],
   ])('%s 取消：关掉 raw mode、暂停输入、不再监听按键', async (_, query, key) => {
-    const { input, picked, rawModes } = await open(query)
+    const { input, picked, rawModes } = await open({ query })
     await press(input, key)
     expect(await picked).toBeUndefined()
     expect(rawModes.at(0)).toBe(true)
@@ -144,14 +117,14 @@ describe('按键', () => {
     ['打了字再 Esc', 'cli', '\u{1B}'],
     ['Ctrl+D', '', '\u{4}'],
   ])('%s 取消后终端上什么都不留，光标回到运行前的位置', async (_, query, key) => {
-    const { input, picked, raw } = await open(query)
+    const { input, picked, raw } = await open({ query })
     await press(input, key)
     await picked
     expect(screen(raw())).toEqual({ lines: [], row: 0 })
   })
 
   it('选中后同样交还终端：脚本才能接着读', async () => {
-    const { input, picked, rawModes } = await open('frame test')
+    const { input, picked, rawModes } = await open({ query: 'frame test' })
     await press(input, ENTER)
     await picked
     expect(rawModes.at(-1)).toBe(false)
@@ -160,14 +133,14 @@ describe('按键', () => {
   })
 
   it('搜索框里有字时 Ctrl+D 和 shell 里一样删掉光标后面的字，不取消', async () => {
-    const { input, picked } = await open('frame testx')
+    const { input, picked } = await open({ query: 'frame testx' })
     await press(input, LEFT, '\u{4}', ENTER)
     expect(idOf(await picked)).toBe('@ruleo/frame test')
   })
 
   it('进程被终止（signal）时取消，终端上同样什么都不留', async () => {
     const controller = new AbortController()
-    const { input, picked, rawModes, raw } = await open('', 100, controller.signal)
+    const { input, picked, rawModes, raw } = await open({ signal: controller.signal })
     controller.abort()
     expect(await picked).toBeUndefined()
     expect(rawModes.at(-1)).toBe(false)
@@ -241,7 +214,7 @@ function rows(text: string): string[] {
 
 describe('画面', () => {
   it('按包分组：包名只写在每组第一行，组按组里最匹配的排', async () => {
-    const { input, picked, text } = await open('lint:fix')
+    const { input, picked, text } = await open({ query: 'lint:fix' })
     const lines = rows(text())
     const named = lines.filter((line) => line.includes('●'))
     expect(named.length).toBeGreaterThan(1)
@@ -253,7 +226,7 @@ describe('画面', () => {
   })
 
   it('只有焦点行显示命令原文，放不下时截断到终端宽度、补 …', async () => {
-    const { input, picked, text } = await open('lint:fix cli', 60)
+    const { input, picked, text } = await open({ query: 'lint:fix cli', columns: 60 })
     const [focused, ...others] = rows(text())
     expect(focused).toMatch(/^┃ ● {2}cli +lint:fix {4}oxlint .*…$/u)
     expect(focused).toHaveLength(59)
@@ -269,21 +242,15 @@ describe('画面', () => {
       { package: owner, script: 'dev', command: 'vite', description: '启动开发服务器' },
     ]
     const frame = async (columns: number): Promise<string[]> => {
-      const fake = fakeTerminal(columns)
-      const picked = pickScript(long, {
-        terminal: fake.terminal,
-        query: '',
-        color: true,
+      const { input, picked, text } = await open({
+        entries: long,
+        columns,
         currentPackage: owner.name,
-        signal: new AbortController().signal,
+        until: '⏎',
       })
-      while (!fake.text().includes('⏎'))
-        await new Promise((resolve) => {
-          setTimeout(resolve, 5)
-        })
-      await press(fake.input, '\u{3}')
+      await press(input, '\u{3}')
       await picked
-      return fake.text().split('\n')
+      return text().split('\n')
     }
     const rowsOf = (lines: string[]): string[] =>
       lines.filter((line) => /^[│┃]/u.test(line)).map((line) => line.trimEnd())
@@ -298,7 +265,7 @@ describe('画面', () => {
   })
 
   it('← 以后光标画在要插入字的位置上', async () => {
-    const { input, picked, raw } = await open('cli')
+    const { input, picked, raw } = await open({ query: 'cli' })
     await press(input, LEFT)
     expect(raw()).toContain('cl\u{1B}[7mi\u{1B}[27m')
     await press(input, '\u{3}')
@@ -315,7 +282,7 @@ describe('画面', () => {
   })
 
   it('包名去掉 @scope/', async () => {
-    const { input, picked, text } = await open('cli lint:fix')
+    const { input, picked, text } = await open({ query: 'cli lint:fix' })
     const [focused] = rows(text())
     expect(focused).toMatch(/^┃ ● {2}cli /u)
     expect(text()).not.toContain('@ruleo/')
@@ -330,24 +297,13 @@ describe('画面', () => {
       { package: owner, script: 'build', command: 'vite build', description: '打包' },
       { package: owner, script: 'preview', command: 'vite preview' },
     ]
-    const fake = fakeTerminal(80)
-    const picked = pickScript(described, {
-      terminal: fake.terminal,
-      query: '',
-      color: true,
-      currentPackage: undefined,
-      signal: new AbortController().signal,
-    })
-    while (!fake.text().includes('esc exit'))
-      await new Promise((resolve) => {
-        setTimeout(resolve, 5)
-      })
-    expect(rows(fake.text())).toEqual([
+    const { input, picked, text } = await open({ entries: described, columns: 80 })
+    expect(rows(text())).toEqual([
       '┃ ●  web   dev        启动开发服务器    vite',
       '│          build      打包',
       '│          preview',
     ])
-    await press(fake.input, '\u{3}')
+    await press(input, '\u{3}')
     await picked
   })
 
@@ -360,25 +316,14 @@ describe('画面', () => {
       { package: owner, script, command: 'b', description: '甲' },
       { package: owner, script: 'dev', command: 'd', description: '乙' },
     ]
-    const fake = fakeTerminal(80)
-    const picked = pickScript(described, {
-      terminal: fake.terminal,
-      query: '',
-      color: true,
-      currentPackage: undefined,
-      signal: new AbortController().signal,
-    })
-    while (!fake.text().includes('esc exit'))
-      await new Promise((resolve) => {
-        setTimeout(resolve, 5)
-      })
-    expect(rows(fake.text())).toEqual(expected)
-    await press(fake.input, '\u{3}')
+    const { input, picked, text } = await open({ entries: described, columns: 80 })
+    expect(rows(text())).toEqual(expected)
+    await press(input, '\u{3}')
     await picked
   })
 
   it('mode.color 是 false 时（NO_COLOR、agent）一个颜色码都没有', async () => {
-    const { input, picked, raw } = await open('lint', 100, new AbortController().signal, false)
+    const { input, picked, raw } = await open({ query: 'lint', color: false })
     // 只看颜色和粗体这类 SGR 码（ESC [ 数字 m）；光标移动、清屏不算
     expect(raw()).not.toMatch(/\u{1B}\[[\d;]*m/u)
     await press(input, '\u{3}')
@@ -386,7 +331,7 @@ describe('画面', () => {
   })
 
   it('上色时焦点行的脚本名用包的颜色、加粗，别的行的脚本名不上色', async () => {
-    const { input, picked, raw } = await open('lint:fix cli')
+    const { input, picked, raw } = await open({ query: 'lint:fix cli' })
     const frame = raw().split('❯').at(-1) ?? ''
     const lines = frame
       .split('\n')
@@ -401,20 +346,9 @@ describe('画面', () => {
   })
 
   it('当前目录所在的包排最前，标上 ◉ 和 cwd', async () => {
-    const fake = fakeTerminal(100)
-    const picked = pickScript(ENTRIES, {
-      terminal: fake.terminal,
-      query: '',
-      color: true,
-      currentPackage: '@ruleo/frame',
-      signal: new AbortController().signal,
-    })
-    while (!fake.text().includes('esc exit'))
-      await new Promise((resolve) => {
-        setTimeout(resolve, 5)
-      })
-    expect(rows(fake.text())[0]).toMatch(/^┃ ◉ {2}frame cwd/u)
-    await press(fake.input, '\u{3}')
+    const { input, picked, text } = await open({ currentPackage: '@ruleo/frame' })
+    expect(rows(text())[0]).toMatch(/^┃ ◉ {2}frame cwd/u)
+    await press(input, '\u{3}')
     await picked
   })
 })

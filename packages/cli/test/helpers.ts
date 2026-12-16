@@ -36,14 +36,20 @@ export function project(files: Record<string, FileContent>): string {
   temporaryDirectories.push(root)
   for (const [file, content] of Object.entries(files)) {
     if (content === undefined) continue
-    const target = path.join(root, file)
-    mkdirSync(path.dirname(target), { recursive: true })
-    writeFileSync(
-      target,
+    write(
+      root,
+      file,
       typeof content === 'string' ? content : `${JSON.stringify(content, undefined, 2)}\n`,
     )
   }
   return root
+}
+
+/** 写一个文件，目录不存在时建上 */
+export function write(directory: string, file: string, content: string): void {
+  const target = path.join(directory, file)
+  mkdirSync(path.dirname(target), { recursive: true })
+  writeFileSync(target, content)
 }
 
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'))
