@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { symlinkSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
 import { readManifest } from '../src/manifest.ts'
@@ -17,6 +19,15 @@ describe('readManifest', () => {
   it('没有 templates.json 时提示检查 --source', () => {
     expect(() => readManifest(templateRepository({ 'README.md': '' }))).toThrow(
       '模板仓库根目录没有 templates.json，检查 --source 是否指向模板仓库。',
+    )
+  })
+
+  it('templates.json 是符号链接时报错，不读它指向的文件', () => {
+    const { 'templates.json': manifest = '', ...rest } = BASIC_REPO
+    const root = templateRepository({ ...rest, 'other.json': manifest })
+    symlinkSync('other.json', path.join(root, 'templates.json'))
+    expect(() => readManifest(root)).toThrow(
+      'templates.json 是符号链接，可能指到模板仓库外面，在模板仓库里换成普通文件。',
     )
   })
 

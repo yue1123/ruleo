@@ -52,7 +52,8 @@ export function fetchSource(source: string, reference: string | undefined): Fetc
   const resolvedReference = reference ?? DEFAULT_REF
   const directory = mkdtempSync(path.join(tmpdir(), 'create-ruleo-'))
   const cleanup = (): void => rmSync(directory, { recursive: true, force: true })
-  const failure = `拉取模板仓库 ${source} 的 ${resolvedReference} 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote ${source}）。`
+  const shown = withoutCredentials(source)
+  const failure = `拉取模板仓库 ${shown} 的 ${resolvedReference} 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote ${shown}）。`
   const git = (gitArguments: string[]): string => runGitOrThrow(gitArguments, directory, failure)
   try {
     // init + fetch 而不是 clone --branch：这样 ref 可以是分支、tag，也可以是 commit
@@ -64,7 +65,17 @@ export function fetchSource(source: string, reference: string | undefined): Fetc
     cleanup()
     throw error
   }
-  return { directory, description: `${source}#${resolvedReference}`, cleanup }
+  return { directory, description: `${shown}#${resolvedReference}`, cleanup }
+}
+
+/**
+ * 地址里可能带着密码或 token（`https://用户:token@host/…`、`https://token@host/…`）：输出和报错会进 CI 日志，
+ * 换成 `***`。`ssh://git@host` 的用户名不是密钥，留着
+ */
+function withoutCredentials(address: string): string {
+  return address
+    .replace(/^(https?:\/\/)[^/]+@/iu, '$1***@')
+    .replace(/^([a-z][a-z\d+.-]*:\/\/[^:/@]+):[^/]+@/iu, '$1:***@')
 }
 
 /**

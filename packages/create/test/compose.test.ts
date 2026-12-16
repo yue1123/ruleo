@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { symlinkSync } from 'node:fs'
+import { rmSync, symlinkSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
 import { composeTemplate } from '../src/compose.ts'
-import { BASIC_REPO, BASIC_TEMPLATE, templateRepository } from './helpers.ts'
+import { BASIC_REPO, BASIC_TEMPLATE, temporaryDirectory, templateRepository } from './helpers.ts'
 
 const APP = BASIC_TEMPLATE
 
@@ -193,5 +193,24 @@ describe('composeTemplate', () => {
     expect(() => composeTemplate(root, APP)).toThrow(
       '模板 app 里的 src/link.ts 是符号链接，生成项目时不会复制符号链接，换成普通文件。',
     )
+  })
+
+  it.each([
+    { name: '模板目录自己', link: 'templates/app', label: '模板 app' },
+    { name: '层的上级目录', link: 'layers', label: '层 base' },
+  ])('$name 是符号链接时报错，不读它指向的文件', ({ link, label }) => {
+    const root = templateRepository(BASIC_REPO)
+    const outside = path.join(templateRepository(BASIC_REPO), link)
+    rmSync(path.join(root, link), { recursive: true })
+    symlinkSync(outside, path.join(root, link))
+    expect(() => composeTemplate(root, APP)).toThrow(
+      `${label} 的目录 ${link} 是符号链接，可能指到模板仓库外面，换成真正的目录。`,
+    )
+  })
+
+  it('模板仓库自己的位置经过符号链接没关系', () => {
+    const link = path.join(temporaryDirectory(), 'link')
+    symlinkSync(templateRepository(BASIC_REPO), link)
+    expect(composeTemplate(link, APP).files.size).toBe(3)
   })
 })

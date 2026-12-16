@@ -8,7 +8,7 @@
  */
 
 import path from 'node:path'
-import { readdirSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { Template } from './manifest.ts'
 
@@ -110,7 +110,8 @@ const SKIPPED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'node_modules', '.git']
 
 /**
  * 模板仓库的 `prefix` 目录下的模板文件，路径相对这个目录（用 / 分隔），按码点排序：跳过杂物，
- * 只要 `includedFiles` 里有的（含义见 composeTemplate），遇到符号链接报错（`label` 说明是哪一处的）
+ * 只要 `includedFiles` 里有的（含义见 composeTemplate），遇到符号链接报错（`label` 说明是哪一处的），
+ * 目录自己和它的上级也算：指到模板仓库外面时，会把使用者机器上的文件复制进项目
  */
 export function listTemplateFiles(
   root: string,
@@ -118,11 +119,25 @@ export function listTemplateFiles(
   label: string,
   includedFiles?: ReadonlySet<string>,
 ): string[] {
+  const link = symbolicLinkIn(root, prefix)
+  if (link !== undefined) {
+    throw new CreateError(
+      `${label} 的目录 ${link} 是符号链接，可能指到模板仓库外面，换成真正的目录。`,
+    )
+  }
   // git 输出的文件名是 NFC，macOS 上 readdir 读到的可能是 NFD，统一成 NFC 再比较
   const included = includedFiles && new Set([...includedFiles].map((file) => file.normalize('NFC')))
   return listFiles(path.join(root, prefix), label)
     .filter((file) => included?.has(`${prefix}/${file}`.normalize('NFC')) ?? true)
     .toSorted(compareStrings)
+}
+
+/** `relative`（用 / 分隔）从外到内的每一级里第一个符号链接；`root` 自己经过符号链接不算，那是使用者给的位置 */
+function symbolicLinkIn(root: string, relative: string): string | undefined {
+  const segments = relative.split('/')
+  return segments
+    .map((_, index) => segments.slice(0, index + 1).join('/'))
+    .find((directory) => lstatSync(path.join(root, directory)).isSymbolicLink())
 }
 
 /** 目录下所有文件的相对路径（用 / 分隔），不排序；遇到符号链接报错 */

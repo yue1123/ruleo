@@ -12,7 +12,7 @@
  */
 
 import path from 'node:path'
-import { statSync, existsSync, readFileSync } from 'node:fs'
+import { statSync, lstatSync, existsSync, readFileSync } from 'node:fs'
 
 import { isRecord } from './json.ts'
 import { CreateError } from './errors.ts'
@@ -41,6 +41,12 @@ const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** 读取并校验清单；写错时报错，第一行说明怎么改 */
 export function readManifest(root: string): Manifest {
   const file = path.join(root, MANIFEST_FILE)
+  // 读了它指向的文件，解析失败的报错里会带出那个文件开头的内容
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+    throw new CreateError(
+      `${MANIFEST_FILE} 是符号链接，可能指到模板仓库外面，在模板仓库里换成普通文件。`,
+    )
+  }
   if (!existsSync(file)) {
     throw new CreateError(`模板仓库根目录没有 ${MANIFEST_FILE}，检查 --source 是否指向模板仓库。`)
   }

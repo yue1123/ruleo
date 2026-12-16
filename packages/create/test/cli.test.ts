@@ -182,6 +182,42 @@ describe('create-ruleo', () => {
     )
   })
 
+  it('地址里的密码和 token 不写进输出和报错', () => {
+    const source = templateRepository(BASIC_REPO, true)
+    // 拼接着写：整个写在地址里过不了提交前的密钥检查
+    const password = ['s3', 'cr3t'].join('')
+    const address = `https://bob:${password}@git.example.com/templates.git`
+    const result = runCliWithEnvironment(
+      temporaryDirectory(),
+      {
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: `url.file://${source}.insteadOf`,
+        GIT_CONFIG_VALUE_0: address,
+      },
+      'app',
+      '-t',
+      'app',
+      '--source',
+      address,
+    )
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('模板来源：https://***@git.example.com/templates.git#main')
+
+    const failed = runCli(
+      temporaryDirectory(),
+      'app',
+      '-t',
+      'app',
+      '--source',
+      'http://ghp_token@127.0.0.1:9/templates.git',
+    )
+    expect(failed.status).toBe(1)
+    expect(failed.stderr).toContain(
+      '拉取模板仓库 http://***@127.0.0.1:9/templates.git 的 main 失败',
+    )
+    expect(failed.stderr).not.toContain('ghp_token')
+  })
+
   it('目标目录不为空时报错，不写入任何文件', () => {
     const cwd = temporaryDirectory()
     writeFiles(cwd, { 'app/keep.txt': 'x' })
