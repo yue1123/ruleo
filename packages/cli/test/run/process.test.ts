@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, beforeAll } from 'vitest'
 
-import { AGENT_VARIABLES } from '../../src/core/io.ts'
+import { hasPython, humanEnvironment } from '../terminal.ts'
 import { BIN, runBin, workspace, packageJson } from '../helpers.ts'
 
 /** 打印 cwd、npm_* / INIT_CWD 和去重后的 PATH（pnpm 会重复加同一个目录，只看第一次出现的顺序） */
@@ -24,13 +24,11 @@ console.log('PROBE ' + JSON.stringify({ cwd: process.cwd(), env, PATH }))
 `
 
 /**
- * 外面的环境：去掉跑测试时 pnpm 设的 npm_* 和 INIT_CWD，PATH 里 pnpm exec 加的相对路径也去掉，
+ * 外面的环境：去掉跑测试时 pnpm 设的变量，PATH 里 pnpm exec 加的相对路径也去掉，
  * 两边从同样干净的环境起
  */
 const BASE_ENV = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('npm_') && name !== 'INIT_CWD'),
-  ),
+  ...humanEnvironment(),
   PATH: (process.env.PATH ?? '')
     .split(path.delimiter)
     .filter((entry) => path.isAbsolute(entry))
@@ -195,8 +193,6 @@ print(json.dumps({
 }))
 `
 
-const hasPython = spawnSync('python3', ['--version']).status === 0
-
 interface Step {
   wait?: string
   write?: string
@@ -261,12 +257,7 @@ process.stdin.once('data', (data) => {
       ['-I', path.join(root, 'driver.py'), JSON.stringify(config)],
       {
         encoding: 'utf8',
-        env: {
-          ...BASE_ENV,
-          MARKER: path.join(root, 'marker'),
-          // 用例可能在 CI 和 agent 里跑，这里要像人在终端里一样
-          ...Object.fromEntries(['CI', ...AGENT_VARIABLES].map((name) => [name, undefined])),
-        },
+        env: { ...BASE_ENV, MARKER: path.join(root, 'marker') },
       },
     )
     const driven = JSON.parse(result.stdout) as Driven

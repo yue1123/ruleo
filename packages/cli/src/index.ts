@@ -18,11 +18,14 @@ export type {
   Self,
   Logger,
   Context,
+  Updates,
   Affected,
   Terminal,
   Workspace,
   Framework,
   Foreground,
+  ReleaseNotes,
+  InstalledRuleo,
   WorkspacePackage,
 } from './api/context.ts'
 export { isRecord } from './api/guards.ts'

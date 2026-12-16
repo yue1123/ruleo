@@ -1,9 +1,12 @@
 /** 假终端：一对流，驱动选择列表、确认这类提问，不起进程。真终端里的样子用伪终端测（test/run/process.test.ts） */
 
 import { PassThrough } from 'node:stream'
+import { spawnSync } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
 
 import type { Terminal } from '../src/index.ts'
+
+import { AGENT_VARIABLES } from '../src/core/io.ts'
 
 /** 记下 raw mode 的切换和写出的内容 */
 export function fakeTerminal(columns: number) {
@@ -34,6 +37,17 @@ export async function press(input: PassThrough, ...keys: string[]): Promise<void
       setImmediate(resolve)
     })
   }
+}
+
+/** 伪终端用 python3 的 pty，没有 python3 的机器上跳过那些用例 */
+export const hasPython = spawnSync('python3', ['--version']).status === 0
+
+/** 像人在自己的终端里一样的环境变量：去掉 CI、agent 的标记，和外层 pnpm 设的 npm_*、INIT_CWD */
+export function humanEnvironment(): Record<string, string | undefined> {
+  const excluded = new Set<string>(['CI', 'INIT_CWD', ...AGENT_VARIABLES])
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('npm_') && !excluded.has(name)),
+  )
 }
 
 /** 隔几毫秒看一次，直到成立 */

@@ -14,6 +14,8 @@ export interface Io {
   terminal: Terminal | undefined
   /** stdout 接着终端：结果是给人看的，可以上色（stdin 接着管道也不影响） */
   stdoutIsTTY: boolean
+  /** stderr 接着终端：提示写在那里，重定向到文件时使用者看不到，就不该提示 */
+  stderrIsTTY: boolean
   /** Ctrl+C 或进程被终止时触发 */
   signal: AbortSignal
   /** 这次运行的结果，整个运行只写一次 */
@@ -22,6 +24,8 @@ export interface Io {
   stderr: (text: string) => void
   /** 把终端交给子进程，等它退出（见 Context 的 foreground） */
   foreground: Foreground
+  /** 在后台再起一个 ruleo 就返回，不等它、不看结果。只有真实运行时才有：测试里不能悄悄起进程、联网 */
+  background?: (argv: string[]) => void
 }
 
 /** 环境变量算不算打开：没设、空字符串、0、false 都算没开 */
@@ -58,6 +62,11 @@ export const AGENT_VARIABLES = [
 /** 由 agent 运行 */
 export function isAgent(environment: Io['env']): boolean {
   return AGENT_VARIABLES.some((name) => isEnabled(environment[name]))
+}
+
+/** 有人在终端前面：可以提问，也可以提示和这条命令无关的事（有新版本） */
+export function isInteractive({ env, terminal }: Io): boolean {
+  return terminal !== undefined && !isAgent(env) && !isEnabled(env.CI)
 }
 
 /**

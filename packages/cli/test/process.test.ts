@@ -6,11 +6,20 @@
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, symlinkSync, readFileSync } from 'node:fs'
 
 import type { ProcessRun } from './helpers.ts'
 
-import { BIN, runBin, project, PACKAGE_ROOT, HELLO_PROJECT } from './helpers.ts'
+import { waitUntil, humanEnvironment } from './terminal.ts'
+import {
+  BIN,
+  write,
+  runBin,
+  project,
+  buildPackage,
+  PACKAGE_ROOT,
+  HELLO_PROJECT,
+} from './helpers.ts'
 
 /** 每条命令的 run 直接写在配置里：这里测的是进程，不是插件的写法 */
 const PROCESS_PROJECT = {
@@ -375,5 +384,59 @@ registerHooks({
     const entries = readdirSync(cache, { recursive: true })
     // 内核有二十多个模块，加上临时项目里的两个
     expect(entries.length).toBeGreaterThan(20)
+  })
+})
+
+describe('后台检查新版本', () => {
+  it('从家目录另起一个进程，前台不等它', async () => {
+    // 直接运行源码时不检查：用构建产物，像装好的一样放
+    const installed = project({ 'package.json': { name: '@ruleo/cli', version: '1.2.0' } })
+    const distribution = path.join(installed, 'dist')
+    buildPackage(PACKAGE_ROOT, distribution, '--no-dts')
+    symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(installed, 'node_modules'))
+
+    // 后台那一次会加载家目录里的配置：看到 go 才往下走，记下它是怎么起的。前台要是等它就会超时
+    const home = project({
+      'package.json': { type: 'module' },
+      'ruleo.config.ts': `
+import { existsSync, renameSync, writeFileSync } from 'node:fs'
+// 最多等 20 秒：用例失败时不留下一直在跑的进程
+for (let count = 0; count < 2000 && !existsSync('go'); count += 1) {
+  await new Promise((resolve) => setTimeout(resolve, 10))
+}
+writeFileSync('started.tmp', JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2) }))
+renameSync('started.tmp', 'started.json')
+export default {}
+`,
+    })
+    const started = path.join(home, 'started.json')
+    const cwd = project(PROCESS_PROJECT)
+    // 测试里没有终端，装成有
+    const terminal = `data:text/javascript,for (const name of ['stdin', 'stdout', 'stderr']) process[name].isTTY = true`
+    const { status, stdout } = spawnSync(
+      process.execPath,
+      ['--import', terminal, path.join(distribution, 'bin.mjs'), 'ok'],
+      {
+        cwd,
+        encoding: 'utf8',
+        timeout: 10_000,
+        env: {
+          ...humanEnvironment(),
+          HOME: home,
+          USERPROFILE: home,
+          PATH: home,
+          NO_COLOR: '1',
+        },
+      },
+    )
+    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
+    expect(existsSync(started)).toBe(false)
+
+    write(home, 'go', '')
+    await waitUntil(() => existsSync(started))
+    expect(JSON.parse(readFileSync(started, 'utf8'))).toEqual({
+      cwd: home,
+      argv: ['self-update', '--check'],
+    })
   })
 })

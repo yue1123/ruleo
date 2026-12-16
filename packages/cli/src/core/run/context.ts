@@ -5,9 +5,9 @@ import type { Trace } from '../trace.ts'
 import type { GlobalFlags } from '../reserved.ts'
 import type { ProjectConfig } from '../../api/plugin.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
-import type { Mode, Logger, ContextOf, Workspace } from '../../api/context.ts'
+import type { Mode, Logger, Updates, ContextOf, Workspace } from '../../api/context.ts'
 
-import { isAgent, isEnabled } from '../io.ts'
+import { isAgent, isInteractive } from '../io.ts'
 
 /** 一次运行里不变的东西 */
 export interface Environment {
@@ -19,18 +19,18 @@ export interface Environment {
   flags: GlobalFlags
   trace: Trace
   workspace: Workspace
+  updates: Updates
   /** 文字输出上不上色：一次运行只判断一次，状态行和各条的正文用同一个结果 */
   isColored: boolean
 }
 
 function createMode({ io, flags, trace, isColored }: Environment): Mode {
-  const agent = isAgent(io.env)
   return {
     json: flags.json,
     patch: flags.patch,
     debug: trace.enabled,
-    interactive: io.terminal !== undefined && !agent && !isEnabled(io.env.CI),
-    agent,
+    interactive: isInteractive(io),
+    agent: isAgent(io.env),
     // --json 里的 text 是给程序读的，--patch 不输出 text：都不带颜色码
     color: !flags.json && !flags.patch && isColored,
   }
@@ -57,7 +57,7 @@ export function createContext(
   environment: Environment,
   target: { args: ArgumentValues; options: unknown; label: string | undefined },
 ): ContextOf<ArgumentValues, unknown> {
-  const { io, cwd, root, config, trace, workspace } = environment
+  const { io, cwd, root, config, trace, workspace, updates } = environment
   const mode = createMode(environment)
   return {
     args: target.args,
@@ -71,6 +71,7 @@ export function createContext(
     log: createLogger(io, trace.enabled, target.label),
     signal: io.signal,
     workspace,
+    updates,
     // CI 和 agent 里接着终端也不给：插件只看有没有终端，和 mode.interactive 不会对不上
     terminal: mode.interactive ? io.terminal : undefined,
     foreground: io.foreground,

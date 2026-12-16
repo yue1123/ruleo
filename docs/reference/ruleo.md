@@ -33,6 +33,8 @@
     ai unpin          解除固定，跟着团队仓库的默认分支（ai）
     ai install        把单独卸载过的工具加回来（ai）
     ai uninstall      撤回 ruleo 写过的内容，可以只撤某几个工具的（ai）
+  self-update         更新 ruleo 自己（self-update）
+  changelog           看 ruleo 的更新日志（self-update）
 
 全局参数：
   -h, --help          查看用法
@@ -1116,6 +1118,69 @@ auto-sync.log                  自动同步的日志
 lock                           正在运行的子命令
 ```
 
+## self-update {#self-update}
+
+更新 ruleo 自己。怎么用见 [指南：更新 ruleo](/guide/ruleo#update)。
+
+```sh
+ruleo self-update            # 更新到最新版本，再显示更新日志
+ruleo self-update --check    # 只查有没有新版本，加 --json 给程序读
+```
+
+| ruleo 装在哪                                | `self-update` 做什么                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| 全局（`pnpm add -g`）                      | 运行 `pnpm add --global @ruleo/cli@<最新版本>`，成功后由新版本显示更新日志；失败时退出码是 pnpm 的           |
+| 全局，但不是 pnpm 装的（`npm install -g`） | 不更新，报错里说明用当初安装的方式更新：用 pnpm 会另装一份，运行的还是旧的                                  |
+| 项目里                                     | 不更新，报错里给出在哪个目录运行什么（退出码 `2`）：会改 `package.json` 和 lockfile，影响整个团队，由你决定 |
+| ruleo 自己的仓库，直接跑源码                | 报错，用 `git pull` 更新                                                                                    |
+
+刚发布的版本，pnpm 可能不肯装：你设了 [`minimumReleaseAge`](https://pnpm.io/settings#minimumreleaseage) 时，pnpm 10 会直接拒绝（11 以后要再打开 `minimumReleaseAgeStrict`）。ruleo 不绕过这个设置，过了设定的时间再更新，或把 `@ruleo/cli` 加进 `minimumReleaseAgeExclude`。
+
+最新版本用 `pnpm view` 查，源、token 和代理都按你的 `.npmrc`。`--json` 只能和 `--check` 一起用，`data` 是：
+
+```ts
+interface UpdateCheck {
+  current: string
+  latest: string
+  install: 'global' | 'project'
+}
+```
+
+### 新版本的提示 {#update-notice}
+
+命令的结果后面可能多出一段，写到 stderr，不影响结果和退出码：
+
+| 什么时候                                       | 显示什么                               |
+| ---------------------------------------------- | -------------------------------------- |
+| 查到了比现在新的版本，而且 24 小时内没有提示过 | 新旧版本号，怎么更新                   |
+| 更新以后第一次运行（不管是怎么更新的）         | 从上次的版本到现在，每个版本的更新日志 |
+| 第一次用 ruleo                                  | 什么都不显示，只记下版本               |
+
+有新版本的提示画成圆角框，样子照 pnpm；终端太窄、放不下时只有文字。
+
+每 24 小时在后台查一次，不等结果，查到的下一次运行时才显示；所以发版以后，最多要过一天再加一次运行才看得到。查询失败时什么都不说，第二天再查。
+
+下面这些情况不查也不提示：由 [agent](#agent) 运行、CI（`CI` 有值）、没有接着终端（stdin、stdout、stderr 有一个不是）、`--json`、`--patch`、`--help`、命令出错。完全关掉设 `NO_UPDATE_NOTIFIER=1`。
+
+检查的时间、查到的版本、看过日志的版本记在 `~/.ruleo/update/`，删掉它等于重新开始。
+
+## changelog {#changelog}
+
+看 ruleo 的更新日志，不联网：日志是随包发布的 `CHANGELOG.md`。
+
+```sh
+ruleo changelog                  # 当前版本的
+ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
+```
+
+`--json` 的 `data` 是 `{ version: string; notes: { version: string; text: string }[] }`，`version` 是当前版本。包里没有日志时 `notes` 是空的。
+
+更新以后先运行它也可以，没看到的版本，日志照样会在下一条命令后面显示。
+
+::: warning 发版流程还没定
+现在发布的包里还没有 `CHANGELOG.md`，更新以后只会显示版本号。日志怎么生成见 [TODO：发版流程收进 CLI](/todo#release)。
+:::
+
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
@@ -1192,7 +1257,12 @@ lock                           正在运行的子命令
 | `GENERATE_READ_FAILED`                                                   | `generate new`：看不了目标位置上现在有什么（没有读权限），一个文件都没写                                                                                                                                   |
 | `GENERATE_WRITE_FAILED`                                                  | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
 | `GENERATE_PATCH_BINARY`                                                  | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
+| `UPDATE_QUERY_FAILED`                                                    | `self-update`：查不到最新版本（网络不通、`.npmrc` 里的源不对、没装 pnpm），报错里带着原因                                                                                                                  |
+| `SELF_UPDATE_IN_PROJECT`、`SELF_UPDATE_SOURCE`                           | `self-update`：ruleo 装在项目里，或直接跑的源码，按报错里给的命令更新                                                                                                                                       |
+| `SELF_UPDATE_NOT_PNPM`                                                   | `self-update`：ruleo 不是 pnpm 全局安装的，用当初安装的方式更新                                                                                                                                             |
+| `SELF_UPDATE_JSON`                                                       | `self-update`：`--json` 没有和 `--check` 一起用                                                                                                                                                            |
+| `CHANGELOG_INVALID_VERSION`                                              | `changelog`：`--since` 写的不是完整的版本号                                                                                                                                                                |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`                                                                                                                       |
 | `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈                                                                                                              |
 
-内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`）在各插件里。
+内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`、`SELF_UPDATE_*`、`CHANGELOG_*`）在各插件里。

@@ -109,6 +109,13 @@ packages/cli/
 │   │   │   ├── help.ts         # --help：只读注册表里的声明
 │   │   │   ├── error.ts        # 报错，--debug 时带原因和堆栈
 │   │   │   └── exit-code.ts    # 0 通过、1 发现问题、2 命令本身出错
+│   │   ├── updates/        # ruleo 自己的新版本
+│   │   │   ├── service.ts      # 上下文的 updates：现在的版本、装在哪、最新版本、更新日志
+│   │   │   ├── notice.ts       # 命令结果后面的提示：什么时候查、什么时候说
+│   │   │   ├── box.ts          # 提示的圆角框，样子照 pnpm
+│   │   │   ├── pnpm.ts         # 问 pnpm：最新版本，正在运行的是不是它全局安装的
+│   │   │   ├── changelog.ts    # 读随包发布的 CHANGELOG.md
+│   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
 │   │   └── services/       # 经上下文交给插件的服务
 │   │       ├── workspace.ts    # 仓库里的包
 │   │       └── affected.ts     # 这次改动影响到哪些包（check --changed 用）
@@ -165,6 +172,7 @@ packages/cli/
 │       │   ├── push-edits.ts、git-push.ts、secrets.ts  # 推回：要推哪些、还原成什么；合并、提交、推分支；找密钥
 │       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；按账本判断归属、按工具拆开合上；团队仓库的克隆和 exclude
 │       │   └── report.ts、types.ts、prompt.ts、paint.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；上色；转义控制字符
+│       ├── self-update/    # 命令 self-update 和 changelog；提示不在这里，由内核给
 │       └── explain/        # 还没有
 ├── skills/                 # （以后）随包发布的 skill 源文件，作为 ai 的另一个来源放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
@@ -281,6 +289,7 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                                                                                                                            |
 | `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `scriptInfo`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包，`scriptInfoProblems()` 给出 `scriptInfo` 里对不上的包和脚本（不让 `packages()` 失败，由用说明的命令提示）；第一次调用才读，一次运行只读一次 |
 | `self`       | `{ node, script }`：正在运行的这个 ruleo 和 Node 的绝对路径。要在别的时候再运行一次自己（如写进 AI 工具的 hook）时用，不能假定 `PATH` 里找得到                                                                                                                                                          |
+| `updates`    | ruleo 自己的版本：`current()` 是正在运行的版本和装在哪（全局、项目、源码），`latest()` 去查最新发布的版本（联网），`isPnpmGlobal()` 问 pnpm 是不是它全局安装的，`changelog(since?)` 读随包发布的更新日志，`markSeen(since)` 记下使用者看过了。检查和提示由内核做，一般的插件用不到                      |
 | `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                                                                                                                                   |
 | `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                                                                                                                                       |
 
@@ -604,6 +613,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 - 要按键、看画面的用例用 `test/terminal.ts` 的假终端，不起进程
 - `test/generate/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/create` 真实拉取，不 mock
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
+- `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell
 - 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
 - 阶段 5 还要加：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查
 
@@ -621,7 +631,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 ## 之后的命令 {#later}
 
-第一版完成后按需要加，每个都是一个内置插件。已经加了的：`run`（列出、搜索、运行各包的脚本，见决策的 [修订](/design/decisions/ruleo-cli#revision-run)）、`generate`（按模板仓库里的生成器新建代码，见 [修订](/design/decisions/ruleo-cli#revision-generate)）。还没加的：
+第一版完成后按需要加，每个都是一个内置插件。已经加了的：`run`（列出、搜索、运行各包的脚本，见决策的 [修订](/design/decisions/ruleo-cli#revision-run)）、`generate`（按模板仓库里的生成器新建代码，见 [修订](/design/decisions/ruleo-cli#revision-generate)）、`self-update` 和 `changelog`（更新 ruleo 自己，见 [修订](/design/decisions/ruleo-cli#revision-update)）。还没加的：
 
 | 命令       | 做什么                                           | 什么时候值得做                       |
 | ---------- | ------------------------------------------------ | ------------------------------------ |

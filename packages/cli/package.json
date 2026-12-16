@@ -38,12 +38,22 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
-    "test": "vitest run"
+    "test": "vitest run",
+    "simulate-update": "node test/updates/simulate.ts"
+  },
+  "turboDiscover": {
+    "scripts": {
+      "simulate-update": {
+        "category": "side-effect",
+        "reason": "手动试用更新流程：打开一个交互的 shell，等人退出"
+      }
+    }
   },
   "dependencies": {
     "@clack/core": "^1.6.0",
     "@ruleo/create": "workspace:*",
-    "jsonc-parser": "^3.3.1"
+    "jsonc-parser": "^3.3.1",
+    "semver": "^7.8.5"
   },
   "peerDependencies": {
     "turbo": "^2.11.0"
@@ -58,6 +68,7 @@
     "@ruleo/eslint-config": "workspace:*",
     "@ruleo/ts-config": "workspace:*",
     "@types/node": "^24.19.2",
+    "@types/semver": "^7.8.0",
     "eslint": "^10.14.0",
     "oxlint": "^1.90.0",
     "tsdown": "^0.23.7",

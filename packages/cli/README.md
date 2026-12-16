@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`generate`、`ai` 六个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`generate`、`ai`、`self-update`、`changelog` 八个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -29,6 +29,8 @@ pnpm ruleo ai pull             # 把团队的 rules、skills、MCP、hooks 写�
 pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的内容（--tool 只撤某个工具的）
 pnpm ruleo ai push             # 把改过的规则和 skill 推到团队仓库的新分支
 pnpm ruleo ai auto-sync on     # 会话开始时自动在后台 pull
+ruleo self-update              # 更新全局安装的 ruleo，再显示更新日志；--check 只查有没有新版本
+ruleo changelog --since 1.2.0  # 某个版本以后的更新日志，不写 --since 只看当前版本
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的子命令调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。
@@ -36,6 +38,8 @@ pnpm ruleo ai auto-sync on     # 会话开始时自动在后台 pull
 `ai` 只改自己写过的东西：账本记下写进去的每个文件、MCP 和 hook 条目的哈希，你改过的保留、不是 ruleo 写的跳过（`--force` 才动），写进项目的文件列进 `.git/info/exclude`。
 
 `info` 的分层表来自项目自己的 `.dependency-cruiser.*`：加载它，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，给出的是实际生效的分层，每一层标出目录建了没有。没配依赖检查的项目这一块写「跳过」。
+
+在终端里运行时，每天在后台查一次新版本，有的话在下一次的结果后面提示；更新以后第一次运行显示更新日志。agent、CI、管道和 `--json` 里没有提示，`NO_UPDATE_NOTIFIER=1` 关掉。
 
 语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`，全局参数写在哪里都行，命令自己的参数写在命令名后面。`check`、`info` 一次可以执行几条子命令，不写就全部执行；`generate`、`ai` 每次执行一条，子命令名要紧跟在命令名后面。
 
@@ -120,7 +124,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 参数用 `defineArguments` 单独声明，`context.args` 的类型从它推出；`run` 指向的模块和声明对不上时编译失败
 - 传给插件工厂的选项经 `context.options` 交给 `run`
 - `run` 返回 `{ ok, issues?, data?, text?, patch?, exitCode? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`。设了 `exitCode` 就按它退出、不输出状态行（和别的几条一起执行的子命令不能设）
-- 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`env`、`self`（这个 ruleo 和 Node 的路径）、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
+- 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`env`、`self`（这个 ruleo 和 Node 的路径）、`updates`（ruleo 自己的版本、最新版本和更新日志）、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
 - 要把终端交给子进程（运行使用者的脚本）时用 `foreground(命令, 参数, { cwd })`，它返回子进程的退出码；子进程运行期间 Ctrl+C 由子进程处理，ruleo 等它退出。`terminal` 只在接着终端、且不是 CI 和 agent 时才有，自己读按键时用它，调 `foreground` 之前还原
 - 往 `check` 里加的子命令，`args` 是 `check` 的参数（几条共用）：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 命令不写 `run`、写 `subcommands` 就是带子命令的命令。默认每次只执行一条，各有自己的 `args`，`default` 指定只写命令名时执行哪一条；写了 `multiple: true` 的，不写子命令时全部执行，参数声明在命令上、几条共用，别的插件能往里加

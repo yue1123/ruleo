@@ -12,7 +12,7 @@ import type { Io } from './core/io.ts'
 import type { Result } from './api/command.ts'
 import type { ArgumentValues } from './api/arguments.ts'
 import type { Plugin, ProjectConfig } from './api/plugin.ts'
-import type { Mode, Self, Terminal, WorkspacePackage } from './api/context.ts'
+import type { Mode, Self, Updates, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
 import { invoke } from './core/run/invoke.ts'
@@ -20,6 +20,7 @@ import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
 import { spawnTarget, childExitCode } from './spawn.ts'
 import { affectedBy } from './core/services/affected.ts'
+import { createUpdates } from './core/updates/service.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
 import { findPackage, createWorkspace } from './core/services/workspace.ts'
 
@@ -84,6 +85,8 @@ export interface RunCommandOptions {
    * 不写时 `affected()` 当作什么都没改
    */
   changedFiles?: string[]
+  /** 假的 `context.updates`，只写用到的几个 */
+  updates?: Partial<Updates>
 }
 
 export interface CommandRun {
@@ -154,6 +157,7 @@ export async function runCommand(
     log: createLogger(io, options.mode?.debug ?? false),
     signal,
     workspace,
+    updates: { ...createUpdates(io, cwd), ...options.updates },
     terminal,
     foreground,
   }
@@ -183,6 +187,7 @@ function testIo(
     signal: options.signal ?? new AbortController().signal,
     terminal: undefined,
     stdoutIsTTY: false,
+    stderrIsTTY: false,
     stdout,
     stderr,
     foreground: pipedForeground(stdout, stderr),

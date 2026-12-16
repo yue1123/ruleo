@@ -111,6 +111,8 @@ describe('帮助', () => {
       ['run', 'run', undefined],
       ['generate', 'generate', false],
       ['ai', 'ai', false],
+      ['self-update', 'self-update', undefined],
+      ['changelog', 'self-update', undefined],
       ['hello:greet', 'hello', undefined],
       ['hello:context', 'hello', undefined],
       ['hello:broken', 'hello', undefined],
@@ -415,7 +417,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, commands: { go: { descrip
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 7 个插件、11 条命令')
+    expect(stderr).toContain('注册了 8 个插件、13 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
@@ -1099,6 +1101,14 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['go'],
         'PLUGIN_INVALID_RESULT',
         'issues[0].message 要是字符串',
+      ],
+      [
+        // 测试里的环境变量是空的，找不到 pnpm
+        '查不到 ruleo 的最新版本',
+        HELLO_PROJECT,
+        ['self-update', '--check'],
+        'UPDATE_QUERY_FAILED',
+        '运行 pnpm view @ruleo/cli 看看网络和 .npmrc 里的源对不对：查不到最新版本。',
       ],
     ] as const
   ).map(([name, files, argv, code, message]) => ({ name, files, argv, code, message }))

@@ -434,6 +434,9 @@ importers:
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
+      semver:
+        specifier: ^7.8.5
+        version: 7.8.5
     devDependencies:
       '@ruleo/depcruise-config':
         specifier: workspace:*
@@ -447,6 +450,9 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       eslint:
         specifier: ^10.14.0
         version: 10.14.0(jiti@2.7.0)

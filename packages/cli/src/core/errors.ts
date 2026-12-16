@@ -29,6 +29,9 @@ const ERROR_KINDS = {
   /** 找不到主分支，或当前分支和它没有共同的提交 */
   AFFECTED_NO_BASE: 'usage',
 
+  /** 问不到 ruleo 最新发布的版本 */
+  UPDATE_QUERY_FAILED: 'usage',
+
   CONFIG_LOAD_FAILED: 'config',
   CONFIG_INVALID: 'config',
   PLUGIN_DUPLICATE: 'config',

@@ -13,6 +13,15 @@ import { run } from './run/index.ts'
 import { info } from './info/index.ts'
 import { check } from './check/index.ts'
 import { generate } from './generate/index.ts'
+import { selfUpdate } from './self-update/index.ts'
 import { turboDiscover } from './turbo-discover/index.ts'
 
-export const BUILTIN_PLUGINS: Plugin[] = [check(), info(), turboDiscover(), run(), generate(), ai()]
+export const BUILTIN_PLUGINS: Plugin[] = [
+  check(),
+  info(),
+  turboDiscover(),
+  run(),
+  generate(),
+  ai(),
+  selfUpdate(),
+]

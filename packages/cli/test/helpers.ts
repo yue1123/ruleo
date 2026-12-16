@@ -8,9 +8,9 @@
 
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { afterAll } from 'vitest'
 import { createRequire } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
+import { vi, afterAll, afterEach, beforeEach } from 'vitest'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { rmSync, mkdirSync, symlinkSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 
@@ -43,6 +43,31 @@ export function project(files: Record<string, FileContent>): string {
     )
   }
   return root
+}
+
+/** 每个用例一个新的家目录：os.homedir() 和 git 都用它 */
+export function useHome(): { readonly current: string } {
+  const holder = { current: '' }
+  beforeEach(() => {
+    holder.current = project({})
+    vi.stubEnv('HOME', holder.current)
+    // Windows 上 os.homedir() 看的是它
+    vi.stubEnv('USERPROFILE', holder.current)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+  return holder
+}
+
+/** 用一个包自己的 tsdown 配置构建到 `outDirectory` */
+export function buildPackage(root: string, outDirectory: string, ...options: string[]): void {
+  const tsdown = path.join(root, 'node_modules/.bin/tsdown')
+  const { status, stdout, stderr } = spawnSync(tsdown, ['--out-dir', outDirectory, ...options], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  if (status !== 0) throw new Error(`构建失败：\n${stdout}${stderr}`)
 }
 
 /** 写一个文件，目录不存在时建上 */

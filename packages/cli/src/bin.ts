@@ -8,6 +8,7 @@
  * - 下游提前关了管道（`| head`）时安静退出
  * - Ctrl+C / 被终止时触发 `context.signal`，给插件一点时间收尾
  * - 终端交给子进程（`context.foreground`）期间，信号归子进程处理，等它收尾完再按它的退出码退出
+ * - 在后台再起一个 ruleo（检查新版本），不等它
  * - 项目的 package.json 没写 "type" 时，不打印 Node 对 ruleo.config.ts 的 MODULE_TYPELESS_PACKAGE_JSON 提示
  *
  *   pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
@@ -15,6 +16,7 @@
 
 import type { ChildProcess } from 'node:child_process'
 
+import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { enableCompileCache } from 'node:module'
 
@@ -113,6 +115,22 @@ async function foreground(
   })
 }
 
+/**
+ * 独立会话（detached）：ruleo 退出、终端关掉都不影响它。从家目录起：它和当前的项目无关，
+ * 不该再加载一遍项目的 ruleo.config.ts，也不占着项目目录
+ */
+function background(parameters: string[]): void {
+  const child = spawn(process.execPath, [import.meta.filename, ...parameters], {
+    cwd: homedir(),
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  // 起不来就算了，下次再查
+  child.on('error', () => {})
+  child.unref()
+}
+
 /** 当前目录已经被删除时 Node 会抛错：给空字符串，由内核报成一句能看懂的话 */
 function currentDirectory(): string {
   try {
@@ -131,6 +149,7 @@ const io = {
       ? { input: process.stdin, output: process.stdout }
       : undefined,
   stdoutIsTTY: process.stdout.isTTY === true,
+  stderrIsTTY: process.stderr.isTTY === true,
   signal: abort.signal,
   stdout: (text: string) => {
     process.stdout.write(text)
@@ -139,6 +158,7 @@ const io = {
     process.stderr.write(text)
   },
   foreground,
+  background,
 }
 
 function onUncaught(error: unknown): void {

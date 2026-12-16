@@ -567,6 +567,41 @@ pnpm ruleo ai push .claude/skills/review      # 新建的要写出来
 照 [teamai-cli](https://github.com/Tencent/teamai-cli) 的做法：团队的约定跨很多项目，放在一个仓库里由团队评审；每个人机器上的工具不一样，生成的文件按人、按机器变，提交进项目只会互相覆盖。所以 ruleo 只改自己写过的东西，用账本认归属，写进项目的文件放进 `.git/info/exclude`。见架构决策：[新增 ai](/design/decisions/ruleo-cli#revision-ai)、[hook、自动同步和推回](/design/decisions/ruleo-cli#revision-ai-team)。
 :::
 
+## 更新 ruleo {#update}
+
+有新版本时，命令的结果后面会多一段提示，一天最多一次：
+
+```
+   ╭──────────────────────────────────╮
+   │                                  │
+   │   ruleo 有新版本！1.2.0 → 1.3.0   │
+   │   更新请运行：ruleo self-update   │
+   │                                  │
+   ╰──────────────────────────────────╯
+```
+
+全局安装的，运行 `ruleo self-update`。更新完会显示从旧版本到新版本之间的更新日志：
+
+```
+ruleo 已更新：1.2.0 → 1.3.0
+
+1.3.0
+  - 新增 ruleo self-update
+
+1.2.1
+  - check --changed 不再漏掉未跟踪的文件
+```
+
+自己运行 `pnpm add -g` 更新也可以，日志会在下一条 ruleo 命令后面显示。以后想再看，用 `ruleo changelog`。
+
+装在项目里的，提示里给出的是 `pnpm update` 命令：它会改 `package.json` 和 lockfile，和其他依赖升级一样提交、评审。
+
+agent 和 CI 里不会出现这些提示。不想看到它们，设环境变量 `NO_UPDATE_NOTIFIER=1`。什么时候检查、记在哪里见 [参考：新版本的提示](/reference/ruleo#update-notice)。
+
+::: info 为什么不是一发版就提示
+检查放在后台，结果下一次运行才用得上。ruleo 的命令大多几十毫秒就结束，等网络的话，每天总有一条命令会突然慢一秒。见 [决策](/design/decisions/ruleo-cli#revision-update)。
+:::
+
 ## 加自己的检查 {#plugins}
 
 团队自己的检查可以写成插件，加进 `check`，和内置的检查一起跑、一起汇总，也能用 `pnpm ruleo check <名字>` 单独跑。在项目根目录的 `ruleo.config.ts` 里注册：

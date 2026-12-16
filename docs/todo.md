@@ -91,6 +91,11 @@ kanban
 
 `@ruleo/*` 以 npm 包发布，目前没有版本号和 changelog 的流程，使用方升级时不知道改了什么。
 
+使用者这一侧已经做好：ruleo 会提示新版本，更新后显示更新日志（[修订](/design/decisions/ruleo-cli#revision-update)），现在靠假的 registry 和日志验证。定发版流程时要给它两样东西：
+
+- `@ruleo/cli` 的包里带上 `CHANGELOG.md`：写进 `package.json` 的 `files`，`pnpm pack` 不会自动带上它
+- 每个版本一个一级或二级标题，以版本号开头（`## 1.3.0`，带链接和日期也行）。生成工具的格式不一样时改 `packages/cli/src/core/updates/changelog.ts`
+
 打算做成 [ruleo CLI](/design/decisions/ruleo-cli) 的一个内置插件（`pnpm ruleo release`），流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
 
 ### 模板升级 {#template-upgrade}

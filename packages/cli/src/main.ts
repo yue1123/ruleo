@@ -10,37 +10,53 @@ import { realpathSync } from 'node:fs'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
+import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
+import type { UpdatesService } from './core/updates/service.ts'
 
 import { createTrace } from './core/trace.ts'
 import { execute } from './core/run/execute.ts'
 import { renderHelp } from './core/output/help.ts'
 import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { renderError } from './core/output/error.ts'
-import { isEnabled, shouldColor } from './core/io.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
+import { createUpdates } from './core/updates/service.ts'
 import { createRegistry } from './core/registry/create.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
 import { peekGlobalFlags } from './core/command-line/split.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
 import { CliError, cliError, errorMessage } from './core/errors.ts'
+import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
+
+/** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
+const CHECK_COMMAND = ['self-update', '--check']
+
+interface Dispatched {
+  rendered: Rendered
+  /** 结果写出去以后才调用：要在它后面补的一段，没有时是 undefined */
+  notice?: () => Promise<string | undefined>
+}
 
 /** `argv` 不含 node 和脚本路径 */
 export async function run(argv: string[], io: Io): Promise<number> {
   // 报错和调试输出的格式要在解析之前就知道：配置文件写错时还没到解析参数
   const format = errorFormat(argv, io)
   const trace = createTrace(format.debug, io.stderr)
-  let rendered: Rendered
+  let dispatched: Dispatched
   try {
     // 从加载配置开始就接管：ruleo.config.ts 和插件入口打的日志也不能混进 stdout
-    rendered = await withConsoleOnStderr(io.stderr, () => dispatch(argv, io, trace))
+    dispatched = await withConsoleOnStderr(io.stderr, () => dispatch(argv, io, trace))
   } catch (error) {
-    rendered = renderError(error, format)
+    dispatched = { rendered: renderError(error, format) }
   }
+  const { rendered, notice } = dispatched
   // 被中断时不输出：结果不完整，退出码由 bin.ts 按信号给
-  if (!io.signal.aborted) write(rendered, io)
+  if (io.signal.aborted) return rendered.exitCode
+  write(rendered, io)
+  const text = await notice?.()
+  if (text !== undefined) io.stderr(`\n${text}\n`)
   return rendered.exitCode
 }
 
@@ -54,7 +70,7 @@ function write({ stdout, stderr }: Rendered, io: Io): void {
   if (stdout !== '') io.stdout(stdout)
 }
 
-async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered> {
+async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Dispatched> {
   // 用真实路径：找到的包路径、pnpm 给出的路径都是解析过软链接的，cwd 不解析就对不上
   const cwd = resolveCwd(io.cwd)
   trace.step(`进到内核，进程已经运行 ${performance.now().toFixed(1)}ms；cwd ${cwd}`)
@@ -76,7 +92,7 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
       subcommand: invocation.subcommand,
       json: invocation.flags.json,
     })
-    return { stdout: help, stderr: '', exitCode: 0 }
+    return { rendered: { stdout: help, stderr: '', exitCode: 0 } }
   }
   const { command, selected, flags } = invocation
   const root = findRoot(cwd, file)
@@ -85,6 +101,7 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
   trace.step(`命令 ${names === '' ? command.name : names}，仓库根目录 ${root}`)
 
   const isColored = shouldColor(io)
+  const updates = createUpdates(io, cwd)
   const environment = {
     io,
     cwd,
@@ -93,10 +110,45 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
     flags,
     trace,
     workspace: createWorkspace(root, settings),
+    updates,
     isColored,
   }
   const outcomes = await execute(invocation, environment)
-  return renderOutcomes(command, outcomes, flags, { isColored, isDebug: trace.enabled })
+  return {
+    rendered: renderOutcomes(command, outcomes, flags, { isColored, isDebug: trace.enabled }),
+    notice: () => noticeUpdate(io, flags, updates, { trace, isColored }),
+  }
+}
+
+/** 只提示给终端前的人看；出什么错都不影响这条命令 */
+async function noticeUpdate(
+  io: Io,
+  flags: GlobalFlags,
+  updates: UpdatesService,
+  { trace, isColored }: { trace: Trace; isColored: boolean },
+): Promise<string | undefined> {
+  const { background } = io
+  const isWanted =
+    isInteractive(io) &&
+    io.stderrIsTTY &&
+    !flags.json &&
+    !flags.patch &&
+    !isEnabled(io.env.NO_UPDATE_NOTIFIER)
+  if (background === undefined || !isWanted || updates.isUsed()) return undefined
+  try {
+    const { updateNotice } = await import('./core/updates/notice.ts')
+    return await updateNotice({
+      updates,
+      checkInBackground: () => {
+        background(CHECK_COMMAND)
+      },
+      columns: io.terminal?.output.columns,
+      isColored,
+    })
+  } catch (error) {
+    trace.step(`没有检查新版本：${errorMessage(error)}`)
+    return undefined
+  }
 }
 
 function resolveCwd(directory: string): string {

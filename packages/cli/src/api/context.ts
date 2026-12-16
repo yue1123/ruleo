@@ -46,6 +46,42 @@ export interface Self {
   script: string
 }
 
+/**
+ * 正在运行的这个 ruleo 的版本，和它是怎么装的。
+ * `global` 只说明不在当前项目里，是不是 pnpm 装的要再问 `isPnpmGlobal`
+ */
+export type InstalledRuleo = {
+  /** 包名 */
+  name: string
+  version: string
+} & (
+  | { install: 'global' }
+  /** `project` 是装它的项目（绝对路径） */
+  | { install: 'project'; project: string }
+  /** 在 ruleo 自己的仓库里直接运行源码 */
+  | { install: 'source' }
+)
+
+/** 一个版本的更新日志 */
+export interface ReleaseNotes {
+  version: string
+  /** 第一行是版本号，后面是缩进过的内容，可以直接显示 */
+  text: string
+}
+
+/** ruleo 自己的更新。检查新版本和提示由内核做，这里给想自己处理的命令用（`ruleo self-update`） */
+export interface Updates {
+  current: () => Promise<InstalledRuleo>
+  /** 现在去查最新发布的版本，要联网；查不到时抛错 */
+  latest: () => Promise<string>
+  /** 正在运行的是不是 pnpm 全局安装的那一份：只有它能用 `pnpm add --global` 更新。要问 pnpm，几百毫秒；问不出来是 false */
+  isPnpmGlobal: () => Promise<boolean>
+  /** 随包发布的更新日志里比 `since` 新的各个版本，新的在前；不写 `since` 时只有当前版本。没有日志时是空数组 */
+  changelog: (since?: string) => Promise<ReleaseNotes[]>
+  /** 记下使用者看过了从 `since` 到当前版本的日志，以后的命令不再显示。中间有没看过的版本时不记 */
+  markSeen: (since: string) => Promise<void>
+}
+
 /** 写到 stderr，不影响 stdout 里的结果 */
 export interface Logger {
   info: (message: string) => void
@@ -141,6 +177,7 @@ export interface ContextOf<Values, Options> {
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */
   signal: AbortSignal
   workspace: Workspace
+  updates: Updates
   /**
    * 可以提问的终端：只在 `mode.interactive` 时有，否则是 undefined。
    * 用完要还原（关掉 raw mode、移除监听、pause），之后才能 `foreground`

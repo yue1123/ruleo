@@ -6,7 +6,7 @@
  */
 
 import path from 'node:path'
-import { vi, expect, afterEach, beforeEach } from 'vitest'
+import { expect } from 'vitest'
 import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { Terminal } from '../../src/index.ts'
@@ -19,18 +19,7 @@ import { git, write, project, commitAll } from '../helpers.ts'
 import { press, waitUntil, fakeTerminal } from '../terminal.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 
-/** 每个用例一个新的家目录：HOME 指向它，os.homedir() 和 git 都用它 */
-export function useHome(): { readonly current: string } {
-  const holder = { current: '' }
-  beforeEach(() => {
-    holder.current = project({})
-    vi.stubEnv('HOME', holder.current)
-  })
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-  return holder
-}
+export { write } from '../helpers.ts'
 
 /** 在家目录里建出这些工具的目录，让它们算「装了」 */
 export function install(home: string, tools: readonly ToolId[] = TOOL_IDS): void {
@@ -81,7 +70,7 @@ export function workspaceProject(files: Record<string, string> = {}): string {
   return directory
 }
 
-export { write } from '../helpers.ts'
+export { useHome } from '../helpers.ts'
 
 export function read(directory: string, file: string): string {
   return readFileSync(path.join(directory, file), 'utf8')

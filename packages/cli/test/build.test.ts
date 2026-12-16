@@ -18,8 +18,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 
-import { project, workspace, packageJson, PACKAGE_ROOT } from './helpers.ts'
 import { EMPTY, depcruiseConfig, sharedPackageDirectory } from './info/helpers.ts'
+import { project, workspace, packageJson, buildPackage, PACKAGE_ROOT } from './helpers.ts'
 
 /** 构建到哪个临时目录，beforeAll 里填 */
 const build = { directory: '' }
@@ -37,12 +37,7 @@ function run(
 
 beforeAll(() => {
   build.directory = path.join(project({}), 'dist')
-  const tsdown = path.join(PACKAGE_ROOT, 'node_modules/.bin/tsdown')
-  const result = spawnSync(tsdown, ['--out-dir', build.directory], {
-    cwd: PACKAGE_ROOT,
-    encoding: 'utf8',
-  })
-  if (result.status !== 0) throw new Error(`构建失败：\n${result.stdout}${result.stderr}`)
+  buildPackage(PACKAGE_ROOT, build.directory)
   const modules = path.join(path.dirname(build.directory), 'node_modules')
   mkdirSync(modules)
   symlinkSync(
@@ -150,12 +145,7 @@ export default defineConfig({ plugins: [say({ prefix: '> ' })] })
     // 不用 pnpm pack：它在共享包自己的目录里构建，和那个包的用例同时跑会互相覆盖
     const source = sharedPackageDirectory()
     const installed = path.join(cwd, 'node_modules/@ruleo/depcruise-config')
-    const built = spawnSync(
-      path.join(source, 'node_modules/.bin/tsdown'),
-      ['--out-dir', path.join(installed, 'dist')],
-      { cwd: source, encoding: 'utf8' },
-    )
-    if (built.status !== 0) throw new Error(`构建失败：\n${built.stdout}${built.stderr}`)
+    buildPackage(source, path.join(installed, 'dist'))
     const manifest = JSON.parse(readFileSync(path.join(source, 'package.json'), 'utf8')) as {
       type: string
       publishConfig: { exports: Record<string, Record<string, string>> }

@@ -33,7 +33,7 @@ configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest �
 packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`generate` 和 `ai`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`generate`、`ai` 和 `self-update`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -216,6 +216,12 @@ router → pages → components → hooks → api / stores → types / utils
   - 运行 git 只经过 `git.ts` 的 `git` / `gitBytes`：它去掉继承来的 `GIT_DIR` 等变量（在 git hook 里运行时指向使用者的项目，`reset --hard` 会打过去），并把报错里的密码去掉。被中断以后 git 的结果都不可信，写文件之前要 `signal.throwIfAborted()`。输出团队仓库地址时用 `redact`
   - 写文件用 `files.ts` 的 `writeFileSafely`（先写旁边再改名），不直接 `writeFile`：`~/.claude.json` 写坏一半就丢了使用者的全部设置
   - `push` 不碰 `team-repo/` 的工作区（pull 会 `reset --hard`），在临时 worktree 里做。改了 `renderRule` 的格式要同步 `restore.ts`；密钥只认格式明确的（`secrets.ts`），没有跳过的参数，所以宁可漏也不要误报。测试里的假密钥要拼接着写，否则过不了提交前的密钥检查
+- ruleo 自己的更新：提示跟在每条命令的结果后面，由内核给（`src/core/updates/notice.ts`，`main.ts` 在结果写出去以后调用）；`self-update`、`changelog` 是内置插件（`src/plugins/self-update/`），要的东西经上下文的 `updates` 拿。为什么这样做见决策的修订 `#revision-update`
+  - 查版本只在后台进程里做，不能让命令等网络；起后台进程的 `Io.background` 只有 `bin.ts` 给，测试里没有它就不查、不写 `~/.ruleo/update/`
+  - 提示只给终端前的人看，agent、CI、`--json`、`--patch`、管道里都没有；出什么错都不影响命令的结果和退出码
+  - 状态分两个文件：前台的命令写 `state.json`，检查写 `latest.json`，**不要合成一个**：两边会同时写，合在一起会互相盖掉
+  - `self-update` 先用 `isPnpmGlobal` 确认正在运行的是 pnpm 全局安装的再更新；不绕过使用者设的 `minimumReleaseAge`。运行 `pnpm add -g` 以后，旧版本的文件可能已经删了：后面不能再动态 import
+  - 发版流程和 `CHANGELOG.md` 的生成还没定（`docs/todo.md`），现在用假的 registry 和日志模拟：`test/updates/release.ts`，手动试用 `pnpm --filter @ruleo/cli simulate-update`
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
 - `src/api/` 是插件 API，`src/index.ts` 只转发它（除了声明用的函数，还有内核和插件共用的 `displayWidth`、`suggestion`、`compareStrings`、`isRecord`，不要在插件里另写一份；往里加要慎重）；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`

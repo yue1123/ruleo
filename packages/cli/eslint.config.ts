@@ -6,7 +6,7 @@ import { defineConfig } from '@ruleo/eslint-config'
 /**
  * 内核各模块能引用内核里的哪些模块（之外的一律报错，新增模块要在这里登记一行）。按执行顺序：
  * config → registry → command-line → run → output，后面的阶段不被前面的引用；
- * command-line 只产出解析结果、不执行，run 和 output 都不解析参数；services 只被 run 经上下文用到。
+ * command-line 只产出解析结果、不执行，run 和 output 都不解析参数；services、updates 只被 run 经上下文用到。
  */
 const CORE_DEPENDENCIES: Record<string, string[]> = {
   'src/core/errors.ts': [],
@@ -16,6 +16,7 @@ const CORE_DEPENDENCIES: Record<string, string[]> = {
   'src/core/usage.ts': [],
   'src/core/config.ts': ['src/core/errors.ts'],
   'src/core/services': ['src/core/errors.ts'],
+  'src/core/updates': ['src/core/errors.ts', 'src/core/io.ts'],
   'src/core/registry': ['src/core/errors.ts', 'src/core/reserved.ts'],
   'src/core/command-line': [
     'src/core/errors.ts',
