@@ -4,8 +4,8 @@
  */
 
 import path from 'node:path'
-import { it, expect, describe } from 'vitest'
-import { rmSync, writeFileSync } from 'node:fs'
+import { it, vi, expect, describe, onTestFinished } from 'vitest'
+import { rmSync, chmodSync, symlinkSync, writeFileSync } from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
 import { API, git, commitAll, workspace, packageJson } from '../helpers.ts'
@@ -18,6 +18,7 @@ function fail(message: string): string {
 interface PackageRun {
   name: string
   dir: string
+  script?: string
   ok: boolean
   output?: string
 }
@@ -224,6 +225,253 @@ describe('有 turbo.json：经 turbo 运行', () => {
   })
 })
 
+describe('turbo 没有安排的包：不能当成通过，改用 pnpm 跑', () => {
+  const packages = {
+    'packages/a/package.json': packageJson('a', { lint: PASS }),
+    'packages/b/package.json': packageJson('b', { lint: fail('b 的 lint 报错') }),
+  }
+
+  it.each([
+    ['根目录只给 a 声明了（a#lint）', { 'turbo.json': { tasks: { 'a#lint': {} } } }],
+    [
+      '只有 a 自己的 turbo.json 声明了',
+      { 'packages/a/turbo.json': { extends: ['//'], tasks: { lint: {} } } },
+    ],
+  ])('%s：b 的失败照样报出来', async (_, config) => {
+    const { exitCode, byName } = await checkJson(workspace({ ...packages, ...config }), 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data).toEqual({
+      script: 'lint',
+      runner: 'mixed',
+      packages: [
+        { name: 'a', dir: 'packages/a', ok: true },
+        { name: 'b', dir: 'packages/b', ok: false, output: 'b 的 lint 报错\n' },
+      ],
+    })
+  })
+
+  it('--changed 只选中没有安排的那个包', async () => {
+    const root = workspace({ ...packages, 'turbo.json': { tasks: { 'a#lint': {} } } })
+    commitAll(root)
+    writeFileSync(path.join(root, 'packages/b/index.ts'), 'export {}\n')
+    const { exitCode, byName } = await checkJson(root, '--changed', 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data).toMatchObject({
+      runner: 'pnpm',
+      packages: [{ name: 'b', ok: false }],
+    })
+  })
+
+  it('包没有写 name，turbo 不认它', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': { scripts: { lint: fail('没有名字的包报错') } },
+      'packages/b/package.json': packageJson('b', { lint: PASS }),
+    })
+    const { exitCode, byName } = await checkJson(root, 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data?.packages).toEqual([
+      { name: 'packages/a', dir: 'packages/a', ok: false, output: '没有名字的包报错\n' },
+      { name: 'b', dir: 'packages/b', ok: true },
+    ])
+  })
+
+  it('--changed：包的目录里有 glob 字符', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/[slug]/package.json': packageJson('slug', { lint: fail('slug 报错') }),
+      'packages/b/package.json': packageJson('b', { lint: PASS }),
+    })
+    commitAll(root)
+    writeFileSync(path.join(root, 'packages/[slug]/index.ts'), 'export {}\n')
+    const { exitCode, byName } = await checkJson(root, '--changed', 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data).toMatchObject({
+      runner: 'turbo',
+      packages: [{ name: 'slug', ok: false }],
+    })
+  })
+})
+
+describe('turbo 的日志里认出失败的任务', () => {
+  it('设了 FORCE_COLOR：照样认出是哪个包，输出里没有颜色码', async () => {
+    vi.stubEnv('FORCE_COLOR', '1')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': packageJson('a', {
+        lint: 'node lint.cjs',
+      }),
+      // 工具自己的输出也带颜色
+      'packages/a/lint.cjs':
+        'const { styleText } = require("node:util")\nconsole.log(styleText("red", "红色", { validateStream: false }))\nprocess.exitCode = 1\n',
+      'packages/b/package.json': packageJson('b', { lint: PASS }),
+    })
+    const { exitCode, byName } = await checkJson(root, 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data?.packages).toMatchObject([
+      { name: 'a', ok: false },
+      { name: 'b', ok: true },
+    ])
+    expect(byName.lint?.data?.packages[0]?.output).toMatch(/^红色$/mu)
+  })
+
+  it('dependsOn 带进来的别的任务失败：列出来，写明是哪个脚本', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { build: {}, test: { dependsOn: ['build'] } } },
+      'packages/a/package.json': packageJson('a', { test: fail('a 的 test 报错') }),
+      'packages/b/package.json': packageJson('b', { build: fail('b 的 build 报错'), test: PASS }),
+    })
+    const { exitCode, byName } = await checkJson(root, 'test')
+    expect(exitCode).toBe(1)
+    expect(byName.test?.data?.packages.map(({ name, script, ok }) => [name, script, ok])).toEqual([
+      ['a', undefined, false],
+      ['b', 'build', false],
+      ['b', undefined, true],
+    ])
+    const { stdout } = await runCli(['check', 'test'], { cwd: root })
+    expect(stdout).toContain('  - 按下面的输出修复 packages/b（b）的 build 报错。\n')
+    expect(stdout).toContain('  packages/b（b）的 build：\n    b 的 build 报错\n')
+  })
+
+  it('工具自己输出了「Could not find task」：是这个包失败，不是没有声明', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': packageJson('a', { lint: fail('Could not find task') }),
+    })
+    const { byName } = await checkJson(root, 'lint')
+    expect(byName.lint?.data).toMatchObject({ runner: 'turbo', packages: [{ ok: false }] })
+  })
+
+  it.each([
+    ['没有汇总', 'a:lint: 跑了一半'],
+    ['汇总里的数目对不上', 'a:lint: 报错\n Tasks:    0 successful, 2 total\nFailed:    a#lint'],
+  ])('turbo 中途被结束、%s：这一项出错，不把没跑的包当成通过', async (_, printed) => {
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': packageJson('a', { lint: PASS }),
+      'packages/b/package.json': packageJson('b', { lint: PASS }),
+      // 假的 turbo：安排任务时正常，真正跑的时候只打印了一部分
+      'turbo.cjs': `#!/usr/bin/env node
+const tasks = ['a', 'b'].map((name) => ({
+  taskId: name + '#lint', task: 'lint', command: 'x', directory: 'packages/' + name,
+}))
+if (process.argv.includes('--dry=json')) console.log(JSON.stringify({ tasks }))
+else { console.log(${JSON.stringify(printed)}); process.exitCode = 137 }
+`,
+    })
+    const binary = path.join(root, 'node_modules/.bin/turbo')
+    rmSync(binary)
+    chmodSync(path.join(root, 'turbo.cjs'), 0o755)
+    symlinkSync(path.join(root, 'turbo.cjs'), binary)
+    const { exitCode, byName } = await checkJson(root, 'lint')
+    expect(exitCode).toBe(2)
+    expect(byName.lint?.error?.code).toBe('CHECK_TURBO_FAILED')
+  })
+
+  it('失败的包输出很多行：不随行数平方变慢', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': packageJson('a', { lint: 'node lint.cjs' }),
+      'packages/a/lint.cjs':
+        'for (let line = 0; line < 100_000; line += 1) console.log(line)\nprocess.exitCode = 1\n',
+    })
+    const { byName } = await checkJson(root, 'lint')
+    expect(byName.lint?.data?.packages[0]?.output).toContain('\n99999')
+    // 原来每行都复制一遍整个数组，10 万行要 10 秒以上
+  }, 8000)
+})
+
+describe('根目录的脚本经 turbo 运行', () => {
+  const LINT = fail('根目录的 lint 报错')
+  const root = (scripts: Record<string, string>) =>
+    packageJson('root', scripts, { packageManager: 'pnpm@10.18.1' })
+
+  it('turbo.json 里声明了 //#lint：根目录的 lint 也算，失败照样报出来', async () => {
+    const directory = workspace({
+      'turbo.json': { tasks: { lint: {}, '//#lint': {} } },
+      'package.json': root({ lint: LINT }),
+      'packages/a/package.json': packageJson('a', { lint: fail('a 的 lint 报错') }),
+    })
+    const { exitCode, byName } = await checkJson(directory, 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data?.packages).toMatchObject([
+      { name: 'root', ok: false },
+      { name: 'a', ok: false },
+    ])
+  })
+
+  it('只有根目录有 lint、又声明了 //#lint：不跳过', async () => {
+    const directory = workspace({
+      'turbo.json': { tasks: { '//#lint': {} } },
+      'package.json': root({ lint: LINT }),
+      'packages/a/package.json': packageJson('a', {}),
+    })
+    const { exitCode, ran } = await checkJson(directory, 'lint')
+    expect(exitCode).toBe(1)
+    expect(ran('lint')).toEqual(['root'])
+  })
+
+  it('只有根目录有 lint、没有声明：还是跳过', async () => {
+    const directory = workspace({
+      'package.json': root({ lint: LINT }),
+      'packages/a/package.json': packageJson('a', {}),
+    })
+    const { stdout } = await runCli(['check', 'lint'], { cwd: directory })
+    expect(stdout).toBe('✓ check lint（check）\n  跳过：没有包提供 lint 脚本\n')
+  })
+
+  it.each([[[]], [['--changed']]])(
+    '单包仓库有 turbo.json，参数 %j：失败算在根目录头上',
+    async (parameters) => {
+      const directory = workspace({
+        'pnpm-workspace.yaml': undefined,
+        'turbo.json': { tasks: { lint: {}, test: {} } },
+        'package.json': root({ lint: fail('lint 报错'), test: PASS }),
+      })
+      commitAll(directory)
+      writeFileSync(path.join(directory, 'index.ts'), 'export {}\n')
+      const { exitCode, byName } = await checkJson(directory, 'lint', 'test', ...parameters)
+      expect(exitCode).toBe(1)
+      expect(byName.lint?.data).toMatchObject({
+        runner: 'turbo',
+        packages: [{ name: 'root', dir: '.', ok: false }],
+      })
+      expect(byName.test?.data?.packages).toEqual([{ name: 'root', dir: '.', ok: true }])
+    },
+  )
+})
+
+describe('逐包 pnpm run 失败却没有输出：写明怎么结束的、到哪里看', () => {
+  it.each([
+    [
+      'pnpm 自己拒绝运行（Node 版本不对）',
+      { 'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\nengineStrict: true\n" },
+      packageJson('a', { lint: PASS }, { engines: { node: '>=99' } }),
+      '以退出码 1 结束',
+    ],
+    [
+      '被信号杀死',
+      {},
+      packageJson('a', { lint: `node -e "process.kill(process.pid, 'SIGKILL')"` }),
+      '被信号 SIGKILL 结束',
+    ],
+  ])('%s', async (_, files, manifest, ending) => {
+    const root = workspace({
+      'turbo.json': undefined,
+      ...files,
+      'packages/a/package.json': manifest,
+    })
+    const { exitCode, byName } = await checkJson(root, 'lint')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.data?.packages[0]?.output).toBe(
+      `在 packages/a 里运行 pnpm run lint 看原因：它${ending}，没有任何输出。\n`,
+    )
+  })
+})
+
 describe('--changed：只查这次改动影响到的包', () => {
   /** app 依赖 ui，docs 独立；每个包都有 lint */
   function repository(hasTurbo: boolean): string {
@@ -305,7 +553,7 @@ describe('--changed：只查这次改动影响到的包', () => {
     writeFileSync(path.join(root, 'packages/ui/src/index.ts'), 'export const ui = 2\n')
     const untouched = await runCli(['check', '--changed', 'turbo'], { cwd: root })
     expect(untouched.stdout).toBe(
-      '✓ check turbo（turbo-discover）\n  跳过：这次改动没有碰 package.json、turbo.json 和 tsconfig\n',
+      '✓ check turbo（turbo-discover）\n  跳过：这次改动没有碰 package.json、turbo.json、tsconfig 等 JSON 文件\n',
     )
 
     // lint:fix 会改源码却开了缓存：配置可疑
@@ -317,6 +565,25 @@ describe('--changed：只查这次改动影响到的包', () => {
     const touched = await runCli(['check', '--changed', 'turbo'], { cwd: root })
     expect(touched.exitCode).toBe(1)
     expect(touched.stdout).toContain('✗ check turbo（turbo-discover）')
+  })
+
+  it('check turbo：改了 tsconfig 继承的共享配置（名字不叫 tsconfig）也要跑', async () => {
+    const root = workspace({
+      'turbo.json': { tasks: { build: {} } },
+      'packages/ts-config/package.json': packageJson('ts-config', {}),
+      'packages/ts-config/base.json': { compilerOptions: { noEmit: true } },
+      'packages/a/package.json': packageJson('a', { build: 'tsc' }),
+      'packages/a/tsconfig.json': { extends: '../ts-config/base.json', files: ['index.ts'] },
+      'packages/a/index.ts': 'export const a = 1\n',
+    })
+    commitAll(root)
+    writeFileSync(
+      path.join(root, 'packages/ts-config/base.json'),
+      '{ "compilerOptions": { "outDir": "../a/lib" } }\n',
+    )
+    const { exitCode, stdout } = await runCli(['check', '--changed', 'turbo'], { cwd: root })
+    expect(exitCode).toBe(1)
+    expect(stdout).toContain('a#build 会产出 lib/**，但 outputs 里没有')
   })
 
   it('不在 git 仓库里：每个要算改动的子命令都报同一个错，第一行是改法', async () => {

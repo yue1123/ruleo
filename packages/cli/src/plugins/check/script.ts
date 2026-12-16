@@ -2,12 +2,13 @@
  * 按脚本名运行各包的同名脚本，汇总成一条子命令的结果。check 内置的子命令共用。
  *
  * 怎么运行（和 @ruleo/lefthook-config 的 typecheck 选法一致）：
- *   1. 仓库根目录有 turbo.json：`turbo run <脚本>`，由 turbo 按依赖顺序调度，没变的包直接命中缓存
- *   2. 没有 turbo，或 turbo.json 里没声明这个任务：在每个有这个脚本的包里 `pnpm run <脚本>`
+ *   1. 仓库根目录有 turbo.json：经 turbo 运行，由 turbo 按依赖顺序调度，没变的包直接命中缓存
+ *   2. 没有 turbo，或 turbo 没有安排某个包的这个任务（turbo.json 里没声明、只给别的包声明了）：
+ *      在那些包里 `pnpm run <脚本>`。不能确认跑过的包不算通过
  *
  * 查哪些包：默认全部，`--changed` 时只有这次改动影响到的（`workspace.affected()`，几条算出来的一致）。
  * monorepo 的根目录不算一个包（它的同名脚本一般是「跑全部包」），除非它本身是应用：没有 turbo，
- * 而且 package.json 的 dependencies 用 workspace: 依赖了子包。
+ * 而且 package.json 的 dependencies 用 workspace: 依赖了子包；或者 turbo.json 里声明了 `//#脚本名`。
  *
  * 给出的是第一步的结果：通过 / 失败、出错的包、工具的原始输出。解析成逐条 Issue 是以后的事。
  */
@@ -16,6 +17,7 @@ import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { availableParallelism } from 'node:os'
+import { stripVTControlCharacters } from 'node:util'
 
 import type { checkArguments } from './index.ts'
 import type { Result, Context, WorkspacePackage } from '../../index.ts'
@@ -28,6 +30,8 @@ type CheckContext = Context<typeof checkArguments>
 interface PackageRun {
   name: string
   dir: string
+  /** 失败的是 turbo 先跑的另一个任务（`dependsOn` 带进来的）时，写它的名字 */
+  script?: string
   ok: boolean
   output?: string
 }
@@ -39,26 +43,41 @@ export async function runScript(context: CheckContext, script: string): Promise<
   const all = await workspace.packages()
   const hasTurbo = TURBO_CONFIG_FILES.some((name) => existsSync(path.join(root, name)))
   const affected = args.changed === true ? await affectedNames(context) : undefined
+  const isWanted = (candidate: WorkspacePackage): boolean =>
+    Object.hasOwn(candidate.scripts, script) && (affected?.has(candidate.name) ?? true)
   const targets = all.filter(
-    (candidate) =>
-      isChecked(candidate, all, hasTurbo) &&
-      Object.hasOwn(candidate.scripts, script) &&
-      (affected?.has(candidate.name) ?? true),
+    (candidate) => isChecked(candidate, all, hasTurbo) && isWanted(candidate),
   )
-  if (targets.length === 0) {
+  // monorepo 根目录的同名脚本不算，除非 turbo.json 里声明了 //#脚本名：有没有声明，turbo 安排任务时才知道
+  const declaredOnly = all.filter(
+    (candidate) =>
+      hasTurbo && candidate.dir === '.' && !targets.includes(candidate) && isWanted(candidate),
+  )
+  const nothingToRun = (): Result => {
     if (affected === undefined) return skipped(script, `没有包提供 ${script} 脚本`)
     return skipped(
       script,
       affected.size === 0 ? '这次改动没有影响到任何包' : `这次改动影响到的包里没有 ${script} 脚本`,
     )
   }
+  if (targets.length + declaredOnly.length === 0) return nothingToRun()
   return exclusive(async () => {
-    const isFiltered = affected !== undefined
     const viaTurbo = hasTurbo
-      ? await runWithTurbo(context, script, { all, targets, isFiltered })
-      : undefined
-    const runs = viaTurbo ?? (await runInEachPackage(context, script, targets))
-    return toResult(script, viaTurbo === undefined ? 'pnpm' : 'turbo', runs)
+      ? await runWithTurbo(context, script, { all, wanted: [...declaredOnly, ...targets] })
+      : []
+    const confirmed = new Set(
+      viaTurbo.filter((item) => item.script === undefined).map((item) => item.dir),
+    )
+    const rest = targets.filter((target) => !confirmed.has(target.dir))
+    const runs = [...viaTurbo, ...(await runInEachPackage(context, script, rest))]
+    if (runs.length === 0) return nothingToRun()
+    const runner = viaTurbo.length === 0 ? 'pnpm' : rest.length === 0 ? 'turbo' : 'mixed'
+    const order = all.map((item) => item.dir)
+    return toResult(
+      script,
+      runner,
+      runs.toSorted((left, right) => order.indexOf(left.dir) - order.indexOf(right.dir)),
+    )
   })
 }
 
@@ -104,15 +123,23 @@ function skipped(script: string, reason: string): Result {
   return { ok: true, text: `  跳过：${reason}`, data: { script, skipped: reason, packages: [] } }
 }
 
-function toResult(script: string, runner: 'pnpm' | 'turbo', runs: PackageRun[]): Result {
+/** 这次是怎么跑的；`mixed` 是一部分包经 turbo、turbo 没有安排的包用 pnpm */
+type Runner = 'mixed' | 'pnpm' | 'turbo'
+
+function toResult(script: string, runner: Runner, runs: PackageRun[]): Result {
   const failed = runs.filter((run) => !run.ok)
   return {
     ok: failed.length === 0,
     issues: failed.map((run) => ({
-      message: `按下面的输出修复 ${label(run)}的 ${script} 报错。`,
+      message: `按下面的输出修复 ${label(run)}的 ${run.script ?? script} 报错。`,
     })),
     data: { script, runner, packages: runs },
-    text: failed.map((run) => `  ${label(run)}：\n${indent(run.output ?? '')}`).join('\n'),
+    text: failed
+      .map((run) => {
+        const other = run.script === undefined ? '' : `的 ${run.script}`
+        return `  ${label(run)}${other}：\n${indent(run.output ?? '')}`
+      })
+      .join('\n'),
   }
 }
 
@@ -128,19 +155,60 @@ function indent(text: string): string {
     .join('\n')
 }
 
+/** turbo 安排要跑的一个任务 */
+interface TurboTask {
+  /** `包名#脚本名`；单包仓库里 turbo 只写脚本名 */
+  id: string
+  script: string
+  /** 包目录，写法和 `WorkspacePackage.dir` 一致 */
+  dir: string
+}
+
 /**
- * 经 turbo 运行。turbo.json 里没声明这个任务时返回 undefined，由调用方改成逐包运行。
- * `--output-logs=errors-only` 只打印失败任务的输出，`--log-prefix=task` 让每行带上 `包名:脚本: `，据此认出是哪个包。
+ * turbo 会跑哪些任务，包括 `dependsOn` 带进来的。turbo.json 里没声明这个任务时是空的。
+ * 先问清楚再跑：turbo 不会提醒哪个包没有安排上，只看它的退出码和日志，没跑的包会被当成通过。
  */
-async function runWithTurbo(
+async function plannedTasks(
+  binary: string,
   { root, signal }: CheckContext,
   script: string,
-  {
-    all,
-    targets,
-    isFiltered,
-  }: { all: WorkspacePackage[]; targets: WorkspacePackage[]; isFiltered: boolean },
-): Promise<PackageRun[] | undefined> {
+): Promise<TurboTask[]> {
+  const parameters = ['run', script, '--dry=json', '--no-color']
+  const { code, stdout, output } = await capture(binary, parameters, { cwd: root, signal })
+  if (code !== 0) {
+    if (output.includes('Could not find task')) return []
+    throw turboFailed(script, '没有跑起来', output)
+  }
+  const { tasks } = JSON.parse(stdout) as {
+    tasks: { taskId: string; task: string; command: string; directory?: string }[]
+  }
+  return tasks
+    .filter((task) => task.command !== '<NONEXISTENT>')
+    .map(({ taskId, task, directory }) => ({
+      id: taskId,
+      script: task,
+      // 根目录是空字符串，单包仓库里没有这个字段
+      dir: directory === undefined || directory === '' ? '.' : directory.replaceAll('\\', '/'),
+    }))
+}
+
+function turboFailed(script: string, problem: string, output: string): UsageError {
+  return new UsageError(
+    `turbo run ${script} ${problem}，按它的报错修好后重试：\n${output.trim()}`,
+    { code: 'CHECK_TURBO_FAILED' },
+  )
+}
+
+/**
+ * 经 turbo 运行，只给出确实跑过的包，加上失败的其他任务；`wanted` 里 turbo 没有安排的不在结果里，由调用方处理。
+ * `--output-logs=errors-only` 只打印失败任务的输出，`--log-prefix=task` 让每行带上 `包名:脚本: `，据此认出是哪个任务。
+ */
+async function runWithTurbo(
+  context: CheckContext,
+  script: string,
+  { all, wanted }: { all: WorkspacePackage[]; wanted: WorkspacePackage[] },
+): Promise<PackageRun[]> {
+  const { root, signal } = context
   const binary = path.join(root, 'node_modules/.bin/turbo')
   if (!existsSync(binary)) {
     throw new UsageError(
@@ -148,45 +216,66 @@ async function runWithTurbo(
       { code: 'CHECK_TURBO_NOT_FOUND' },
     )
   }
+  const planned = await plannedTasks(binary, context, script)
+  const isWanted = (task: TurboTask): boolean =>
+    task.script === script && wanted.some((item) => item.dir === task.dir)
+  const selected = planned.filter((task) => isWanted(task))
+  if (selected.length === 0) return []
   const parameters = [
     'run',
-    script,
+    // 直接写任务的全名，不用 --filter 选：目录、包名里可能有 filter 语法认的字符
+    ...selected.map((task) => task.id),
     '--continue',
     '--output-logs=errors-only',
     '--log-prefix=task',
     '--log-order=grouped',
-    // 按目录选包：包名里可能有 turbo 的 filter 语法认的字符
-    ...(isFiltered ? targets.map((target) => `--filter={./${target.dir}}`) : []),
+    // 设了 FORCE_COLOR 时前缀里会夹着颜色码，认不出来
+    '--no-color',
   ]
-  const { code, output } = await capture(binary, parameters, { cwd: root, signal })
-  if (code !== 0 && output.includes('Could not find task')) return undefined
+  const { code, stdout, output } = await capture(binary, parameters, { cwd: root, signal })
+  if (code === 0) {
+    return selected.map(({ id, dir }) => ({ name: nameOf(all, dir, id), dir, ok: true }))
+  }
 
-  const logs = new Map<string, string[]>()
-  const failed = new Set<string>()
-  for (const line of output.split('\n')) {
-    for (const { name } of all) {
-      const log = `${name}:${script}: `
-      if (line.startsWith(log)) {
-        logs.set(name, [...(logs.get(name) ?? []), line.slice(log.length)])
-        failed.add(name)
-      } else if (line.startsWith(`${name}#${script}: `)) {
-        failed.add(name)
-      }
+  // 哪些任务失败看 turbo 最后的汇总。没有汇总是没跑起来；数目对不上是中途被结束（内存不够等），
+  // 没轮到的任务也不在失败的里面，不能说它们通过了
+  const counts = /^\s*Tasks:\s+(?<successful>\d+) successful, (?<total>\d+) total/mu.exec(
+    stdout,
+  )?.groups
+  if (counts === undefined) throw turboFailed(script, '没有跑起来', output)
+  const failedLine = /^\s*Failed:\s+(?<ids>.+)$/mu.exec(stdout)?.groups?.ids ?? ''
+  const failedIds = new Set(failedLine.split(',').map((id) => id.trim()))
+  const failed = planned.filter(
+    // 单包仓库里任务名只有脚本名，汇总里却写成 //#脚本名
+    ({ id }) => failedIds.has(id) || failedIds.has(`//#${id}`),
+  )
+  if (failed.length === 0 || Number(counts.successful) + failed.length !== Number(counts.total)) {
+    throw turboFailed(script, '没有跑完', output)
+  }
+
+  const logs = new Map(failed.map(({ id }) => [`${id.replace('#', ':')}: `, [] as string[]]))
+  for (const line of stdout.split('\n')) {
+    for (const [prefix, lines] of logs) {
+      if (line.startsWith(prefix)) lines.push(line.slice(prefix.length))
     }
   }
-  if (code !== 0 && failed.size === 0) {
-    throw new UsageError(
-      `turbo run ${script} 没有跑起来，按它的报错修好后重试：\n${output.trim()}`,
-      { code: 'CHECK_TURBO_FAILED' },
-    )
-  }
-  // 失败的可能是要查的包依赖的包（任务的 dependsOn 会把它们带进来），一起列出
-  const reported = all.filter((item) => targets.includes(item) || failed.has(item.name))
-  return reported.map(({ name, dir }) =>
-    failed.has(name)
-      ? { name, dir, ok: false, output: cleanTurboLog(logs.get(name) ?? []) }
-      : { name, dir, ok: true },
-  )
+  return planned
+    .filter((task) => isWanted(task) || failed.includes(task))
+    .map((task) => {
+      const { id, dir } = task
+      const run = {
+        name: nameOf(all, dir, id),
+        dir,
+        ...(task.script !== script && { script: task.script }),
+      }
+      return failed.includes(task)
+        ? { ...run, ok: false, output: cleanTurboLog(logs.get(`${id.replace('#', ':')}: `) ?? []) }
+        : { ...run, ok: true }
+    })
+}
+
+function nameOf(all: WorkspacePackage[], directory: string, fallback: string): string {
+  return all.find((item) => item.dir === directory)?.name ?? fallback
 }
 
 /**
@@ -216,14 +305,22 @@ async function runInEachPackage(
   const worker = async (): Promise<void> => {
     for (let target = queue.shift(); target !== undefined; target = queue.shift()) {
       const { name, dir } = target
-      // --silent：不要 pnpm 自己的那几行（> 包名 脚本、ELIFECYCLE），只留工具的输出
+      // --silent：不要 pnpm 自己的那几行（> 包名 脚本、ELIFECYCLE），只留工具的输出。
+      // 它连 pnpm 自己的报错（Node 版本不对等）也不打印，所以失败又没有输出时要说明到哪里看
       // 有意一个一个等：每个 worker 同时只跑一个包，并发数由 worker 的个数决定
 
-      const { code, output } = await capture('pnpm', ['--silent', 'run', script], {
+      const { code, ending, output } = await capture('pnpm', ['--silent', 'run', script], {
         cwd: target.path,
         signal,
       })
-      runs.set(target, code === 0 ? { name, dir, ok: true } : { name, dir, ok: false, output })
+      const explained =
+        output.trim() === ''
+          ? `在 ${dir === '.' ? '根目录' : dir} 里运行 pnpm run ${script} 看原因：它${ending}，没有任何输出。\n`
+          : output
+      runs.set(
+        target,
+        code === 0 ? { name, dir, ok: true } : { name, dir, ok: false, output: explained },
+      )
     }
   }
   const limit = Math.max(1, Math.min(MAX_PARALLEL_PACKAGES, availableParallelism()))
@@ -231,20 +328,33 @@ async function runInEachPackage(
   return targets.flatMap((target) => runs.get(target) ?? [])
 }
 
-/** 起一个子进程，把 stdout 和 stderr 按到达的顺序收在一起；只有起不来（没装）才算出错 */
+interface Captured {
+  code: number
+  /** 怎么结束的，拼进报错里：「以退出码 1 结束」「被信号 SIGKILL 结束」 */
+  ending: string
+  /** 两份都去掉了颜色码：要按行首认前缀，也要能放进 `--json` */
+  stdout: string
+  /** stdout 和 stderr 按到达的顺序收在一起 */
+  output: string
+}
+
+/** 起一个子进程，收下它的输出；只有起不来（没装）才算出错 */
 function capture(
   command: string,
   parameters: string[],
   options: { cwd: string; signal: AbortSignal },
-): Promise<{ code: number; output: string }> {
+): Promise<Captured> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, parameters, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
     let output = ''
-    const collect = (chunk: string): void => {
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
       output += chunk
-    }
-    child.stdout.setEncoding('utf8').on('data', collect)
-    child.stderr.setEncoding('utf8').on('data', collect)
+    })
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      output += chunk
+    })
     child.on('error', (error: NodeJS.ErrnoException) => {
       reject(
         error.code === 'ENOENT'
@@ -255,9 +365,15 @@ function capture(
           : error,
       )
     })
-    child.on('close', (code) => {
-      // 被信号结束时没有退出码，算失败
-      resolve({ code: code === null ? 1 : code, output })
+    child.on('close', (code, interrupted) => {
+      resolve({
+        // 被信号结束时没有退出码，算失败
+        code: code === null ? 1 : code,
+        ending:
+          code === null ? `被信号 ${String(interrupted)} 结束` : `以退出码 ${String(code)} 结束`,
+        stdout: stripVTControlCharacters(stdout),
+        output: stripVTControlCharacters(output),
+      })
     })
   })
 }
