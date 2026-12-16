@@ -345,7 +345,7 @@ function gitMissing(error: unknown): UsageError {
   })
 }
 
-/** 两个目录的差别（git diff 的格式）；一样时是空的 */
+/** 两个目录或文件的差别（git diff 的格式）；一样时是空的 */
 export async function compareFiles(
   before: string,
   after: string,
@@ -353,7 +353,8 @@ export async function compareFiles(
 ): Promise<string> {
   const parameters = ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-textconv']
   try {
-    return await git(path.dirname(after), [...parameters, '--', before, after], context)
+    // 不在团队仓库里运行：它的 .gitattributes 可以把脚本说成二进制，差别就看不到了
+    return await git(aiHome(), [...parameters, '--', before, after], context)
   } catch (error) {
     // 有差别时退出码是 1，结果照样在 stdout 里
     const { code, stdout } = error as { code?: unknown; stdout?: Buffer }

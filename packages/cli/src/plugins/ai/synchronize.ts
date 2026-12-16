@@ -48,9 +48,12 @@ export async function synchronize(
     for (const tool of description.missingTools) {
       log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
     }
-    const { desired, distribution } = await desiredOf(context, scope, description.tools)
-    if (isBackground === true) holdLocalServers(desired)
     const state = await readState(location)
+    const { desired, distribution } = await desiredOf(context, scope, {
+      tools: description.tools,
+      state,
+    })
+    if (isBackground === true) holdLocalServers(desired)
     // 升级前接入的没有记项目目录：补上，删掉这个 worktree 以后别的 worktree 才知道它不在了
     if (!isDryRun && location.scope === 'workspace' && scope.config.root === undefined) {
       await writeConfig(location, { ...scope.config, root: location.base })

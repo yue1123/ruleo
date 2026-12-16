@@ -1,6 +1,7 @@
 /**
  * 同步的第一步：团队仓库的内容 × 选中的工具 → 每个文件应该是什么（规则和 skill 的副本、MCP 条目、AGENTS.md 里的区域）。
- * hook 要看同意过没有，另外由 hook-targets.ts 填进来。接下来由 plan.ts 和磁盘比较，write-plan.ts 写入。
+ * 要看同意过没有的另外处理：hook 由 hook-targets.ts 填进来，会自动执行、还没同意的 skill 由 skill-targets.ts 拿掉。
+ * 接下来由 plan.ts 和磁盘比较，write-plan.ts 写入。
  */
 
 import path from 'node:path'
@@ -44,6 +45,16 @@ interface DesiredHooks {
   held: Set<string>
 }
 
+/** 一个位置上的 skill 有会自动执行的内容、还没同意：不写，已经同步的旧版本留着不动 */
+export interface HeldSkill {
+  name: string
+  /** 它在工具里的目录（绝对路径） */
+  directory: string
+  tools: ToolId[]
+  /** 账本里记着的、旧版本的文件；从没同步过时是空的 */
+  recorded: string[]
+}
+
 export interface Desired {
   /** 绝对路径 → 内容：规则和 skill 的每个文件 */
   copies: Map<string, DesiredCopy>
@@ -53,6 +64,8 @@ export interface Desired {
   blocks: Map<string, { block: string | undefined; tools: ToolId[] }>
   /** hook 配置文件的绝对路径 → 要写进去的 hook */
   hooks: Map<string, DesiredHooks>
+  /** 这次不写的 skill：上面的 copies 里没有它们的文件 */
+  heldSkills: HeldSkill[]
   /** 上面用到的 hook：要先放好脚本 */
   scripts: TeamHook[]
   /** 这次不写的 MCP 服务（名字）：自动同步不写新增的、改过的本地命令，等使用者自己 pull */
@@ -67,6 +80,7 @@ export function emptyDesired(): Desired {
     mcp: new Map(),
     blocks: new Map(),
     hooks: new Map(),
+    heldSkills: [],
     scripts: [],
     heldServers: new Set(),
     unsupported: [],

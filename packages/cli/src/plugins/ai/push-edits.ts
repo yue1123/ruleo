@@ -78,6 +78,7 @@ export async function collectEdits(
   const repository = requireTeamRepository(scope)
   const { content } = distribute(await readTeam(repository), config.roles ?? [])
   const tools = activeTools(config)
+  // 还没同意的 skill 照样算在里面：现在用的旧版本你也可能改过
   const desired = desiredFor(content, tools, location)
   await addHooks(context, scope, { desired, hooks: content.hooks, tools })
   const state = await readState(location)

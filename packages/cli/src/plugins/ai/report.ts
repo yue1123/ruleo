@@ -19,6 +19,8 @@ import type { AiJson, AiScopeJson, AiChangeJson } from './types.ts'
 import { TOOLS } from './tools.ts'
 import { painter } from './paint.ts'
 import { revisionOf } from './git.ts'
+import { visible } from './visible.ts'
+import { shellWord } from './shell.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { describeScope } from './scopes.ts'
 import { teamRepositoryOf } from './state.ts'
@@ -139,9 +141,13 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
 }
 
 /** 团队有、这次故意没写的：要使用者自己看过 */
-function heldMessage({ action, name = '', outdated }: AiChangeJson): string {
+function heldMessage({ action, kind, name = '', outdated }: AiChangeJson): string {
   if (action === 'deferred') {
     return `运行 pnpm ruleo ai pull 写进去：自动同步不写新增的、改过的本地 MCP 服务（${name}），它会在你的机器上执行命令。`
+  }
+  if (kind === 'skill') {
+    const state = outdated === true ? '内容变了，在用的还是原来的版本' : '你还没有同意，没有写'
+    return `运行 pnpm ruleo ai approve ${visible(shellWord(`skill:${name}`))} 看过内容再同意：团队的 skill ${visible(name)} 里有会自动执行的内容，${state}。`
   }
   const state = outdated === true ? '内容变了，在用的还是你同意过的旧版本' : '你还没有同意'
   return `运行 pnpm ruleo ai approve ${name} 看过内容再同意：团队的 hook ${name} ${state}。`

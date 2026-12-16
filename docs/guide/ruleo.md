@@ -504,7 +504,7 @@ pnpm ruleo ai role web   # 可以写几个；不写时列出有哪些
 pnpm ruleo ai pull
 ```
 
-### 团队的 hook：看过再同意 {#ai-hook}
+### 会执行命令的 hook 和 skill：看过再同意 {#ai-hook}
 
 hook 会在你的机器上执行命令，所以第一次 `pull` 不写它，只提示：
 
@@ -514,6 +514,8 @@ hook 会在你的机器上执行命令，所以第一次 `pull` 不写它，只�
 ```
 
 在终端里运行 `pnpm ruleo ai approve`，看它什么时候运行、执行什么，同意以后再 `pull`。团队改了 hook 的命令或脚本，要重新同意，在那之前用的还是你同意过的版本。hook 怎么写见 [参考：hooks](/reference/ruleo#ai-hooks)。
+
+skill 里也可以写会自动执行的东西，比如 Claude Code 的 `SKILL.md` 正文里的 `` !`命令` ``。这样的 skill 一样要先 `approve`（名字写成 `skill:deploy`），别的 skill 照常同步。哪些写法算，见 [参考：会自动执行的 skill](/reference/ruleo#ai-skills)。
 
 ### 会话开始时自动同步 {#ai-auto}
 

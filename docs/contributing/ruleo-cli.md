@@ -158,7 +158,9 @@ packages/cli/
 │       │   ├── frontmatter.ts、rules.ts、restore.ts  # 规则的 frontmatter（paths:）、按工具渲染、反过来还原
 │       │   ├── mcp.ts、mcp-file.ts、toml.ts  # MCP 条目按工具渲染；JSON / TOML 里只改 ruleo 管的
 │       │   ├── jsonc.ts、blocks.ts、files.ts  # 读 JSONC 配置；有标记的区域（AGENTS.md、exclude）；先写旁边再改名
-│       │   ├── hooks.ts、hook-file.ts、hook-targets.ts、approvals.ts  # 团队的 hook 和脚本目录；按工具渲染、合并；写到哪个文件；同意过哪些版本
+│       │   ├── hooks.ts、hook-file.ts、hook-targets.ts  # 团队的 hook 和脚本目录；按工具渲染、合并；写到哪个文件
+│       │   ├── skills.ts、executions.ts、skill-targets.ts  # 团队的 skill；里面哪些内容会自动执行；还没同意的不写到哪里
+│       │   ├── approvals.ts、pending.ts  # 同意过哪些版本；还没同意的 hook 和 skill，以及给人看的说明
 │       │   ├── launcher.ts、lock.ts、sync-log.ts  # 自动同步的入口脚本、锁、上次同步的时间和日志
 │       │   ├── push-edits.ts、git-push.ts、secrets.ts  # 推回：要推哪些、还原成什么；合并、提交、推分支；找密钥
 │       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；按账本判断归属、按工具拆开合上；团队仓库的克隆和 exclude

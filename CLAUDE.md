@@ -208,7 +208,8 @@ router → pages → components → hooks → api / stores → types / utils
 - `ai`（`src/plugins/ai/`）照 Tencent/teamai-cli 的模型，是带子命令的命令（声明在 `index.ts`，`default: 'status'`；每条的 `run` 在同名文件里，pull / status 共用 `synchronize.ts`，会写工具文件的都经过 `apply.ts`：`desired.ts` 算期望、`plan.ts` 和磁盘比较、`write-plan.ts` 写入，前两步不写文件）：团队仓库克隆到 `~/.ruleo/ai/`（按 `os.homedir()`，测试用 `vi.stubEnv('HOME', …)` 指到临时目录），`pull` 写进各工具的位置、`.git/info/exclude` 里 ruleo 的一段，`status` 不拉取只比较（有差别退出码 1）。`--json` 的字段在 `types.ts`，改了同步 `docs/reference/ruleo.md#ai`。和 teamai 不一样的地方、取舍写在决策的修订 `#revision-ai`、`#revision-ai-team`
   - **所有按工具区分的路径、格式、事件名只写在 `tools.ts` 的 `TOOLS`**，别处不按工具分支；新增工具在这里加一条，并在 `test/ai/ai.test.ts`、`hooks.test.ts` 加写到哪里的用例。hook 的位置和事件以官方文档为准，链接写在字段旁边
   - 归属靠账本（`state.json` 里每个文件、MCP 和 hook 条目的哈希）：磁盘上的和记下的一样才能覆盖或删除；账本里没有的同名文件和条目算别人的，内容相同也不认领。账本不记主人，由路径推出（`ledger.ts`）。改归属规则时先改 `test/ai/` 的用例；`config.json`、`state.json` 加字段时旧文件要照样能读。exclude 按项目分段（几个 worktree 共用一个文件），只动自己的那段
-  - 会在使用者机器上执行的东西不能自己写进去：hook 要 `approve` 过这个版本（哈希，agent 里一律拒绝），自动同步不写新增、改过的 stdio MCP 服务。放宽之前先和用户确认
+  - 会在使用者机器上执行的东西不能自己写进去：hook 和会自动执行的 skill 要 `approve` 过这个版本（哈希，agent 里一律拒绝），自动同步不写新增、改过的 stdio MCP 服务。放宽之前先和用户确认
+  - skill 里哪些内容算会自动执行只在 `executions.ts` 里判断，宁可多认；改之前先查各工具的官方文档，在 `test/ai/executions.test.ts` 里「会」「不会」两边都加用例
   - Claude Code、Codex 的 hook 写在主检出里，几个 worktree 共用：改 hook 的合并逻辑时考虑别的范围的账本（`others`）
   - 自动同步的入口脚本在 `launcher.ts`（POSIX sh，改了用 dash 也跑一遍）：必须马上返回、退出码 0、没有输出；写进工具的命令是固定的一句，**不要改它**，一改 Codex 的使用者就要重新信任
   - 会写文件、会动团队仓库克隆的子命令用 `withLock` 包起来（`pull --dry-run` 要 reset 克隆，也拿锁）；`status`、`install` / `uninstall` 的 `--dry-run` 不拿锁、不改文件

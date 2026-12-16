@@ -77,6 +77,16 @@ export async function kindOf(file: string): Promise<'directory' | 'file' | 'link
   }
 }
 
+/** 能不能直接执行；没有这个文件时不能 */
+export async function isExecutable(file: string): Promise<boolean> {
+  try {
+    const { mode } = await stat(file)
+    return (mode & 0o111) !== 0
+  } catch {
+    return false
+  }
+}
+
 /** ruleo 自己的数据：缩进两格的 JSON，目录不存在时建上 */
 export async function writeJson(file: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true })

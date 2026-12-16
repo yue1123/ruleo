@@ -8,21 +8,21 @@ export interface AiChangeJson {
   /**
    * add / update / remove：新增、更新、删除（status 和 --dry-run 时是会做的）；current：已经是最新的；
    * deferred：自动同步没有写，等你自己 pull（只在 pull --background 时有）；
-   * unapproved：团队的 hook 你还没同意，没有写；
+   * unapproved：团队的 hook、会自动执行的 skill 你还没同意，没有写；
    * keep：你改过，没有覆盖；skip：同名的不是 ruleo 写的，没有动；malformed：区域的标记坏了；unreadable：文件读不出来
    */
   action: ChangeAction
-  /** file：规则或 skill 的一个文件；mcp：MCP 配置里的一个条目；hook：hook 配置里的一个条目；rules-block：AGENTS.md 里的规则区域 */
+  /** file：规则或 skill 的一个文件；skill：一个还没同意的 skill（path 是它的目录）；mcp：MCP 配置里的一个条目；hook：hook 配置里的一个条目；rules-block：AGENTS.md 里的规则区域 */
   kind: ChangeKind
   /** workspace 相对项目根目录（写在主检出里的 hook 配置是绝对路径），user 以 `~/` 开头 */
   path: string
-  /** MCP 条目、hook 的名字 */
+  /** MCP 条目、hook、skill 的名字 */
   name?: string
   tools: ToolId[]
   /** keep 时：团队仓库里已经没有它了，以后归你管 */
   orphaned?: boolean
   reason?: string
-  /** unapproved 时：工具里现在用的是你同意过的旧版本 */
+  /** unapproved 时：工具里现在用的是旧版本 */
   outdated?: boolean
 }
 
@@ -102,6 +102,7 @@ export interface AiJson {
   scopes: AiScopeJson[]
   /** push 推了什么；别的子命令没有 */
   push?: PushJson
-  /** approve 处理了哪些 hook；别的子命令没有 */
+  /** approve 处理了哪些 hook、skill；别的子命令没有 */
   hooks?: ApprovalJson[]
+  skills?: ApprovalJson[]
 }

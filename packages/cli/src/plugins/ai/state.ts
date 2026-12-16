@@ -12,7 +12,7 @@
  *   auto-sync.log                  自动同步的日志
  *   lock                           会写文件的子命令同一时间只跑一个
  *   hooks/<名字>.<版本>/            团队 hook 的脚本，几个范围和 worktree 共用，版本由内容算出来
- *   approvals.json                 同意过的 hook：团队仓库 → 名字 → 版本
+ *   approvals.json                 同意过的 hook 和会自动执行的 skill：团队仓库 → 名字 → 版本
  */
 
 import path from 'node:path'

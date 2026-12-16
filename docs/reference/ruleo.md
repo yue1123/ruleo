@@ -26,7 +26,7 @@
     ai pull           拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的（ai）
     ai status         不拉取，列出和团队仓库还差什么；有差别时退出码 1（ai）
     ai push           把改过的、新建的 rules 和 skills 推到团队仓库的新分支（ai）
-    ai approve        看团队的 hook 会执行什么，同意以后 pull 才写进工具（ai）
+    ai approve        看团队的 hook 和 skill 会自动执行什么，同意以后 pull 才写进工具（ai）
     ai auto-sync      会话开始时自动在后台 pull，默认关；可以随时开关（ai）
     ai role           看有哪些角色、选自己的角色，下次 pull 生效（ai）
     ai pin            固定在团队仓库的某个分支、tag 或提交，下次 pull 生效（ai）
@@ -654,7 +654,7 @@ export default defineConfig({
   pull                拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的
   status              不拉取，列出和团队仓库还差什么；有差别时退出码 1
   push                把改过的、新建的 rules 和 skills 推到团队仓库的新分支
-  approve             看团队的 hook 会执行什么，同意以后 pull 才写进工具
+  approve             看团队的 hook 和 skill 会自动执行什么，同意以后 pull 才写进工具
   auto-sync           会话开始时自动在后台 pull，默认关；可以随时开关
   role                看有哪些角色、选自己的角色，下次 pull 生效
   pin                 固定在团队仓库的某个分支、tag 或提交，下次 pull 生效
@@ -669,7 +669,7 @@ export default defineConfig({
 | `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么；`--background`：自动同步用的，见 [自动同步](#ai-auto-sync)                                                   |
 | `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                                                     |
 | `push [文件…]`                     | `--scope`；`--message`（`-m`）：提交信息；`--yes`（`-y`）：不提问；`--dry-run`：只列出会推什么。见 [推回团队](#ai-push)                                                                                                       |
-| `approve [hook…]`                  | `--scope`。见 [hooks](#ai-hooks)                                                                                                                                                                                              |
+| `approve [名字…]`                  | `--scope`。见 [hooks](#ai-hooks)、[会自动执行的 skill](#ai-skills)                                                                                                                                                            |
 | `auto-sync [on \| off]`            | `--scope`；`--tool`：只开关这些工具的，可以写多次。不写 `on` / `off` 时只看现在开着哪些                                                                                                                                       |
 | `role [角色…]`                     | `--scope`；`--clear`：一个都不选。不写角色时列出有哪些、选了哪些                                                                                                                                                              |
 | `pin <ref>`、`unpin`               | `<ref>`：分支、tag 或提交号（至少 7 位）；`--scope`。见 [固定版本](#ai-pin)                                                                                                                                                   |
@@ -860,11 +860,49 @@ hook guard@61a290340b00a9fc20e06a41380326d3：提交前检查有没有密钥
 
 **worktree。** Claude Code 和 Codex 在 worktree 里也从主检出读 hook，所以几个 worktree 共用主检出里的一份：版本不同时以最后一次 `pull` 的为准，卸载时别的 worktree 还在用的留下，最后一个离开的才撤掉。没有 `uninstall` 就删掉的 worktree，它写进主检出的 hook 会继续运行；在主检出里接入同一个团队仓库以后，`pull`、`uninstall` 认得出那是 ruleo 写的。
 
-::: warning 同意管的只有 hooks/ 里的 hook
-skill 也能带会执行的东西：Claude Code 的 `SKILL.md` 可以在 frontmatter 里写 [`hooks`](https://code.claude.com/docs/en/hooks)，也可以在正文里写 [`` !`命令` ``](https://code.claude.com/docs/en/skills)，用到这个 skill 时就会运行。ruleo 把 skill 原样复制，不检查、也不问，自动同步时也一样。接入一个团队仓库，就是信任能往里面推提交的人。
-:::
+skill 里会自动执行的内容也是同一条规则，见 [会自动执行的 skill](#ai-skills)。
 
 Windows 上还不写 hook，也不支持自动同步，会警告。两个范围接入同一个团队仓库时，同一个 hook 在两处各写一份，除了 Claude Code（相同的命令只跑一次）会各跑一次。
+
+### 会自动执行的 skill {#ai-skills}
+
+skill 大多只是给模型读的文字，这样的照常同步。有的 skill 里写着不等你确认就会在机器上运行的东西，它们和 hook 一样，每个版本看过、同意一次才写进工具：
+
+| 写法                                        | 谁、什么时候执行                                                                                                                                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SKILL.md` 开头的 `hooks`                   | Claude Code，用到这个 skill 以后按事件触发（[文档](https://code.claude.com/docs/en/hooks)）                                                                                                                 |
+| 正文里的 `` !`命令` `` 和 ` ```! ` 开头的块 | Claude Code，用到这个 skill 时先运行，输出拼进正文（[文档](https://code.claude.com/docs/en/skills)）                                                                                                        |
+| `SKILL.md` 开头的 `allowed-tools`           | Claude Code、Copilot CLI（[文档](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)）：列出来的工具不再问你。只列了读文件、上网查这类只读工具的不算                       |
+| 目录里有 `.claude-plugin/`                  | Claude Code，会话一开始就把整个目录当成插件加载，运行它带的 hook、MCP 服务（[文档](https://code.claude.com/docs/en/plugins/loading)）                                                                       |
+| `agents/openai.yaml` 里的 `dependencies`    | Codex，装上并启动写着的 MCP 服务，权限全放开时不问（[源码](https://github.com/openai/codex/blob/b0e2a7c8fc160e6bd1fead67665ae899b671854f/codex-rs/core/src/mcp_skill_dependencies.rs)，文档没写本地命令的） |
+
+2026-12-16 核对。Cursor、Antigravity 没找到 skill 里会自动执行的写法，五个工具的规则文件里也没有。
+
+```
+$ pnpm ruleo ai approve
+写明要同意的版本：pnpm ruleo ai approve skill:deploy@860f6f4892ca7932a095ef5d20e0a2ec。没有终端时不能提问。
+
+skill:deploy@860f6f4892ca7932a095ef5d20e0a2ec：部署到预览环境
+  给谁      Claude Code、Codex
+  会执行    SKILL.md:4  声明的 hook：用到这个 skill 以后触发
+            hooks:
+              PreToolUse:
+                - matcher: Bash
+                  hooks:
+                    - type: command
+                      command: ./scripts/check.sh
+  会执行    SKILL.md:12  命令：用到这个 skill 时先运行
+            当前分支：!`git branch --show-current`
+  文件      /…/.ruleo/ai/projects/app-4a225a39d6b6/team-repo/skills/deploy/SKILL.md
+  文件      /…/.ruleo/ai/projects/app-4a225a39d6b6/team-repo/skills/deploy/scripts/check.sh
+```
+
+- 版本由 skill 目录里的全部内容算出来，只改了脚本或它的可执行权限也要重新同意
+- 没同意新版本之前，整个 skill 都留着原来的样子，不会只更新一部分；从来没有过的不写。`--force` 和自动同步也不会带进来
+- 命令里写 `skill:<名字>`：hook 和 skill 可以同名，各自同意。不带版本时 `skill:` 可以省
+- 不管你用哪个工具都要同意：Cursor、Copilot 也读 `.claude/skills/`
+- 认不准的算会执行：frontmatter 读不懂、`!` 和反引号之间隔着 `$ARGUMENTS` 这样的占位符，都要你看过。写在代码块里的 `` !`命令` `` Claude Code 照样运行，所以也算
+- 加上这条规则之前就同步过的，升级以后照常用，也不算你改过的；团队改了内容才要同意。你自己先写好、推给团队的，合并以后和本机一样，也不用同意
 
 ### 自动同步 {#ai-auto-sync}
 
@@ -880,7 +918,7 @@ hook 只启动后台进程就返回，退出码总是 0，什么都不输出。�
 
 - 断网、仓库挪走、出错都不影响会话，结果写进 `~/.ruleo/ai/auto-sync.log`（留最近 200 行），最多跑 60 秒，到时间就停下，不会只同步一半内容
 - 同步成功后 10 分钟内不再拉，失败后 1 分钟内不重试。几个会话同时启动时排队拿锁，后面的发现刚同步过就结束
-- 不写没同意的 hook，也不写新增的、改过的本地 MCP 服务（`stdio`）：它们会在你的机器上执行命令，等你自己 `pull`
+- 不写没同意的 hook 和会自动执行的 skill，也不写新增的、改过的本地 MCP 服务（`stdio`）：它们会在你的机器上执行命令，等你自己 `pull`
 - Codex 的规则写在项目的 `AGENTS.md` 里，它通常是提交进 git 的：团队改了规则，会话开始后 `git status` 里会出现它的改动
 - 找 ruleo 的顺序：项目里装的（从会话所在的目录往上找 `node_modules/.bin/ruleo`，只在 `workspace` 范围）→ `PATH` 里的 → 上次手动运行时的位置。都没有就安静结束
 
@@ -958,7 +996,7 @@ ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件、每�
 | 团队删了、你改过                           | 留下，以后归你管                             | `keep`       |
 | 同名的文件或 MCP 条目不是 ruleo 写的        | 不动                                         | `skip`       |
 | 要写的位置是目录、上级是文件、是断的软链接 | 不动，`reason` 里写明是什么占着              | `skip`       |
-| 团队的 hook 你还没同意                     | 不写；同意过旧版本的继续用旧版本             | `unapproved` |
+| 团队的 hook、会自动执行的 skill 你还没同意 | 不写；已经有旧版本的继续用旧版本             | `unapproved` |
 | 自动同步时，新增的、改过的本地 MCP 服务    | 不写，等你自己 `pull`                        | `deferred`   |
 | `AGENTS.md` 里的标记不成对、重复           | 不动这个文件                                 | `malformed`  |
 | MCP、hook 的 JSON、TOML 配置读不出来       | 不动这个文件                                 | `unreadable` |
@@ -1029,16 +1067,17 @@ interface AiJson {
         | 'deferred'
         | 'malformed'
         | 'unreadable'
-      kind: 'file' | 'mcp' | 'hook' | 'rules-block'
+      kind: 'file' | 'skill' | 'mcp' | 'hook' | 'rules-block' // skill 只和 unapproved 一起出现，path 是它的目录
       path: string // workspace 相对项目根目录（写在主检出里的是绝对路径），user 以 ~/ 开头
-      name?: string // MCP 条目、hook 的名字；自动同步那一条是 ruleo:auto-sync
+      name?: string // MCP 条目、hook、skill 的名字；自动同步那一条是 ruleo:auto-sync
       tools: string[]
       orphaned?: true // keep 时：团队仓库里已经没有它了
-      outdated?: true // unapproved 时：在用的是你同意过的旧版本
+      outdated?: true // unapproved 时：在用的是旧版本
       reason?: string // unreadable 时读不出来的原因；skip 时位置被什么占着
     }[]
   }[]
   hooks?: { name: string; version: string; approved: boolean }[] // approve
+  skills?: { name: string; version: string; approved: boolean }[] // approve
   push?: {
     target: string // 合并到哪个分支
     branch?: string // 推成了哪个新分支；没有推时没有
@@ -1062,7 +1101,7 @@ projects/<目录名>-<哈希>/       --scope workspace，按项目根目录的�
   last-sync.json               上次拉取的时间，自动同步用
   pushes.json                  推回过的内容，免得重复推
 hooks/<名字>.<版本>/            hook 的脚本，几个项目和 worktree 共用，没人用了就删
-approvals.json                 同意过的 hook
+approvals.json                 同意过的 hook 和会自动执行的 skill
 auto-sync.sh、ruleo-path        自动同步的入口，和 ruleo 的位置
 auto-sync.log                  自动同步的日志
 lock                           正在运行的子命令
@@ -1120,7 +1159,7 @@ lock                           正在运行的子命令
 | `AI_ROLE_NOT_FOUND`、`AI_ROLE_CONFLICT`                                  | `ai role`、`init --role`：团队仓库里没有这个角色；`--clear` 和角色名一起写了                                                                                                                               |
 | `AI_REF_NOT_FOUND`、`AI_REF_AMBIGUOUS`                                   | `ai pin`（和固定以后的 `pull`）：团队仓库里没有这个版本；有同名的分支和 tag                                                                                                                                |
 | `AI_FETCH_FAILED`                                                        | `ai pin`、`push`：团队仓库拉不下来                                                                                                                                                                         |
-| `AI_APPROVE_VERSION_REQUIRED`、`AI_APPROVE_BY_USER`、`AI_HOOK_NOT_FOUND` | `ai approve`：没有终端又没写 `名字@版本`；在 agent 里运行；没有这个还没同意的 hook                                                                                                                         |
+| `AI_APPROVE_VERSION_REQUIRED`、`AI_APPROVE_BY_USER`、`AI_HOOK_NOT_FOUND` | `ai approve`：没有终端又没写 `名字@版本`；在 agent 里运行；没有这个还没同意的 hook 或 skill                                                                                                                |
 | `AI_AUTO_SYNC_STATE_REQUIRED`                                            | `ai auto-sync`：没写 `on` 或 `off`，或写了别的词                                                                                                                                                           |
 | `AI_PUSH_FILE_NOT_FOUND`                                                 | `ai push`：写的文件不存在                                                                                                                                                                                  |
 | `AI_PUSH_SECRET`                                                         | `ai push`：要推的内容里有密钥，报错里有文件和行号                                                                                                                                                          |

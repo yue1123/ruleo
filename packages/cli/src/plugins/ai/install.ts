@@ -49,8 +49,8 @@ export const run = defineRun<typeof installArguments>((context) => {
           `${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}）：记下了，装好以后运行 pnpm ruleo ai pull`,
         )
       }
-      const { desired, distribution } = await desiredOf(context, scope, present)
       const state = await readState(location)
+      const { desired, distribution } = await desiredOf(context, scope, { tools: present, state })
       const { taken, rest } = splitLedger(state, (file) =>
         ownersOf(location, file).some((tool) => present.includes(tool)),
       )

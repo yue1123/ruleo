@@ -141,7 +141,8 @@ export function parseHook(
   }
 }
 
-function versionOf(files: Map<string, TeamFile>): string {
+/** 由全部文件的名字、内容和可执行权限算出来的版本：hook 和 skill 共用 */
+export function versionOf(files: Map<string, TeamFile>): string {
   const hash = createHash('sha256')
   const sorted = [...files].toSorted(([a], [b]) => compareStrings(a, b))
   for (const [file, { content, isExecutable }] of sorted) {

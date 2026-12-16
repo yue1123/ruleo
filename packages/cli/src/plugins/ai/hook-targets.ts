@@ -51,7 +51,7 @@ export async function addHooks(
       const problem = problemOf(tool, hook, entry !== undefined)
       if (problem !== undefined) warnings.push(problem)
       if (entry === undefined || isMatcherMissing(tool, hook)) continue
-      if (isApproved(hook)) {
+      if (isApproved({ kind: 'hook', name: hook.name, version: hook.version })) {
         target.entries.set(hook.name, entry)
         used.add(hook)
       } else {

@@ -19,6 +19,7 @@ import type { HookRecord } from './state.ts'
 import type { Scope, ToolId, HookFormat } from './tools.ts'
 
 import { TOOLS } from './tools.ts'
+import { shellQuote } from './shell.ts'
 import { hookDirectory } from './hooks.ts'
 import { launcherCommand } from './launcher.ts'
 import { decide, hashOf, isWrite } from './ledger.ts'
@@ -35,11 +36,6 @@ export interface HookEntry {
 /** 命令前面的标记 */
 function markerOf(name: string): string {
   return `: ruleo-hook ${name}; `
-}
-
-/** 单引号里只有单引号要转义 */
-function shellQuote(text: string): string {
-  return `'${text.replaceAll("'", String.raw`'\''`)}'`
 }
 
 /**

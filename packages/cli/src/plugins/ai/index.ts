@@ -5,7 +5,7 @@
  *   pnpm ruleo ai pull               拉取团队仓库，写进各工具的目录；只改 ruleo 自己写过的文件
  *   pnpm ruleo ai status             不拉取，看本地和团队仓库差了什么（有差异时退出码 1）；只写 pnpm ruleo ai 时就是它
  *   pnpm ruleo ai push [文件]        把你改过的、新建的 rules 和 skills 推到团队仓库的一个新分支
- *   pnpm ruleo ai approve            看过团队的 hook 以后同意它：没同意的、改过内容的都不写进工具
+ *   pnpm ruleo ai approve            看过团队的 hook、会自动执行的 skill 以后同意它：没同意的、改过内容的都不写进工具
  *   pnpm ruleo ai auto-sync <on|off> 会话开始时自动在后台 pull，默认关
  *   pnpm ruleo ai role <角色>       选角色：团队仓库 roles/<角色>/ 下的只给选了它的人
  *   pnpm ruleo ai pin <版本>        固定在团队仓库的某个分支、tag 或提交（unpin 解除）
@@ -80,8 +80,9 @@ export const roleArguments = defineArguments({
 export const approveArguments = defineArguments({
   positionals: [
     {
-      name: 'hooks',
-      description: '同意哪些 hook；没有终端时写成 名字@版本。不写时逐个问',
+      name: 'names',
+      description:
+        '同意哪些 hook 和 skill（写成 skill:名字）；没有终端时写成 名字@版本。不写时逐个问',
       variadic: true,
     },
   ],
@@ -195,7 +196,7 @@ export const ai = definePlugin({
           run: () => import('./push.ts'),
         },
         approve: {
-          description: '看团队的 hook 会执行什么，同意以后 pull 才写进工具',
+          description: '看团队的 hook 和 skill 会自动执行什么，同意以后 pull 才写进工具',
           args: approveArguments,
           run: () => import('./approve.ts'),
         },

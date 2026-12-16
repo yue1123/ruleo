@@ -20,6 +20,7 @@ import { AUTO_SYNC } from './hook-file.ts'
 import { literalVariables } from './mcp.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
+import { holdSkills } from './skill-targets.ts'
 import { compareStrings } from '../../index.ts'
 import { requireTeamRepository } from './scopes.ts'
 import { writeState, otherScopes } from './state.ts'
@@ -35,7 +36,7 @@ import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './g
 export async function desiredOf(
   context: AiContext,
   scope: ConnectedScope,
-  tools: ToolId[],
+  { tools, state }: { tools: ToolId[]; state: AiState },
 ): Promise<{ desired: Desired; distribution: Distribution }> {
   const { log } = context
   const team = await readTeam(requireTeamRepository(scope))
@@ -43,7 +44,9 @@ export async function desiredOf(
   for (const role of missing) {
     log.warn(`运行 pnpm ruleo ai role 重新选：团队仓库里没有角色 ${role} 了，按没选它处理。`)
   }
-  const desired = desiredFor(content, tools, scope.location)
+  const { config, location } = scope
+  const desired = desiredFor(content, tools, location)
+  await holdSkills(desired, { repo: config.repo, location, skills: content.skills, tools, state })
   for (const warning of unsupportedWarnings(desired)) log.warn(warning)
   for (const warning of literalVariableWarnings(desired)) log.warn(warning)
   const hookWarnings = await addHooks(context, scope, { desired, hooks: content.hooks, tools })

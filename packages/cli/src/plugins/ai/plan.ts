@@ -9,7 +9,7 @@
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import { stat, readdir, realpath } from 'node:fs/promises'
+import { readdir, realpath } from 'node:fs/promises'
 
 import type { ToolId } from './tools.ts'
 import type { AiState, OtherScope } from './state.ts'
@@ -22,10 +22,10 @@ import { hookToolOf } from './ledger.ts'
 import { hookDirectory } from './hooks.ts'
 import { UnreadableError } from './jsonc.ts'
 import { compareStrings } from '../../index.ts'
-import { sha, kindOf, readMaybe } from './files.ts'
 import { renderCodex, renderEntry } from './mcp.ts'
 import { mergeHooks, isEmptyHookFile } from './hook-file.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
+import { sha, kindOf, readMaybe, isExecutable } from './files.ts'
 import { mergeJson, mergeToml, isEmptyMcpJson } from './mcp-file.ts'
 
 export type ChangeAction =
@@ -40,14 +40,14 @@ export type ChangeAction =
   | 'unreadable'
   | 'update'
 
-export type ChangeKind = 'file' | 'hook' | 'mcp' | 'rules-block'
+export type ChangeKind = 'file' | 'hook' | 'mcp' | 'rules-block' | 'skill'
 
 export interface Change {
   action: ChangeAction
   kind: ChangeKind
-  /** 绝对路径 */
+  /** 绝对路径；skill 是它的目录 */
   file: string
-  /** MCP 条目、hook 的名字 */
+  /** MCP 条目、hook、skill 的名字 */
   name?: string
   /** 哪些工具读它；从账本里清掉的文件不知道 */
   tools: ToolId[]
@@ -55,7 +55,7 @@ export interface Change {
   orphaned?: boolean
   /** unreadable 时读不出来的原因；skip 时要写的位置被什么占着（同名的文件不是 ruleo 写的时没有） */
   reason?: string
-  /** unapproved 时：在用的还是同意过的旧版本 */
+  /** unapproved 时：在用的还是旧版本 */
   isOutdated?: boolean
 }
 
@@ -123,13 +123,6 @@ async function obstacleOf(plan: Plan, file: string): Promise<string | undefined>
     if (kind === 'directory' || parent === path.dirname(parent)) return undefined
     if (kind !== undefined) return isRemoved(parent) ? undefined : `${parent} 不是目录`
   }
-}
-
-/** 内容一样、只差可执行权限（以前同步时没有带上）。只加不去：你自己加的权限留着 */
-async function isMissingMode(file: string, isExecutable: boolean): Promise<boolean> {
-  if (!isExecutable) return false
-  const { mode } = await stat(file)
-  return (mode & 0o111) === 0
 }
 
 export async function createPlan(input: PlanInput): Promise<Plan> {
@@ -228,14 +221,14 @@ function ledgerHash(
 async function planCopies(planning: Planning) {
   const { plan, desired, state, isForced } = planning
   const files = plan.state.files
+  const handled = new Set(planHeldSkills(planning))
   // 团队不再发的文件，键是小写的：Style.md 改名成 style.md 时，在 macOS、Windows 上新旧是同一个文件
   const retired = new Map(
     Object.keys(state.files)
-      .filter((file) => !desired.copies.has(file))
+      .filter((file) => !desired.copies.has(file) && !handled.has(file))
       .map((file) => [file.toLowerCase(), file]),
   )
-  const handled = new Set<string>()
-  for (const [file, { content, isExecutable, tools }] of desired.copies) {
+  for (const [file, { content, isExecutable: shouldExecute, tools }] of desired.copies) {
     const disk = await look(plan, file)
     const next = sha(content)
     const previous = disk === undefined ? undefined : retired.get(file.toLowerCase())
@@ -245,12 +238,13 @@ async function planCopies(planning: Planning) {
       isForced,
     )
     const isOurs = isForced || recorded !== undefined
+    // 内容一样、只差可执行权限（以前同步时没有带上）。只加不去：你自己加的权限留着
     const isModeMissing =
-      decided === 'current' && isOurs && (await isMissingMode(file, isExecutable))
+      decided === 'current' && isOurs && shouldExecute && !(await isExecutable(file))
     const action = isModeMissing ? 'update' : decided
     if (action === 'add' || action === 'update') {
       plan.writes.set(file, content)
-      if (isExecutable) plan.executables.add(file)
+      if (shouldExecute) plan.executables.add(file)
     }
     if (action === 'keep' && previous !== undefined) handled.add(previous)
     const owned = ledgerHash(action, { next, recorded, isForced })
@@ -259,6 +253,26 @@ async function planCopies(planning: Planning) {
   }
   await planRetired(planning, handled)
   await skipBlocked(plan)
+}
+
+/** 还没同意的 skill：只报出来。返回旧版本的文件，它们原样留着、照旧记在账本里 */
+function planHeldSkills({ plan, desired, state }: Planning): string[] {
+  for (const { name, directory, tools, recorded } of desired.heldSkills) {
+    const isOutdated = recorded.length > 0
+    plan.changes.push({
+      action: 'unapproved',
+      kind: 'skill',
+      file: directory,
+      name,
+      tools,
+      ...(isOutdated && { isOutdated }),
+    })
+    for (const file of recorded) {
+      const hash = state.files[file]
+      if (hash !== undefined) plan.state.files[file] = hash
+    }
+  }
+  return desired.heldSkills.flatMap(({ recorded }) => recorded)
 }
 
 /** 要新增、但位置被占着的：不写，别的照常。软链接指到还没有的文件也算占着：顺着写会写到别处去 */
@@ -286,13 +300,13 @@ async function realLocation(file: string): Promise<string> {
   }
 }
 
-/** 团队不再发的：没改过的删掉，改过的留给你 */
+/** 团队不再发的：没改过的删掉，改过的留给你。handled 里的已经处理过、要留着 */
 async function planRetired(
   { plan, desired, state, rest, isForced }: Planning,
   handled: Set<string>,
 ) {
   const used = new Map<string, string>()
-  for (const file of [...desired.copies.keys(), ...Object.keys(rest?.files ?? {})]) {
+  for (const file of [...desired.copies.keys(), ...handled, ...Object.keys(rest?.files ?? {})]) {
     used.set(await realLocation(file), file)
   }
   for (const [file, recorded] of Object.entries(state.files)) {

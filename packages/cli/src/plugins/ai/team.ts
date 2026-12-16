@@ -17,21 +17,15 @@ import { stat, lstat, readdir, readFile } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
 import type { TeamRule } from './rules.ts'
+import type { TeamSkill } from './skills.ts'
 import type { TeamHook, TeamFile } from './hooks.ts'
 
 import { parseHook } from './hooks.ts'
 import { parseRule } from './rules.ts'
+import { createSkill } from './skills.ts'
 import { parseFrontmatter } from './frontmatter.ts'
 import { TOOL_IDS, isToolId, TRANSPORTS } from './tools.ts'
 import { isRecord, UsageError, compareStrings } from '../../index.ts'
-
-interface TeamSkill {
-  name: string
-  /** 在团队仓库里的位置：`skills/<名字>`、`roles/<角色>/skills/<名字>` */
-  origin: string
-  /** 相对 skill 目录的路径（用 `/` 分隔）→ 内容 */
-  files: Map<string, TeamFile>
-}
 
 export interface TeamContent {
   rules: TeamRule[]
@@ -180,7 +174,8 @@ async function readSkills(reading: Reading): Promise<TeamSkill[]> {
         problems.push(`${origin}/SKILL.md：在 frontmatter 里写上 ${field}`)
       }
     }
-    skills.push({ name: entry.name, origin, files })
+    const description = typeof data.description === 'string' ? data.description : ''
+    skills.push(createSkill({ name: entry.name, origin, description }, files))
   }
   return skills.toSorted((a, b) => compareStrings(a.name, b.name))
 }
