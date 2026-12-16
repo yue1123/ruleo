@@ -19,12 +19,14 @@ import path from 'node:path'
 import { homedir } from 'node:os'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { rm, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { rm, mkdir, readdir, readFile } from 'node:fs/promises'
 
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
+import { isRecord } from './mcp.ts'
 import { UsageError } from '../../index.ts'
+import { writeFileSafely } from './files.ts'
 
 export interface AiConfig {
   version: 1
@@ -92,57 +94,75 @@ export function teamRepositoryOf(location: ScopeLocation): string {
   return path.join(location.directory, 'team-repo')
 }
 
-async function readJson(file: string): Promise<unknown> {
+/** 没有时 undefined；读不出来时报错，`advice(file)` 是改法 */
+async function readJson(
+  file: string,
+  advice: (file: string) => string,
+): Promise<Record<string, unknown> | undefined> {
   try {
-    return JSON.parse(await readFile(file, 'utf8'))
+    const value: unknown = JSON.parse(await readFile(file, 'utf8'))
+    if (isRecord(value)) return value
+    throw new Error('顶层不是对象')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw new UsageError(
-      `删掉 ${file} 后重新运行 pnpm ruleo ai init：这个文件读不出来（${(error as Error).message}）。`,
-      { code: 'AI_STATE_BROKEN', cause: error },
-    )
+    throw new UsageError(`${advice(file)}（读不出来：${(error as Error).message}）。`, {
+      code: 'AI_STATE_BROKEN',
+      cause: error,
+    })
   }
 }
 
 export async function readConfig(location: ScopeLocation): Promise<AiConfig | undefined> {
-  const value = await readJson(path.join(location.directory, 'config.json'))
-  return value === undefined ? undefined : (value as AiConfig)
+  const value = await readJson(
+    path.join(location.directory, 'config.json'),
+    (file) => `删掉 ${file}，再到用它的项目里重新运行 pnpm ruleo ai init`,
+  )
+  return value as AiConfig | undefined
 }
 
 async function writeJson(location: ScopeLocation, name: string, value: unknown): Promise<void> {
   await mkdir(location.directory, { recursive: true })
-  await writeFile(path.join(location.directory, name), `${JSON.stringify(value, undefined, 2)}\n`)
+  const text = `${JSON.stringify(value, undefined, 2)}\n`
+  await writeFileSafely(path.join(location.directory, name), text)
 }
 
 export async function writeConfig(location: ScopeLocation, config: AiConfig): Promise<void> {
   await writeJson(location, 'config.json', config)
 }
 
-/** 除了这个范围以外、接入着的范围；项目目录已经不在的（删掉的 worktree）不算 */
-export async function otherScopes(
-  location: ScopeLocation,
-): Promise<{ config: AiConfig; state: AiState }[]> {
+export interface OtherScope {
+  config: AiConfig
+  state: AiState
+  /** 项目目录已经不在了（删掉的 worktree）：不算还在用，但它写在主检出里的 hook 还留着，认得出是 ruleo 写的 */
+  isGone: boolean
+}
+
+/** 除了这个范围以外、接入过的范围 */
+export async function otherScopes(location: ScopeLocation): Promise<OtherScope[]> {
   const projects = path.join(aiHome(), 'projects')
   const names = existsSync(projects) ? await readdir(projects) : []
   const directories = [
     path.join(aiHome(), 'user'),
     ...names.map((name) => path.join(projects, name)),
   ]
-  const scopes: { config: AiConfig; state: AiState }[] = []
+  const scopes: OtherScope[] = []
   for (const directory of directories) {
     if (directory === location.directory) continue
     const other = { ...location, directory }
     const config = await readConfig(other)
     if (config === undefined) continue
-    if (config.root !== undefined && !existsSync(config.root)) continue
-    scopes.push({ config, state: await readState(other) })
+    const isGone = config.root !== undefined && !existsSync(config.root)
+    scopes.push({ config, state: await readState(other), isGone })
   }
   return scopes
 }
 
 export async function readState(location: ScopeLocation): Promise<AiState> {
-  const value = (await readJson(path.join(location.directory, 'state.json'))) as
-    Partial<AiState> | undefined
+  const value = (await readJson(
+    path.join(location.directory, 'state.json'),
+    (file) =>
+      `删掉 ${file}，再到用它的项目里运行 pnpm ruleo ai pull；以前写进去的不再算 ruleo 写的，确认自己没改过就加 --force 收回来`,
+  )) as Partial<AiState> | undefined
   return {
     rev: value?.rev,
     files: value?.files ?? {},

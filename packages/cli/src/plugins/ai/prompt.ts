@@ -17,6 +17,16 @@ function painter({ mode }: Pick<AiContext, 'mode'>): Paint {
   return (format, text) => (mode.color ? styleText(format, text, { validateStream: false }) : text)
 }
 
+/** 按 Ctrl+D 时 readline 会自己关掉并暂停输入，clack 不知道，会一直等下去：按取消处理，和 Esc 一样收尾 */
+function cancelOnEnd(
+  prompt: { on: (event: 'key', listener: () => void) => void; state: string },
+  { input }: Terminal,
+): void {
+  prompt.on('key', () => {
+    if (input.isPaused()) prompt.state = 'cancel'
+  })
+}
+
 /** 问是或否，默认否；取消时是 undefined */
 export async function confirm(
   question: string,
@@ -25,7 +35,7 @@ export async function confirm(
 ): Promise<boolean | undefined> {
   const { isCancel, ConfirmPrompt } = await import('@clack/core')
   const paint = painter(context)
-  const answer = await new ConfirmPrompt({
+  const prompt = new ConfirmPrompt({
     input: terminal.input,
     output: terminal.output,
     signal: context.signal,
@@ -41,7 +51,9 @@ export async function confirm(
         isChosen ? paint('cyan', `● ${label}`) : `○ ${label}`
       return `${question}  ${choice('是', value === true)}  ${choice('否', value !== true)}  ${paint('dim', 'y 是  ·  n 否  ·  ⏎ 确定  ·  esc 取消')}`
     },
-  }).prompt()
+  })
+  cancelOnEnd(prompt, terminal)
+  const answer = await prompt.prompt()
   return answer === undefined || isCancel(answer) ? undefined : answer
 }
 
@@ -54,7 +66,7 @@ export async function pickTools(
   const { MultiSelectPrompt, isCancel } = await import('@clack/core')
   const paint = painter(context)
   const width = Math.max(...tools.map((tool) => TOOLS[tool].label.length))
-  const chosen = await new MultiSelectPrompt<{ value: ToolId }>({
+  const prompt = new MultiSelectPrompt<{ value: ToolId }>({
     input: terminal.input,
     output: terminal.output,
     signal: context.signal,
@@ -86,6 +98,8 @@ export async function pickTools(
           : paint('dim', '↑↓ 移动  ·  空格 勾选  ·  a 全选  ·  ⏎ 卸载  ·  esc 取消'),
       ].join('\n')
     },
-  }).prompt()
+  })
+  cancelOnEnd(prompt, terminal)
+  const chosen = await prompt.prompt()
   return chosen === undefined || isCancel(chosen) ? undefined : chosen
 }

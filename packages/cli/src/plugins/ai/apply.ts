@@ -9,8 +9,8 @@ import { mkdir } from 'node:fs/promises'
 import type { ToolId } from './tools.ts'
 import type { Distribution } from './roles.ts'
 import type { Plan, Change, Desired } from './sync.ts'
-import type { AiState, ScopeLocation } from './state.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
+import type { AiState, OtherScope, ScopeLocation } from './state.ts'
 
 import { readTeam } from './team.ts'
 import { compare } from './compare.ts'
@@ -22,11 +22,12 @@ import { TOOLS, TRANSPORTS } from './tools.ts'
 import { requireTeamRepository } from './scopes.ts'
 import { writeState, otherScopes } from './state.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
-import { pruneScripts, deliverScripts } from './hooks.ts'
 import { writeLauncher, removeLauncher } from './launcher.ts'
+import { pruneScripts, hookDirectory, deliverScripts } from './hooks.ts'
 import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './git.ts'
 import {
   applyPlan,
+  readMaybe,
   createPlan,
   desiredFor,
   pendingState,
@@ -80,30 +81,55 @@ export async function apply(
   location: ScopeLocation,
   { desired, state, rest, rev, isForced, isDryRun, isBackground }: ApplyInput,
 ): Promise<Applied> {
-  const otherLocations = await otherScopes(location)
-  const others = otherLocations.map((other) => other.state)
-  const plan = await createPlan({ desired, state, others, isForced })
+  const others = await otherScopes(location)
+  const plan = await createPlan({ desired, state, rest, others, isForced })
   const applied = { changes: plan.changes, isUnresolved: hasUnresolved(plan) }
   if (isDryRun) return applied
+  // 中断以后 git 的结果都不算数（没提交进 git 的、不在 worktree 里的都会判断错）：不能照着这份计划写
+  context.signal.throwIfAborted()
   for (const note of hookNotes(plan)) context.log.info(note)
   const withRest = (part: AiState) => (rest === undefined ? part : mergeLedgers(rest, part))
   const next = withRest(plan.state)
   await writeState(location, withRest(pendingState(state, plan.state)))
   // 先放好脚本再写配置，写完才清理没人用的：任何时候配置里写着的脚本都在
   await deliverScripts(desired.scripts)
-  const isSyncing = [next, ...others].some((ledger) => hasHook(ledger, AUTO_SYNC))
+  const inUse = others.filter(({ isGone }) => !isGone).map((other) => other.state)
+  const isSyncing = [next, ...inUse].some((ledger) => hasHook(ledger, AUTO_SYNC))
   if (isSyncing && !isBackground) await writeLauncher(context.self)
   await applyPlan(plan, keptDirectories(location))
   await prepareDirectories(location, plan)
   if (location.scope === 'workspace') await syncExclude(context, location, next)
   await writeState(location, { ...next, rev })
-  await pruneScripts([next, ...others])
+  const gone = others.filter(({ isGone }) => isGone)
+  await pruneScripts([
+    next,
+    ...inUse,
+    ...(await Promise.all(gone.map((other) => writtenHooks(other)))),
+  ])
   if (!isSyncing) await removeLauncher()
   return applied
 }
 
 function hasHook({ hooks }: AiState, name: string): boolean {
   return Object.values(hooks).some((records) => records[name] !== undefined)
+}
+
+/**
+ * 项目目录已经没了的（删掉的 worktree）：它写进主检出里的 hook 还在运行，脚本不能删。
+ * 只算配置里现在还写着那个脚本目录的，换过版本、删掉了的不算
+ */
+async function writtenHooks({ state }: OtherScope): Promise<AiState> {
+  const hooks: AiState['hooks'] = {}
+  for (const [file, records] of Object.entries(state.hooks)) {
+    const content = await readMaybe(file)
+    const text = content?.toString('utf8') ?? ''
+    hooks[file] = Object.fromEntries(
+      Object.entries(records).filter(([name, { version }]) =>
+        text.includes(hookDirectory(name, version)),
+      ),
+    )
+  }
+  return { ...state, hooks }
 }
 
 /** Codex 只在 worktree 里有 .codex/ 时才去主检出读它的 hook：没有就建一个空的，git 看不到空目录 */

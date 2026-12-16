@@ -31,7 +31,7 @@ export async function pullInBackground(
   } catch (error) {
     // 这个目录没有接入：几个 worktree 共用主检出里的 hook，没接入的那些也会运行到这里
     if (!(error instanceof UsageError && error.code === 'AI_NOT_INITIALIZED')) {
-      messages.push(`没有同步：${error instanceof Error ? error.message : String(error)}`)
+      messages.push(`没有同步：${reasonOf(error)}`)
     }
   }
   try {
@@ -40,6 +40,11 @@ export async function pullInBackground(
     // 日志写不进去（磁盘满了、没有权限）：没有别的地方可以说了
   }
   return { ok: true }
+}
+
+function reasonOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error)
+  return error.name === 'TimeoutError' ? '一分钟还没有拉完，这次不等了' : error.message
 }
 
 async function synchronizeDue(

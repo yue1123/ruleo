@@ -13,20 +13,22 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { rm, stat, mkdir, rmdir, chmod, readFile, writeFile } from 'node:fs/promises'
+import { rm, stat, mkdir, rmdir, chmod, readdir, readFile, realpath } from 'node:fs/promises'
 
 import type { McpServer } from './mcp.ts'
 import type { TeamContent } from './team.ts'
 import type { TeamHook, TeamFile } from './hooks.ts'
-import type { AiState, ScopeLocation } from './state.ts'
 import type { HookEntry, HookMerge } from './hook-file.ts'
 import type { ToolId, McpFormat, RuleFormat } from './tools.ts'
+import type { AiState, OtherScope, ScopeLocation } from './state.ts'
 
 import { TOOLS } from './tools.ts'
 import { compare } from './compare.ts'
 import { editBlock } from './blocks.ts'
 import { hookToolOf } from './ledger.ts'
 import { hookDirectory } from './hooks.ts'
+import { UsageError } from '../../index.ts'
+import { kindOf, writeFileSafely } from './files.ts'
 import { mergeHooks, isEmptyHookFile } from './hook-file.ts'
 import { renderRule, rulesBlock, RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 import {
@@ -63,7 +65,7 @@ export interface Change {
   tools: ToolId[]
   /** keep 时：团队仓库里已经没有它了 */
   orphaned?: boolean
-  /** unreadable 时读不出来的原因 */
+  /** unreadable 时读不出来的原因；skip 时要写的位置被什么占着（同名的文件不是 ruleo 写的时没有） */
   reason?: string
   /** unapproved 时：在用的还是同意过的旧版本 */
   isOutdated?: boolean
@@ -211,6 +213,8 @@ export interface Plan {
   sharedHooks: { file: string; name: string }[]
   /** 绝对路径 → 新内容；undefined 表示删掉 */
   writes: Map<string, Buffer | undefined>
+  /** 算计划时看到的内容（哈希，没有文件时 undefined）：动手之前再看一眼，中间被别的程序改过就不写 */
+  seen: Map<string, string | undefined>
   /** writes 里写完要能直接执行的 */
   executables: Set<string>
   /** 执行完以后的账本（rev 由调用方填） */
@@ -220,8 +224,10 @@ export interface Plan {
 export interface PlanInput {
   desired: Desired
   state: AiState
+  /** 账本里这次不动的部分：里面的文件还有别的工具在用 */
+  rest?: AiState
   /** 别的范围和 worktree 的账本：主检出里的 hook 配置是共用的 */
-  others: AiState[]
+  others: Pick<OtherScope, 'isGone' | 'state'>[]
   /** --force：你改过的、不是 ruleo 写的也覆盖和删除 */
   isForced: boolean
 }
@@ -243,9 +249,39 @@ export async function readMaybe(file: string): Promise<Buffer | undefined> {
   }
 }
 
-async function readText(file: string): Promise<string | undefined> {
+/** 读现在的内容，记下看到的是什么 */
+async function look({ seen }: Plan, file: string): Promise<Buffer | undefined> {
   const content = await readMaybe(file)
+  seen.set(file, content && sha(content))
+  return content
+}
+
+/** 读配置文件；位置被目录占着、上级不是目录时算读不出来 */
+async function readText(plan: Plan, file: string): Promise<string | undefined> {
+  const content = await look(plan, file)
+  if (content === undefined) {
+    const obstacle = await obstacleOf(plan, file)
+    if (obstacle !== undefined) throw new McpParseError(obstacle)
+  }
   return content?.toString('utf8')
+}
+
+/** 要写的位置被什么占着；能写时 undefined。团队以前发的、这次会先删掉的不算 */
+async function obstacleOf(plan: Plan, file: string): Promise<string | undefined> {
+  const isRemoved = (item: string) => plan.writes.has(item) && plan.writes.get(item) === undefined
+  if ((await kindOf(file)) === 'directory') {
+    const entries = await readdir(file, { recursive: true, withFileTypes: true })
+    const files = entries.filter((entry) => !entry.isDirectory())
+    const isEmptied =
+      files.length > 0 &&
+      files.every(({ parentPath, name }) => isRemoved(path.join(parentPath, name)))
+    return isEmptied ? undefined : '这里是一个目录'
+  }
+  for (let parent = path.dirname(file); ; parent = path.dirname(parent)) {
+    const kind = await kindOf(parent)
+    if (kind === 'directory' || parent === path.dirname(parent)) return undefined
+    if (kind !== undefined) return isRemoved(parent) ? undefined : `${parent} 不是目录`
+  }
 }
 
 /** 内容一样、只差可执行权限（以前同步时没有带上）。只加不去：你自己加的权限留着 */
@@ -264,6 +300,7 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
     changes: [],
     sharedHooks: [],
     writes: new Map(),
+    seen: new Map(),
     executables: new Set(),
     state: { files: {}, mcp: {}, hooks: {}, blocks: [], created: [] },
   }
@@ -323,7 +360,8 @@ function ledgerHash(
   return next
 }
 
-async function planCopies({ plan, desired, state, isForced }: Planning) {
+async function planCopies(planning: Planning) {
+  const { plan, desired, state, isForced } = planning
   const files = plan.state.files
   // 团队不再发的文件，键是小写的：Style.md 改名成 style.md 时，在 macOS、Windows 上新旧是同一个文件
   const retired = new Map(
@@ -333,7 +371,7 @@ async function planCopies({ plan, desired, state, isForced }: Planning) {
   )
   const handled = new Set<string>()
   for (const [file, { content, isExecutable, tools }] of desired.copies) {
-    const disk = await readMaybe(file)
+    const disk = await look(plan, file)
     const next = sha(content)
     const previous = disk === undefined ? undefined : retired.get(file.toLowerCase())
     const recorded = state.files[file] ?? (previous && state.files[previous])
@@ -354,17 +392,51 @@ async function planCopies({ plan, desired, state, isForced }: Planning) {
     if (owned !== undefined) files[file] = owned
     plan.changes.push({ action, kind: 'file', file, tools: [...tools] })
   }
-  await planRetired({ plan, desired, state, isForced }, handled)
+  await planRetired(planning, handled)
+  await skipBlocked(plan)
+}
+
+/** 要新增、但位置被占着的：不写，别的照常。软链接指到还没有的文件也算占着：顺着写会写到别处去 */
+async function skipBlocked(plan: Plan) {
+  for (const change of plan.changes) {
+    if (change.action !== 'add') continue
+    const { file } = change
+    const isLink = (await kindOf(file)) === 'link'
+    const obstacle = isLink ? '这里是一个指不到地方的软链接' : await obstacleOf(plan, file)
+    if (obstacle === undefined) continue
+    change.action = 'skip'
+    change.reason = obstacle
+    plan.writes.delete(file)
+    plan.executables.delete(file)
+    delete plan.state.files[file]
+  }
+}
+
+/** 文件实际在哪：所在目录的软链接解析掉 */
+async function realLocation(file: string): Promise<string> {
+  try {
+    return path.join(await realpath(path.dirname(file)), path.basename(file))
+  } catch {
+    return file
+  }
 }
 
 /** 团队不再发的：没改过的删掉，改过的留给你 */
 async function planRetired(
-  { plan, desired, state, isForced }: Pick<Planning, 'desired' | 'isForced' | 'plan' | 'state'>,
+  { plan, desired, state, rest, isForced }: Planning,
   handled: Set<string>,
 ) {
+  const used = new Map<string, string>()
+  for (const file of [...desired.copies.keys(), ...Object.keys(rest?.files ?? {})]) {
+    used.set(await realLocation(file), file)
+  }
   for (const [file, recorded] of Object.entries(state.files)) {
     if (desired.copies.has(file) || handled.has(file)) continue
-    const disk = await readMaybe(file)
+    // 目录是软链接（`.claude/skills` 链到 `.agents/skills`）：另一个路径还要用它，只是不再记这个路径。
+    // 只差大小写的是改名，照常先删后写
+    const other = used.get(await realLocation(file))
+    if (other !== undefined && other.toLowerCase() !== file.toLowerCase()) continue
+    const disk = await look(plan, file)
     if (disk === undefined) continue
     if (isForced || sha(disk) === recorded) {
       plan.changes.push({ action: 'remove', kind: 'file', file, tools: [] })
@@ -399,9 +471,10 @@ async function planMcp(planning: Planning) {
     const target = desired.mcp.get(file)
     const tools = target === undefined ? [] : [target.tool]
     const ledger = state.mcp[file] ?? {}
-    const text = await readText(file)
+    let text: string | undefined
     let merged
     try {
+      text = await readText(plan, file)
       merged = mergeMcp(file, text, target, { ledger, held: desired.heldServers, isForced })
     } catch (error) {
       if (!(error instanceof McpParseError)) throw error
@@ -442,18 +515,22 @@ async function planHookFile(planning: Planning, file: string, tool: ToolId) {
   const { plan, desired, state, others, isForced, created } = planning
   const target = desired.hooks.get(file)
   const ledger = state.hooks[file] ?? {}
-  const sharing = others.filter(({ hooks }) => hooks[file] !== undefined)
+  const sharing = others.filter(({ state: { hooks } }) => hooks[file] !== undefined)
   // 文件是别的 worktree 新建的也算 ruleo 新建的：最后一个离开的负责删掉
-  if (sharing.some((other) => other.created.includes(file))) created.add(file)
-  const text = await readText(file)
+  if (sharing.some((other) => other.state.created.includes(file))) created.add(file)
+  let text: string | undefined
   let merged: HookMerge
   try {
+    text = await readText(plan, file)
     merged = mergeHooks(text, {
       format: TOOLS[tool].hooks.format,
       entries: target?.entries ?? new Map<string, HookEntry>(),
       held: target?.held ?? new Set(),
       ledger,
-      others: sharing.map(({ hooks }) => hooks[file] ?? {}),
+      others: sharing.map((other) => ({
+        records: other.state.hooks[file] ?? {},
+        isGone: other.isGone,
+      })),
       isForced,
     })
   } catch (error) {
@@ -500,7 +577,16 @@ async function planBlocks(planning: Planning) {
     const target = desired.blocks.get(file)
     const block = target?.block
     const tools = target?.tools ?? []
-    const text = await readText(file)
+    let text: string | undefined
+    try {
+      text = await readText(plan, file)
+    } catch (error) {
+      if (!(error instanceof McpParseError)) throw error
+      const reason = error.message
+      plan.changes.push({ action: 'unreadable', kind: 'rules-block', file, tools, reason })
+      if (state.blocks.includes(file)) plan.state.blocks.push(file)
+      continue
+    }
     const edit = editBlock(text, block, markers)
     if (edit.kind === 'malformed') {
       plan.changes.push({ action: 'malformed', kind: 'rules-block', file, tools })
@@ -549,6 +635,8 @@ export function hasUnresolved({ state }: Plan): boolean {
 }
 
 export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {
+  // 动手之前一次查完：两个路径可能是同一个文件（目录是软链接），写了一个再查另一个会以为是别人改的
+  for (const file of plan.writes.keys()) await requireUnchanged(plan, file)
   // 先删后写：只改了大小写的文件名，新旧是同一个文件
   for (const [file, content] of plan.writes) {
     if (content !== undefined) continue
@@ -558,9 +646,18 @@ export async function applyPlan(plan: Plan, kept: Set<string>): Promise<void> {
   for (const [file, content] of plan.writes) {
     if (content === undefined) continue
     await mkdir(path.dirname(file), { recursive: true })
-    await writeFile(file, content)
+    await writeFileSafely(file, content)
     if (plan.executables.has(file)) await makeExecutable(file)
   }
+}
+
+/** 算好计划以后又被改过的不动：`~/.claude.json` 这样的文件工具自己随时在写，照旧的内容写回去会丢掉它刚写的 */
+async function requireUnchanged({ seen }: Plan, file: string): Promise<void> {
+  const disk = await readMaybe(file)
+  if (disk === undefined || sha(disk) === seen.get(file)) return
+  throw new UsageError(`重新运行一次：${file} 刚被别的程序改过，这次没有动它。`, {
+    code: 'AI_FILE_CHANGED',
+  })
 }
 
 /** 和 git 检出时一样：能读的人就能执行 */

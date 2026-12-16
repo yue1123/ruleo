@@ -170,7 +170,7 @@ async function removeAll(
   // 有没撤完的：账本和团队仓库留着，修好那个文件再来一次
   if (!isUnresolved && !options.isDryRun) {
     const others = await otherScopes(location)
-    if (others.every(({ config }) => config.repo !== target.config.repo)) {
+    if (others.every(({ config, isGone }) => isGone || config.repo !== target.config.repo)) {
       await forgetApprovals(target.config.repo)
     }
     await removeScope(location)

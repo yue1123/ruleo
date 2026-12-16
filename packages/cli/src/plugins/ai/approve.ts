@@ -130,8 +130,9 @@ async function pendingHooks(context: AiContext, scope: ConnectedScope): Promise<
       `hook ${idOf(hook)}${difference === undefined ? '' : '（内容变了）'}：${visible(hook.description)}`,
       `  什么时候  ${hook.event}，${names.join('、')}`,
       `  命令      ${hook.command}`,
-      ...scripts.map((file) => `  脚本      ${path.join(repository, hook.origin, file)}`),
-      ...(difference === undefined ? [] : ['', visible(difference)]),
+      ...scripts.map((file) => `  脚本      ${visible(path.join(repository, hook.origin, file))}`),
+      // 旧版本的脚本目录被删掉了时比不出来，是空的
+      ...(difference === undefined || difference === '' ? [] : ['', visible(difference)]),
     ]
     pending.push({ hook, repo: config.repo, details: lines.join('\n') })
   }

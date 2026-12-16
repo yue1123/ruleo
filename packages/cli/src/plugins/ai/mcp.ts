@@ -325,7 +325,8 @@ export function mergeJson(text: string | undefined, input: MergeInput<Entry>): M
     const reason = errors[0] === undefined ? '顶层不是对象' : printParseErrorCode(errors[0].error)
     throw new McpParseError(reason)
   }
-  const servers = isRecord(parsed.mcpServers) ? parsed.mcpServers : {}
+  const { mcpServers: servers = {} } = parsed
+  if (!isRecord(servers)) throw new McpParseError('mcpServers 不是对象')
   let next = text ?? '{}\n'
   const formattingOptions = detectFormatting(next)
   const { changes, ledger } = reconcile(

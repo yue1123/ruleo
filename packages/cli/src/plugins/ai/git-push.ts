@@ -10,7 +10,15 @@ import { rm, mkdtemp, writeFile } from 'node:fs/promises'
 import type { Pin, GitContext } from './git.ts'
 
 import { UsageError } from '../../index.ts'
-import { git, failure, commitOf, fetchAll, gitBytes, referenceNotFound } from './git.ts'
+import {
+  git,
+  failure,
+  commitOf,
+  fetchAll,
+  gitBytes,
+  fetchFailed,
+  referenceNotFound,
+} from './git.ts'
 
 export interface PushTarget {
   /** 合并到哪个分支 */
@@ -26,11 +34,7 @@ export async function fetchTarget(
   context: GitContext,
 ): Promise<PushTarget> {
   const problem = await fetchAll(directory, context)
-  if (problem !== undefined) {
-    throw new UsageError(`检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`, {
-      code: 'AI_FETCH_FAILED',
-    })
-  }
+  if (problem !== undefined) throw fetchFailed(problem)
   const branch =
     pin?.kind === 'branch'
       ? pin.ref.replace(/^refs\/heads\//u, '')
@@ -41,7 +45,12 @@ export async function fetchTarget(
 }
 
 async function defaultBranch(directory: string, context: GitContext): Promise<string> {
-  const output = await git(directory, ['ls-remote', '--symref', 'origin', 'HEAD'], context)
+  let output: string
+  try {
+    output = await git(directory, ['ls-remote', '--symref', 'origin', 'HEAD'], context)
+  } catch (error) {
+    throw fetchFailed(failure(error))
+  }
   return /^ref: refs\/heads\/(\S+)\s+HEAD$/mu.exec(output)?.[1] ?? 'HEAD'
 }
 
@@ -147,7 +156,9 @@ export async function commitAndPush(
     )
   }
   try {
-    await git(worktree, ['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], context)
+    // 用英文输出：下面要从里面认出是不是没有权限
+    const inEnglish = { ...context, env: { ...context.env, LC_ALL: 'C' } }
+    await git(worktree, ['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], inEnglish)
   } catch (error) {
     const detail = failure(error)
     throw DENIED.test(detail)

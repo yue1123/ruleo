@@ -20,6 +20,7 @@ import type { ToolId, HookEvent } from './tools.ts'
 import { aiHome } from './state.ts'
 import { isRecord } from './mcp.ts'
 import { compare } from './compare.ts'
+import { hasHidden } from './visible.ts'
 import { isToolId, TOOL_IDS, HOOK_EVENTS } from './tools.ts'
 
 /** 团队仓库里原样复制的一个文件（skill、hook 的脚本） */
@@ -48,8 +49,6 @@ export interface TeamHook {
 }
 
 const HOOK_NAME = /^[a-z\d][a-z\d-]*$/u
-/** 控制字符：能在终端里把命令的一部分藏起来，同意之前看到的就不是真的内容 */
-const CONTROL = /\p{Cc}/u
 const FIELDS = new Set(['description', 'event', 'matcher', 'command', 'timeout', 'tools'])
 /** 有 matcher 的事件：只有工具调用前后要区分是哪个工具 */
 const TOOL_EVENTS = new Set<unknown>(['PreToolUse', 'PostToolUse'])
@@ -68,9 +67,10 @@ const CHECKS: ((item: Record<string, unknown>) => string | undefined)[] = [
       ? undefined
       : `event 写 ${HOOK_EVENTS.join('、')}`,
   (item) =>
-    isText(item.command) && !CONTROL.test(item.command)
+    // 能在终端里把命令的一部分藏起来的字符不行：同意之前看到的就不是真的内容
+    isText(item.command) && !hasHidden(item.command)
       ? undefined
-      : 'command 写成一行命令（不能换行），复杂的放进脚本',
+      : 'command 写成一行命令（不能有换行、制表符和看不见的字符），复杂的放进脚本',
   (item) =>
     item.timeout === undefined || (typeof item.timeout === 'number' && item.timeout > 0)
       ? undefined
@@ -93,7 +93,7 @@ function checkMatcher({ matcher, event }: Record<string, unknown>): string | und
   const isValid =
     isRecord(matcher) &&
     Object.entries(matcher).every(
-      ([tool, value]) => isToolName(tool) && isText(value) && !CONTROL.test(value),
+      ([tool, value]) => isToolName(tool) && isText(value) && !hasHidden(value),
     )
   return isValid
     ? undefined

@@ -135,8 +135,8 @@ export interface HookMergeInput {
   /** 还没同意的：文件里有旧版本就留着，没有就不写 */
   held: Set<string>
   ledger: Record<string, HookRecord>
-  /** 别的账本里同一个文件的记录：几个 worktree 共用主检出里的文件 */
-  others: Record<string, HookRecord>[]
+  /** 别的账本里同一个文件的记录：几个 worktree 共用主检出里的文件。isGone 的 worktree 已经删掉了，不算还在用 */
+  others: { records: Record<string, HookRecord>; isGone: boolean }[]
   isForced: boolean
 }
 
@@ -182,10 +182,10 @@ function decideHook(
   const record = ledger[name]
   if (held.has(name)) return { action: 'unapproved', record }
   const entry = entries.get(name)
-  const siblings = others.map((records) => records[name]).filter((item) => item !== undefined)
-  if (entry === undefined && siblings.length > 0) return { action: 'shared' }
+  const siblings = others.filter(({ records }) => records[name] !== undefined)
+  if (entry === undefined && siblings.some(({ isGone }) => !isGone)) return { action: 'shared' }
   // 别的 worktree 写进去的也是 ruleo 的：它更新过以后，这里记着的还是旧的
-  const isSibling = siblings.some(({ hash }) => hash === found?.hash)
+  const isSibling = siblings.some(({ records }) => records[name]?.hash === found?.hash)
   const recorded = isSibling ? found?.hash : record?.hash
   const wanted = entry && entryHash(entry.event, entry.value)
   const action = decide({ wanted, current: found?.hash, recorded }, isForced)
@@ -208,7 +208,12 @@ function createEditor(text: string | undefined, format: HookFormat) {
   const listOf = (event: string): unknown[] | undefined => {
     const group = parseFile(next)[root]
     const list = isRecord(group) ? group[event] : undefined
-    return Array.isArray(list) ? list : undefined
+    // 形状不对的不猜，也不能换掉：那是使用者写的
+    if (group !== undefined && !isRecord(group)) throw new McpParseError(`${root} 不是对象`)
+    if (list !== undefined && !Array.isArray(list)) {
+      throw new McpParseError(`${root}.${event} 不是数组`)
+    }
+    return list
   }
   const remove = ({ event, index }: Found) => {
     edit([root, event, index], undefined)

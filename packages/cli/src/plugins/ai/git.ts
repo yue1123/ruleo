@@ -6,12 +6,15 @@
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 
 import type { Context } from '../../index.ts'
 
+import { aiHome } from './state.ts'
+import { redact } from './redact.ts'
 import { editBlock } from './blocks.ts'
 import { UsageError } from '../../index.ts'
+import { writeFileSafely } from './files.ts'
 
 const execute = promisify(execFile)
 
@@ -29,15 +32,67 @@ export async function gitBytes(
   parameters: string[],
   context: GitContext,
 ): Promise<Buffer> {
-  const { stdout } = await execute('git', parameters, {
-    cwd,
-    encoding: 'buffer',
-    signal: context.signal,
+  try {
+    const { stdout } = await execute('git', parameters, {
+      cwd,
+      encoding: 'buffer',
+      signal: context.signal,
+      env: environmentFor(cwd, context.env),
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    return stdout
+  } catch (error) {
+    throw redactError(error)
+  }
+}
+
+/**
+ * 指定「用哪个仓库」的环境变量：在 git 的 hook、`git rebase --exec` 里运行时是设着的，指向使用者正在操作的项目。
+ * 不去掉的话，对团队仓库克隆的 `reset --hard` 会打到那个项目上。`git rev-parse --local-env-vars` 列出的就是这些，
+ * 除了 GIT_CONFIG*：它们不指向仓库，CI 和开发容器用它给出凭据
+ */
+const REPOSITORY_VARIABLES = new Set([
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_DIR',
+  'GIT_GRAFT_FILE',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_INTERNAL_SUPER_PREFIX',
+  'GIT_NAMESPACE',
+  'GIT_NO_REPLACE_OBJECTS',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_PREFIX',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_SHALLOW_FILE',
+  'GIT_WORK_TREE',
+])
+
+function environmentFor(cwd: string, environment: GitContext['env']): GitContext['env'] {
+  const inherited = Object.entries(environment).filter(([name]) => !REPOSITORY_VARIABLES.has(name))
+  const isOwn = cwd.startsWith(aiHome() + path.sep)
+  return {
+    ...Object.fromEntries(inherited),
     // 拉不下来就报错，不在 agent 和 CI 里停下来等人输密码
-    env: { ...context.env, GIT_TERMINAL_PROMPT: '0' },
-    maxBuffer: 16 * 1024 * 1024,
-  })
-  return stdout
+    GIT_TERMINAL_PROMPT: '0',
+    // 文件名里的 `[`、`*`、开头的 `:` 就是它自己，不当成匹配
+    GIT_LITERAL_PATHSPECS: '1',
+    // 克隆坏了（没有 .git）时不往上找：家目录可能是放 dotfiles 的 git 仓库，会 reset 到它
+    ...(isOwn && { GIT_CEILING_DIRECTORIES: path.dirname(cwd) }),
+  }
+}
+
+/** execFile 的报错里有整条命令，git 的输出里也可能有团队仓库的地址 */
+function redactError(error: unknown): unknown {
+  if (!(error instanceof Error)) return error
+  const failed = error as Error & { cmd?: string; stderr?: Buffer }
+  failed.message = redact(failed.message)
+  if (failed.stack !== undefined) failed.stack = redact(failed.stack)
+  if (failed.cmd !== undefined) failed.cmd = redact(failed.cmd)
+  if (Buffer.isBuffer(failed.stderr)) {
+    failed.stderr = Buffer.from(redact(failed.stderr.toString('utf8')))
+  }
+  return failed
 }
 
 export function failure(error: unknown): string {
@@ -57,7 +112,7 @@ export async function cloneTeamRepository(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
     throw new UsageError(
-      `检查团队仓库的地址和访问权限后重试：git clone ${repository} 失败了（${failure(error)}）。`,
+      `检查团队仓库的地址和访问权限后重试：git clone ${redact(repository)} 失败了（${failure(error)}）。`,
       {
         code: 'AI_CLONE_FAILED',
         cause: error,
@@ -86,6 +141,7 @@ export async function fetchAll(
     await git(directory, parameters, context)
     return undefined
   } catch (error) {
+    context.signal.throwIfAborted()
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
     return failure(error)
   }
@@ -162,8 +218,21 @@ export function referenceNotFound(reference: string): UsageError {
   )
 }
 
+/**
+ * 把克隆的文件换成 `commit` 的样子，多出来的也清掉。做不到时报错、不往下走：
+ * 只换了一半的内容里缺着文件，拿去同步会把已经写进各工具的当成团队删掉了。
+ */
 async function reset(directory: string, commit: string, context: GitContext): Promise<void> {
-  await git(directory, ['reset', '--hard', '--quiet', commit], context)
+  try {
+    await git(directory, ['reset', '--hard', '--quiet', commit], context)
+    await git(directory, ['clean', '-ffdx', '--quiet'], context)
+  } catch (error) {
+    context.signal.throwIfAborted()
+    throw new UsageError(
+      `按 git 的提示处理好后重试：团队仓库的克隆换不到要用的版本，各工具里的内容没有动（${failure(error)}）。`,
+      { code: 'AI_TEAM_REPO_BROKEN', cause: error },
+    )
+  }
 }
 
 /**
@@ -177,11 +246,7 @@ export async function pinTeamRepository(
   context: GitContext,
 ): Promise<Pin> {
   const problem = await fetchAll(directory, context)
-  if (problem !== undefined) {
-    throw new UsageError(`检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`, {
-      code: 'AI_FETCH_FAILED',
-    })
-  }
+  if (problem !== undefined) throw fetchFailed(problem)
   const found = await resolveReference(directory, reference, context)
   if (found === undefined) throw referenceNotFound(reference)
   const before = await git(directory, ['rev-parse', 'HEAD'], context)
@@ -229,12 +294,22 @@ export async function refreshTeamRepository(
 async function refreshDefault(directory: string, context: GitContext): Promise<Refreshed> {
   try {
     await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
-    await reset(directory, 'FETCH_HEAD', context)
-    return { warnings: [], isFetched: true }
   } catch (error) {
+    context.signal.throwIfAborted()
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
+    // 用上次的版本；上次要是换到一半被杀掉，先补全。空仓库还没有提交，没有东西可换
+    const local = await commitOf(directory, 'HEAD', context)
+    if (local !== undefined) await reset(directory, local, context)
     return { warnings: [fetchWarning(failure(error))], isFetched: false }
   }
+  await reset(directory, 'FETCH_HEAD', context)
+  return { warnings: [], isFetched: true }
+}
+
+export function fetchFailed(problem: string): UsageError {
+  return new UsageError(`检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`, {
+    code: 'AI_FETCH_FAILED',
+  })
 }
 
 function fetchWarning(problem: string): string {
@@ -381,6 +456,6 @@ export async function writeExclude(
   if (edit.kind === 'malformed') return 'malformed'
   if (edit.text === (text ?? '')) return 'ok'
   await mkdir(path.dirname(file), { recursive: true })
-  await writeFile(file, edit.text)
+  await writeFileSafely(file, edit.text)
   return 'ok'
 }

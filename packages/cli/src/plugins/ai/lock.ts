@@ -60,7 +60,8 @@ async function touch(): Promise<void> {
 
 async function acquire(): Promise<string | undefined> {
   const token = randomUUID()
-  await mkdir(aiHome(), { recursive: true })
+  // 团队仓库的地址里可能有 token，团队的内容也不一定能给这台机器上的别人看
+  await mkdir(aiHome(), { recursive: true, mode: 0o700 })
   if (await isPlaced(token)) return token
   if (!(await isStale(lockFile()))) return undefined
   await reclaim()

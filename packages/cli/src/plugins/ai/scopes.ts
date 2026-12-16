@@ -9,6 +9,7 @@ import type { ScopeReport } from './report.ts'
 import type { Scope, ToolId } from './tools.ts'
 import type { AiConfig, ScopeLocation } from './state.ts'
 
+import { redact } from './redact.ts'
 import { UsageError } from '../../index.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
 import { locate, readConfig, teamRepositoryOf } from './state.ts'
@@ -56,7 +57,7 @@ export function describeScope(
   return {
     scope: location.scope,
     base: location.base,
-    repo: config.repo,
+    repo: redact(config.repo),
     rev,
     pin: config.pin,
     tools: active,
@@ -110,9 +111,10 @@ export async function onlyScope(root: string, scope: Scope | undefined): Promise
 /** 团队仓库的克隆所在的目录；克隆不见了时报错 */
 export function requireTeamRepository({ location, config }: ConnectedScope): string {
   const directory = teamRepositoryOf(location)
-  if (existsSync(directory)) return directory
+  // 只剩空目录时也算：没有 .git，git 会往上找到别的仓库
+  if (existsSync(path.join(directory, '.git'))) return directory
   throw new UsageError(
-    `重新接入：pnpm ruleo ai init ${config.repo} --force${scopeFlag(location.scope)}（团队仓库的克隆不见了：${directory}）。`,
+    `重新接入：pnpm ruleo ai init ${redact(config.repo)} --force${scopeFlag(location.scope)}（团队仓库的克隆不见了：${directory}）。`,
     { code: 'AI_TEAM_REPO_MISSING' },
   )
 }

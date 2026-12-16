@@ -8,7 +8,7 @@
 import path from 'node:path'
 import { homedir } from 'node:os'
 import { randomBytes } from 'node:crypto'
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import type { PushJson } from './types.ts'
 import type { Result } from '../../index.ts'
@@ -21,9 +21,11 @@ import type { AiContext, ConnectedScope } from './scopes.ts'
 import { sha } from './sync.ts'
 import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
+import { redact } from './redact.ts'
 import { confirm } from './prompt.ts'
 import { visible } from './visible.ts'
 import { findSecrets } from './secrets.ts'
+import { writeFileSafely } from './files.ts'
 import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
 import { defineRun, UsageError } from '../../index.ts'
@@ -147,6 +149,7 @@ async function prepare(
 async function write(context: AiContext, worktree: string, prepared: Prepared[]): Promise<string> {
   for (const { edit, theirs, content } of prepared) {
     const file = path.join(worktree, edit.origin)
+    await rejectLinks(worktree, edit.origin)
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, content)
     // 已有的保持团队那份的权限
@@ -167,6 +170,25 @@ async function write(context: AiContext, worktree: string, prepared: Prepared[])
     prepared.map(({ edit }) => edit.origin),
     context,
   )
+}
+
+/** 团队最新的内容里，要写的位置或者它的上级是符号链接：跟着写会写到临时目录外面 */
+async function rejectLinks(worktree: string, origin: string): Promise<void> {
+  let current = worktree
+  for (const part of origin.split('/')) {
+    current = path.join(current, part)
+    try {
+      const stats = await lstat(current)
+      if (!stats.isSymbolicLink()) continue
+    } catch {
+      return
+    }
+    const link = path.relative(worktree, current).split(path.sep).join('/')
+    throw new UsageError(
+      `先在团队仓库里把 ${link} 换成真的文件或目录再推：它是符号链接，什么都没有推。`,
+      { code: 'AI_PUSH_INVALID' },
+    )
+  }
 }
 
 /** 团队已经有的不算：不是这次带上去的 */
@@ -225,7 +247,7 @@ async function recordPushes(
 ): Promise<void> {
   const added = prepared.map(({ edit }) => [edit.origin, { hash: sha(edit.content), branch }])
   const pushes = { ...(await readPushes(location)), ...(Object.fromEntries(added) as Pushes) }
-  await writeFile(pushesFile(location), `${JSON.stringify(pushes, undefined, 2)}\n`)
+  await writeFileSafely(pushesFile(location), `${JSON.stringify(pushes, undefined, 2)}\n`)
 }
 
 interface Outcome {
@@ -248,7 +270,7 @@ function display(file: string, { scope, base }: ScopeLocation): string {
 function summary({ scope: { config, location }, target, prepared, notes }: Outcome): string {
   return [
     ...notes,
-    `推到 ${config.repo} 的新分支，合并到 ${target.branch}：`,
+    `推到 ${redact(config.repo)} 的新分支，合并到 ${target.branch}：`,
     ...prepared.map(
       ({ edit, theirs }) =>
         `  ${theirs === undefined ? '新增' : '更新'} ${edit.origin}（${display(edit.file, location)}）`,

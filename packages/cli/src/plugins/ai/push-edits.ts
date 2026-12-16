@@ -79,8 +79,7 @@ export async function collectEdits(
   const desired = desiredFor(content, tools, location)
   await addHooks(context, scope, { desired, hooks: content.hooks, tools })
   const state = await readState(location)
-  const otherLocations = await otherScopes(location)
-  const others = otherLocations.map((other) => other.state)
+  const others = await otherScopes(location)
   const plan = await createPlan({ desired, state, others, isForced: false })
   const copies = plan.changes.filter(({ kind }) => kind === 'file')
   const collecting: Collecting = {

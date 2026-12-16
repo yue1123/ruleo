@@ -11,6 +11,7 @@ import type { initArguments } from './index.ts'
 
 import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
+import { redact } from './redact.ts'
 import { toResult } from './report.ts'
 import { requireRoles } from './roles.ts'
 import { describeScope } from './scopes.ts'
@@ -26,7 +27,7 @@ export const run = defineRun<typeof initArguments>((context) =>
     const existing = await readConfig(location)
     if (existing !== undefined && args.force !== true) {
       throw new UsageError(
-        `要换成 ${args.repo} 就加上 --force 重新 init；要同步内容运行 pnpm ruleo ai pull：这里已经接入了 ${existing.repo}。`,
+        `要换成 ${redact(args.repo)} 就加上 --force 重新 init；要同步内容运行 pnpm ruleo ai pull：这里已经接入了 ${redact(existing.repo)}。`,
         { code: 'AI_ALREADY_INITIALIZED' },
       )
     }

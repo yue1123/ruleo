@@ -6,14 +6,14 @@
 import type { ScopeReport } from './report.ts'
 import type { installArguments } from './index.ts'
 
+import { TOOLS } from './tools.ts'
 import { withLock } from './lock.ts'
 import { revisionOf } from './git.ts'
 import { toResult } from './report.ts'
-import { TOOLS, TOOL_IDS } from './tools.ts'
+import { defineRun } from '../../index.ts'
 import { apply, desiredOf } from './apply.ts'
 import { ownersOf, splitLedger } from './ledger.ts'
 import { readState, writeConfig } from './state.ts'
-import { defineRun, UsageError } from '../../index.ts'
 import {
   describeScope,
   selectedTools,
@@ -26,12 +26,6 @@ export const run = defineRun<typeof installArguments>((context) => {
   const { args, log, mode } = context
   const isDryRun = args['dry-run'] === true
   const tools = [...new Set(args.tool)]
-  if (tools.length === 0) {
-    throw new UsageError(
-      `写明要加回来的工具：pnpm ruleo ai install --tool <${TOOL_IDS.join(' | ')}>，可以写多次。`,
-      { code: 'AI_TOOL_REQUIRED' },
-    )
-  }
   const install = async () => {
     const connected = await connectedScopes(context.root, args.scope)
     // 两个范围都接入了、只在其中一个卸载过：只加回那一个。都选着时全部检查一遍

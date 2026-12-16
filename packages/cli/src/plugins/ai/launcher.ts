@@ -11,13 +11,14 @@
  */
 
 import path from 'node:path'
-import { rm, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { rm, mkdir, readFile } from 'node:fs/promises'
 
 import type { Scope } from './tools.ts'
 import type { Self } from '../../index.ts'
 
 import { aiHome } from './state.ts'
 import { logFile } from './sync-log.ts'
+import { writeFileSafely } from './files.ts'
 
 function launcherFile(): string {
   return path.join(aiHome(), 'auto-sync.sh')
@@ -105,5 +106,5 @@ async function writeIfChanged(file: string, content: string): Promise<void> {
   } catch {
     existing = undefined
   }
-  if (existing !== content) await writeFile(file, content)
+  if (existing !== content) await writeFileSafely(file, content)
 }

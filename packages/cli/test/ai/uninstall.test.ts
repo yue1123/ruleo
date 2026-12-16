@@ -33,6 +33,7 @@ const SPACE = ' '
 const ENTER = '\r'
 const DOWN = '\u{1B}[B'
 const ESCAPE = '\u{1B}'
+const CTRL_D = '\u{4}'
 
 /** 在假终端里等这句出现再按键 */
 const PICKER = 'esc 取消'
@@ -255,6 +256,15 @@ describe('在终端里勾选', () => {
     expect(await exitCodeOf(cwd, 'status')).toBe(0)
   })
 
+  it('按 Ctrl+D 等同取消，不会一直等下去', async () => {
+    install(home.current, ['claude', 'cursor'])
+    const { cwd } = await connect()
+    const before = snapshot(cwd)
+    const { exitCode } = await aiInTerminal(cwd, { until: PICKER, keys: [CTRL_D] }, 'uninstall')
+    expect(exitCode).toBe(130)
+    expect(snapshot(cwd)).toEqual(before)
+  })
+
   it.each([[['--yes']], [['--tool', 'claude', '--tool', 'cursor']]])(
     '写了 %s：不提问',
     async (parameters) => {
@@ -316,6 +326,6 @@ describe('install --tool', () => {
 
   it('不写 --tool：报缺参数', async () => {
     const cwd = workspaceProject()
-    expect(await errorCodeOf(cwd, 'install')).toBe('AI_TOOL_REQUIRED')
+    expect(await errorCodeOf(cwd, 'install')).toBe('MISSING_OPTION')
   })
 })

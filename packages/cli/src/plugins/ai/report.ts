@@ -90,6 +90,9 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
       return `要用团队的版本就删掉${entry}后重新运行 ${retry}（或加 --force）：你改过它，ruleo 没有覆盖。`
     }
     case 'skip': {
+      if (change.reason !== undefined) {
+        return `移走占着位置的东西后重新运行 ${retry}：${change.reason}，没有写这个文件。`
+      }
       return `改名或移走${entry}后重新运行 ${retry}（或加 --force 覆盖）：同名的${isEntry ? '条目' : '文件'}不是 ruleo 写的。`
     }
     case 'deferred':
@@ -100,7 +103,7 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
       return `手动修好或删掉 ${RULES_BLOCK_START} / ${RULES_BLOCK_END} 后重新运行 ${retry}：这两个标记不成对，ruleo 没有改这个文件。`
     }
     case 'unreadable': {
-      return `修好这个文件的 ${change.path.endsWith('.toml') ? 'TOML' : 'JSON'} 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`
+      return `修好这个文件${change.kind === 'rules-block' ? '' : `的 ${change.path.endsWith('.toml') ? 'TOML' : 'JSON'}`} 后重新运行 ${retry}：读不出来（${change.reason ?? ''}），ruleo 没有改它。`
     }
     default: {
       return undefined

@@ -6,8 +6,8 @@
  */
 
 import path from 'node:path'
-import { rmSync, readdirSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
+import { rmSync, chmodSync, readdirSync } from 'node:fs'
 
 import type { AiState } from '../../src/plugins/ai/state.ts'
 
@@ -503,10 +503,12 @@ describe('pull：团队仓库变了', () => {
 
   it('写到一半出错：已经写下去的还认得是 ruleo 的', async () => {
     install(home.current, ['claude'])
-    // skills 的位置被一个同名的文件占着：规则写完以后，建目录失败
-    const cwd = workspaceProject({ '.claude/skills': '占着位置\n' })
+    // skills 目录不能写：规则写完以后，建 skill 的目录失败
+    const cwd = workspaceProject({ '.claude/skills/mine/SKILL.md': '我的\n' })
+    chmodSync(path.join(cwd, '.claude/skills'), 0o500)
     await ai(cwd, 'init', teamRepository())
     expect(await exitCodeOf(cwd, 'pull')).toBe(2)
+    chmodSync(path.join(cwd, '.claude/skills'), 0o700)
     expect(read(cwd, '.claude/rules/commit.md')).toBe(COMMIT_RULE)
     await ai(cwd, 'uninstall')
     expect(hasFile(cwd, '.claude/rules/commit.md')).toBe(false)
