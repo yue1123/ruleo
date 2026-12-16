@@ -77,6 +77,7 @@ packages/cli/
 │   │   ├── command.ts      # Result、Issue、run 模块的形状
 │   │   ├── plugin.ts       # 插件和配置的形状，definePlugin 检查声明用的类型
 │   │   ├── errors.ts       # UsageError
+│   │   ├── guards.ts、compare.ts、suggest.ts、display-width.ts  # 内核和插件都要用的小工具，见「插件 API」
 │   │   └── define.ts       # defineConfig、definePlugin、defineArguments、defineRun
 │   ├── core/               # 内核：按执行顺序 config → registry → command-line → run → output
 │   │   ├── errors.ts       # CliError，所有报错的 code 和归类
@@ -92,8 +93,7 @@ packages/cli/
 │   │   ├── command-line/   # argv → Invocation，只解析不执行；只有这里解析参数
 │   │   │   ├── split.ts        # 找出命令名：命令名前面只认全局参数
 │   │   │   ├── arguments.ts    # 用 parseArgs 分词，按声明逐个校验
-│   │   │   ├── parse.ts        # 串起前两步，选出要执行的子命令
-│   │   │   └── suggest.ts      # 名字写错时找最像的
+│   │   │   └── parse.ts        # 串起前两步，选出要执行的子命令
 │   │   ├── run/            # 执行：插件的 run 模块只在这里加载
 │   │   │   ├── execute.ts      # 入口：执行选中的那一条；multiple 的命令几条同时执行
 │   │   │   ├── invoke.ts       # 执行一项，把各种失败归类成带 code 的报错
@@ -129,38 +129,40 @@ packages/cli/
 │       │   ├── project.ts      # info project：仓库形态和每个包（框架来自内核的 WorkspacePackage.framework）
 │       │   ├── layers.ts、depcruise.ts   # info layers：加载包的 .dependency-cruiser.*，向项目里的 @ruleo/depcruise-config 要分层表
 │       │   ├── layout.ts       # 文字输出的排版：按显示宽度对齐的表格、折行，每行不超过 100 列
-│       │   ├── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
-│       │   └── guards.ts       # 几处都要用的小判断（isRecord、errorMessage）
+│       │   └── style.ts        # 文字输出的颜色，按用途起名；mode.color 是 false 时原样返回
 │       ├── run/            # 命令 run：列出、搜索、运行各包的脚本
 │       │   ├── index.ts        # 声明：位置参数 package、script、args
-│       │   ├── run.ts          # 按情况选做法（--json / 写了包和脚本 / 有终端 / 都不是），运行时把终端交给 pnpm run
+│       │   ├── run.ts          # 列出（--json）、直接运行、打开选择列表，运行时把终端交给 pnpm run
 │       │   ├── entries.ts      # 脚本清单，<包>、<脚本> 对应哪一个，写错时的提示
 │       │   ├── picker.ts       # 选择列表（@clack/core 的 AutocompletePrompt，画面自己画）
 │       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色（上不上色看 mode.color）
 │       ├── generate/       # 命令 generate：按模板仓库的 generators.json 新建代码
 │       │   ├── index.ts        # 声明：命令 generate 和子命令 list（默认）/ new，各自的参数
 │       │   ├── list.ts         # generate list 的 run
-│       │   ├── new.ts          # generate new 的 run：选目标包、看磁盘上有什么、写文件
+│       │   ├── new.ts          # generate new 的 run：读模板，串起下面几步
+│       │   ├── target.ts、plan.ts、disk.ts  # 生成到哪个包；渲染出哪些文件；看磁盘上有什么、写文件
 │       │   ├── repository.ts   # 子命令共用的：拉取模板仓库，读出生成器，合进项目的名字规则
 │       │   ├── manifest.ts、types.ts  # 读取并校验 generators.json，解析成 Generator
 │       │   ├── names.ts、project-names.ts  # 名字的规则：安全规则、模板的 pattern、ruleo.config.ts 的 generate.names
 │       │   ├── variables.ts、template.ts、case.ts  # --set 的校验、占位符的替换、大小写变换
-│       │   └── plan.ts、patch.ts、report.ts、errors.ts  # 渲染出哪些文件、--patch 的 diff、文字输出、报错
+│       │   └── patch.ts、report.ts、errors.ts  # --patch 的 diff、文字输出、报错
 │       ├── ai/             # 命令 ai：把团队仓库的 rules、skills、MCP、hooks 同步进各个 AI 工具，也能推回去（参考 teamai-cli）
 │       │   ├── index.ts        # 声明：命令 ai 和各条子命令，各自的参数
 │       │   ├── init.ts、pull.ts、status.ts、push.ts、approve.ts、auto-sync.ts、role.ts、pin.ts、unpin.ts、install.ts、uninstall.ts  # 每条子命令的 run
 │       │   ├── scopes.ts       # 这次处理哪些范围、每个范围里哪些工具在用
 │       │   ├── synchronize.ts、background.ts  # pull 和 status 共用的流程；自动同步在后台的那一次 pull
-│       │   ├── apply.ts、sync.ts  # 期望的状态 → 对照磁盘和账本的计划 → 执行
+│       │   ├── apply.ts        # 会写工具文件的子命令都经过它，串起下面三步，管账本、脚本目录和 exclude
+│       │   ├── desired.ts、plan.ts、write-plan.ts  # 每个文件应该是什么 → 对照磁盘和账本的计划 → 写入
 │       │   ├── tools.ts        # 工具描述表：每个工具把规则、skills、MCP、hooks 放在哪、用什么格式（只在这里按工具区分）
 │       │   ├── team.ts、roles.ts  # 读团队仓库，写错的一次报全；按角色挑出要发的
 │       │   ├── frontmatter.ts、rules.ts、restore.ts  # 规则的 frontmatter（paths:）、按工具渲染、反过来还原
-│       │   ├── mcp.ts、toml.ts、blocks.ts  # MCP 条目，JSON / TOML 里只改 ruleo 管的；有标记的区域（AGENTS.md、exclude）
+│       │   ├── mcp.ts、mcp-file.ts、toml.ts  # MCP 条目按工具渲染；JSON / TOML 里只改 ruleo 管的
+│       │   ├── jsonc.ts、blocks.ts、files.ts  # 读 JSONC 配置；有标记的区域（AGENTS.md、exclude）；先写旁边再改名
 │       │   ├── hooks.ts、hook-file.ts、hook-targets.ts、approvals.ts  # 团队的 hook 和脚本目录；按工具渲染、合并；写到哪个文件；同意过哪些版本
 │       │   ├── launcher.ts、lock.ts、sync-log.ts  # 自动同步的入口脚本、锁、上次同步的时间和日志
 │       │   ├── push-edits.ts、git-push.ts、secrets.ts  # 推回：要推哪些、还原成什么；合并、提交、推分支；找密钥
-│       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；账本按工具拆开合上；团队仓库的克隆和 exclude
-│       │   └── report.ts、types.ts、prompt.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；转义控制字符
+│       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；按账本判断归属、按工具拆开合上；团队仓库的克隆和 exclude
+│       │   └── report.ts、types.ts、prompt.ts、paint.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；上色；转义控制字符
 │       └── explain/        # 还没有
 ├── skills/                 # （以后）随包发布的 skill 源文件，作为 ai 的另一个来源放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
@@ -179,7 +181,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 依赖方向由本包 `eslint.config.ts` 守着（`import/no-restricted-paths`），报错会写明能引用哪些模块：
 
 - `CORE_DEPENDENCIES` 列出内核每个模块能引用哪些内核模块（默认拒绝：没列出的一律报错，包括还没登记的新模块）：后面的阶段不被前面的引用；`command-line` 只产出解析结果，不调用 `run`；`run` 和 `output` 不解析参数
-- `api/` 不依赖任何模块；内核从 `api/` 引用类型，不经过公开入口；`plugins/` 只能引用公开入口 `src/index.ts`
+- `api/` 不依赖任何模块；内核从 `api/` 引用类型和几个共用的小工具，不经过公开入口；`plugins/` 只能引用公开入口 `src/index.ts`
 - 内置插件之间不互相引用：规则按 `src/plugins/` 下的目录生成，新增插件不用改配置
 - `test/boundaries.test.ts` 故意写出越界的引用，确认上面每条规则真的会报（规则的路径写错时 lint 不会有任何提示）
 - `bin.ts`、`main.ts`、`testing.ts` 是把各阶段串起来的入口，内核和插件都不能反过来引用它们
@@ -292,7 +294,18 @@ const cyan = (text: string) =>
   mode.color ? styleText('cyan', text, { validateStream: false }) : text
 ```
 
-对齐、折行按不带颜色码的文字算，颜色最后加（`src/plugins/info/layout.ts` 是这样做的）。正文里分了段（中间有空行）的，内核会在它和下一项之间也空一行。
+对齐、折行按不带颜色码的文字算，颜色最后加（`src/plugins/info/layout.ts` 是这样做的）；宽度用下面的 `displayWidth`。正文里分了段（中间有空行）的，内核会在它和下一项之间也空一行。
+
+除了声明用的 `define*` 和 `UsageError`，入口还导出四个内核和内置插件都在用的小工具，行为要和内核一致的地方用它们，不要另写一份：
+
+| 导出             | 做什么                                                                      |
+| ---------------- | --------------------------------------------------------------------------- |
+| `suggestion`     | 名字写错时拼进报错的「，你是不是想写 xxx」，没有相近的是空字符串            |
+| `displayWidth`   | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列                     |
+| `compareStrings` | 按码点比较字符串，排序结果不随机器的语言环境变                              |
+| `isRecord`       | 是不是能按键取值的普通对象（数组不算），读 `manifest`、解析出来的 JSON 时用 |
+
+往里加要慎重：对外是 API，改了就影响外部插件。只放几个插件和内核都要用、行为又必须一致的。
 
 ```ts
 interface Result {
@@ -572,7 +585,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 | 层       | 文件                                                                                           | 测什么                                                                                                                                                     | 怎么测                                                                                                                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`                                   | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                                                                                     | 直接调用，表格式用例，按 `code` 断言                                                                                                                                                                |
+| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`、`display-width.test.ts`          | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                                                                                     | 直接调用，表格式用例，按 `code` 断言                                                                                                                                                                |
 | 服务     | `workspace.test.ts`、`affected.test.ts`                                                        | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                                                                                | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                                                                                                                                     |
 | 边界     | `boundaries.test.ts`                                                                           | 依赖方向的 lint 规则真的会报                                                                                                                               | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
 | 进程内   | `cli.test.ts`                                                                                  | 读配置、加载 `.ts` 插件、帮助、执行、上下文、两种子命令、每种报错的第一行和 `code`                                                                         | `runCli(argv, { cwd })`，临时项目里真实 import                                                                                                                                                      |
@@ -586,6 +599,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 - 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
 - 内核的用例用测试插件自己的命令（`HELLO_PROJECT` 的 `hello:all` 和 `hello:sub`），不用内置的 `check`：内置的子命令增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
 - `test/info/` 的临时项目要装 `@ruleo/depcruise-config`：`test/info/helpers.ts` 的 `projectWithDepcruise` 把本仓库的那个包链接进临时项目的 `node_modules`，配置文件和 CLI 都从那里找到它
+- 要按键、看画面的用例用 `test/terminal.ts` 的假终端，不起进程
 - `test/generate/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/create` 真实拉取，不 mock
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
 - 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
