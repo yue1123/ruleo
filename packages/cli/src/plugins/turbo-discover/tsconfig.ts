@@ -11,6 +11,8 @@ import type { TsconfigInspection } from './tools.ts'
 
 const run = promisify(execFile)
 
+const MAX_OUTPUT = 64 * 1024 * 1024
+
 interface ShownConfig {
   compilerOptions?: {
     declaration?: boolean
@@ -43,11 +45,15 @@ export async function inspectTsconfig(
     const { stdout } = await run(binary, ['-p', project, '--showConfig'], {
       cwd: packageDirectory,
       encoding: 'utf8',
+      // 输出里列出了 tsconfig 包含的每个文件，项目大时会超过默认的 1 MB
+      maxBuffer: MAX_OUTPUT,
       signal,
     })
     config = JSON.parse(stdout) as ShownConfig
   } catch (error) {
-    const failure = error as { stderr?: string; stdout?: string }
+    const failure = error as { code?: number | string; stderr?: string; stdout?: string }
+    if (failure.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+      return { error: `${tool} --showConfig 的输出超过了 ${String(MAX_OUTPUT / 1024 / 1024)} MB` }
     const lines = `${failure.stdout ?? ''}${failure.stderr ?? ''}`.trim().split('\n')
     // tsc 的报错形如 error TS5058: ...；其他失败取第一行
     return { error: lines.find((line) => /error/i.test(line))?.trim() ?? lines[0] ?? String(error) }

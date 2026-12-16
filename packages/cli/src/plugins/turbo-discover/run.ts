@@ -11,7 +11,7 @@ export const run = defineRun<typeof discoverArguments>(async ({ args, cwd, mode,
   const isSuspicious = result.scripts.some((script) => script.verdict === 'suspicious')
   let patch = ''
   if (mode.patch) {
-    // 要用 git 和 JSONC 解析库，只在 --patch 时加载
+    // 要用 git，只在 --patch 时加载
     const { createPatch } = await import('./patch.ts')
     patch = await createPatch(result, signal)
   }

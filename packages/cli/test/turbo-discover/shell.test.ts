@@ -40,6 +40,17 @@ describe('parseScript', () => {
     })
   })
 
+  it('&> 把输出都写到文件，不是放到后台运行', () => {
+    expect(parseScript('vitest run &> out.log && a &>> all.log && b &> /dev/null & c')).toEqual({
+      segments: [
+        { argv: ['vitest', 'run'], redirects: ['out.log'] },
+        { argv: ['a'], redirects: ['all.log'] },
+        { argv: ['b'], redirects: [] },
+        { argv: ['c'], redirects: [] },
+      ],
+    })
+  })
+
   it('紧贴参数的数字属于参数，不是文件描述符（与 shell 一致）', () => {
     expect(parseScript('vite --port 3000 a2>b')).toEqual({
       segments: [{ argv: ['vite', '--port', '3000', 'a2'], redirects: ['b'] }],

@@ -53,6 +53,13 @@ describe('judge', () => {
     ['build', { outputs: ['dist/**'] }, ['dist/**'], 'ok'],
     ['build', { outputs: ['**'] }, ['dist/**'], 'ok'],
     ['build', { outputs: ['out/**/*'] }, ['out/sub/**'], 'ok'],
+    // 同一个目录的几种写法，turbo 都认；最后一种是 $TURBO_ROOT$ 展开以后的样子
+    ['build', { outputs: ['./dist/**'] }, ['dist/**'], 'ok'],
+    ['build', { outputs: ['dist'] }, ['dist/**'], 'ok'],
+    ['build', { outputs: ['dist/'] }, ['dist/**'], 'ok'],
+    ['build', { outputs: ['../../packages/a/dist/**'] }, ['dist/**'], 'ok'],
+    ['build', { outputs: ['dist/index.js'] }, ['dist/**'], 'suspicious'],
+    ['build', { outputs: ['../../packages/b/dist/**'] }, ['dist/**'], 'suspicious'],
     ['build', { outputs: [] }, ['dist/**'], 'suspicious'],
     ['build', { outputs: ['dist/*.js'] }, ['dist/**'], 'suspicious'],
     ['build', { cache: false }, ['dist/**'], 'ok'],
@@ -84,10 +91,12 @@ describe('judge', () => {
 })
 
 describe('buildFixes', () => {
-  /** 只有根目录有 turbo.json */
+  /** 只有根目录有 turbo.json，里面写了 build 和 fix */
   const turboConfig = (directory: string) => ({
     exists: directory === '',
     file: path.posix.join(directory, 'turbo.json'),
+    tasks: new Set(directory === '' ? ['build', 'fix'] : []),
+    extendsOthers: false,
   })
 
   it('新任务：根目录写多数包需要的配置，其余同名脚本在各自包里覆盖', () => {
@@ -168,6 +177,15 @@ describe('buildFixes', () => {
         file: 'packages/b/turbo.json',
       }),
     ])
+  })
+
+  it('单包仓库：只写脚本名，turbo 不认 //#脚本名', () => {
+    const fixes = buildFixes(
+      [report('check', { package: '//', script: 'lint' })],
+      turboConfig,
+      true,
+    )
+    expect(fixes[0]?.entries).toEqual({ lint: { outputs: [] } })
   })
 
   it('根目录的脚本写成 //#脚本名', () => {

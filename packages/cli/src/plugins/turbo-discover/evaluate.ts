@@ -4,7 +4,8 @@
 
 import path from 'node:path'
 
-import type { Fix, Verdict, ScriptReport, DeclaredTask, Classification } from './types.ts'
+import type { TurboConfig } from './turbo.ts'
+import type { Fix, Verdict, ScriptReport, Classification } from './types.ts'
 
 export type Candidate = Omit<ScriptReport, 'problem' | 'verdict'>
 
@@ -36,19 +37,32 @@ function globBase(glob: string): string {
   return (index === -1 ? parts : parts.slice(0, index)).join('/')
 }
 
-/** 已声明的 outputs 是否覆盖了推断出的产出（只认 `目录/**` 这类整目录的写法） */
-function isCovered(output: string, declared: string[]): boolean {
-  const base = globBase(output)
-  return declared.some((glob) => {
-    if (glob.startsWith('!') || !/(?:^|\/)\*\*(?:\/\*)?$/.test(glob)) return false
+/**
+ * 同一个位置的几种写法（`./dist/**`、`dist/`、从仓库根目录写起的 `../../packages/a/dist/**`）统一成相对包目录的一种。
+ * 最后一种是 `$TURBO_ROOT$/packages/a/dist/**`，turbo 展开以后的样子。
+ */
+function normalizeGlob(glob: string, directory: string): string {
+  const from = path.posix.join('/', directory)
+  return path.posix.relative(from, path.posix.join(from, glob))
+}
+
+/** 已声明的 outputs 是否覆盖了推断出的产出：只认整个目录的写法，`目录/**`，或者不带通配符的 `目录`（turbo 两种都认） */
+function isCovered(output: string, declared: string[], directory: string): boolean {
+  const base = globBase(normalizeGlob(output, directory))
+  return declared.some((written) => {
+    if (written.startsWith('!')) return false
+    const glob = normalizeGlob(written, directory)
     const declaredBase = globBase(glob)
-    return declaredBase === '' || base === declaredBase || base.startsWith(`${declaredBase}/`)
+    if (declaredBase !== glob && !/(?:^|\/)\*\*(?:\/\*)?$/.test(glob)) return false
+    // 包目录本身，或者它上面的目录
+    const isWholePackage = /^(?:\.\.(?:\/|$))*$/.test(declaredBase)
+    return isWholePackage || base === declaredBase || base.startsWith(`${declaredBase}/`)
   })
 }
 
-function missingOutputs(classification: Classification, declared: DeclaredTask): string[] {
+function missingOutputs({ classification, declared, directory }: Candidate): string[] {
   return classification.outputs.filter(
-    (output) => !output.startsWith('!') && !isCovered(output, declared.outputs),
+    (output) => !output.startsWith('!') && !isCovered(output, declared?.outputs ?? [], directory),
   )
 }
 
@@ -56,7 +70,7 @@ function missingOutputs(classification: Classification, declared: DeclaredTask):
 function patchFor(candidate: Candidate): Record<string, unknown> {
   const { classification, declared } = candidate
   if (declared && classification.category === 'build') {
-    return { outputs: [...declared.outputs, ...missingOutputs(classification, declared)] }
+    return { outputs: [...declared.outputs, ...missingOutputs(candidate)] }
   }
   return desiredTask(classification) ?? {}
 }
@@ -91,7 +105,7 @@ export function judge(candidate: Candidate): Pick<ScriptReport, 'problem' | 'ver
     case 'build': {
       if (!declared) return { verdict: 'suggest' }
       if (!declared.cache) return { verdict: 'ok' }
-      const missing = missingOutputs(classification, declared)
+      const missing = missingOutputs(candidate)
       if (missing.length === 0) return { verdict: 'ok' }
       return {
         problem: `会产出 ${missing.join('、')}，但 outputs 里没有：命中缓存时这些文件不会恢复`,
@@ -104,8 +118,8 @@ export function judge(candidate: Candidate): Pick<ScriptReport, 'problem' | 'ver
   }
 }
 
-/** 某个目录里 turbo 的配置文件（相对仓库根目录），以及它是否已经存在 */
-export type TurboConfigLookup = (directory: string) => { exists: boolean; file: string }
+/** 某个目录（相对仓库根目录）里 turbo 的配置文件 */
+export type TurboConfigLookup = (directory: string) => TurboConfig
 
 /** 按文件和结论收集改法 */
 class Fixes {
@@ -114,7 +128,7 @@ class Fixes {
   /** 按创建顺序排列 */
   readonly #list: Fix[] = []
 
-  readonly #turboConfigs = new Map<string, ReturnType<TurboConfigLookup>>()
+  readonly #turboConfigs = new Map<string, TurboConfig>()
 
   readonly #lookup: TurboConfigLookup
 
@@ -133,13 +147,31 @@ class Fixes {
     return fix
   }
 
-  /** 某个目录的 turbo.json（或已有的 turbo.jsonc） */
-  turboJson(directory: string, verdict: Verdict): Fix {
+  #turboConfig(directory: string): TurboConfig {
     let config = this.#turboConfigs.get(directory)
     if (!config) {
       config = this.#lookup(directory)
       this.#turboConfigs.set(directory, config)
     }
+    return config
+  }
+
+  /**
+   * 已声明的任务要在哪里改才管用。优先级从高到低：包自己的 turbo.json（`package`）、
+   * 根目录的 `包名#脚本名`（`root-scoped`）、根目录的 `脚本名`（`root`，几个包共用）。
+   * 可能来自 `extends` 里别的包时也改包自己的：写在那里的总能覆盖，又不影响别的包。
+   */
+  placeOf({ directory, package: name, script }: ScriptReport): 'package' | 'root' | 'root-scoped' {
+    const own = this.#turboConfig(directory)
+    if (own.tasks.has(script) || own.extendsOthers) return 'package'
+    const root = this.#turboConfig('')
+    if (root.tasks.has(`${name}#${script}`)) return 'root-scoped'
+    return root.tasks.has(script) ? 'root' : 'package'
+  }
+
+  /** 某个目录的 turbo.json（或已有的 turbo.jsonc） */
+  turboJson(directory: string, verdict: Verdict): Fix {
+    const config = this.#turboConfig(directory)
     return this.#get('turbo-json', config.file, !config.exists, verdict)
   }
 
@@ -170,10 +202,15 @@ function majority(configs: Record<string, unknown>[]): Record<string, unknown> {
 /**
  * 生成改法。turbo 的任务配置按任务名对所有包生效，所以：
  * - 新任务：根目录 turbo.json 写多数包需要的配置，其余同名脚本在各自包的 turbo.json 里覆盖
- * - 配错的任务：同名的已声明脚本都错得一样时改根目录，否则在各自包的 turbo.json 里覆盖
- * - 根目录自己的脚本：在根目录 turbo.json 里写 `//#脚本名`
+ * - 配错的任务：在声明它的地方改（见 `placeOf`）。几个包共用根目录的一份、又都错得一样时改根目录，
+ *   否则在各自包的 turbo.json 里覆盖
+ * - 根目录自己的脚本：在根目录 turbo.json 里写 `//#脚本名`，单包仓库里只写脚本名
  */
-export function buildFixes(reports: ScriptReport[], turboConfig: TurboConfigLookup): Fix[] {
+export function buildFixes(
+  reports: ScriptReport[],
+  turboConfig: TurboConfigLookup,
+  isSinglePackage = false,
+): Fix[] {
   const fixes = new Fixes(turboConfig)
   const byName = new Map<string, ScriptReport[]>()
   for (const report of reports) {
@@ -190,7 +227,8 @@ export function buildFixes(reports: ScriptReport[], turboConfig: TurboConfigLook
       else byName.set(report.script, [report])
     } else if (report.verdict === 'suggest' || report.verdict === 'suspicious') {
       // 没声明（suggest）时 patchFor 给出的就是该怎么配
-      fixes.turboJson('', report.verdict).entries[`//#${report.script}`] = patchFor(report)
+      const key = isSinglePackage ? report.script : `//#${report.script}`
+      fixes.turboJson('', report.verdict).entries[key] = patchFor(report)
     }
   }
   for (const [name, group] of byName) {
@@ -222,20 +260,29 @@ function addSuggestions(fixes: Fixes, name: string, group: ScriptReport[]): void
   }
 }
 
-/** 配错的任务：所有已声明的同名脚本都错得一样时改根目录，否则在各自包的 turbo.json 里覆盖 */
+/** 配错的任务：在声明它的地方改；几个包共用根目录的那份时，都错得一样才改根目录，否则在各自包里覆盖 */
 function addCorrections(fixes: Fixes, name: string, group: ScriptReport[]): void {
-  const suspicious = group.filter((report) => report.verdict === 'suspicious')
+  const shared: ScriptReport[] = []
+  for (const report of group) {
+    if (!report.declared) continue
+    const place = fixes.placeOf(report)
+    if (place === 'root') {
+      shared.push(report)
+    } else if (report.verdict === 'suspicious') {
+      const [directory, key] =
+        place === 'package' ? [report.directory, name] : ['', `${report.package}#${name}`]
+      fixes.turboJson(directory, 'suspicious').entries[key] = patchFor(report)
+    }
+  }
+
+  const suspicious = shared.filter((report) => report.verdict === 'suspicious')
   if (suspicious.length === 0) return
-  // 已声明、且 turbo 里能配（desiredTask 有答案）的同名脚本
-  const declared = group.filter(
-    (report) => report.declared && desiredTask(report.classification) !== undefined,
-  )
+  // turbo 里能配（desiredTask 有答案）的同名脚本
+  const known = shared.filter((report) => desiredTask(report.classification) !== undefined)
   const patches = suspicious.map((report) => patchFor(report))
   const isSamePatch = new Set(patches.map((patch) => JSON.stringify(patch))).size === 1
-  if (isSamePatch && suspicious.length === declared.length) {
-    const fix = fixes.turboJson('', 'suspicious')
-    fix.entries[name] = patches[0]
-    fix.notes.push(`${name} 如果写在包自己的 turbo.json 里，改那里`)
+  if (isSamePatch && suspicious.length === known.length) {
+    fixes.turboJson('', 'suspicious').entries[name] = patches[0]
     return
   }
   for (const [index, report] of suspicious.entries()) {

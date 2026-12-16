@@ -38,10 +38,13 @@ export function result(
   return { category, outputs, reasons: [reason] }
 }
 
-/** 是否带了某个参数（`--flag`、`--flag=value` 都算） */
+/** 是否带了某个参数（`--flag`、`--flag=value` 都算；`--flag=false` 是明确关掉，不算） */
 function hasFlag({ args }: Invocation, ...flags: string[]): boolean {
   return args.some((argument) =>
-    flags.some((flag) => argument === flag || argument.startsWith(`${flag}=`)),
+    flags.some(
+      (flag) =>
+        argument === flag || (argument.startsWith(`${flag}=`) && argument !== `${flag}=false`),
+    ),
   )
 }
 
@@ -135,17 +138,20 @@ function buildTo(directory: string, reason: string, extraOutputs: string[] = [])
 /**
  * 产出目录可以在命令行上指定的构建：写了就用写的，没写用工具的默认目录。
  * 依据里写明是哪一种：默认值是推断的，配置文件可能改过；命令行写的是确定的。
+ * `root` 是命令行上写的项目根目录，产出目录相对它（没写时就是包目录）。
  */
 function buildOutput(
   invocation: Invocation,
-  options: { flags: string[]; fallback: string; action: string; inferred: string },
+  options: { flags: string[]; fallback: string; action: string; inferred: string; root?: string },
 ): Classification {
-  const { flags, fallback, action, inferred } = options
+  const { flags, fallback, action, inferred, root = '.' } = options
+  const inRoot = (directory: string): string =>
+    path.posix.isAbsolute(directory) ? directory : path.posix.join(root, directory)
   const directory = flagValue(invocation, ...flags)
   const used = flags.find((flag) => hasFlag(invocation, flag)) ?? flags[0] ?? ''
   return directory === undefined
-    ? buildTo(fallback, `${action}（${inferred}）`)
-    : buildTo(directory, `${action}（产出目录是命令行的 ${used} 指定的）`)
+    ? buildTo(inRoot(fallback), `${action}（${inferred}）`)
+    : buildTo(inRoot(directory), `${action}（产出目录是命令行的 ${used} 指定的）`)
 }
 
 const check = (reason = '只做检查，不产出文件'): Classification => result('check', reason)
@@ -157,6 +163,18 @@ function fixOrCheck(...fixFlags: string[]): ToolRule {
   return (invocation) =>
     hasFlag(invocation, ...fixFlags) ? sideEffect('自动修复会改源码') : check()
 }
+
+/** 检查结果写到文件的不能按「不产出文件」缓存：命中缓存时文件不会恢复，交给人判断 */
+function checkOrReport(invocation: Invocation, ...flags: string[]): Classification {
+  const file = flagValue(invocation, ...flags)
+  return file === undefined || file === '-' ? check() : result('unknown', `结果写到文件 ${file}`)
+}
+
+/** 既能自动修复、又能把结果写到文件的检查工具（ESLint、stylelint） */
+const fixOrReport: ToolRule = (invocation) =>
+  hasFlag(invocation, '--fix')
+    ? sideEffect('自动修复会改源码')
+    : checkOrReport(invocation, '--output-file', '-o')
 
 /** 带子命令的开发工具：`preview` 一类是本地预览服务，其余是开发服务器 */
 function developmentServer(
@@ -178,14 +196,20 @@ const typescript: ToolRule = async (invocation, context) => {
   if (hasFlag(invocation, '--build', '-b')) {
     return result('unknown', 'tsc --build 的产出由各个被引用的 tsconfig 决定，看不出来')
   }
-  if (hasFlag(invocation, '--noEmit')) return check('带了 --noEmit，只做类型检查')
+  // tsc 的开关后面可以跟着写 false：盖掉 tsconfig 里的 noEmit，照样产出文件
+  const isEmitForced = flagValue(invocation, '--noEmit') === 'false'
+  if (!isEmitForced && hasFlag(invocation, '--noEmit')) return check('带了 --noEmit，只做类型检查')
   const outDirectory = flagValue(invocation, '--outDir')
   if (outDirectory) return buildTo(outDirectory, '编译（产出目录是命令行的 --outDir 指定的）')
   const project = flagValue(invocation, '--project', '-p') ?? 'tsconfig.json'
   const inspection = await context.inspectTsconfig(invocation.tool, project)
   if ('error' in inspection)
     return result('unknown', `读不出 ${project} 的设置：${inspection.error}`)
-  if (inspection.noEmit) return check(`${project} 设置了 noEmit，只做类型检查`)
+  if (inspection.noEmit) {
+    return isEmitForced
+      ? result('unknown', `--noEmit false 盖掉了 ${project} 的 noEmit，看不出产出到哪里`)
+      : check(`${project} 设置了 noEmit，只做类型检查`)
+  }
   if (inspection.outputDirectories.length === 0) {
     return result('unknown', `${project} 没有 outDir，编译出的 .js 会写在源码旁边`)
   }
@@ -198,13 +222,22 @@ const typescript: ToolRule = async (invocation, context) => {
 const vitest: ToolRule = (invocation) => {
   const command = positional(invocation)
   const isRunsOnce =
-    command === 'run' || hasFlag(invocation, '--run') || command === 'bench' || command === 'list'
+    command === 'run' ||
+    command === 'bench' ||
+    command === 'list' ||
+    hasFlag(invocation, '--run', '--no-watch') ||
+    invocation.args.includes('--watch=false')
   if (!isRunsOnce || command === 'watch' || command === 'dev' || hasFlag(invocation, '--watch')) {
     return persistent('不带 run 时是监听模式')
   }
   if (hasFlag(invocation, '--update', '-u')) return sideEffect('-u 会改写快照文件')
   if (hasFlag(invocation, '--coverage', '--coverage.enabled')) {
-    return buildTo('coverage', '带覆盖率的测试（按 vitest 默认的 coverage 目录推断）')
+    return buildOutput(invocation, {
+      flags: ['--coverage.reportsDirectory'],
+      fallback: 'coverage',
+      action: '带覆盖率的测试',
+      inferred: '按 vitest 默认的 coverage 目录推断',
+    })
   }
   return check('运行测试')
 }
@@ -213,7 +246,12 @@ const jest: ToolRule = (invocation) => {
   if (hasFlag(invocation, '--watch', '--watchAll')) return persistent('监听模式')
   if (hasFlag(invocation, '--updateSnapshot', '-u')) return sideEffect('-u 会改写快照文件')
   if (hasFlag(invocation, '--coverage'))
-    return buildTo('coverage', '带覆盖率的测试（按 jest 默认的 coverage 目录推断）')
+    return buildOutput(invocation, {
+      flags: ['--coverageDirectory'],
+      fallback: 'coverage',
+      action: '带覆盖率的测试',
+      inferred: '按 jest 默认的 coverage 目录推断',
+    })
   return check('运行测试')
 }
 
@@ -226,7 +264,10 @@ const TOOLS: Record<string, ToolRule> = {
     const command = positional(invocation)
     if (command === 'build') {
       if (hasFlag(invocation, '--watch', '-w')) return persistent('监听模式')
+      // vite build docs：紧跟在后面的是项目根目录。隔着别的参数时分不清是不是那个参数的值，不猜
+      const root = invocation.args[invocation.args.indexOf('build') + 1]
       return buildOutput(invocation, {
+        ...(root !== undefined && !root.startsWith('-') && { root }),
         flags: ['--outDir'],
         fallback: 'dist',
         action: '构建',
@@ -286,10 +327,10 @@ const TOOLS: Record<string, ToolRule> = {
     if (file) return buildTo(path.posix.dirname(file), '打包')
     return result('unknown', 'rollup 的产出写在 rollup.config 里，看不出来')
   },
-  next: (invocation) => {
+  next: (invocation, context) => {
     const command = positional(invocation)
     if (command === 'build') return buildTo('.next', '构建', ['!.next/cache/**'])
-    if (command === 'lint') return check()
+    if (command === 'lint') return fixOrCheck('--fix')(invocation, context)
     return persistent(command === 'start' ? '生产服务' : '开发服务器')
   },
   nuxt: (invocation) => {
@@ -301,7 +342,15 @@ const TOOLS: Record<string, ToolRule> = {
   },
   astro: (invocation) => {
     const command = positional(invocation)
-    if (command === 'build') return buildTo('dist', '构建（按 astro 默认的 dist 推断）')
+    if (command === 'build') {
+      return buildOutput(invocation, {
+        root: flagValue(invocation, '--root') ?? '.',
+        flags: ['--outDir'],
+        fallback: 'dist',
+        action: '构建',
+        inferred: '按 astro 默认的 dist 推断',
+      })
+    }
     if (command === 'check') return check()
     return developmentServer(command)
   },
@@ -330,26 +379,31 @@ const TOOLS: Record<string, ToolRule> = {
   },
 
   // ── 检查 ──
-  eslint: fixOrCheck('--fix'),
+  eslint: fixOrReport,
   oxlint: fixOrCheck('--fix', '--fix-suggestions', '--fix-dangerously'),
-  stylelint: fixOrCheck('--fix'),
+  stylelint: fixOrReport,
   knip: fixOrCheck('--fix'),
   prettier: (invocation) =>
     hasFlag(invocation, '--write', '-w') ? sideEffect('--write 会改源码') : check(),
-  depcruise: (invocation) => {
-    const file = flagValue(invocation, '--output-to', '-f')
-    if (file && file !== '-') return result('unknown', `结果写到文件 ${file}`)
-    return check()
-  },
+  depcruise: (invocation) => checkOrReport(invocation, '--output-to', '-f'),
   vitest,
   jest,
   playwright: (invocation) => {
     const command = positional(invocation)
-    if (command === 'test') return check('运行端到端测试')
+    if (command === 'test') {
+      if (hasFlag(invocation, '--ui')) return persistent('交互式界面')
+      if (
+        hasFlag(invocation, '--update-snapshots', '-u') &&
+        flagValue(invocation, '--update-snapshots', '-u') !== 'none'
+      )
+        return sideEffect('--update-snapshots 会改写快照文件')
+      return check('运行端到端测试')
+    }
     if (command === 'install') return sideEffect('下载浏览器')
     return persistent('交互式工具')
   },
-  'svelte-check': checkOnly,
+  'svelte-check': (invocation) =>
+    hasFlag(invocation, '--watch') ? persistent('监听模式') : check(),
   publint: checkOnly,
   attw: checkOnly,
   secretlint: checkOnly,

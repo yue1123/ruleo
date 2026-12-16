@@ -6,12 +6,15 @@
 import type { Result } from '../../index.ts'
 
 import { discover } from './discover.ts'
+import { isTurboRoot } from './turbo.ts'
 import { defineRun } from '../../index.ts'
 import { formatReport } from './report.ts'
-import { findTurboRoot } from './turbo.ts'
 
-/** 这些文件决定发现程序的结论：脚本、turbo 的配置、tsc 输出到哪里 */
-const RELEVANT = /(?:^|\/)(?:package\.json|turbo\.jsonc?|tsconfig[^/]*\.json)$/u
+/**
+ * 这些文件决定发现程序的结论：脚本、turbo 的配置、tsc 输出到哪里。
+ * 所有 JSON 都算：tsconfig 的 extends 能指向任何名字（共享配置常叫 base.json），漏掉一个就会错报通过
+ */
+const RELEVANT = /\.jsonc?$/u
 
 /**
  * check 的参数里这条子命令用到的。check 在另一个插件里，不能引用它的声明，
@@ -21,18 +24,19 @@ interface CheckArguments {
   options: { changed: { type: 'boolean'; description: string } }
 }
 
-export const run = defineRun<CheckArguments>(async ({ args, cwd, signal, workspace }) => {
-  if (findTurboRoot(cwd) === undefined) {
+export const run = defineRun<CheckArguments>(async ({ args, root, signal, workspace }) => {
+  // 只看这个仓库根目录的 turbo.json：往上找会找到外层另一个仓库的，和其他几条查的就不是同一个仓库了
+  if (!isTurboRoot(root)) {
     return skipped('没有 turbo.json')
   }
   if (args.changed === true) {
     const { files } = await workspace.affected()
     if (files.every((file) => !RELEVANT.test(file))) {
-      return skipped('这次改动没有碰 package.json、turbo.json 和 tsconfig')
+      return skipped('这次改动没有碰 package.json、turbo.json、tsconfig 等 JSON 文件')
     }
   }
 
-  const result = await discover({ cwd, signal })
+  const result = await discover({ cwd: root, signal })
   const suspicious = result.scripts.filter((script) => script.verdict === 'suspicious')
   if (suspicious.length === 0) return { ok: true, data: result }
   return {

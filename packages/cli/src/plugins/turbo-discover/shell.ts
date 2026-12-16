@@ -89,9 +89,10 @@ function tokenize(script: string): { error: string } | { list: Token[] } {
     }
     if (char === '`' || rest.startsWith('$(')) return { error: '用了命令替换' }
     if (char === '(' || char === ')') return { error: '用了子 shell' }
-    // 2> 这类带文件描述符的重定向：数字只在单独出现时属于运算符
+    // 2> 这类带文件描述符的重定向：数字只在单独出现时属于运算符；
+    // &> 把两种输出都写到文件，要排在 & 前面认，不然会被当成放到后台运行
     const operator =
-      /^(?:&&|\|\||[;&<|]|>>?&?)/.exec(rest)?.[0] ??
+      /^(?:&>>?|&&|\|\||[;&<|]|>>?&?)/.exec(rest)?.[0] ??
       (isInWord ? undefined : /^\d>>?&?/.exec(rest)?.[0])
     if (operator) {
       flush()

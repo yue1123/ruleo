@@ -62,7 +62,7 @@ export async function discover({ cwd, signal }: DiscoverOptions): Promise<Discov
   )
 
   // dry run 只要脚本名，和逐个脚本的判断（会运行 tsc --showConfig）同时进行
-  const [candidates, declared] = await Promise.all([
+  const [candidates, { declared, isSinglePackage }] = await Promise.all([
     classified,
     resolveTasks(
       target,
@@ -77,7 +77,7 @@ export async function discover({ cwd, signal }: DiscoverOptions): Promise<Discov
   })
 
   return {
-    fixes: buildFixes(scripts, (directory) => turboConfigFile(root, directory)),
+    fixes: buildFixes(scripts, (directory) => turboConfigFile(root, directory), isSinglePackage),
     packageCount: packages.length,
     root,
     scripts,

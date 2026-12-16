@@ -26,6 +26,15 @@ describe('按命令分类', () => {
     ['rollup -c -d out', 'build', ['out/**']],
     ['tsc --outDir lib', 'build', ['lib/**']],
     ['vitest run --coverage', 'build', ['coverage/**']],
+    ['vitest run --coverage --coverage.reportsDirectory=reports', 'build', ['reports/**']],
+    ['jest --coverage --coverageDirectory reports', 'build', ['reports/**']],
+    ['vite build docs', 'build', ['docs/dist/**']],
+    ['vite build docs --outDir out', 'build', ['docs/out/**']],
+    ['vite build --sourcemap hidden', 'build', ['dist/**']],
+    ['astro build', 'build', ['dist/**']],
+    ['astro build --outDir build', 'build', ['build/**']],
+    ['astro build --root docs', 'build', ['docs/dist/**']],
+    ['tsc --noEmit false --outDir lib', 'build', ['lib/**']],
     // 检查
     ['eslint .', 'check', []],
     ['oxlint --deny-warnings', 'check', []],
@@ -38,6 +47,18 @@ describe('按命令分类', () => {
     ['tsc --noEmit', 'check', []],
     ['playwright test', 'check', []],
     ['lefthook validate', 'check', []],
+    ['next lint', 'check', []],
+    ['svelte-check', 'check', []],
+    ['playwright test --update-snapshots=none', 'check', []],
+    // 写成 =false 是明确关掉
+    ['vitest --watch=false', 'check', []],
+    ['vitest run --watch=false', 'check', []],
+    ['vitest --no-watch', 'check', []],
+    ['vitest run --coverage=false', 'check', []],
+    ['jest --watchAll=false', 'check', []],
+    ['eslint . --fix=false', 'check', []],
+    ['webpack --watch=false', 'build', ['dist/**']],
+    ['vite build --watch=false', 'build', ['dist/**']],
     // 常驻
     ['vite', 'persistent', []],
     ['vite --port 3000', 'persistent', []],
@@ -50,10 +71,16 @@ describe('按命令分类', () => {
     ['tsdown --watch', 'persistent', []],
     ['next dev', 'persistent', []],
     ['config-inspector --config x.ts', 'persistent', []],
+    ['playwright test --ui', 'persistent', []],
+    ['svelte-check --watch', 'persistent', []],
     // 有副作用
     ['eslint . --fix', 'side-effect', []],
     ['oxlint --fix', 'side-effect', []],
     ['prettier --write .', 'side-effect', []],
+    ['next lint --fix', 'side-effect', []],
+    ['playwright test -u', 'side-effect', []],
+    ['playwright test --update-snapshots', 'side-effect', []],
+    ['eslint . --fix -o report.json', 'side-effect', []],
     ['vitest run -u', 'side-effect', []],
     ['rimraf dist', 'side-effect', []],
     ['pnpm publish', 'side-effect', []],
@@ -63,6 +90,10 @@ describe('按命令分类', () => {
     ['node scripts/gen.ts', 'unknown', []],
     ['tsx scripts/gen.ts', 'unknown', []],
     ['tsc --build', 'unknown', []],
+    ['eslint . -o report.json', 'unknown', []],
+    ['eslint . --output-file=report.json', 'unknown', []],
+    ['stylelint "**/*.css" --output-file report.txt', 'unknown', []],
+    ['depcruise src -f report.html', 'unknown', []],
     ['rollup -c', 'unknown', []],
     ['my-tool', 'unknown', []],
     ['ruleo deploy:preview web', 'unknown', []],
@@ -168,6 +199,15 @@ describe('tsc / vue-tsc 按 tsconfig 实际生效的设置判断', () => {
     })
     expect(result.category).toBe('build')
     expect(result.outputs).toEqual(['lib/**', 'types/**'])
+  })
+
+  it('命令行写了 --noEmit false：盖掉 tsconfig 的 noEmit，不能当成只做检查', async () => {
+    const command = 'tsc --noEmit false --emitDeclarationOnly'
+    expect(await categoryOf(command, { tsconfig: { noEmit: true } })).toBe('unknown')
+    const result = await classify(command, {
+      tsconfig: { noEmit: false, outputDirectories: ['types'] },
+    })
+    expect(result.outputs).toEqual(['types/**'])
   })
 
   it('没有 outDir（.js 写在源码旁边）、输出到包外、读不出设置：看不出来', async () => {

@@ -3,8 +3,8 @@
  */
 
 import path from 'node:path'
-import { it, expect, describe } from 'vitest'
 import { mkdirSync, renameSync } from 'node:fs'
+import { it, vi, expect, describe, onTestFinished } from 'vitest'
 
 import type { DiscoverResult } from '../../src/plugins/turbo-discover/types.ts'
 
@@ -98,6 +98,81 @@ describe('discover', () => {
     })
     const result = await discover({ cwd: root })
     expect(verdicts(result)).toEqual({ 'a#build': 'suspicious', [`a#${long}`]: 'suggest' })
+  })
+
+  it('设了 FORCE_COLOR：折行的任务名中间夹着颜色码，照样认出来', async () => {
+    vi.stubEnv('FORCE_COLOR', '1')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    const long = 'generate:some-really-long-script-name-that-turbo-wraps-across-lines'
+    const root = workspace({
+      'turbo.json': { tasks: { lint: {} } },
+      'packages/a/package.json': packageJson('a', { lint: 'eslint .', [long]: 'eslint .' }),
+    })
+    expect(verdicts(await discover({ cwd: root }))).toEqual({
+      'a#lint': 'ok',
+      [`a#${long}`]: 'suggest',
+    })
+  })
+
+  it('单包仓库：对照 turbo.json 里写的，没写的不当成声明过', async () => {
+    const root = workspace({
+      'pnpm-workspace.yaml': undefined,
+      'turbo.json': { tasks: { build: {}, dev: {}, 'lint:fix': {}, lint: {} } },
+      'package.json': packageJson(
+        'single',
+        {
+          build: 'vite build',
+          dev: 'vite',
+          'lint:fix': 'eslint . --fix',
+          lint: 'eslint .',
+          test: 'vitest run',
+          gen: 'node gen.ts',
+        },
+        { packageManager: 'pnpm@10.18.1' },
+      ),
+    })
+    expect(verdicts(await discover({ cwd: root }))).toEqual({
+      '//#build': 'suspicious',
+      '//#dev': 'suspicious',
+      '//#lint:fix': 'suspicious',
+      '//#lint': 'ok',
+      '//#test': 'suggest',
+      '//#gen': 'unknown',
+    })
+  })
+
+  it('根目录 turbo.jsonc 的注释里提到 "extends"：还是根目录', async () => {
+    const root = workspace({
+      'turbo.json': undefined,
+      'turbo.jsonc':
+        '{\n  // 包里的 turbo.json 要写 "extends": ["//"]\n  "tasks": { "lint:fix": {} },\n}\n',
+      'packages/a/package.json': packageJson('a', { 'lint:fix': 'eslint . --fix' }),
+    })
+    const result = await discover({ cwd: path.join(root, 'packages/a') })
+    expect(result.root).toBe(root)
+    expect(verdicts(result)).toEqual({ 'a#lint:fix': 'suspicious' })
+  })
+
+  it('tsc --showConfig 的输出超过 1 MB 也读得出来', async () => {
+    const alias = (index: number): [string, string[]] => [
+      `@alias/number-${String(index)}`,
+      [`./src/some/deep/directory/number-${String(index)}`],
+    ]
+    const root = workspace({
+      'packages/a/package.json': packageJson('a', { typecheck: 'tsc' }),
+      'packages/a/index.ts': 'export {}\n',
+      'packages/a/tsconfig.json': {
+        files: ['index.ts'],
+        compilerOptions: {
+          noEmit: true,
+          paths: Object.fromEntries(Array.from({ length: 12_000 }, (_, index) => alias(index))),
+        },
+      },
+    })
+    const { scripts } = await discover({ cwd: root })
+    expect(scripts[0]?.classification.category).toBe('check')
   })
 
   it('根目录和包里的配置文件是 turbo.jsonc 时，改法指向 turbo.jsonc', async () => {
@@ -375,6 +450,20 @@ describe('子命令 check turbo', () => {
     expect(await check(good)).toMatchObject({
       exitCode: 0,
       stdout: '✓ check turbo（turbo-discover）\n',
+    })
+  })
+
+  it('嵌在另一个 Turborepo 仓库里、自己没有 turbo.json：跳过，不去查外层的', async () => {
+    const outer = workspace({
+      'turbo.json': { tasks: { 'lint:fix': {} } },
+      'packages/a/package.json': packageJson('a', { 'lint:fix': 'eslint . --fix' }),
+      'sandbox/pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+      'sandbox/package.json': packageJson('sandbox', {}),
+    })
+    expect(await check(outer)).toMatchObject({ exitCode: 1 })
+    expect(await check(path.join(outer, 'sandbox'))).toMatchObject({
+      exitCode: 0,
+      stdout: '✓ check turbo（turbo-discover）\n  跳过：没有 turbo.json\n',
     })
   })
 
