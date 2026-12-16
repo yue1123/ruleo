@@ -47,8 +47,10 @@ export interface AiScopeJson {
   missingTools: ToolId[]
   /** 单独卸载过、不再同步的工具 */
   excludedTools: ToolId[]
-  /** 哪些工具会话开始时自动同步 */
+  /** 哪些工具会话开始时自动同步：打开了，hook 也写进去了 */
   autoSync: ToolId[]
+  /** 打开了、但 hook 没写进去的，不会触发：配置文件提交进了 git、在 Windows 上 */
+  autoSyncInactive: ToolId[]
   /** 选了哪些角色，先选的优先 */
   roles: string[]
   /** 团队仓库里有哪些角色；uninstall 不读团队仓库，没有这一项 */

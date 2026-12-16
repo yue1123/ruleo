@@ -11,18 +11,18 @@ import type { HeldSkill } from './desired.ts'
 import type { Execution } from './executions.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
-import { TOOLS } from './tools.ts'
 import { readTeam } from './team.ts'
 import { visible } from './visible.ts'
 import { readState } from './state.ts'
 import { compareFiles } from './git.ts'
 import { distribute } from './roles.ts'
 import { hookDirectory } from './hooks.ts'
+import { TOOLS, labelsOf } from './tools.ts'
 import { compareStrings } from '../../index.ts'
 import { heldSkillsOf } from './skill-targets.ts'
 import { isMatcherMissing } from './hook-targets.ts'
-import { readMaybe, isExecutable } from './files.ts'
 import { approvalsOf, subjectName } from './approvals.ts'
+import { toPosix, readMaybe, isExecutable } from './files.ts'
 import { activeTools, requireTeamRepository } from './scopes.ts'
 
 export interface Pending {
@@ -135,7 +135,7 @@ async function skillDetails(
   const others = [...skill.files].map(([file]) => file).filter((file) => !reported.has(file))
   return [
     titleOf(subject, skill.description, difference !== undefined),
-    `  给谁      ${tools.map((tool) => TOOLS[tool].label).join('、')}`,
+    `  给谁      ${labelsOf(tools)}`,
     ...skill.executions.flatMap((execution) => executionLines(execution)),
     ...[...reported, ...others].map((file) => `  文件      ${visible(path.join(directory, file))}`),
     ...differenceLines(difference),
@@ -156,9 +156,7 @@ async function skillDifference(
   context: AiContext,
   { skill, installed, directory }: { skill: TeamSkill; installed: HeldSkill; directory: string },
 ): Promise<string> {
-  const old = installed.recorded.map((file) =>
-    path.relative(installed.directory, file).split(path.sep).join('/'),
-  )
+  const old = installed.recorded.map((file) => toPosix(path.relative(installed.directory, file)))
   const differences: string[] = []
   for (const relative of [...new Set([...skill.files.keys(), ...old])].toSorted(compareStrings)) {
     const current = path.join(installed.directory, relative)

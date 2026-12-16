@@ -16,7 +16,6 @@ import type { ToolId, RuleFormat } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
-import { TOOLS } from './tools.ts'
 import { readTeam } from './team.ts'
 import { revisionOf } from './git.ts'
 import { ownersOf } from './ledger.ts'
@@ -27,6 +26,7 @@ import { restoreRule } from './restore.ts'
 import { findVersion } from './git-push.ts'
 import { addHooks } from './hook-targets.ts'
 import { readState, otherScopes } from './state.ts'
+import { TOOLS, resourceDirectories } from './tools.ts'
 import { UsageError, compareStrings } from '../../index.ts'
 import { sha, readMaybe, relativeInside } from './files.ts'
 import { parseRule, renderRule, ruleNameOf } from './rules.ts'
@@ -155,7 +155,7 @@ function isUntouched(change: Change | undefined): boolean {
 }
 
 function namedEdit(collecting: Collecting, file: string): Promise<Edit | Rejected> | Rejected {
-  const { location, changes } = collecting
+  const { location, changes, tools } = collecting
   const change = changes.get(file)
   if (isUntouched(change)) return { file, message: '不用推：它和团队的一样，你没有改过。' }
   if (change?.action === 'skip') {
@@ -168,9 +168,10 @@ function namedEdit(collecting: Collecting, file: string): Promise<Edit | Rejecte
   const target = newTarget(collecting, file)
   if (target !== undefined) return editOf(collecting, file, target)
   if (ownersOf(location, file).length > 0) return unsupported(file)
+  const directories = new Set(tools.flatMap((tool) => resourceDirectories(tool, location.scope)))
   return {
     file,
-    message: `先放进工具的规则目录或 skills 目录（${directoriesOf(collecting).join('、')}）再推：这里的文件不知道对应团队仓库的哪里。`,
+    message: `先放进工具的规则目录或 skills 目录（${[...directories].join('、')}）再推：这里的文件不知道对应团队仓库的哪里。`,
   }
 }
 
@@ -197,15 +198,6 @@ function newTarget({ tools, location, content }: Collecting, file: string): Targ
     return { origin: [existing?.origin ?? `skills/${name}`, ...rest].join('/') }
   }
   return undefined
-}
-
-function directoriesOf({ tools, location: { scope } }: Collecting): string[] {
-  const directories = tools.flatMap((tool) => {
-    const { rules, skills } = TOOLS[tool]
-    const target = rules[scope]
-    return [target?.channel === 'directory' ? target.directory : undefined, skills[scope]]
-  })
-  return [...new Set(directories.filter((directory) => directory !== undefined))]
 }
 
 /** 还原一个文件；`target` 是新建的文件放到哪里，改过的由 ruleo 写它时的来源决定 */

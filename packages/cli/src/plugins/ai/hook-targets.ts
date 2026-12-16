@@ -34,11 +34,19 @@ export async function addHooks(
   const isApproved = await approvalsOf(config.repo)
   const files = await hookFilesOf(context, location)
   const used = new Set<TeamHook>()
-  for (const tool of tools) {
-    const file = files(tool)
-    const wanted = hooks.filter((hook) => hook.tools?.includes(tool) !== false)
-    if (wanted.length === 0 && !syncing.has(tool)) continue
-    if (location.scope === 'workspace' && (await isTracked(file, context))) {
+  const candidates = tools
+    .map((tool) => ({
+      tool,
+      file: files(tool),
+      wanted: hooks.filter((hook) => hook.tools?.includes(tool) !== false),
+    }))
+    .filter(({ tool, wanted }) => wanted.length > 0 || syncing.has(tool))
+  // 一个工具起一个 git 进程：几个一起查
+  const tracked = await Promise.all(
+    candidates.map(({ file }) => location.scope === 'workspace' && isTracked(file, context)),
+  )
+  for (const [index, { tool, file, wanted }] of candidates.entries()) {
+    if (tracked[index] === true) {
       warnings.push(
         `想用 hook 和自动同步就把 ${path.relative(location.base, file)} 移出 git（git rm --cached），或用 --scope user 接入：它已经提交进 git，${TOOLS[tool].label} 的 hook 没有写，写进去会把本机的路径带进提交。`,
       )

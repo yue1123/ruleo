@@ -16,7 +16,7 @@ import { requireRoles } from './roles.ts'
 import { settingsResult } from './report.ts'
 import { cloneTeamRepository } from './git.ts'
 import { defineRun, UsageError } from '../../index.ts'
-import { locate, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
+import { locate, readState, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
 
 export const run = defineRun<typeof initArguments>((context) =>
   withLock(async () => {
@@ -30,6 +30,7 @@ export const run = defineRun<typeof initArguments>((context) =>
         { code: 'AI_ALREADY_INITIALIZED' },
       )
     }
+    const state = await readState(location)
     // 本地路径记成绝对路径：以后从哪个目录 pull 都找得到
     const local = path.resolve(cwd, args.repo)
     const repository = existsSync(local) ? local : args.repo
@@ -61,6 +62,6 @@ export const run = defineRun<typeof initArguments>((context) =>
       ...(roles.length > 0 && { roles }),
     }
     await writeConfig(location, config)
-    return settingsResult('init', { location, config }, context)
+    return settingsResult('init', { location, config }, state, context)
   }),
 )

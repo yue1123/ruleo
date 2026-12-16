@@ -7,20 +7,21 @@ import type { pinArguments } from './index.ts'
 
 import { readTeam } from './team.ts'
 import { withLock } from './lock.ts'
-import { writeConfig } from './state.ts'
 import { defineRun } from '../../index.ts'
 import { settingsResult } from './report.ts'
 import { pinTeamRepository } from './git.ts'
+import { readState, writeConfig } from './state.ts'
 import { onlyScope, requireTeamRepository } from './scopes.ts'
 
 export const run = defineRun<typeof pinArguments>((context) =>
   withLock(async () => {
     const { args } = context
     const scope = await onlyScope(context.root, args.scope)
+    const state = await readState(scope.location)
     const repository = requireTeamRepository(scope)
     const pin = await pinTeamRepository(repository, args.ref, () => readTeam(repository), context)
     const config = { ...scope.config, pin }
     await writeConfig(scope.location, config)
-    return settingsResult('pin', { ...scope, config }, context)
+    return settingsResult('pin', { ...scope, config }, state, context)
   }),
 )

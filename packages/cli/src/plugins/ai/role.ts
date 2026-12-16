@@ -10,7 +10,7 @@ import { readTeam } from './team.ts'
 import { withLock } from './lock.ts'
 import { revisionOf } from './git.ts'
 import { toResult } from './report.ts'
-import { writeConfig } from './state.ts'
+import { readState, writeConfig } from './state.ts'
 import { distribute, requireRoles } from './roles.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { onlyScope, describeScope, connectedScopes, requireTeamRepository } from './scopes.ts'
@@ -32,6 +32,7 @@ export const run = defineRun<typeof roleArguments>((context) => {
     const scopes: ScopeReport[] = []
     for (const target of targets) {
       const repository = requireTeamRepository(target)
+      const state = await readState(target.location)
       const team = await readTeam(repository)
       const config = isChanging
         ? { ...target.config, roles: isClearing ? undefined : roles }
@@ -42,7 +43,7 @@ export const run = defineRun<typeof roleArguments>((context) => {
       }
       const { availableRoles, shadowed } = distribute(team, config.roles ?? [])
       const rev = await revisionOf(repository, context)
-      const described = describeScope({ ...target, config }, rev)
+      const described = describeScope({ ...target, config }, rev, state)
       scopes.push({ ...described, availableRoles, shadowed, changes: [] })
     }
     return toResult({ action: 'role', dryRun: !isChanging, scopes }, mode)

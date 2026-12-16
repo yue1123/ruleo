@@ -15,7 +15,7 @@ import type { RuleFormat } from './tools.ts'
 import type { FrontmatterValue } from './frontmatter.ts'
 
 import { parseRule, renderRule } from './rules.ts'
-import { normalize, FRONTMATTER, parseFrontmatter } from './frontmatter.ts'
+import { normalize, splitList, FRONTMATTER, nestedLength, parseFrontmatter } from './frontmatter.ts'
 
 /** problem 是推不回去的原因，写成一句改法 */
 export type Restored = { source: string } | { problem: string }
@@ -91,24 +91,8 @@ function readHeader(
   }
 }
 
-/** `a, b`：逗号分隔，花括号里的（`*.{ts,tsx}`）不算 */
-function globsOf(value: FrontmatterValue | undefined): string[] {
-  if (value === undefined) return []
-  if (Array.isArray(value)) return value
-  const globs: string[] = []
-  let current = ''
-  let depth = 0
-  for (const character of value) {
-    if (character === '{') depth += 1
-    else if (character === '}') depth -= 1
-    if (character === ',' && depth <= 0) {
-      globs.push(current)
-      current = ''
-    } else {
-      current += character
-    }
-  }
-  return [...globs, current].map((glob) => glob.trim()).filter((glob) => glob !== '')
+function globsOf(value: FrontmatterValue = []): string[] {
+  return Array.isArray(value) ? value : splitList(value)
 }
 
 function isSame(a: unknown, b: unknown): boolean {
@@ -137,9 +121,7 @@ function withPaths(source: string, paths: string[]): string {
   if (start === -1) {
     lines.push(...block)
   } else {
-    const after = lines.slice(start + 1)
-    const length = after.findIndex((line) => !/^\s+\S/u.test(line))
-    lines.splice(start, (length === -1 ? after.length : length) + 1, ...block)
+    lines.splice(start, nestedLength(lines.slice(start + 1)) + 1, ...block)
   }
   const rest = source.slice(match[0].length)
   return lines.every((line) => line.trim() === '')

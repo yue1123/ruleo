@@ -5,25 +5,22 @@
  * status 有没同步的改动也不通过，agent 和脚本能据此决定要不要 pull。
  */
 
-import path from 'node:path'
-import { homedir } from 'node:os'
-
 import type { Pin } from './git.ts'
 import type { Paint } from './paint.ts'
 import type { Change } from './plan.ts'
-import type { Scope } from './tools.ts'
+import type { AiState } from './state.ts'
 import type { Mode, Issue, Result } from '../../index.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 import type { AiJson, AiScopeJson, AiChangeJson } from './types.ts'
 
-import { TOOLS } from './tools.ts'
 import { painter } from './paint.ts'
+import { labelsOf } from './tools.ts'
 import { revisionOf } from './git.ts'
 import { visible } from './visible.ts'
 import { shellWord } from './shell.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { describeScope } from './scopes.ts'
-import { teamRepositoryOf } from './state.ts'
+import { displayPath, teamRepositoryOf } from './state.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 
 /** 和 `--json` 的形状一样，只是 changes 还是绝对路径 */
@@ -45,26 +42,8 @@ const VERBS: Partial<
 
 const PROBLEMS = new Set(['malformed', 'unreadable'])
 
-/** workspace 相对项目根目录，user 写成 ~/… */
-function display(scope: Scope, base: string, file: string): string {
-  const relative = path.relative(base, file).split(path.sep).join('/')
-  // 主检出里的文件（当前项目是 worktree）
-  if (relative.startsWith('../')) return file
-  if (scope === 'user' && base === homedir()) return `~/${relative}`
-  return relative
-}
-
-function changeJson(report: ScopeReport, change: Change): AiChangeJson {
-  return {
-    action: change.action,
-    kind: change.kind,
-    path: display(report.scope, report.base, change.file),
-    ...(change.name !== undefined && { name: change.name }),
-    tools: change.tools,
-    ...(change.orphaned === true && { orphaned: true }),
-    ...(change.reason !== undefined && { reason: change.reason }),
-    ...(change.isOutdated === true && { outdated: true }),
-  }
+function changeJson(report: ScopeReport, { file, ...change }: Change): AiChangeJson {
+  return { ...change, path: displayPath(report, file) }
 }
 
 export function toResult(report: Report, mode: Mode): Result {
@@ -95,10 +74,11 @@ export function toResult(report: Report, mode: Mode): Result {
 export async function settingsResult(
   action: 'init' | 'pin' | 'unpin',
   scope: ConnectedScope,
+  state: AiState,
   context: Pick<AiContext, 'env' | 'mode' | 'signal'>,
 ): Promise<Result> {
   const rev = await revisionOf(teamRepositoryOf(scope.location), context)
-  const scopes = [{ ...describeScope(scope, rev), changes: [] }]
+  const scopes = [{ ...describeScope(scope, rev, state), changes: [] }]
   return toResult({ action, dryRun: false, scopes }, context.mode)
 }
 
@@ -198,19 +178,24 @@ function pinText({ pin }: AiScopeJson): string {
 function scopeLines(scope: AiScopeJson, { action, dryRun }: Report, paint: Paint): string[] {
   const where =
     scope.scope === 'user' ? '家目录（--scope user）' : `项目 ${scope.base}（--scope workspace）`
-  const tools = scope.tools.map((tool) => TOOLS[tool].label).join('、')
+  const tools = labelsOf(scope.tools)
   const lines = [
     `${where}`,
     `  团队仓库 ${scope.repo}${scope.rev === undefined ? '' : paint('dim', ` @ ${scope.rev}`)}${pinText(scope)}`,
     `  工具 ${tools === '' ? '（没有装任何支持的工具）' : tools}`,
   ]
   if (scope.missingTools.length > 0) {
-    lines.push(`  没装、跳过 ${scope.missingTools.map((tool) => TOOLS[tool].label).join('、')}`)
+    lines.push(`  没装、跳过 ${labelsOf(scope.missingTools)}`)
   }
   if (scope.autoSync.length > 0) {
-    lines.push(`  自动同步 ${scope.autoSync.map((tool) => TOOLS[tool].label).join('、')}`)
-  } else if (action === 'auto-sync') {
+    lines.push(`  自动同步 ${labelsOf(scope.autoSync)}`)
+  } else if (action === 'auto-sync' && scope.autoSyncInactive.length === 0) {
     lines.push('  自动同步 关着')
+  }
+  if (scope.autoSyncInactive.length > 0) {
+    lines.push(
+      `  自动同步没有生效 ${labelsOf(scope.autoSyncInactive)}（hook 没写进去，运行 pnpm ruleo ai pull 写入或看原因）`,
+    )
   }
   const roles = rolesText(scope, action === 'role' && dryRun)
   if (roles !== undefined) lines.push(`  角色 ${roles}`)
@@ -219,9 +204,7 @@ function scopeLines(scope: AiScopeJson, { action, dryRun }: Report, paint: Paint
     lines.push(`  同名、没有用 ${skipped}（用的是 ${used}）`)
   }
   if (scope.excludedTools.length > 0) {
-    lines.push(
-      `  卸载了、不同步 ${scope.excludedTools.map((tool) => TOOLS[tool].label).join('、')}`,
-    )
+    lines.push(`  卸载了、不同步 ${labelsOf(scope.excludedTools)}`)
   }
   return lines
 }

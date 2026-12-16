@@ -148,7 +148,7 @@ function readFields(lines: string[]): { fields: Field[]; broken?: Field } {
     }
     fields.push({ key: keyOf(line), start: index, lines: [line] })
   }
-  const open = fields.find((field) => isOpen(valueOf(field)))
+  const open = fields.find((field) => isOpen(valueOf(field).trim()))
   return open === undefined
     ? { fields }
     : { fields, broken: { ...open, lines: lines.slice(open.start) } }
@@ -156,7 +156,7 @@ function readFields(lines: string[]): { fields: Field[]; broken?: Field } {
 
 function valueOf({ lines }: Field): string {
   const text = lines.join('\n')
-  return text.slice(text.indexOf(':') + 1).trim()
+  return text.slice(text.indexOf(':') + 1)
 }
 
 /** 引号、括号没有收尾：后面的字段可能都是它的一部分 */
@@ -181,10 +181,19 @@ const HARMLESS_TOOLS = new Set([
   'askuserquestion',
 ])
 
+/**
+ * YAML 的注释：行首或空格、制表符后面的 #，别的空白后面的不算。
+ * 前面出现过引号或多行文字的记号（| >）时，# 可能是值的一部分，分不清：留着，后面的词照样当工具名查
+ */
+function withoutComments(value: string): string {
+  return value.replaceAll(/(?:^|[\t ])#.*$/gmu, (comment, offset: number) =>
+    /["'>|]/u.test(value.slice(0, offset)) ? comment : '',
+  )
+}
+
 /** 除了无害的还授权了别的：运行命令、写文件、MCP，或者不认识的 */
 function isRisky(field: Field): boolean {
-  const tools = valueOf(field)
-    .replaceAll(/(?:^|\s)#.*$/gmu, '')
+  const tools = withoutComments(valueOf(field))
     // Read(~/docs/**) 里括号中的是范围
     .replaceAll(/\([^()]*\)/gu, '')
     .split(/[\s,'"[\]]+/u)

@@ -6,9 +6,8 @@
  */
 
 import path from 'node:path'
-import { homedir } from 'node:os'
 import { randomBytes } from 'node:crypto'
-import { chmod, lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, writeFile } from 'node:fs/promises'
 
 import type { PushJson } from './types.ts'
 import type { Result } from '../../index.ts'
@@ -24,10 +23,11 @@ import { redact } from './redact.ts'
 import { confirm } from './prompt.ts'
 import { visible } from './visible.ts'
 import { findSecrets } from './secrets.ts'
-import { sha, writeJson } from './files.ts'
 import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
+import { readState, displayPath } from './state.ts'
 import { defineRun, UsageError } from '../../index.ts'
+import { sha, toPosix, writeJson, tryReadJson } from './files.ts'
 import { onlyScope, describeScope, requireTeamRepository } from './scopes.ts'
 import {
   merge,
@@ -182,7 +182,7 @@ async function rejectLinks(worktree: string, origin: string): Promise<void> {
     } catch {
       return
     }
-    const link = path.relative(worktree, current).split(path.sep).join('/')
+    const link = toPosix(path.relative(worktree, current))
     throw new UsageError(
       `先在团队仓库里把 ${link} 换成真的文件或目录再推：它是符号链接，什么都没有推。`,
       { code: 'AI_PUSH_INVALID' },
@@ -196,7 +196,7 @@ function rejectSecrets(prepared: Prepared[], message: string, location: ScopeLoc
     const existing = theirs?.toString('utf8') ?? ''
     return findSecrets(edit.text)
       .filter(({ text }) => !existing.includes(text))
-      .map(({ line, kind }) => `${display(edit.file, location)}:${String(line)}  ${kind}`)
+      .map(({ line, kind }) => `${displayPath(location, edit.file)}:${String(line)}  ${kind}`)
   })
   places.push(...findSecrets(message).map(({ kind }) => `--message  ${kind}`))
   if (places.length === 0) return
@@ -231,12 +231,8 @@ function pushesFile({ directory }: ScopeLocation): string {
 }
 
 async function readPushes(location: ScopeLocation): Promise<Pushes> {
-  try {
-    return JSON.parse(await readFile(pushesFile(location), 'utf8')) as Pushes
-  } catch {
-    // 没推过，或者文件坏了：最多是多建一个分支
-    return {}
-  }
+  // 没推过，或者文件坏了：最多是多建一个分支
+  return ((await tryReadJson(pushesFile(location))) ?? {}) as Pushes
 }
 
 async function recordPushes(
@@ -261,18 +257,13 @@ interface Outcome {
   pushed?: { branch: string; commit: string }
 }
 
-function display(file: string, { scope, base }: ScopeLocation): string {
-  const relative = path.relative(base, file).split(path.sep).join('/')
-  return scope === 'user' && base === homedir() ? `~/${relative}` : relative
-}
-
 function summary({ scope: { config, location }, target, prepared, notes }: Outcome): string {
   return [
     ...notes,
     `推到 ${redact(config.repo)} 的新分支，合并到 ${target.branch}：`,
     ...prepared.map(
       ({ edit, theirs }) =>
-        `  ${theirs === undefined ? '新增' : '更新'} ${edit.origin}（${display(edit.file, location)}）`,
+        `  ${theirs === undefined ? '新增' : '更新'} ${edit.origin}（${displayPath(location, edit.file)}）`,
     ),
   ].join('\n')
 }
@@ -286,15 +277,18 @@ async function report({ mode, env, signal }: AiContext, outcome: Outcome): Promi
     ...pushed,
     ...(url !== undefined && { url }),
     files: prepared.map(({ edit, theirs }) => ({
-      path: display(edit.file, location),
+      path: displayPath(location, edit.file),
       origin: edit.origin,
       action: theirs === undefined ? 'add' : 'update',
     })),
   }
   const rev = await revisionOf(requireTeamRepository(scope), { env, signal })
-  const described = { ...describeScope(scope, rev), changes: [] }
+  const described = { ...describeScope(scope, rev, await readState(location)), changes: [] }
   const data = { action: 'push', dryRun: isDryRun, scopes: [described], push }
-  const issues = problems.map(({ file, message }) => ({ message, file: display(file, location) }))
+  const issues = problems.map(({ file, message }) => ({
+    message,
+    file: displayPath(location, file),
+  }))
   // 有的推了、有的推不了时算完成，推不了的照样列出来
   const isOk = prepared.length > 0 || problems.length === 0
   if (mode.json) return { ok: isOk, data, issues }

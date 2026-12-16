@@ -7,7 +7,7 @@ import { it, expect, describe } from 'vitest'
 import type { McpServer } from '../../src/plugins/ai/mcp.ts'
 
 import { hashOf } from '../../src/plugins/ai/ledger.ts'
-import { UnreadableError } from '../../src/plugins/ai/jsonc.ts'
+import { parseObject, UnreadableError } from '../../src/plugins/ai/jsonc.ts'
 import { mergeJson, mergeToml, isEmptyMcpJson } from '../../src/plugins/ai/mcp-file.ts'
 import { renderCodex, renderEntry, literalVariables } from '../../src/plugins/ai/mcp.ts'
 
@@ -233,6 +233,21 @@ describe('JSON 配置：只改 ruleo 管的条目', () => {
     expect(() => mergeJson('[]', { desired: new Map(), ledger: {}, isForced: false })).toThrow(
       UnreadableError,
     )
+  })
+
+  it.each([
+    ['唯一一项，后面有逗号', '{"mcpServers": {"docs": ENTRY,},}', {}],
+    ['逗号前面有注释', '{"mcpServers": {"docs": ENTRY /* 我的, */ , // x\n},}', {}],
+    ['还有别的项', '{"mcpServers": {"a": 1, "docs": ENTRY,},}', { a: 1 }],
+    ['在前面', '{"mcpServers": {"docs": ENTRY, "a": 1,},}', { a: 1 }],
+  ])('删掉以后还读得出来（允许末尾的逗号）：%s', (_name, template, left) => {
+    const text = template.replace('ENTRY', () => JSON.stringify(entry))
+    const input = { desired: new Map(), ledger: { docs: recorded }, isForced: false }
+    const removed = mergeJson(text, input)
+    expect(removed.changes).toEqual([{ name: 'docs', action: 'remove' }])
+    expect(parseObject(removed.text ?? '')).toEqual({ mcpServers: left })
+    const comments = /\/\*.*?\*\//u.exec(text) ?? []
+    for (const comment of comments) expect(removed.text).toContain(comment)
   })
 
   it('ruleo 新建的文件删空了可以删掉', () => {

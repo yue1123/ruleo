@@ -18,12 +18,13 @@ import { apply } from './apply.ts'
 import { withLock } from './lock.ts'
 import { toResult } from './report.ts'
 import { pickTools } from './prompt.ts'
+import { hasUnresolved } from './plan.ts'
 import { emptyDesired } from './desired.ts'
-import { TOOLS, TOOL_IDS } from './tools.ts'
 import { forgetApprovals } from './approvals.ts'
+import { TOOLS, TOOL_IDS, labelsOf } from './tools.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { ownersOf, ledgerFiles, splitLedger } from './ledger.ts'
-import { readState, otherScopes, removeScope, writeConfig } from './state.ts'
+import { readState, otherScopes, removeScope } from './state.ts'
 import { activeTools, describeScope, selectedTools, connectedScopes } from './scopes.ts'
 
 interface Target extends ConnectedScope {
@@ -157,15 +158,15 @@ async function removeAll(
   options: RemoveOptions,
 ): Promise<ScopeReport> {
   const { location, state } = target
-  const description = describeScope(target, state.rev)
-  const { changes, isUnresolved } = await apply(context, location, {
+  const description = describeScope(target, state.rev, state)
+  const { changes, state: left } = await apply(context, location, {
     ...options,
     desired: emptyDesired(),
     state,
     rev: state.rev,
   })
   // 有没撤完的：账本和团队仓库留着，修好那个文件再来一次
-  if (!isUnresolved && !options.isDryRun) {
+  if (!options.isDryRun && !hasUnresolved(left)) {
     const others = await otherScopes(location)
     if (others.every(({ config, isGone }) => isGone || config.repo !== target.config.repo)) {
       await forgetApprovals(target.config.repo)
@@ -195,20 +196,17 @@ async function removeTools(
     return false
   })
   if (shared.size > 0) {
-    context.log.info(
-      `留下 ${String(shared.size)} 个共用的文件：${[...sharers].map((tool) => TOOLS[tool].label).join('、')} 还在用。`,
-    )
+    context.log.info(`留下 ${String(shared.size)} 个共用的文件：${labelsOf(sharers)} 还在用。`)
   }
   const excluded = new Set([...(config.excludedTools ?? []), ...removed])
   const next = { ...config, excludedTools: TOOL_IDS.filter((tool) => excluded.has(tool)) }
-  // 先记下再撤：撤到一半出错，下次 pull 会接着撤，不会把它装回来
-  if (!options.isDryRun) await writeConfig(location, next)
-  const { changes } = await apply(context, location, {
+  const { changes, state: written } = await apply(context, location, {
     ...options,
+    config: next,
     desired: emptyDesired(),
     state: taken,
     rest,
     rev: state.rev,
   })
-  return { ...describeScope({ location, config: next }, state.rev), changes }
+  return { ...describeScope({ location, config: next }, state.rev, written), changes }
 }

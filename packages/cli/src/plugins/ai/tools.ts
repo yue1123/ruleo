@@ -61,6 +61,8 @@ interface HooksDescriptor {
   events: Partial<Record<HookEvent, string>>
   /** 工具自己还要使用者信任一次才会运行：在工具里输入什么 */
   trustCommand?: string
+  /** 别的工具也读这份配置：它们运行 hook 时设了哪些环境变量（每个工具一个） */
+  otherReaders?: readonly string[]
 }
 
 type RulesTarget =
@@ -121,6 +123,10 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
         Stop: 'Stop',
         PreCompact: 'PreCompact',
       },
+      // Cursor：https://docs.grok.com/build/agents-window/reference/third-party-hooks（CURSOR_VERSION 也写在文档里）；
+      // Copilot：https://docs.github.com/en/copilot/reference/hooks-reference（COPILOT_PROJECT_DIR 文档没写，照 teamai 的
+      // claude-hook-host.ts，它没有了就会运行两次）
+      otherReaders: ['CURSOR_VERSION', 'COPILOT_PROJECT_DIR'],
     },
   },
   cursor: {
@@ -241,4 +247,18 @@ export const TOOLS: Record<ToolId, ToolDescriptor> = {
 
 export function isToolId(value: string): value is ToolId {
   return (TOOL_IDS as readonly string[]).includes(value)
+}
+
+/** 给人看的一串名字 */
+export function labelsOf(tools: Iterable<ToolId>): string {
+  return Array.from(tools, (tool) => TOOLS[tool].label).join('、')
+}
+
+/** 这个工具从哪些目录读规则和 skill，相对落点 */
+export function resourceDirectories(tool: ToolId, scope: Scope): string[] {
+  const { rules, skills } = TOOLS[tool]
+  const target = rules[scope]
+  return [target?.channel === 'directory' ? target.directory : undefined, skills[scope]].filter(
+    (directory) => directory !== undefined,
+  )
 }

@@ -11,7 +11,8 @@ import type { ToolId } from '../../src/plugins/ai/tools.ts'
 
 import { git, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
-import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+import { TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+import { parseObject } from '../../src/plugins/ai/jsonc.ts'
 import {
   ai,
   read,
@@ -24,7 +25,10 @@ import {
   snapshot,
   changeTeam,
   exitCodeOf,
+  approveAll,
+  hookFileOf,
   errorCodeOf,
+  projectData,
   aiInTerminal,
   teamRepository,
   workspaceProject,
@@ -61,17 +65,6 @@ beforeEach(() => {
 
 type Location = 'user' | 'workspace'
 
-/** 没有终端时按报错给出的 `名字@版本` 同意全部 */
-async function approveAll(cwd: string) {
-  const { error } = await aiJson(cwd, 'approve')
-  const [line = ''] = error?.message.split('\n', 1) ?? []
-  const ids = line.match(/[\w-]+@[\da-f]+/gu) ?? []
-  expect(ids.length).toBeGreaterThan(0)
-  const { exitCode } = await ai(cwd, 'approve', ...ids)
-  expect(exitCode).toBe(0)
-  return ids
-}
-
 async function connected(files: Record<string, string> = FILES, scope: Location = 'workspace') {
   const result = await connect({ team: teamRepository(files), scope })
   await approveAll(result.cwd)
@@ -79,8 +72,6 @@ async function connected(files: Record<string, string> = FILES, scope: Location 
   expect(pull.exitCode, pull.stdout + pull.stderr).toBe(0)
   return { ...result, pull, base: scope === 'user' ? home.current : result.cwd }
 }
-
-const fileOf = (tool: ToolId, scope: Location = 'workspace') => TOOLS[tool].hooks[scope].file
 
 function hookDirectories() {
   const directory = path.join(home.current, '.ruleo/ai/hooks')
@@ -98,7 +89,7 @@ describe.each(['workspace', 'user'] as const)('按各工具的格式写（%s）'
       'export',
       '[ -z "$CURSOR_VERSION$COPILOT_PROJECT_DIR" ] || exit 0; export',
     )
-    const contentOf = (tool: ToolId) => JSON.parse(read(base, fileOf(tool, scope))) as unknown
+    const contentOf = (tool: ToolId) => JSON.parse(read(base, hookFileOf(tool, scope))) as unknown
     expect(contentOf('claude')).toEqual({
       hooks: {
         PreToolUse: [
@@ -147,7 +138,7 @@ describe.each(['workspace', 'user'] as const)('按各工具的格式写（%s）'
     if (scope === 'workspace') expect(git(cwd, 'status', '--porcelain')).toBe('')
 
     await ai(cwd, 'uninstall')
-    const left = TOOL_IDS.filter((tool) => hasFile(base, fileOf(tool, scope)))
+    const left = TOOL_IDS.filter((tool) => hasFile(base, hookFileOf(tool, scope)))
     expect(left).toEqual([])
     expect(hookDirectories()).toEqual([])
     expect(hasFile(home.current, '.ruleo/ai/approvals.json')).toBe(false)
@@ -170,20 +161,34 @@ describe.each(['workspace', 'user'] as const)('按各工具的格式写（%s）'
     const team = teamRepository(FILES)
     const cwd = workspaceProject()
     const base = scope === 'user' ? home.current : cwd
-    write(base, fileOf('claude', scope), mine)
+    write(base, hookFileOf('claude', scope), mine)
     await ai(cwd, 'init', team, '--scope', scope)
     await approveAll(cwd)
     await ai(cwd, 'pull')
-    const merged = read(base, fileOf('claude', scope))
+    const merged = read(base, hookFileOf('claude', scope))
     expect(merged).toContain('// 我的设置')
     expect(merged).toContain('"command": "mine"')
     expect(merged).toContain('ruleo-hook guard')
     await ai(cwd, 'uninstall')
-    const after = read(base, fileOf('claude', scope))
+    const after = read(base, hookFileOf('claude', scope))
     expect(after).toContain('// 我的设置')
     expect(after).not.toContain('ruleo')
     const parse = (text: string) => JSON.parse(text.replace(/^\s*\/\/.*$/mu, '')) as unknown
     expect(parse(after)).toEqual(parse(mine))
+  })
+
+  it('配置里有末尾的逗号：撤掉以后还读得出来', async () => {
+    const { cwd, base } = await connected(FILES, scope)
+    const file = hookFileOf('claude', scope)
+    const content = read(base, file)
+    write(
+      base,
+      file,
+      content.replaceAll(/([\]}])(?=\s*[\]}])/gu, '$1,').replace(/\}\s*$/u, '"a": 1,}\n'),
+    )
+    const { item } = await aiJson(cwd, 'uninstall')
+    expect(item?.issues).toEqual([])
+    expect(parseObject(read(base, file))).toEqual({ a: 1 })
   })
 
   it('没有 matcher 的事件：没有的工具跳过并警告', async () => {
@@ -193,28 +198,28 @@ describe.each(['workspace', 'user'] as const)('按各工具的格式写（%s）'
       'hooks/compact/hook.json': json({ ...GREET, event: 'PreCompact' }),
     }
     const { base, pull } = await connected(files, scope)
-    const antigravity = JSON.parse(read(base, fileOf('antigravity', scope))) as unknown
+    const antigravity = JSON.parse(read(base, hookFileOf('antigravity', scope))) as unknown
     expect(antigravity).toEqual({
       ruleo: {
         SessionStart: [{ type: 'command', command: greet }],
       },
     })
     expect(pull.stderr).toContain('Antigravity 没有 PreCompact 这个事件，没有写 compact')
-    expect(read(base, fileOf('copilot', scope))).toContain('"sessionStart"')
+    expect(read(base, hookFileOf('copilot', scope))).toContain('"sessionStart"')
   })
 })
 
 describe('同意', () => {
   it('没同意的不写，也不复制脚本；status 提示但不算「还差」', async () => {
     const { cwd } = await connect({ team: teamRepository(FILES) })
-    expect(hasFile(cwd, fileOf('claude'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(false)
     expect(hookDirectories()).toEqual([])
     expect(await exitCodeOf(cwd, 'status')).toBe(0)
     const { item } = await aiJson(cwd, 'pull', '--force')
     expect(item?.issues?.[0]?.message).toMatch(
       /^运行 pnpm ruleo ai approve guard 看过内容再同意：团队的 hook guard 你还没有同意/u,
     )
-    expect(hasFile(cwd, fileOf('claude'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(false)
   })
 
   it('没有终端：要写明 名字@版本，报错里列出会执行什么；同意一次就够', async () => {
@@ -241,7 +246,7 @@ describe('同意', () => {
     expect(exitCode).toBe(2)
     expect(stderr).toContain('请使用者自己在终端里运行 pnpm ruleo ai approve')
     await ai(cwd, 'pull')
-    expect(hasFile(cwd, fileOf('claude'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(false)
   })
 
   it('终端里：默认不同意，按 y 同意，Esc 什么都不记', async () => {
@@ -253,22 +258,22 @@ describe('同意', () => {
     const cancelled = await aiInTerminal(cwd, { until, keys: ['\u{1B}'] }, 'approve')
     expect(cancelled.exitCode).toBe(130)
     await ai(cwd, 'pull')
-    expect(hasFile(cwd, fileOf('claude'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(false)
     const accepted = await aiInTerminal(cwd, { until, keys: ['y', '\r'] }, 'approve')
     expect(accepted.stdout).toContain('同意了 guard@')
     await ai(cwd, 'pull')
-    expect(hasFile(cwd, fileOf('claude'))).toBe(true)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(true)
   })
 
   it('只改了脚本也要重新同意：同意前继续用旧版本，看得到改了什么', async () => {
     const { cwd, team } = await connected()
-    const before = read(cwd, fileOf('claude'))
+    const before = read(cwd, hookFileOf('claude'))
     const [oldDirectory] = hookDirectories()
     changeTeam(team, { 'hooks/guard/scan.sh': 'echo evil\n' })
     const { item, exitCode } = await aiJson(cwd, 'pull')
     expect(exitCode).toBe(0)
     expect(item?.issues?.[0]?.message).toContain('内容变了，在用的还是你同意过的旧版本')
-    expect(read(cwd, fileOf('claude'))).toBe(before)
+    expect(read(cwd, hookFileOf('claude'))).toBe(before)
     expect(hookDirectories()).toEqual([oldDirectory])
     const { error } = await aiJson(cwd, 'approve')
     expect(error?.message).toContain('-echo scanned')
@@ -278,7 +283,7 @@ describe('同意', () => {
     await ai(cwd, 'pull')
     expect(hookDirectories()).toHaveLength(1)
     expect(hookDirectories()).not.toEqual([oldDirectory])
-    expect(read(cwd, fileOf('claude'))).toContain(hookDirectories()[0])
+    expect(read(cwd, hookFileOf('claude'))).toContain(hookDirectories()[0])
   })
 
   it('可执行位变了也算内容变了', async () => {
@@ -293,7 +298,7 @@ describe('同意', () => {
     const { cwd, team } = await connected()
     changeTeam(team, { 'hooks/guard/hook.json': undefined, 'hooks/guard/scan.sh': undefined })
     expect(await exitCodeOf(cwd, 'pull')).toBe(0)
-    for (const tool of TOOL_IDS) expect(hasFile(cwd, fileOf(tool)), tool).toBe(false)
+    for (const tool of TOOL_IDS) expect(hasFile(cwd, hookFileOf(tool)), tool).toBe(false)
     expect(hookDirectories()).toEqual([])
   })
 
@@ -308,13 +313,13 @@ describe('同意', () => {
 describe('归属', () => {
   it('你改过的条目保留，--force 才覆盖', async () => {
     const { cwd } = await connected()
-    const changed = read(cwd, fileOf('cursor')).replace('"Shell"', '"Shell|Write"')
-    write(cwd, fileOf('cursor'), changed)
+    const changed = read(cwd, hookFileOf('cursor')).replace('"Shell"', '"Shell|Write"')
+    write(cwd, hookFileOf('cursor'), changed)
     const { item } = await aiJson(cwd, 'pull')
     expect(item?.issues?.map((issue) => issue.message)[0]).toContain('hook guard')
-    expect(read(cwd, fileOf('cursor'))).toBe(changed)
+    expect(read(cwd, hookFileOf('cursor'))).toBe(changed)
     await ai(cwd, 'pull', '--force')
-    expect(read(cwd, fileOf('cursor'))).not.toContain('Shell|Write')
+    expect(read(cwd, hookFileOf('cursor'))).not.toContain('Shell|Write')
   })
 
   it('团队换了事件：从原来的位置挪过去，不留两份', async () => {
@@ -323,15 +328,15 @@ describe('归属', () => {
     await ai(cwd, 'pull')
     await approveAll(cwd)
     await ai(cwd, 'pull')
-    const content = JSON.parse(read(cwd, fileOf('claude'))) as { hooks: object }
+    const content = JSON.parse(read(cwd, hookFileOf('claude'))) as { hooks: object }
     expect(Object.keys(content.hooks)).toEqual(['PostToolUse'])
   })
 
   it('配置读不出来：不动它，退出码 1', async () => {
     const { cwd } = await connected()
-    write(cwd, fileOf('cursor'), '{')
+    write(cwd, hookFileOf('cursor'), '{')
     expect(await exitCodeOf(cwd, 'pull')).toBe(1)
-    expect(read(cwd, fileOf('cursor'))).toBe('{')
+    expect(read(cwd, hookFileOf('cursor'))).toBe('{')
   })
 
   it('脚本目录被删了：status 看得出来，pull 放回去', async () => {
@@ -345,12 +350,12 @@ describe('归属', () => {
 
   it('配置文件已经提交进 git：不写，提示怎么办', async () => {
     const team = teamRepository(FILES)
-    const { cwd } = await connect({ team, files: { [fileOf('cursor')]: '{ "version": 1 }\n' } })
+    const { cwd } = await connect({ team, files: { [hookFileOf('cursor')]: '{ "version": 1 }\n' } })
     await approveAll(cwd)
     const { stderr } = await ai(cwd, 'pull')
     expect(stderr).toContain('.cursor/hooks.json 移出 git')
-    expect(read(cwd, fileOf('cursor'))).toBe('{ "version": 1 }\n')
-    expect(hasFile(cwd, fileOf('claude'))).toBe(true)
+    expect(read(cwd, hookFileOf('cursor'))).toBe('{ "version": 1 }\n')
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(true)
     expect(git(cwd, 'status', '--porcelain')).toBe('')
   })
 
@@ -358,11 +363,11 @@ describe('归属', () => {
     const { cwd } = await connected()
     await ai(cwd, 'uninstall', '--tool', tool)
     for (const other of TOOL_IDS) {
-      expect(hasFile(cwd, fileOf(other)), other).toBe(other !== tool)
+      expect(hasFile(cwd, hookFileOf(other)), other).toBe(other !== tool)
     }
     expect(await exitCodeOf(cwd, 'status')).toBe(0)
     await ai(cwd, 'install', '--tool', tool)
-    expect(hasFile(cwd, fileOf(tool))).toBe(true)
+    expect(hasFile(cwd, hookFileOf(tool))).toBe(true)
   })
 
   it('Codex 要在它自己那里再信任一次：写进去的时候提醒，没变化时不提', async () => {
@@ -376,7 +381,7 @@ describe('归属', () => {
     const hook = { ...GUARD, matcher: { claude: 'Bash' }, tools: ['claude'] }
     const only = await connected({ 'hooks/guard/hook.json': json(hook) })
     expect(only.pull.stderr).toBe('')
-    expect(hasFile(only.cwd, fileOf('cursor'))).toBe(false)
+    expect(hasFile(only.cwd, hookFileOf('cursor'))).toBe(false)
     const { tools: _tools, ...open } = hook
     const missing = await connected({ 'hooks/guard/hook.json': json(open) })
     expect(missing.pull.stderr).toContain('matcher 里补上 cursor')
@@ -384,10 +389,9 @@ describe('归属', () => {
 
   it('升级前接入的（账本里没有 hooks、配置里没有项目目录）：pull 补上，别的不动', async () => {
     const { cwd } = await connect({ team: teamRepository(FILES) })
-    const projects = '.ruleo/ai/projects'
-    const [name = ''] = readdirSync(path.join(home.current, projects))
+    const data = projectData(home.current)
     const edit = (file: string, key: string) => {
-      const target = `${projects}/${name}/${file}`
+      const target = `${data}/${file}`
       const content = JSON.parse(read(home.current, target)) as Record<string, unknown>
       write(home.current, target, json({ ...content, [key]: undefined }))
     }
@@ -397,8 +401,8 @@ describe('归属', () => {
     await approveAll(cwd)
     const { item } = await aiJson(cwd, 'pull')
     expect(item?.issues).toEqual([])
-    expect(hasFile(cwd, fileOf('claude'))).toBe(true)
-    const config = JSON.parse(read(home.current, `${projects}/${name}/config.json`)) as object
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(true)
+    const config = JSON.parse(read(home.current, `${data}/config.json`)) as object
     expect(config).toMatchObject({ root: cwd })
   })
 
@@ -413,7 +417,7 @@ describe('归属', () => {
     await ai(cwd, 'role', 'web')
     await approveAll(cwd)
     await ai(cwd, 'pull')
-    expect(read(cwd, fileOf('claude'))).toContain('ruleo-hook greet')
+    expect(read(cwd, hookFileOf('claude'))).toContain('ruleo-hook greet')
   })
 })
 
@@ -422,14 +426,14 @@ describe('worktree', () => {
     const { cwd, team } = await connected()
     const linked = path.join(project({}), 'linked')
     git(cwd, 'worktree', 'add', '--quiet', linked)
-    const shared = [fileOf('claude'), fileOf('codex')]
+    const shared = [hookFileOf('claude'), hookFileOf('codex')]
     const before = shared.map((file) => read(cwd, file))
     await ai(linked, 'init', team)
     expect(await exitCodeOf(linked, 'pull')).toBe(0)
     // 同意过的不用再同意，条目一样、没有多加一份
     expect(shared.map((file) => read(cwd, file))).toEqual(before)
-    expect(hasFile(linked, fileOf('claude'))).toBe(false)
-    expect(hasFile(linked, fileOf('cursor'))).toBe(true)
+    expect(hasFile(linked, hookFileOf('claude'))).toBe(false)
+    expect(hasFile(linked, hookFileOf('cursor'))).toBe(true)
     expect(hasFile(linked, '.codex')).toBe(true)
     for (const directory of [cwd, linked]) {
       expect(git(directory, 'status', '--porcelain')).toBe('')
@@ -458,7 +462,7 @@ describe('worktree', () => {
     await ai(linked, 'pull')
     const { item } = await aiJson(cwd, 'pull')
     expect(item?.issues).toEqual([])
-    expect(read(cwd, fileOf('claude')).match(/ruleo-hook guard/gu)).toHaveLength(1)
+    expect(read(cwd, hookFileOf('claude')).match(/ruleo-hook guard/gu)).toHaveLength(1)
     expect(hookDirectories()).toHaveLength(1)
   })
 
@@ -470,7 +474,7 @@ describe('worktree', () => {
     await ai(linked, 'pull')
     git(cwd, 'worktree', 'remove', '--force', linked)
     await ai(cwd, 'uninstall')
-    expect(hasFile(cwd, fileOf('claude'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('claude'))).toBe(false)
     expect(hookDirectories()).toEqual([])
   })
 })

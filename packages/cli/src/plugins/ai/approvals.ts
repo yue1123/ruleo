@@ -8,11 +8,10 @@
  */
 
 import path from 'node:path'
-import { rm, readFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 
-import { aiHome } from './state.ts'
 import { writeJson } from './files.ts'
-import { UsageError } from '../../index.ts'
+import { aiHome, readJson } from './state.ts'
 
 type Approvals = Record<string, Record<string, string[]>>
 
@@ -33,21 +32,11 @@ function approvalsFile(): string {
 }
 
 async function readApprovals(): Promise<Approvals> {
-  let text: string
-  try {
-    text = await readFile(approvalsFile(), 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
-    throw error
-  }
-  try {
-    return JSON.parse(text) as Approvals
-  } catch (error) {
-    throw new UsageError(
-      `删掉 ${approvalsFile()} 后重新运行 pnpm ruleo ai approve：这个文件读不出来（${(error as Error).message}）。`,
-      { code: 'AI_STATE_BROKEN', cause: error },
-    )
-  }
+  const value = await readJson(
+    approvalsFile(),
+    (file) => `删掉 ${file}，再重新运行 pnpm ruleo ai approve`,
+  )
+  return (value ?? {}) as Approvals
 }
 
 /** 返回判断一份内容同意过没有的函数 */

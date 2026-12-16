@@ -19,8 +19,22 @@ describe('frontmatter', () => {
       '---\npaths:\n  - \'src/**/*.ts\'\n  - "*.vue"\n---\n正文',
       ['src/**/*.ts', '*.vue'],
     ],
+    ['列表不缩进', '---\npaths:\n- "src/**/*.ts"\n- b\ntitle: x\n---\n正文', ['src/**/*.ts', 'b']],
+    [
+      '行尾注释',
+      '---\npaths: # 范围\n  - src/** # 源码\n  - "a # b/**" # c\n  - \'c#d\'\n---\n正文',
+      ['src/**', 'a # b/**', 'c#d'],
+    ],
+    ['行内列表后面有注释', '---\npaths: ["a/**", "b #c"] # x\n---\n正文', ['a/**', 'b #c']],
+    ['字符串后面有注释', '---\npaths: a/**, b # x\n---\n正文', ['a/**', 'b']],
     ['行内列表', '---\npaths: ["a/**", b]\n---\n正文', ['a/**', 'b']],
     ['逗号分隔的字符串', '---\npaths: src/**/*.ts, *.vue\n---\n正文', ['src/**/*.ts', '*.vue']],
+    ['花括号里的逗号', '---\npaths: src/*.{ts,tsx}, "a,b"\n---\n正文', ['src/*.{ts,tsx}', 'a,b']],
+    [
+      '行内列表里的花括号和撇号',
+      "---\npaths: [*.{a,b}, it's/c, d]\n---\n正文",
+      ['*.{a,b}', "it's/c", 'd'],
+    ],
     ['没加引号的 glob', '---\npaths: **/*.ts\n---\n正文', ['**/*.ts']],
     ['CRLF 和 BOM', '\u{FEFF}---\r\npaths:\r\n  - a\r\n---\r\n正文', ['a']],
   ])('paths：%s', (_name, source, paths) => {
@@ -36,6 +50,12 @@ describe('frontmatter', () => {
   it('字符串值去掉引号，注释行跳过', () => {
     const { data } = parseFrontmatter("---\n# 注释\nname: 'it''s'\ndescription: \"a: b\"\n---\n")
     expect(data).toEqual({ name: "it's", description: 'a: b' })
+    const escaped = String.raw`---
+description: "a \" # b" # c
+name: it's # d
+---
+`
+    expect(parseFrontmatter(escaped).data).toEqual({ description: 'a " # b', name: "it's" })
   })
 })
 

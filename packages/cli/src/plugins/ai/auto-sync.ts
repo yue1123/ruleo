@@ -11,12 +11,12 @@ import type { autoSyncArguments } from './index.ts'
 import { apply } from './apply.ts'
 import { withLock } from './lock.ts'
 import { toResult } from './report.ts'
+import { readState } from './state.ts'
 import { splitHook } from './ledger.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { emptyDesired } from './desired.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
-import { readState, writeConfig } from './state.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { activeTools, describeScope, selectedTools, connectedScopes } from './scopes.ts'
 
@@ -26,7 +26,11 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
   const tools = [...new Set(args.tool)]
   if (wanted === undefined && tools.length === 0) {
     const connected = await connectedScopes(root, args.scope)
-    const scopes = connected.map((scope) => ({ ...describeScope(scope, undefined), changes: [] }))
+    const scopes: ScopeReport[] = []
+    for (const scope of connected) {
+      const state = await readState(scope.location)
+      scopes.push({ ...describeScope(scope, undefined, state), changes: [] })
+    }
     return toResult({ action: 'auto-sync', dryRun: true, scopes }, mode)
   }
   if (wanted !== 'on' && wanted !== 'off') {
@@ -59,8 +63,8 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
       for (const warning of warnings) context.log.warn(warning)
       const state = await readState(location)
       const { taken, rest } = splitHook(state, AUTO_SYNC)
-      await writeConfig(location, next)
-      const { changes } = await apply(context, location, {
+      const { changes, state: written } = await apply(context, location, {
+        config: next,
         desired,
         state: taken,
         rest,
@@ -68,7 +72,7 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
         isForced: false,
         isDryRun: false,
       })
-      scopes.push({ ...describeScope(scope, state.rev), changes })
+      scopes.push({ ...describeScope(scope, state.rev, written), changes })
     }
     return toResult({ action: 'auto-sync', dryRun: false, scopes }, mode)
   })

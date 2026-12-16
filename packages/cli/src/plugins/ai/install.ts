@@ -10,10 +10,10 @@ import { TOOLS } from './tools.ts'
 import { withLock } from './lock.ts'
 import { revisionOf } from './git.ts'
 import { toResult } from './report.ts'
+import { readState } from './state.ts'
 import { defineRun } from '../../index.ts'
 import { apply, desiredOf } from './apply.ts'
 import { ownersOf, splitLedger } from './ledger.ts'
-import { readState, writeConfig } from './state.ts'
 import {
   describeScope,
   selectedTools,
@@ -54,8 +54,8 @@ export const run = defineRun<typeof installArguments>((context) => {
       const { taken, rest } = splitLedger(state, (file) =>
         ownersOf(location, file).some((tool) => present.includes(tool)),
       )
-      if (!isDryRun) await writeConfig(location, next)
-      const { changes } = await apply(context, location, {
+      const { changes, state: written } = await apply(context, location, {
+        config: next,
         desired,
         state: taken,
         rest,
@@ -63,7 +63,7 @@ export const run = defineRun<typeof installArguments>((context) => {
         isForced: args.force === true,
         isDryRun,
       })
-      scopes.push({ ...describeScope(scope, rev), ...distribution, changes })
+      scopes.push({ ...describeScope(scope, rev, written), ...distribution, changes })
     }
     return toResult({ action: 'install', dryRun: isDryRun, scopes, only: tools }, mode)
   }

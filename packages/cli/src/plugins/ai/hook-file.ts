@@ -11,7 +11,7 @@
  * 命令前面加一句什么都不做的 `: ruleo-hook <名字>;` 认出是哪一条：你改过的也认得出来，不会再加一条重复的。
  */
 
-import { parse, modify, applyEdits } from 'jsonc-parser'
+import { parse } from 'jsonc-parser'
 
 import type { TeamHook } from './hooks.ts'
 import type { Decision } from './ledger.ts'
@@ -24,7 +24,7 @@ import { hookDirectory } from './hooks.ts'
 import { launcherCommand } from './launcher.ts'
 import { decide, hashOf, isWrite } from './ledger.ts'
 import { isRecord, compareStrings } from '../../index.ts'
-import { parseObject, UnreadableError, detectFormatting } from './jsonc.ts'
+import { editJson, parseObject, UnreadableError } from './jsonc.ts'
 
 export interface HookEntry {
   /** 这个工具里的事件名 */
@@ -39,11 +39,14 @@ function markerOf(name: string): string {
 }
 
 /**
- * Cursor 和 Copilot 也读 Claude Code 的配置（https://docs.grok.com/build/agents-window/reference/third-party-hooks、
- * https://docs.github.com/en/copilot/reference/hooks-reference），它们自己的那份另外写了，从 Claude 的配置运行时直接退出。
- * CURSOR_VERSION 在 Cursor 的文档里；COPILOT_PROJECT_DIR 文档没写，照 teamai 的 claude-hook-host.ts，它没有了就会运行两次。
+ * 命令前面固定的部分：标记，再加上别的工具也读这份配置时的判断——它们自己的那份另外写了，从这里运行就直接退出。
+ * 不要改写法：已经写进工具的条目会全部变成要更新，Codex 的使用者还要重新信任
  */
-const ONLY_CLAUDE = '[ -z "$CURSOR_VERSION$COPILOT_PROJECT_DIR" ] || exit 0; '
+function commandPrefix(tool: ToolId, name: string): string {
+  const { otherReaders = [] } = TOOLS[tool].hooks
+  const variables = otherReaders.map((variable) => `$${variable}`).join('')
+  return `${markerOf(name)}${variables === '' ? '' : `[ -z "${variables}" ] || exit 0; `}`
+}
 
 /** 自动同步的那一条在账本和标记里的名字：团队的 hook 名里不能有冒号，不会重名 */
 export const AUTO_SYNC = 'ruleo:auto-sync'
@@ -52,7 +55,7 @@ export const AUTO_SYNC = 'ruleo:auto-sync'
 export function renderAutoSync(tool: ToolId, scope: Scope): HookEntry {
   const { format, events } = TOOLS[tool].hooks
   const event = events.SessionStart ?? 'SessionStart'
-  const command = `${markerOf(AUTO_SYNC)}${tool === 'claude' ? ONLY_CLAUDE : ''}${launcherCommand(scope)}`
+  const command = `${commandPrefix(tool, AUTO_SYNC)}${launcherCommand(scope)}`
   const parts = { command, matcher: undefined, timeout: 10, event: 'SessionStart' }
   return { event, version: '', value: renderValue(format, parts) }
 }
@@ -63,7 +66,7 @@ export function renderHook(tool: ToolId, hook: TeamHook): HookEntry | undefined 
   const event = events[hook.event]
   if (event === undefined) return undefined
   const directory = shellQuote(hookDirectory(hook.name, hook.version))
-  const command = `${markerOf(hook.name)}${tool === 'claude' ? ONLY_CLAUDE : ''}export RULEO_HOOK_DIR=${directory}; ${hook.command}`
+  const command = `${commandPrefix(tool, hook.name)}export RULEO_HOOK_DIR=${directory}; ${hook.command}`
   const matcher = hook.matcher?.[tool]
   return {
     event,
@@ -195,9 +198,8 @@ function createEditor(text: string | undefined, format: HookFormat) {
   let next = text ?? (isVersioned ? '{\n  "version": 1\n}\n' : '{}\n')
   // 读不出来的先报错，一个字都不改
   parseObject(next)
-  const formattingOptions = detectFormatting(next)
-  const edit = (path: (number | string)[], value: unknown, isArrayInsertion = false) => {
-    next = applyEdits(next, modify(next, path, value, { formattingOptions, isArrayInsertion }))
+  const edit = (path: (number | string)[], value: unknown) => {
+    next = editJson(next, path, value)
   }
   const listOf = (event: string): unknown[] | undefined => {
     const group = parseObject(next)[root]
@@ -229,9 +231,7 @@ function createEditor(text: string | undefined, format: HookFormat) {
       if (found !== undefined) remove(found)
       if (entry === undefined) return
       const { event, value } = entry
-      const list = listOf(event)
-      if (list === undefined) edit([root, event], [value])
-      else edit([root, event, list.length], value, true)
+      edit([root, event, listOf(event)?.length ?? 0], value)
     },
   }
 }

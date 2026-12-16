@@ -11,7 +11,7 @@ import type { Scope, ToolId } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 
 import { sha } from './files.ts'
-import { TOOLS, TOOL_IDS } from './tools.ts'
+import { TOOLS, TOOL_IDS, resourceDirectories } from './tools.ts'
 
 /** 条目（MCP、hook）记在账本里的哈希 */
 export function hashOf(content: string): string {
@@ -28,6 +28,11 @@ export interface Hashes {
 
 /** 已有条目和期望、账本比较，决定每个名字怎么办（MCP 的 JSON、TOML 和 hook 共用） */
 export function decide(
+  hashes: Hashes & { wanted: string },
+  isForced: boolean,
+): Exclude<Decision, 'remove'>
+export function decide(hashes: Hashes, isForced: boolean): Decision | undefined
+export function decide(
   { wanted, current, recorded }: Hashes,
   isForced: boolean,
 ): Decision | undefined {
@@ -41,6 +46,18 @@ export function decide(
   return current === recorded || isForced ? 'update' : 'keep'
 }
 
+/** 团队还在发的，账本里记成什么；undefined 是不记 */
+export function ledgerHash(
+  action: Decision,
+  { next, recorded, isForced }: { next: string; recorded: string | undefined; isForced: boolean },
+): string | undefined {
+  // 你改过的：还记着 ruleo 上次写的，下次照样认得出是你改过
+  if (action === 'keep' || action === 'skip') return recorded
+  // 恰好一样、但账本里没有的不是 ruleo 写的：不记，以后也不更新、不删（--force 才认领）
+  if (action === 'current' && recorded === undefined && !isForced) return undefined
+  return next
+}
+
 /** 这个结果要不要改文件 */
 export function isWrite(action: string): boolean {
   return ['add', 'update', 'remove'].includes(action)
@@ -52,20 +69,15 @@ export function ownersOf(location: ScopeLocation, file: string): ToolId[] {
   const hookOwner = hookToolOf(scope, file)
   if (hookOwner !== undefined) return [hookOwner]
   return TOOL_IDS.filter((tool) => {
-    const { rules, skills, mcp } = TOOLS[tool]
+    const { rules, mcp } = TOOLS[tool]
     const rulesTarget = rules[scope]
-    const directories = [
-      rulesTarget?.channel === 'directory' ? rulesTarget.directory : undefined,
-      skills[scope],
-    ]
     const files = [
       rulesTarget?.channel === 'agents-md' ? rulesTarget.file : undefined,
       mcp[scope]?.file,
     ]
     return (
-      directories.some(
-        (directory) =>
-          directory !== undefined && file.startsWith(path.join(base, directory) + path.sep),
+      resourceDirectories(tool, scope).some((directory) =>
+        file.startsWith(path.join(base, directory) + path.sep),
       ) || files.some((item) => item !== undefined && file === path.join(base, item))
     )
   })

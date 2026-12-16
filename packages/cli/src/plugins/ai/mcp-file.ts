@@ -9,16 +9,16 @@
  * JSON 用 jsonc-parser 的 modify 改：它会重排插入点所在的那一行，前一个条目整个写在一行里时会被展开成多行，其余不动。
  */
 
-import { parse, modify, applyEdits } from 'jsonc-parser'
+import { parse } from 'jsonc-parser'
 
 import type { Hashes, Decision } from './ledger.ts'
 import type { Range, TableDefinition } from './toml.ts'
 
 import { SERVERS } from './mcp.ts'
-import { decide, hashOf, isWrite } from './ledger.ts'
 import { isRecord, compareStrings } from '../../index.ts'
+import { decide, hashOf, isWrite, ledgerHash } from './ledger.ts'
 import { findTable, unclosedLine, isInlineTable } from './toml.ts'
-import { parseObject, UnreadableError, detectFormatting } from './jsonc.ts'
+import { editJson, parseObject, UnreadableError } from './jsonc.ts'
 
 /** 一个条目这次的结果 */
 interface McpChange {
@@ -70,13 +70,12 @@ function reconcile<Value>(
       continue
     }
     changes.push({ name, action })
-    // 恰好一样、但账本里没有的不是 ruleo 写的：不记账，以后也不更新、不删（--force 才认领）
-    const isOwned = action !== 'current' || recorded !== undefined || input.isForced
-    // 你改过又保留下来的（keep）：期望的还在就留在账本里，下次照样认得出是你改过的
-    if (wanted !== undefined && isOwned && ['add', 'update', 'current'].includes(action)) {
-      ledger[name] = wanted
-    }
-    if (wanted !== undefined && recorded !== undefined && action === 'keep') ledger[name] = recorded
+    // 团队不再发的不记：删掉了，或者你改过、以后归你
+    const owned =
+      wanted === undefined
+        ? undefined
+        : ledgerHash(action, { next: wanted, recorded, isForced: input.isForced })
+    if (owned !== undefined) ledger[name] = owned
     if (isWrite(action)) apply({ name, action })
   }
   return { changes, ledger }
@@ -90,7 +89,6 @@ export function mergeJson(
   let next = text ?? '{}\n'
   const { mcpServers: servers = {} } = parseObject(next)
   if (!isRecord(servers)) throw new UnreadableError('mcpServers 不是对象')
-  const formattingOptions = detectFormatting(next)
   const { changes, ledger } = reconcile(
     input,
     (name) => {
@@ -103,7 +101,7 @@ export function mergeJson(
     },
     ({ name, action }) => {
       const value = action === 'remove' ? undefined : input.desired.get(name)
-      next = applyEdits(next, modify(next, ['mcpServers', name], value, { formattingOptions }))
+      next = editJson(next, ['mcpServers', name], value)
     },
   )
   return { text: isChanged(changes) ? next : text, changes, ledger }

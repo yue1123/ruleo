@@ -138,6 +138,17 @@ describe('pin', () => {
     expect(read(cwd, RULE)).toBe('beta\n')
   })
 
+  it('固定的 tag 后来删了：pull 报错，内容不变；别人也固定不到它', async () => {
+    const { cwd, team } = await versions()
+    await ai(cwd, 'pin', 'v1.0.0')
+    await ai(cwd, 'pull')
+    git(team, 'tag', '--delete', 'v1.0.0')
+    expect(await errorCodeOf(cwd, 'pull')).toBe('AI_REF_NOT_FOUND')
+    expect(read(cwd, RULE)).toBe('v1\n')
+    expect(await errorCodeOf(cwd, 'pin', 'v1.0.0')).toBe('AI_REF_NOT_FOUND')
+    expect(await exitCodeOf(cwd, 'unpin')).toBe(0)
+  })
+
   it('tag 被移动了：警告，还用原来的提交', async () => {
     const { cwd, team } = await versions()
     await ai(cwd, 'pin', 'v1.0.0')

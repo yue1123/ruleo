@@ -79,8 +79,8 @@ function isForeignRepository(packages: WorkspacePackage[], file: string): boolea
   })
 }
 
-/** 文件所在的子包：目录最深的那个；不在任何子包里时是 undefined */
-function ownerOf(children: WorkspacePackage[], file: string): WorkspacePackage | undefined {
+/** 文件所在的子包：目录最深的那个（包含它的目录一个套着一个，越深路径越长）；不在任何子包里时是 undefined */
+export function ownerOf(children: WorkspacePackage[], file: string): WorkspacePackage | undefined {
   let found: WorkspacePackage | undefined
   for (const candidate of children) {
     if (!file.startsWith(`${candidate.dir}/`)) continue

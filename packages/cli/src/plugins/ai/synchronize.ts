@@ -8,11 +8,17 @@ import type { ScopeReport } from './report.ts'
 
 import { TOOLS } from './tools.ts'
 import { toResult } from './report.ts'
+import { readState } from './state.ts'
 import { recordSync } from './sync-log.ts'
 import { apply, desiredOf } from './apply.ts'
-import { readState, writeConfig } from './state.ts'
 import { revisionOf, refreshTeamRepository } from './git.ts'
-import { describeScope, connectedScopes, requireTeamRepository } from './scopes.ts'
+import {
+  activeTools,
+  missingTools,
+  describeScope,
+  connectedScopes,
+  requireTeamRepository,
+} from './scopes.ts'
 
 interface SynchronizeOptions {
   action: 'pull' | 'status'
@@ -31,34 +37,30 @@ export async function synchronize(
   const scopes: ScopeReport[] = []
   const connected = await connectedScopes(context.root, onlyScope)
   for (const scope of connected) {
-    const { location } = scope
+    const { location, config } = scope
     const repository = requireTeamRepository(scope)
     let isFetched = false
     if (action === 'pull') {
       const { warnings, isFetched: isOk } = await refreshTeamRepository(
         repository,
-        scope.config.pin,
+        config.pin,
         context,
       )
       for (const warning of warnings) log.warn(warning)
       isFetched = isOk
     }
     const rev = await revisionOf(repository, context)
-    const description = describeScope(scope, rev)
-    for (const tool of description.missingTools) {
+    const state = await readState(location)
+    const tools = activeTools(config)
+    for (const tool of missingTools(config)) {
       log.warn(`${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}），跳过`)
     }
-    const state = await readState(location)
-    const { desired, distribution } = await desiredOf(context, scope, {
-      tools: description.tools,
-      state,
-    })
+    const { desired, distribution } = await desiredOf(context, scope, { tools, state })
     if (isBackground === true) holdLocalServers(desired)
     // 升级前接入的没有记项目目录：补上，删掉这个 worktree 以后别的 worktree 才知道它不在了
-    if (!isDryRun && location.scope === 'workspace' && scope.config.root === undefined) {
-      await writeConfig(location, { ...scope.config, root: location.base })
-    }
-    const { changes } = await apply(context, location, {
+    const isRootMissing = location.scope === 'workspace' && config.root === undefined
+    const { changes, state: written } = await apply(context, location, {
+      config: isRootMissing ? { ...config, root: location.base } : undefined,
       desired,
       state,
       rev,
@@ -67,7 +69,7 @@ export async function synchronize(
       isBackground,
     })
     if (!isDryRun) await recordSync(location, isFetched)
-    scopes.push({ ...description, ...distribution, changes })
+    scopes.push({ ...describeScope(scope, rev, written), ...distribution, changes })
   }
   return toResult({ action, dryRun: isDryRun, scopes }, context.mode)
 }

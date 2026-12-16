@@ -95,6 +95,22 @@ function redactError(error: unknown): unknown {
   return failed
 }
 
+/**
+ * git 失败就是「没有」的查询：失败时 undefined。被中断的不算失败，照样抛出去：
+ * 不然会把「没有查完」当成「没有」，照着错的结果往下写
+ */
+export async function attempt<Value>(
+  running: Promise<Value>,
+  { signal }: Pick<GitContext, 'signal'>,
+): Promise<Value | undefined> {
+  try {
+    return await running
+  } catch {
+    signal.throwIfAborted()
+    return undefined
+  }
+}
+
 export function failure(error: unknown): string {
   const { stderr, message } = error as { stderr?: Buffer; message: string }
   const detail = stderr?.toString('utf8').trim() ?? ''
@@ -130,15 +146,21 @@ export interface Pin {
   commit?: string
 }
 
-/** 拉下远端的全部分支和 tag；失败时返回原因 */
-export async function fetchAll(
+/** 拉下远端的全部分支和 tag，远端没有了的一起清掉；失败时返回原因 */
+export function fetchAll(directory: string, context: GitContext): Promise<string | undefined> {
+  // tag 也写成 refspec：只写 --tags 的话，--prune 不清掉远端已经删了的 tag
+  const references = ['+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*']
+  return fetchFrom(directory, ['--prune', 'origin', ...references], context)
+}
+
+/** git fetch；失败时返回原因，没装 git 时报错 */
+async function fetchFrom(
   directory: string,
+  parameters: string[],
   context: GitContext,
 ): Promise<string | undefined> {
   try {
-    const heads = '+refs/heads/*:refs/remotes/origin/*'
-    const parameters = ['fetch', '--quiet', '--prune', '--tags', '--force', 'origin', heads]
-    await git(directory, parameters, context)
+    await git(directory, ['fetch', '--quiet', ...parameters], context)
     return undefined
   } catch (error) {
     context.signal.throwIfAborted()
@@ -148,18 +170,14 @@ export async function fetchAll(
 }
 
 /** 一个 git 对象名对应的提交；没有时 undefined */
-export async function commitOf(
+export function commitOf(
   directory: string,
   name: string,
   context: GitContext,
 ): Promise<string | undefined> {
-  try {
-    // eslint-disable-next-line unicorn/no-incorrect-template-string-interpolation -- ^{commit} 是 git 的写法：tag 换成它指向的提交
-    const parameters = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]
-    return await git(directory, parameters, context)
-  } catch {
-    return undefined
-  }
+  // eslint-disable-next-line unicorn/no-incorrect-template-string-interpolation -- ^{commit} 是 git 的写法：tag 换成它指向的提交
+  const parameters = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]
+  return attempt(git(directory, parameters, context), context)
 }
 
 /** 名字能不能当分支、tag 名：`main~1`、`--all` 这样带运算符的、像参数的都不行 */
@@ -170,12 +188,8 @@ async function isReferenceName(
 ): Promise<boolean> {
   // origin/HEAD 是远端默认分支的别名，不是分支
   if (name === 'HEAD') return false
-  try {
-    await git(directory, ['check-ref-format', `refs/heads/${name}`], context)
-    return true
-  } catch {
-    return false
-  }
+  const parameters = ['check-ref-format', `refs/heads/${name}`]
+  return (await attempt(git(directory, parameters, context), context)) !== undefined
 }
 
 /** 使用者写的版本是哪一种、指向哪个提交（已经拉下来的里面找）；没有时 undefined */
@@ -292,15 +306,12 @@ export async function refreshTeamRepository(
 }
 
 async function refreshDefault(directory: string, context: GitContext): Promise<Refreshed> {
-  try {
-    await git(directory, ['fetch', '--quiet', 'origin', 'HEAD'], context)
-  } catch (error) {
-    context.signal.throwIfAborted()
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
+  const problem = await fetchFrom(directory, ['origin', 'HEAD'], context)
+  if (problem !== undefined) {
     // 用上次的版本；上次要是换到一半被杀掉，先补全。空仓库还没有提交，没有东西可换
     const local = await commitOf(directory, 'HEAD', context)
     if (local !== undefined) await reset(directory, local, context)
-    return { warnings: [fetchWarning(failure(error))], isFetched: false }
+    return { warnings: [fetchWarning(problem)], isFetched: false }
   }
   await reset(directory, 'FETCH_HEAD', context)
   return { warnings: [], isFetched: true }
@@ -326,16 +337,9 @@ export async function unpinTeamRepository(
   return refreshDefault(directory, context)
 }
 
-export async function revisionOf(
-  directory: string,
-  context: GitContext,
-): Promise<string | undefined> {
-  try {
-    return await git(directory, ['rev-parse', '--short', 'HEAD'], context)
-  } catch {
-    // 空仓库还没有提交
-    return undefined
-  }
+/** 现在的提交（短的）；空仓库还没有提交，是 undefined */
+export function revisionOf(directory: string, context: GitContext): Promise<string | undefined> {
+  return attempt(git(directory, ['rev-parse', '--short', 'HEAD'], context), context)
 }
 
 function gitMissing(error: unknown): UsageError {
@@ -364,7 +368,7 @@ export async function compareFiles(
 }
 
 /** 主检出：几个 worktree 共用的那个仓库目录 */
-interface MainCheckout {
+export interface MainCheckout {
   root: string
   /** 项目在仓库的哪个子目录里（`web/`），就在根目录时是空的 */
   prefix: string
@@ -375,26 +379,18 @@ export async function mainCheckoutOf(
   root: string,
   context: GitContext,
 ): Promise<MainCheckout | undefined> {
-  try {
-    const fields = ['--git-common-dir', '--show-toplevel', '--show-prefix']
-    const output = await git(root, ['rev-parse', '--path-format=absolute', ...fields], context)
-    const [common = '', top = '', prefix = ''] = output.split('\n', 3)
-    return { root: path.basename(common) === '.git' ? path.dirname(common) : top, prefix }
-  } catch {
-    return undefined
-  }
+  const fields = ['--git-common-dir', '--show-toplevel', '--show-prefix']
+  const parameters = ['rev-parse', '--path-format=absolute', ...fields]
+  const output = await attempt(git(root, parameters, context), context)
+  if (output === undefined) return undefined
+  const [common = '', top = '', prefix = ''] = output.split('\n', 3)
+  return { root: path.basename(common) === '.git' ? path.dirname(common) : top, prefix }
 }
 
-/** 文件有没有提交进 git（或者已经暂存） */
+/** 文件有没有提交进 git（或者已经暂存）；目录还不存在时也是没有 */
 export async function isTracked(file: string, context: GitContext): Promise<boolean> {
-  try {
-    const directory = path.dirname(file)
-    await git(directory, ['ls-files', '--error-unmatch', '--', path.basename(file)], context)
-    return true
-  } catch {
-    // 没有提交，或者目录还不存在
-    return false
-  }
+  const parameters = ['ls-files', '--error-unmatch', '--', path.basename(file)]
+  return (await attempt(git(path.dirname(file), parameters, context), context)) !== undefined
 }
 
 /** 项目的 `.git/info/exclude` */
@@ -409,17 +405,11 @@ export async function excludeFileOf(
   root: string,
   context: GitContext,
 ): Promise<ExcludeFile | undefined> {
-  try {
-    const output = await git(
-      root,
-      ['rev-parse', '--git-path', 'info/exclude', '--show-prefix'],
-      context,
-    )
-    const [file = '', prefix = ''] = output.split('\n', 2)
-    return { file: path.resolve(root, file), prefix }
-  } catch {
-    return undefined
-  }
+  const parameters = ['rev-parse', '--git-path', 'info/exclude', '--show-prefix']
+  const output = await attempt(git(root, parameters, context), context)
+  if (output === undefined) return undefined
+  const [file = '', prefix = ''] = output.split('\n', 2)
+  return { file: path.resolve(root, file), prefix }
 }
 
 /** 路径写成 gitignore 的一行：从仓库根目录算，特殊字符前面加反斜杠，只匹配这一个文件 */

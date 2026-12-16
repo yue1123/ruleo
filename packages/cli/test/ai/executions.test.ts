@@ -54,6 +54,15 @@ describe('frontmatter', () => {
     ['预先授权全部', 'allowed-tools: "*"\n'],
     ['预先授权写文件', 'allowed-tools: [Read, Write]\n'],
     ['预先授权 MCP 工具', 'allowed-tools: mcp__db__query\n'],
+    ['引号里的 # 不是注释', 'allowed-tools: "Read #, Bash(*)"\n'],
+    ['单引号里的 #', "allowed-tools: 'Read # Bash(rm *)'\n"],
+    ['行内列表的引号里有 #', 'allowed-tools: ["Read #", "Bash(*)"]\n'],
+    ['引号里有转义的引号', `${String.raw`allowed-tools: "Read\" #, Bash(*)"`}\n`],
+    ['引号跨行，# 在行首', 'allowed-tools: "Read\n  # Bash(*)\n  "\n'],
+    ['多行文字里的 #', 'allowed-tools: |\n  Read # Bash(*)\n'],
+    ['列表项是多行文字', 'allowed-tools:\n  - >-\n    Read # Bash(*)\n'],
+    ['# 前面是别的空白，YAML 不当成注释', 'allowed-tools: Read\u{A0}# Bash(*)\n'],
+    ['值的开头是别的空白', 'allowed-tools: \u{A0}# Bash(*)\n'],
   ])('会：%s', (_name, fields) => {
     expect(scan({ 'SKILL.md': skill(fields) })).not.toEqual([])
   })
@@ -67,6 +76,7 @@ describe('frontmatter', () => {
     ['嵌套的字段', 'metadata:\n  author: x\n  tags:\n  - a\n'],
     ['预先授权只读的工具', 'allowed-tools: Read, Grep, Glob(src/**)\n'],
     ['预先授权只读的工具，写成列表', 'allowed-tools:\n- Read # 看文件\n- "Grep"\n'],
+    ['注释里提到别的工具', 'allowed-tools: # 不给 Bash\n  # 也不给 Write\n  - Read # 不是 Bash\n'],
   ])('不会：%s', (_name, fields) => {
     expect(scan({ 'SKILL.md': skill(fields) })).toEqual([])
   })

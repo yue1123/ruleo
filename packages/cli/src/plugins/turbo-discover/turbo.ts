@@ -12,6 +12,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 
 import type { DeclaredTask } from './types.ts'
 
+import { isRecord } from '../../index.ts'
 import { DiscoverError } from './settings.ts'
 
 const run = promisify(execFile)
@@ -58,7 +59,7 @@ function readTurboConfig(directory: string): { extends?: unknown; tasks?: unknow
   const config: unknown = parse(readFileSync(path.join(directory, name), 'utf8'), [], {
     allowTrailingComma: true,
   })
-  return typeof config === 'object' && config !== null ? config : {}
+  return isRecord(config) ? config : {}
 }
 
 export function findRoot(cwd: string): string {
@@ -89,7 +90,7 @@ export function turboConfigFile(root: string, directory: string): TurboConfig {
   return {
     exists: name !== undefined,
     file: path.posix.join(directory, name ?? 'turbo.json'),
-    tasks: new Set(typeof tasks === 'object' && tasks !== null ? Object.keys(tasks) : []),
+    tasks: new Set(isRecord(tasks) ? Object.keys(tasks) : []),
     extendsOthers: Array.isArray(config.extends) && config.extends.some((item) => item !== '//'),
   }
 }
@@ -168,7 +169,7 @@ export async function listPackages(target: TurboTarget): Promise<WorkspacePackag
 
 /** 脚本以 package.json 为准（turbo query 的 tasks 还会列出只在 turbo.json 里声明、包里没有脚本的任务） */
 function readScripts({ scripts }: Record<string, unknown>): Record<string, string> {
-  if (typeof scripts !== 'object' || scripts === null) return {}
+  if (!isRecord(scripts)) return {}
   return Object.fromEntries(
     Object.entries(scripts).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string',

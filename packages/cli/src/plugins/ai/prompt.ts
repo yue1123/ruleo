@@ -7,8 +7,8 @@ import type { ToolId } from './tools.ts'
 import type { AiContext } from './scopes.ts'
 import type { Terminal } from '../../index.ts'
 
-import { TOOLS } from './tools.ts'
 import { painter } from './paint.ts'
+import { TOOLS, labelsOf } from './tools.ts'
 
 /** 按 Ctrl+D 时 readline 会自己关掉并暂停输入，clack 不知道，会一直等下去：按取消处理，和 Esc 一样收尾 */
 function cancelOnEnd(
@@ -73,7 +73,7 @@ export async function pickTools(
       const { cursor, value = [], state, error } = this
       if (state === 'cancel') return ''
       if (state === 'submit') {
-        return `卸载 ${value.map((tool) => TOOLS[tool].label).join('、')}`
+        return `卸载 ${labelsOf(value)}`
       }
       const rows = tools.map((tool, index) => {
         const box = value.includes(tool) ? paint('green', '◼') : '◻'

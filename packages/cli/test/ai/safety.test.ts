@@ -3,6 +3,7 @@
 /** 出意外时不丢东西、不动不该动的：别的仓库、克隆坏了、位置被占、符号链接、写到一半、地址里的密码 */
 
 import path from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { it, expect, describe, beforeEach } from 'vitest'
 import {
   rmSync,
@@ -22,8 +23,8 @@ import { visible } from '../../src/plugins/ai/visible.ts'
 import { createPlan } from '../../src/plugins/ai/plan.ts'
 import { emptyDesired } from '../../src/plugins/ai/desired.ts'
 import { applyPlan } from '../../src/plugins/ai/write-plan.ts'
-import { writeFileSafely } from '../../src/plugins/ai/files.ts'
-import { refreshTeamRepository } from '../../src/plugins/ai/git.ts'
+import { isTracked, refreshTeamRepository } from '../../src/plugins/ai/git.ts'
+import { relativeInside, writeFileSafely } from '../../src/plugins/ai/files.ts'
 import {
   ai,
   read,
@@ -39,6 +40,7 @@ import {
   exitCodeOf,
   COMMIT_RULE,
   errorCodeOf,
+  projectData,
   DEPLOY_SKILL,
   teamRepository,
   workspaceProject,
@@ -68,8 +70,7 @@ const HOOK_FILES = {
 
 /** 这个用例里唯一接入的项目的克隆 */
 function cloneDirectory(): string {
-  const projects = path.join(home.current, '.ruleo/ai/projects')
-  return path.join(projects, readdirSync(projects)[0] ?? '', 'team-repo')
+  return path.join(home.current, projectData(home.current), 'team-repo')
 }
 
 async function approve(cwd: string) {
@@ -152,6 +153,8 @@ describe('团队仓库的克隆不完整', () => {
     await expect(refreshTeamRepository(cloneDirectory(), undefined, context)).rejects.toThrow(
       /aborted/u,
     )
+    // 查不完不能当成「没有」
+    await expect(isTracked(path.join(home.current, 'x'), context)).rejects.toThrow(/aborted/u)
   })
 })
 
@@ -368,6 +371,36 @@ describe('写文件', () => {
     expect(lstatSync(path.join(directory, 'link')).isSymbolicLink()).toBe(true)
     expect(statSync(path.join(directory, 'real')).mode & 0o777).toBe(0o600)
     expect(readdirSync(directory)).toHaveLength(2)
+  })
+
+  it('临时文件建出来时就不比原来的权限宽', async () => {
+    const directory = project({ file: '旧\n' })
+    chmodSync(path.join(directory, 'file'), 0o600)
+    const state = { isDone: false }
+    // 内容大一点，分几次写：写到一半时看得到临时文件
+    const writing = writeFileSafely(path.join(directory, 'file'), 'x'.repeat(32 * 1024 * 1024))
+    void writing.finally(() => {
+      state.isDone = true
+    })
+    const modes = new Set<number>()
+    while (!state.isDone) {
+      const names = readdirSync(directory).filter((name) => name !== 'file')
+      for (const name of names) {
+        const stats = statSync(path.join(directory, name), { throwIfNoEntry: false })
+        if (stats !== undefined) modes.add(stats.mode & 0o777)
+      }
+      await setImmediate()
+    }
+    await writing
+    expect([...modes]).toEqual([0o600])
+  })
+
+  it('以 .. 开头的名字也在目录里面', () => {
+    expect(relativeInside('/app', '/app/..notes/a.md')).toBe('..notes/a.md')
+    expect(relativeInside('/app', '/app/a.md')).toBe('a.md')
+    for (const file of ['/app', '/', '/other', '/app-2/a.md']) {
+      expect(relativeInside('/app', file), file).toBeUndefined()
+    }
   })
 
   it('写不成时原来的还在，不留临时文件', async () => {

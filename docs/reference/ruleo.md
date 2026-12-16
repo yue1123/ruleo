@@ -776,7 +776,7 @@ pnpm ruleo ai pin v1.2.0   # 分支、tag，或提交号（至少 7 位）
 pnpm ruleo ai unpin        # 回到默认分支
 ```
 
-- 固定在 tag、提交：一直用固定那时的提交。tag 后来被挪到别的提交时警告，内容不变，要用新的就重新 `pin`
+- 固定在 tag、提交：一直用固定那时的提交。tag 后来被挪到别的提交时警告，内容不变，要用新的就重新 `pin`；远端删掉了这个 tag 时 `pull` 报 `AI_REF_NOT_FOUND`，内容也不变
 - 固定在分支：跟着这个分支的新提交
 - 分支和 tag 同名时写全：`refs/heads/<名字>` 或 `refs/tags/<名字>`
 - `pin`、`unpin` 只换版本，不写工具的文件：接着用 `status` 看差别，`pull` 写进去。找不到这个版本、那个版本的团队仓库写错了时，原来的版本不变
@@ -907,7 +907,7 @@ skill:deploy@860f6f4892ca7932a095ef5d20e0a2ec：部署到预览环境
 - 没同意新版本之前，整个 skill 都留着原来的样子，不会只更新一部分；从来没有过的不写。`--force` 和自动同步也不会带进来
 - 命令里写 `skill:<名字>`：hook 和 skill 可以同名，各自同意。不带版本时 `skill:` 可以省
 - 不管你用哪个工具都要同意：Cursor、Copilot 也读 `.claude/skills/`
-- 认不准的算会执行：frontmatter 读不懂、`!` 和反引号之间隔着 `$ARGUMENTS` 这样的占位符，都要你看过。写在代码块里的 `` !`命令` `` Claude Code 照样运行，所以也算
+- 认不准的算会执行：frontmatter 读不懂、`!` 和反引号之间隔着 `$ARGUMENTS` 这样的占位符、`allowed-tools` 的引号后面有 `#`，都要你看过。写在代码块里的 `` !`命令` `` Claude Code 照样运行，所以也算
 - 加上这条规则之前就同步过的，升级以后照常用，也不算你改过的；团队改了内容才要同意。你自己先写好、推给团队的，合并以后和本机一样，也不用同意
 
 ### 自动同步 {#ai-auto-sync}
@@ -920,9 +920,11 @@ pnpm ruleo ai auto-sync                     # 看现在开着哪些
 
 默认关。打开以后，工具会话开始时的 hook 在后台运行一次 `pull`；Copilot 要到第一条提示词才触发，Codex 要先在 `/hooks` 里信任一次（以后升级 ruleo 不用再信任：写进去的命令是固定的）。开关马上写进工具，不用再 `pull`；卸载一个工具时，它的自动同步一起去掉，别的工具照常。
 
+hook 写不进去时（工具的 hook 配置已经提交进 git，或者在 Windows 上）会警告，并在「自动同步没有生效」后面列出是哪个工具；处理好以后运行一次 `pull` 就会写入。
+
 hook 只启动后台进程就返回，退出码总是 0，什么都不输出。后台那一次：
 
-- 断网、仓库挪走、出错都不影响会话，结果写进 `~/.ruleo/ai/auto-sync.log`（留最近 200 行），最多跑 60 秒，到时间就停下，不会只同步一半内容
+- 断网、仓库挪走、出错都不影响会话，结果写进 `~/.ruleo/ai/auto-sync.log`（超过 400 行时只留最近 200 行），最多跑 60 秒，到时间就停下，不会只同步一半内容
 - 同步成功后 10 分钟内不再拉，失败后 1 分钟内不重试。几个会话同时启动时排队拿锁，后面的发现刚同步过就结束
 - 不写没同意的 hook 和会自动执行的 skill，也不写新增的、改过的本地 MCP 服务（`stdio`）：它们会在你的机器上执行命令，等你自己 `pull`
 - Codex 的规则写在项目的 `AGENTS.md` 里，它通常是提交进 git 的：团队改了规则，会话开始后 `git status` 里会出现它的改动
@@ -1057,7 +1059,8 @@ interface AiJson {
     tools: string[] // 这次同步给了哪些工具
     missingTools: string[] // --tool 选了、但没装的
     excludedTools: string[] // 单独卸载过的
-    autoSync: string[] // 开着自动同步的
+    autoSync: string[] // 开着自动同步的，hook 已经写进去了
+    autoSyncInactive: string[] // 打开了、但 hook 没写进去的，不会触发
     roles: string[] // 选了哪些角色，先选的优先
     availableRoles?: string[] // 团队仓库里有哪些角色
     shadowed?: { skipped: string; used: string }[] // 因为同名没有用的

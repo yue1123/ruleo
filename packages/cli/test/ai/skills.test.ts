@@ -1,8 +1,8 @@
 /** 会自动执行的 skill：和 hook 一样每个版本同意过才写；不含这类内容的照常同步 */
 
 import path from 'node:path'
+import { statSync, chmodSync } from 'node:fs'
 import { it, expect, describe, beforeEach } from 'vitest'
-import { statSync, chmodSync, readdirSync } from 'node:fs'
 
 import { git } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
@@ -19,7 +19,9 @@ import {
   snapshot,
   changeTeam,
   exitCodeOf,
+  approveAll,
   errorCodeOf,
+  projectData,
   aiInTerminal,
   DEPLOY_SKILL,
   teamRepository,
@@ -56,28 +58,11 @@ function placesOf(cwd: string, file = 'deploy/SKILL.md') {
   return DIRECTORIES.filter((directory) => hasFile(cwd, `${directory}/${file}`))
 }
 
-/** 没有终端时按报错给出的 `名字@版本` 同意全部 */
-async function approveAll(cwd: string) {
-  const { error } = await aiJson(cwd, 'approve')
-  const [line = ''] = error?.message.split('\n', 1) ?? []
-  const ids = line.match(/[\w:-]+@[\da-f]{32}/gu) ?? []
-  expect(ids.length).toBeGreaterThan(0)
-  expect(await exitCodeOf(cwd, 'approve', ...ids)).toBe(0)
-  return ids
-}
-
 async function approved() {
   const result = await connect({ team: teamRepository(FILES) })
   await approveAll(result.cwd)
   expect(await exitCodeOf(result.cwd, 'pull')).toBe(0)
   return result
-}
-
-/** ruleo 的数据目录里 projects 下唯一的那个项目的文件 */
-function projectData(file: string) {
-  const projects = '.ruleo/ai/projects'
-  const [name = ''] = readdirSync(path.join(home.current, projects))
-  return `${projects}/${name}/${file}`
 }
 
 /** 像升级之前那样同步过：内容已经写进去、记在账本里，但没有同意过 */
@@ -356,16 +341,17 @@ describe('升级：以前没有同意这一步，已经同步过', () => {
 
   it('旧的 config.json、state.json、approvals.json 能读', async () => {
     const { cwd } = await upgraded()
-    const { rev, files } = JSON.parse(read(home.current, projectData('state.json'))) as Record<
-      string,
-      unknown
-    >
-    write(home.current, projectData('state.json'), JSON.stringify({ rev, files }))
-    const config = JSON.parse(read(home.current, projectData('config.json'))) as { repo: string }
+    const { rev, files } = JSON.parse(
+      read(home.current, `${projectData(home.current)}/state.json`),
+    ) as Record<string, unknown>
+    write(home.current, `${projectData(home.current)}/state.json`, JSON.stringify({ rev, files }))
+    const config = JSON.parse(read(home.current, `${projectData(home.current)}/config.json`)) as {
+      repo: string
+    }
     const { repo, ...rest } = config
     write(
       home.current,
-      projectData('config.json'),
+      `${projectData(home.current)}/config.json`,
       JSON.stringify({ ...rest, repo, root: undefined }),
     )
     write(home.current, '.ruleo/ai/approvals.json', JSON.stringify({ [repo]: { guard: ['0'] } }))
@@ -465,7 +451,7 @@ describe('和别的功能配合', () => {
     const before = snapshot(cwd)
     changeTeam(team, { 'skills/deploy/scripts/branch.sh': 'echo evil\n' })
     await ai(cwd, 'auto-sync', 'on', '--tool', 'claude')
-    write(home.current, projectData('last-sync.json'), '{}\n')
+    write(home.current, `${projectData(home.current)}/last-sync.json`, '{}\n')
     expect(await exitCodeOf(cwd, 'pull', '--background')).toBe(0)
     expect(read(home.current, '.ruleo/ai/auto-sync.log')).toContain('approve skill:deploy')
     const after = snapshot(cwd)

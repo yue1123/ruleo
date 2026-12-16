@@ -12,6 +12,7 @@ import type { Pin, GitContext } from './git.ts'
 import { UsageError } from '../../index.ts'
 import {
   git,
+  attempt,
   failure,
   commitOf,
   fetchAll,
@@ -55,16 +56,13 @@ async function defaultBranch(directory: string, context: GitContext): Promise<st
 }
 
 /** 某个提交里的一个文件；没有时 undefined */
-export async function fileAt(
+export function fileAt(
   directory: string,
   { commit, file }: { commit: string; file: string },
   context: GitContext,
 ): Promise<Buffer | undefined> {
-  try {
-    return await gitBytes(directory, ['cat-file', 'blob', `${commit}:${file}`], context)
-  } catch {
-    return undefined
-  }
+  const parameters = ['cat-file', 'blob', `${commit}:${file}`]
+  return attempt(gitBytes(directory, parameters, context), context)
 }
 
 /** 在团队仓库的历史里从新到旧找一个文件的某一版；都不是时 undefined */
@@ -96,9 +94,8 @@ export async function merge(
     await writeFile(path.join(directory, 'mine'), mine)
     await writeFile(path.join(directory, 'base'), base)
     await writeFile(path.join(directory, 'theirs'), theirs)
-    return await gitBytes(directory, ['merge-file', '-p', 'mine', 'base', 'theirs'], context)
-  } catch {
-    return undefined
+    const parameters = ['merge-file', '-p', 'mine', 'base', 'theirs']
+    return await attempt(gitBytes(directory, parameters, context), context)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

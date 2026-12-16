@@ -29,6 +29,7 @@ import {
   STYLE_RULE,
   errorCodeOf,
   COMMIT_RULE,
+  projectData,
   DEPLOY_SKILL,
   teamRepository,
   workspaceProject,
@@ -105,15 +106,11 @@ describe('init', () => {
     expect(stdout).toContain('pnpm ruleo ai pull')
     expect(hasFile(cwd, '.claude')).toBe(false)
     expect(hasFile(cwd, 'AGENTS.md')).toBe(false)
-    const [scopeDirectory = ''] = readdirSync(path.join(home.current, '.ruleo/ai/projects'))
-    expect(scopeDirectory).toMatch(/^[\w-]+-[\da-f]{12}$/u)
-    const config = JSON.parse(
-      read(home.current, `.ruleo/ai/projects/${scopeDirectory}/config.json`),
-    ) as Record<string, unknown>
+    const data = projectData(home.current)
+    expect(path.basename(data)).toMatch(/^[\w-]+-[\da-f]{12}$/u)
+    const config = JSON.parse(read(home.current, `${data}/config.json`)) as Record<string, unknown>
     expect(config).toEqual({ version: 1, scope: 'workspace', root: cwd, repo: team })
-    expect(
-      hasFile(home.current, `.ruleo/ai/projects/${scopeDirectory}/team-repo/rules/style.md`),
-    ).toBe(true)
+    expect(hasFile(home.current, `${data}/team-repo/rules/style.md`)).toBe(true)
   })
 
   it('本地路径记成绝对路径：从子目录写相对路径也行', async () => {
@@ -285,7 +282,7 @@ describe('pull：写进各工具的项目目录', () => {
     install(home.current, ['claude', 'codex'])
     const { cwd } = await pulled()
     const exclude = read(cwd, '.git/info/exclude')
-    const [id = ''] = readdirSync(path.join(home.current, '.ruleo/ai/projects'))
+    const id = path.basename(projectData(home.current))
     expect(exclude).toContain(
       [
         `# [ruleo:ai:start ${id}]`,
@@ -733,8 +730,7 @@ describe('Antigravity 的 MCP', () => {
     const { cwd } = await pulled()
     // 升级前的 ruleo 不写它，账本里也没有
     rmSync(path.join(cwd, FILE))
-    const [id = ''] = readdirSync(path.join(home.current, '.ruleo/ai/projects'))
-    editLedger(`.ruleo/ai/projects/${id}/state.json`, (state) => {
+    editLedger(`${projectData(home.current)}/state.json`, (state) => {
       delete state.mcp[path.join(cwd, FILE)]
       state.created = state.created.filter((file) => file !== path.join(cwd, FILE))
     })

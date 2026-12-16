@@ -6,12 +6,12 @@
  */
 
 import path from 'node:path'
-import { vi, afterEach, beforeEach } from 'vitest'
+import { vi, expect, afterEach, beforeEach } from 'vitest'
 import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import type { Terminal } from '../../src/index.ts'
-import type { ToolId } from '../../src/plugins/ai/tools.ts'
 import type { AiJson } from '../../src/plugins/ai/types.ts'
+import type { Scope, ToolId } from '../../src/plugins/ai/tools.ts'
 
 import { runCli } from '../../src/testing.ts'
 import { compareStrings } from '../../src/index.ts'
@@ -187,4 +187,25 @@ export async function errorCodeOf(
 export async function issuesOf(cwd: string, ...parameters: string[]) {
   const { item } = await aiJson(cwd, ...parameters)
   return item?.issues
+}
+
+/** 没有终端时按报错给出的 `名字@版本` 同意全部 hook 和 skill，返回同意了哪些 */
+export async function approveAll(cwd: string): Promise<string[]> {
+  const { error } = await aiJson(cwd, 'approve')
+  const [line = ''] = error?.message.split('\n', 1) ?? []
+  const ids = line.match(/[\w:-]+@[\da-f]{32}/gu) ?? []
+  expect(ids.length).toBeGreaterThan(0)
+  expect(await exitCodeOf(cwd, 'approve', ...ids)).toBe(0)
+  return ids
+}
+
+/** 这个工具的 hook 配置文件 */
+export function hookFileOf(tool: ToolId, scope: Scope = 'workspace'): string {
+  return TOOLS[tool].hooks[scope].file
+}
+
+/** ruleo 的数据目录里，唯一接入的那个项目的目录（相对家目录） */
+export function projectData(home: string): string {
+  const [name = ''] = readdirSync(path.join(home, '.ruleo/ai/projects'))
+  return `.ruleo/ai/projects/${name}`
 }

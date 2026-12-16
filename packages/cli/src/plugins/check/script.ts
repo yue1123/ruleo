@@ -22,7 +22,7 @@ import { stripVTControlCharacters } from 'node:util'
 import type { checkArguments } from './index.ts'
 import type { Result, Context, WorkspacePackage } from '../../index.ts'
 
-import { UsageError } from '../../index.ts'
+import { isRecord, UsageError } from '../../index.ts'
 
 type CheckContext = Context<typeof checkArguments>
 
@@ -113,8 +113,7 @@ function isChecked(
   if (hasTurbo) return false
   const { dependencies } = candidate.manifest
   return (
-    typeof dependencies === 'object' &&
-    dependencies !== null &&
+    isRecord(dependencies) &&
     Object.values(dependencies).some((specifier) => String(specifier).startsWith('workspace:'))
   )
 }

@@ -23,8 +23,8 @@ import { rm, readdir, readFile } from 'node:fs/promises'
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
-import { sha, writeJson } from './files.ts'
 import { isRecord, UsageError } from '../../index.ts'
+import { sha, writeJson, relativeInside } from './files.ts'
 
 export interface AiConfig {
   version: 1
@@ -92,8 +92,18 @@ export function teamRepositoryOf(location: ScopeLocation): string {
   return path.join(location.directory, 'team-repo')
 }
 
+/** 给人看的、写进 --json 的路径：workspace 相对项目根目录，user 写成 ~/…；不在里面的（主检出里的文件）是绝对路径 */
+export function displayPath(
+  { scope, base }: Pick<ScopeLocation, 'base' | 'scope'>,
+  file: string,
+): string {
+  const relative = relativeInside(base, file)
+  if (relative === undefined) return file
+  return scope === 'user' && base === homedir() ? `~/${relative}` : relative
+}
+
 /** 没有时 undefined；读不出来时报错，`advice(file)` 是改法 */
-async function readJson(
+export async function readJson(
   file: string,
   advice: (file: string) => string,
 ): Promise<Record<string, unknown> | undefined> {

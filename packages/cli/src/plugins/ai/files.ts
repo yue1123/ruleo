@@ -20,16 +20,20 @@ import {
 /** 旁边放不下临时文件、或者不能改名（目录只读、单独挂载的文件）：退回直接写 */
 const CANNOT_REPLACE = new Set(['EACCES', 'EBUSY', 'EPERM', 'EXDEV'])
 
+/** 权限跟着原来的文件 */
 export async function writeFileSafely(file: string, content: Buffer | string): Promise<void> {
   const target = await targetOf(file)
   if (target === undefined) {
     await writeFile(file, content)
     return
   }
+  const mode = await modeOf(target)
   const temporary = `${target}.ruleo-${randomUUID()}`
   try {
-    await writeFile(temporary, content)
-    await keepMode(target, temporary)
+    // 建出来时就不比原来的宽：里面可能有 token，写完再改的话中间别人读得到
+    await writeFile(temporary, content, { mode })
+    // umask 会去掉几位，补回来
+    if (mode !== undefined) await chmod(temporary, mode)
     await rename(temporary, target)
   } catch (error) {
     await rm(temporary, { force: true })
@@ -47,14 +51,13 @@ async function targetOf(file: string): Promise<string | undefined> {
   }
 }
 
-async function keepMode(target: string, temporary: string): Promise<void> {
-  let mode: number
+async function modeOf(file: string): Promise<number | undefined> {
   try {
-    ;({ mode } = await stat(target))
+    const { mode } = await stat(file)
+    return mode & 0o7777
   } catch {
-    return
+    return undefined
   }
-  await chmod(temporary, mode & 0o7777)
 }
 
 /** 有没有东西占着这个位置，包括指不到地方的软链接 */
@@ -114,13 +117,30 @@ export async function tryReadText(file: string): Promise<string | undefined> {
   }
 }
 
+/** 读不了、不是合法的 JSON 都当没有。形状由调用方保证：只用来读 ruleo 自己写的、丢了也没关系的 */
+export async function tryReadJson(file: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
 export function sha(content: Buffer | string): string {
   return createHash('sha256').update(content).digest('hex')
 }
 
+/** 用 `/` 分隔 */
+export function toPosix(file: string): string {
+  return file.split(path.sep).join('/')
+}
+
+/** 上一级目录；`..notes` 这样的名字不是 */
+const OUTSIDE = /^\.\.(?:[/\\]|$)/u
+
 /** file 相对 base 的路径（`/` 分隔）；不在 base 里面时 undefined */
 export function relativeInside(base: string, file: string): string | undefined {
   const relative = path.relative(base, file)
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return undefined
-  return relative.split(path.sep).join('/')
+  if (relative === '' || OUTSIDE.test(relative) || path.isAbsolute(relative)) return undefined
+  return toPosix(relative)
 }

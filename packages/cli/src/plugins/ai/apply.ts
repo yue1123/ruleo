@@ -10,10 +10,12 @@ import type { ToolId } from './tools.ts'
 import type { Desired } from './desired.ts'
 import type { Plan, Change } from './plan.ts'
 import type { Distribution } from './roles.ts'
+import type { ExcludeFile, MainCheckout } from './git.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
-import type { AiState, OtherScope, ScopeLocation } from './state.ts'
+import type { AiState, AiConfig, OtherScope, ScopeLocation } from './state.ts'
 
 import { readTeam } from './team.ts'
+import { createPlan } from './plan.ts'
 import { distribute } from './roles.ts'
 import { desiredFor } from './desired.ts'
 import { AUTO_SYNC } from './hook-file.ts'
@@ -23,12 +25,11 @@ import { TOOLS, TRANSPORTS } from './tools.ts'
 import { holdSkills } from './skill-targets.ts'
 import { compareStrings } from '../../index.ts'
 import { requireTeamRepository } from './scopes.ts'
-import { writeState, otherScopes } from './state.ts'
-import { createPlan, hasUnresolved } from './plan.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
 import { readMaybe, relativeInside } from './files.ts'
 import { applyPlan, keptDirectories } from './write-plan.ts'
 import { writeLauncher, removeLauncher } from './launcher.ts'
+import { writeState, otherScopes, writeConfig } from './state.ts'
 import { pruneScripts, hookDirectory, deliverScripts } from './hooks.ts'
 import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './git.ts'
 
@@ -55,6 +56,8 @@ export async function desiredOf(
 }
 
 export interface ApplyInput {
+  /** 这次一起改的设置。先记下再动文件：写到一半出错，下次 pull 会接着做完 */
+  config?: AiConfig | undefined
   desired: Desired
   /** 账本里这次要看的部分 */
   state: AiState
@@ -70,24 +73,27 @@ export interface ApplyInput {
 
 export interface Applied {
   changes: Change[]
-  /** 有没处理完的文件（读不出来、标记坏了）：账本要留着 */
-  isUnresolved: boolean
+  /** 执行完以后的账本；只看不改时是执行了会成什么样 */
+  state: AiState
 }
 
 export async function apply(
   context: AiContext,
   location: ScopeLocation,
-  { desired, state, rest, rev, isForced, isDryRun, isBackground }: ApplyInput,
+  { config, desired, state, rest, rev, isForced, isDryRun, isBackground }: ApplyInput,
 ): Promise<Applied> {
   const others = await otherScopes(location)
   const plan = await createPlan({ desired, state, rest, others, isForced })
-  const applied = { changes: plan.changes, isUnresolved: hasUnresolved(plan) }
-  if (isDryRun) return applied
-  // 中断以后 git 的结果都不算数（没提交进 git 的、不在 worktree 里的都会判断错）：不能照着这份计划写
-  context.signal.throwIfAborted()
-  for (const note of hookNotes(plan)) context.log.info(note)
   const withRest = (part: AiState) => (rest === undefined ? part : mergeLedgers(rest, part))
   const next = withRest(plan.state)
+  const applied = { changes: plan.changes, state: next }
+  if (isDryRun) return applied
+  // 要问 git 的都在动手之前问完：从这里开始写，不再因为中断停在一半
+  const repository =
+    location.scope === 'workspace' ? await repositoryOf(context, location) : undefined
+  context.signal.throwIfAborted()
+  if (config !== undefined) await writeConfig(location, config)
+  for (const note of hookNotes(plan)) context.log.info(note)
   // 动手之前先记上要新增的，已有的照旧按原来的哈希：写到一半出错时，已经写下去的还认得是 ruleo 的
   await writeState(location, withRest(mergeLedgers(plan.state, state)))
   // 先放好脚本再写配置，写完才清理没人用的：任何时候配置里写着的脚本都在
@@ -97,7 +103,7 @@ export async function apply(
   if (isSyncing && !isBackground) await writeLauncher(context.self)
   await applyPlan(plan, keptDirectories(location))
   await prepareDirectories(location, plan)
-  if (location.scope === 'workspace') await syncExclude(context, location, next)
+  if (repository !== undefined) await syncExclude(context, { location, repository, state: next })
   await writeState(location, { ...next, rev })
   const gone = others.filter(({ isGone }) => isGone)
   await pruneScripts([
@@ -185,11 +191,32 @@ function literalVariableWarnings(desired: Desired): string[] {
   ]
 }
 
+interface Repository {
+  exclude: ExcludeFile
+  main: MainCheckout | undefined
+}
+
+/** 项目所在的 git 仓库；不是 git 仓库时 undefined */
+async function repositoryOf(
+  context: AiContext,
+  { base }: ScopeLocation,
+): Promise<Repository | undefined> {
+  const [exclude, main] = await Promise.all([
+    excludeFileOf(base, context),
+    mainCheckoutOf(base, context),
+  ])
+  return exclude && { exclude, main }
+}
+
 /** 项目里 ruleo 写的文件（副本和新建的文件）写进 .git/info/exclude，不出现在 git status 里 */
-async function syncExclude(context: AiContext, location: ScopeLocation, state: AiState) {
-  const exclude = await excludeFileOf(location.base, context)
-  if (exclude === undefined) return
-  const main = await mainCheckoutOf(location.base, context)
+async function syncExclude(
+  context: AiContext,
+  {
+    location,
+    repository: { exclude, main },
+    state,
+  }: { location: ScopeLocation; repository: Repository; state: AiState },
+) {
   // 路径从仓库根目录算：hook 配置可能在主检出里，exclude 的每一行对所有 worktree 都生效
   const relativeToRepository = (item: string) => {
     const own = relativeInside(location.base, item)

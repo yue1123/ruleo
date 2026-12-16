@@ -14,8 +14,8 @@ import { globSync, existsSync, readFileSync } from 'node:fs'
 import type { Config } from '../../api/plugin.ts'
 import type { Affected, Framework, Workspace, WorkspacePackage } from '../../api/context.ts'
 
-import { findAffected } from './affected.ts'
 import { isRecord } from '../../api/guards.ts'
+import { ownerOf, findAffected } from './affected.ts'
 import { compareStrings } from '../../api/compare.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
@@ -69,14 +69,8 @@ export function findPackage(
 ): WorkspacePackage | undefined {
   const relative = toPosix(path.relative(root, path.resolve(root, file)))
   if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return undefined
-  // 包含这个文件的目录一个套着一个，越深路径越长；根目录的 `.` 不是路径，单独放在最后
-  let found: WorkspacePackage | undefined
-  for (const candidate of packages) {
-    const { dir } = candidate
-    if (dir === '.' || (relative !== dir && !relative.startsWith(`${dir}/`))) continue
-    if (found === undefined || dir.length > found.dir.length) found = candidate
-  }
-  return found ?? packages.find(({ dir }) => dir === '.')
+  // 末尾加上 /：写的是包目录自己时也算在这个包里
+  return ownerOf(packages, `${relative}/`) ?? packages.find(({ dir }) => dir === '.')
 }
 
 interface Described {

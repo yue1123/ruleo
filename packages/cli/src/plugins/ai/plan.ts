@@ -18,11 +18,11 @@ import type { HookEntry, HookMerge } from './hook-file.ts'
 
 import { TOOLS } from './tools.ts'
 import { editBlock } from './blocks.ts'
-import { hookToolOf } from './ledger.ts'
 import { hookDirectory } from './hooks.ts'
 import { UnreadableError } from './jsonc.ts'
 import { compareStrings } from '../../index.ts'
 import { renderCodex, renderEntry } from './mcp.ts'
+import { decide, hookToolOf, ledgerHash } from './ledger.ts'
 import { mergeHooks, isEmptyHookFile } from './hook-file.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 import { sha, kindOf, readMaybe, isExecutable } from './files.ts'
@@ -52,11 +52,11 @@ export interface Change {
   /** 哪些工具读它；从账本里清掉的文件不知道 */
   tools: ToolId[]
   /** keep 时：团队仓库里已经没有它了 */
-  orphaned?: boolean
+  orphaned?: true
   /** unreadable 时读不出来的原因；skip 时要写的位置被什么占着（同名的文件不是 ruleo 写的时没有） */
   reason?: string
   /** unapproved 时：在用的还是旧版本 */
-  isOutdated?: boolean
+  outdated?: true
 }
 
 export interface Plan {
@@ -185,39 +185,6 @@ function rewrite({ plan, created }: Planning, file: string, { before, after, isE
   }
 }
 
-interface CopyHashes {
-  next: string
-  disk: string | undefined
-  recorded: string | undefined
-  /** 只改了文件名的大小写 */
-  isRenamed: boolean
-}
-
-function decideCopy(
-  { next, disk, recorded, isRenamed }: CopyHashes,
-  isForced: boolean,
-): 'add' | 'current' | 'keep' | 'skip' | 'update' {
-  if (disk === undefined) return 'add'
-  const isOurs = isForced || disk === recorded
-  // 旧名字的会被删掉，内容一样也要重新写：先删后写，文件名的大小写跟着换过来
-  if (isRenamed && isOurs) return 'update'
-  if (disk === next) return 'current'
-  if (isOurs) return 'update'
-  return recorded === undefined ? 'skip' : 'keep'
-}
-
-/** 这个文件在账本里记成什么；undefined 是不记 */
-function ledgerHash(
-  action: ChangeAction,
-  { next, recorded, isForced }: { next: string; recorded: string | undefined; isForced: boolean },
-): string | undefined {
-  // 你改过的：还记着 ruleo 上次写的，下次照样认得出是你改过
-  if (action === 'keep' || action === 'skip') return recorded
-  // 恰好一样、但账本里没有的不是 ruleo 写的：不记（--force 才认领）
-  if (action === 'current' && recorded === undefined && !isForced) return undefined
-  return next
-}
-
 async function planCopies(planning: Planning) {
   const { plan, desired, state, isForced } = planning
   const files = plan.state.files
@@ -233,10 +200,10 @@ async function planCopies(planning: Planning) {
     const next = sha(content)
     const previous = disk === undefined ? undefined : retired.get(file.toLowerCase())
     const recorded = state.files[file] ?? (previous && state.files[previous])
-    const decided = decideCopy(
-      { next, disk: disk && sha(disk), recorded, isRenamed: previous !== undefined },
-      isForced,
-    )
+    const current = disk && sha(disk)
+    // 只改了文件名大小写的：旧名字的会被删掉，内容一样也要重新写，先删后写，大小写跟着换过来
+    const isRenamed = previous !== undefined && (isForced || current === recorded)
+    const decided = isRenamed ? 'update' : decide({ wanted: next, current, recorded }, isForced)
     const isOurs = isForced || recorded !== undefined
     // 内容一样、只差可执行权限（以前同步时没有带上）。只加不去：你自己加的权限留着
     const isModeMissing =
@@ -258,14 +225,13 @@ async function planCopies(planning: Planning) {
 /** 还没同意的 skill：只报出来。返回旧版本的文件，它们原样留着、照旧记在账本里 */
 function planHeldSkills({ plan, desired, state }: Planning): string[] {
   for (const { name, directory, tools, recorded } of desired.heldSkills) {
-    const isOutdated = recorded.length > 0
     plan.changes.push({
       action: 'unapproved',
       kind: 'skill',
       file: directory,
       name,
       tools,
-      ...(isOutdated && { isOutdated }),
+      ...(recorded.length > 0 && { outdated: true }),
     })
     for (const file of recorded) {
       const hash = state.files[file]
@@ -429,7 +395,7 @@ function hookChanges({ changes, ledger }: HookMerge, file: string, tool: ToolId)
       name,
       tools: [tool],
       ...(action === 'keep' && version === undefined && { orphaned: true }),
-      ...(action === 'unapproved' && version !== undefined && { isOutdated: true }),
+      ...(action === 'unapproved' && version !== undefined && { outdated: true }),
     }
   })
 }
@@ -472,6 +438,6 @@ async function planBlocks(planning: Planning) {
 }
 
 /** 有没处理完的文件：读不出来，或标记坏了。uninstall 时要留着账本，等修好了再来一次 */
-export function hasUnresolved({ state }: Plan): boolean {
+export function hasUnresolved(state: AiState): boolean {
   return [state.mcp, state.hooks, state.blocks].some((part) => Object.keys(part).length > 0)
 }

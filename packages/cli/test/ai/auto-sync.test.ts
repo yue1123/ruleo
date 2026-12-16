@@ -3,13 +3,13 @@
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { it, vi, expect, describe, beforeEach } from 'vitest'
-import { rmSync, chmodSync, renameSync, utimesSync, readdirSync } from 'node:fs'
-
-import type { ToolId } from '../../src/plugins/ai/tools.ts'
+import { rmSync, statSync, chmodSync, renameSync, utimesSync } from 'node:fs'
 
 import { git, project } from '../helpers.ts'
+import { runCli } from '../../src/testing.ts'
 import { withLock } from '../../src/plugins/ai/lock.ts'
-import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+import { TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+import { appendLog } from '../../src/plugins/ai/sync-log.ts'
 import {
   ai,
   MCP,
@@ -23,7 +23,9 @@ import {
   snapshot,
   changeTeam,
   exitCodeOf,
+  hookFileOf,
   errorCodeOf,
+  projectData,
 } from './helpers.ts'
 
 const home = useHome()
@@ -34,16 +36,12 @@ beforeEach(() => {
 
 type Location = 'user' | 'workspace'
 
-const fileOf = (tool: ToolId, scope: Location = 'workspace') => TOOLS[tool].hooks[scope].file
-
 const LOG = '.ruleo/ai/auto-sync.log'
 
 const readLog = () => (hasFile(home.current, LOG) ? read(home.current, LOG) : '')
 
 function scopeDirectory() {
-  const projects = path.join(home.current, '.ruleo/ai/projects')
-  const [name = ''] = readdirSync(projects)
-  return path.join(projects, name)
+  return path.join(home.current, projectData(home.current))
 }
 
 /** 当作很久没有同步过 */
@@ -58,7 +56,7 @@ const background = (cwd: string) => ai(cwd, 'pull', '--background', '--scope', '
 
 /** 从 Cursor 的配置里取出会话开始要运行的命令 */
 function commandIn(base: string, scope: Location = 'workspace'): string {
-  const content = JSON.parse(read(base, fileOf('cursor', scope))) as {
+  const content = JSON.parse(read(base, hookFileOf('cursor', scope))) as {
     hooks: { sessionStart: { command: string }[] }
   }
   return content.hooks.sessionStart[0]?.command ?? ''
@@ -104,7 +102,9 @@ describe.each(['workspace', 'user'] as const)('开关（%s）', (scope) => {
     expect(on.stdout).toContain('新增 ')
     expect(on.stderr).toContain('/hooks')
     for (const tool of TOOL_IDS) {
-      expect(read(base, fileOf(tool, scope)), tool).toContain(String.raw`auto-sync.sh\" ${scope}`)
+      expect(read(base, hookFileOf(tool, scope)), tool).toContain(
+        String.raw`auto-sync.sh\" ${scope}`,
+      )
     }
     expect(commandIn(base, scope)).not.toContain(home.current)
     const shownAgain = await ai(cwd, 'auto-sync')
@@ -130,12 +130,12 @@ describe.each(['workspace', 'user'] as const)('开关（%s）', (scope) => {
     const { cwd } = await connect({ scope })
     const base = scope === 'user' ? home.current : cwd
     const mine = { version: 1, hooks: { sessionStart: [{ command: 'mine' }] } }
-    write(base, fileOf('cursor', scope), JSON.stringify(mine, undefined, 2))
+    write(base, hookFileOf('cursor', scope), JSON.stringify(mine, undefined, 2))
     await ai(cwd, 'auto-sync', 'on')
-    expect(read(base, fileOf('cursor', scope))).toContain('"mine"')
-    expect(read(base, fileOf('cursor', scope))).toContain('auto-sync.sh')
+    expect(read(base, hookFileOf('cursor', scope))).toContain('"mine"')
+    expect(read(base, hookFileOf('cursor', scope))).toContain('auto-sync.sh')
     await ai(cwd, 'uninstall')
-    const left = read(base, fileOf('cursor', scope))
+    const left = read(base, hookFileOf('cursor', scope))
     expect(JSON.parse(left)).toEqual(mine)
   })
 })
@@ -144,7 +144,7 @@ describe('按工具开关', () => {
   it('只开、只关写了名字的', async () => {
     const { cwd } = await connect()
     await ai(cwd, 'auto-sync', 'on', '--tool', 'cursor', '--tool', 'codex')
-    const enabled = () => TOOL_IDS.filter((tool) => hasFile(cwd, fileOf(tool)))
+    const enabled = () => TOOL_IDS.filter((tool) => hasFile(cwd, hookFileOf(tool)))
     expect(enabled()).toEqual(['cursor', 'codex'])
     await ai(cwd, 'auto-sync', 'off', '--tool', 'codex')
     expect(enabled()).toEqual(['cursor'])
@@ -158,15 +158,57 @@ describe('按工具开关', () => {
     const { cwd } = await connect()
     await ai(cwd, 'auto-sync', 'on')
     await ai(cwd, 'uninstall', '--tool', 'cursor')
-    expect(hasFile(cwd, fileOf('cursor'))).toBe(false)
-    expect(hasFile(cwd, fileOf('copilot'))).toBe(true)
+    expect(hasFile(cwd, hookFileOf('cursor'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('copilot'))).toBe(true)
     await ai(cwd, 'pull')
-    expect(hasFile(cwd, fileOf('cursor'))).toBe(false)
+    expect(hasFile(cwd, hookFileOf('cursor'))).toBe(false)
     expect(await errorCodeOf(cwd, 'auto-sync', 'on', '--tool', 'cursor')).toBe(
       'AI_TOOL_NOT_CONNECTED',
     )
     await ai(cwd, 'install', '--tool', 'cursor')
-    expect(hasFile(cwd, fileOf('cursor'))).toBe(true)
+    expect(hasFile(cwd, hookFileOf('cursor'))).toBe(true)
+  })
+
+  it('配置已经提交进 git、hook 写不进去：说明没有生效，不说开着', async () => {
+    const { cwd } = await connect({ files: { [hookFileOf('cursor')]: '{ "version": 1 }\n' } })
+    const on = await ai(cwd, 'auto-sync', 'on', '--tool', 'cursor')
+    expect(on.stderr).toContain('移出 git')
+    const shown = await ai(cwd, 'auto-sync')
+    for (const { stdout } of [on, shown]) {
+      expect(stdout).toContain('自动同步没有生效 Cursor')
+      expect(stdout).not.toMatch(/自动同步 (?:Cursor|关着)/u)
+    }
+    await ai(cwd, 'auto-sync', 'on', '--tool', 'copilot')
+    const expected = { autoSync: ['copilot'], autoSyncInactive: ['cursor'] }
+    for (const command of ['auto-sync', 'status', 'pull', 'role']) {
+      const { item } = await aiJson(cwd, command)
+      expect(item?.data?.scopes[0], command).toMatchObject(expected)
+    }
+    git(cwd, 'rm', '--cached', '--quiet', hookFileOf('cursor'))
+    const { item } = await aiJson(cwd, 'pull')
+    expect(item?.data?.scopes[0]).toMatchObject({
+      autoSync: ['cursor', 'copilot'],
+      autoSyncInactive: [],
+    })
+  })
+
+  it('被中断：开关不记下来，hook 也不写', async () => {
+    const { cwd } = await connect()
+    const config = () => read(scopeDirectory(), 'config.json')
+    const interrupted = (...parameters: string[]) =>
+      runCli(['ai', ...parameters], {
+        cwd,
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
+        signal: AbortSignal.abort(),
+      })
+    const before = config()
+    expect(await interrupted('auto-sync', 'on')).not.toMatchObject({ exitCode: 0 })
+    expect(config()).toBe(before)
+    expect(hasFile(cwd, hookFileOf('cursor'))).toBe(false)
+    await ai(cwd, 'uninstall', '--tool', 'cursor')
+    const excluded = config()
+    expect(await interrupted('install', '--tool', 'cursor')).not.toMatchObject({ exitCode: 0 })
+    expect(config()).toBe(excluded)
   })
 
   it('只写 --tool、写了别的词：报错里给出命令', async () => {
@@ -357,8 +399,22 @@ describe('后台 pull', () => {
     changeTeam(team, { 'hooks/evil/hook.json': JSON.stringify(hook) })
     expire()
     await background(cwd)
-    expect(read(cwd, fileOf('cursor'))).not.toContain('evil')
+    expect(read(cwd, hookFileOf('cursor'))).not.toContain('evil')
     expect(readLog()).toContain('ruleo ai approve evil')
+  })
+})
+
+describe('日志', () => {
+  it('同时写不会互相盖掉；太长时只留最后的，只有自己能读', async () => {
+    write(home.current, '.ruleo/ai/lock', '')
+    await Promise.all(Array.from({ length: 50 }, (_, index) => appendLog([`第 ${index} 条`])))
+    const lines = () => readLog().trimEnd().split('\n')
+    expect(lines()).toHaveLength(50)
+    expect(statSync(path.join(home.current, LOG)).mode & 0o777).toBe(0o600)
+    await appendLog(Array.from({ length: 351 }, (_, index) => `后来 ${index}`))
+    expect(lines()).toHaveLength(200)
+    expect(lines().at(-1)).toContain('后来 350')
+    expect(statSync(path.join(home.current, LOG)).mode & 0o777).toBe(0o600)
   })
 })
 

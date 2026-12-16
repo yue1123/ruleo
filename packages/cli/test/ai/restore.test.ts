@@ -68,6 +68,22 @@ describe('还原规则', () => {
     })
   })
 
+  it.each([
+    ['列表不缩进', 'paths:\n- "src/**"\n- docs/**\ntitle: x', 'title: x'],
+    [
+      '列表中间有空行和注释',
+      'paths:\n  - a\n\n# 说明\n  - b\n\n# 标题\ntitle: x',
+      '\n# 标题\ntitle: x',
+    ],
+    ['只有 paths:', 'paths:\n- a', undefined],
+  ])('团队的 paths: %s：旧的整段换掉', (_name, header, rest) => {
+    const base = `---\n${header}\n---\n\n正文\n`
+    const text = '---\nglobs: lib/**\nalwaysApply: false\n---\n\n正文\n'
+    expect(restoreRule('cursor', text, base)).toEqual({
+      source: `---\npaths:\n  - "lib/**"\n${rest === undefined ? '' : `${rest}\n`}---\n\n正文\n`,
+    })
+  })
+
   it('改成对全部文件生效：去掉 paths:；frontmatter 空了就整段去掉', () => {
     const text = '---\nalwaysApply: true\n---\n\n第一段。\n'
     const restored = restoreRule('cursor', text, BASE)

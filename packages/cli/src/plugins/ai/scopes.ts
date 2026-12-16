@@ -7,9 +7,11 @@ import { existsSync } from 'node:fs'
 import type { Context } from '../../index.ts'
 import type { ScopeReport } from './report.ts'
 import type { Scope, ToolId } from './tools.ts'
-import type { AiConfig, ScopeLocation } from './state.ts'
+import type { AiState, AiConfig, ScopeLocation } from './state.ts'
 
 import { redact } from './redact.ts'
+import { hookToolOf } from './ledger.ts'
+import { AUTO_SYNC } from './hook-file.ts'
 import { UsageError } from '../../index.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
 import { locate, readConfig, teamRepositoryOf } from './state.ts'
@@ -42,32 +44,46 @@ export function activeTools(config: AiConfig): ToolId[] {
   return selectedTools(config).filter((tool) => installed.has(tool))
 }
 
-/** 开着自动同步的工具 */
+/** 选中了、但机器上没装的。没写 --tool 就是「装了的都给」，没装的不用提 */
+export function missingTools(config: AiConfig): ToolId[] {
+  if (config.tools === undefined) return []
+  const active = new Set(activeTools(config))
+  return selectedTools(config).filter((tool) => !active.has(tool))
+}
+
+/** 打开了自动同步的工具；hook 不一定写进去了（配置提交进了 git、在 Windows 上），见 hasAutoSyncHook */
 export function autoSyncTools(config: AiConfig): ToolId[] {
   const { autoSync } = config
   if (autoSync === undefined) return []
   return activeTools(config).filter((tool) => autoSync === 'all' || autoSync.includes(tool))
 }
 
+/** 账本里记着自动同步的 hook 写进了这个工具 */
+function hasAutoSyncHook(scope: Scope, tool: ToolId, { hooks }: AiState): boolean {
+  return Object.entries(hooks).some(
+    ([file, records]) => records[AUTO_SYNC] !== undefined && hookToolOf(scope, file) === tool,
+  )
+}
+
+/** `state` 是这个范围现在的账本：自动同步有没有生效看它，不看开关 */
 export function describeScope(
   { location, config }: ConnectedScope,
   rev: string | undefined,
+  state: AiState,
 ): Omit<ScopeReport, 'changes'> {
-  const active = activeTools(config)
+  const syncing = autoSyncTools(config)
+  const isSyncing = (tool: ToolId) => hasAutoSyncHook(location.scope, tool, state)
   return {
     scope: location.scope,
     base: location.base,
     repo: redact(config.repo),
     rev,
     pin: config.pin,
-    tools: active,
-    // 没写 --tool 就是「装了的都给」，没装的不用提
-    missingTools:
-      config.tools === undefined
-        ? []
-        : selectedTools(config).filter((tool) => !active.includes(tool)),
+    tools: activeTools(config),
+    missingTools: missingTools(config),
     excludedTools: config.excludedTools ?? [],
-    autoSync: autoSyncTools(config),
+    autoSync: syncing.filter((tool) => isSyncing(tool)),
+    autoSyncInactive: syncing.filter((tool) => !isSyncing(tool)),
     roles: config.roles ?? [],
   }
 }
