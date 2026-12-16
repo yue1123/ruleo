@@ -8,9 +8,14 @@ import { it, expect, describe } from 'vitest'
 import { styleText, stripVTControlCharacters } from 'node:util'
 
 import type { Terminal } from '../src/index.ts'
+import type { CliError } from '../src/core/errors.ts'
+import type { Runnable } from '../src/core/registry/create.ts'
 
 import { runCli } from '../src/testing.ts'
-import { API, project, HELLO_PROJECT } from './helpers.ts'
+import { invoke } from '../src/core/run/invoke.ts'
+import { createTrace } from '../src/core/trace.ts'
+import { createRegistry } from '../src/core/registry/create.ts'
+import { API, project, failureOf, HELLO_PROJECT } from './helpers.ts'
 
 /** 期望的颜色码照内核的做法生成：不看运行用例的进程接没接着终端 */
 const RAW = { validateStream: false }
@@ -371,6 +376,22 @@ export default defineConfig({
     const debug = await runCli(['hello:context', '--json', '--debug'], { cwd })
     expect(() => JSON.parse(debug.stdout) as unknown).not.toThrow()
     expect(debug.stderr).toContain('log.debug 的内容')
+  })
+
+  it('stdout 只有结果：console.dir、加载配置时打的日志也写到 stderr', async () => {
+    const cwd = project({
+      'ruleo.config.ts': `
+console.log('加载配置')
+export default { plugins: [{ name: 'p', apiVersion: 1, commands: { go: { description: 'x', run: async () => ({ run: () => {
+  console.dir({ a: 1 })
+  console.table([1])
+  return { ok: true }
+} }) } } }] }
+`,
+    })
+    const { stdout, stderr } = await runCli(['go', '--json'], { cwd })
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true })
+    expect(stderr).toContain('加载配置\n{ a: 1 }\n')
   })
 
   it('--debug 在 stderr 列出每一步：找到的配置、注册了什么、加载和执行了哪个模块', async () => {
@@ -795,6 +816,27 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         '里的错误后重试：配置里抛错',
       ],
       [
+        '配置导出的是 Promise',
+        { 'ruleo.config.ts': `export default (async () => ({ plugins: [] }))()` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '要默认导出配置',
+      ],
+      [
+        '配置导出的是数组',
+        { 'ruleo.config.ts': `export default [{ name: 'p', apiVersion: 1 }]` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '要默认导出配置',
+      ],
+      [
+        '配置里写了不认识的键',
+        { 'ruleo.config.ts': `export default { plugin: [] }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 plugin 改成 plugins、scriptInfo 或 generate：ruleo.config.ts 只认这三个键。',
+      ],
+      [
         'scriptInfo 里的说明不是字符串',
         {
           'ruleo.config.ts': `export default { scriptInfo: { common: { dev: { text: '启动' } } } }`,
@@ -937,6 +979,13 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         'ruleo.config.ts 里有两个名为「p」的插件，去掉重复的一个。',
       ],
       [
+        '和内置插件重名',
+        { 'ruleo.config.ts': `export default { plugins: [{ name: 'check', apiVersion: 1 }] }` },
+        ['--help'],
+        'PLUGIN_DUPLICATE',
+        '给 ruleo.config.ts 里名为「check」的插件换个名字：ruleo 的内置插件已经用了这个名字。',
+      ],
+      [
         '插件 API 版本不兼容',
         { 'ruleo.config.ts': `export default { plugins: [{ name: 'old', apiVersion: 0 }] }` },
         ['--help'],
@@ -1048,6 +1097,101 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
     expect(json.exitCode).toBe(2)
     expect(json).toMatchObject({ ok: false, error: { code } })
     expect(json.error?.message).toContain(message)
+  })
+
+  it('当前目录已经被删除', async () => {
+    const cwd = path.join(project({}), 'removed')
+    const { exitCode, stderr } = await runCli(['--help'], { cwd })
+    expect({ exitCode, stderr }).toEqual({
+      exitCode: 2,
+      stderr: '换到一个存在的目录再运行：当前目录已经被删除或改名了。\n',
+    })
+    expect(await runJson(cwd, '--help')).toMatchObject({ error: { code: 'CWD_NOT_FOUND' } })
+  })
+
+  it('一次执行几条时，--debug 也带上出错那一条的原因和堆栈', async () => {
+    const cwd = project(
+      PLUGIN(
+        `subcommands: { check: { boom: { description: 'x', run: run(() => { throw new Error('炸了') }) } } }`,
+      ),
+    )
+    const quiet = await runCli(['check', 'boom'], { cwd })
+    expect(quiet.stdout).not.toContain('    at ')
+    for (const options of [
+      { argv: ['check', 'boom', '--debug'], env: {} },
+      { argv: ['check', 'boom'], env: { RULEO_DEBUG: '1' } },
+    ]) {
+      const { stdout } = await runCli(options.argv, { cwd, env: options.env })
+      expect(stdout).toContain('原因：\n  Error: 炸了\n      at ')
+    }
+  })
+
+  it('data 不能转成 JSON 时只算那一条出错，别的结果照常给出', async () => {
+    const cwd = project(
+      PLUGIN(
+        `commands: { all: { description: 'x', multiple: true, subcommands: {
+          big: { description: 'x', run: run(() => ({ ok: true, data: 1n })) },
+          good: { description: 'x', run: run(() => ({ ok: true })) },
+        } } }`,
+      ),
+    )
+    const { exitCode, items } = await runJson(cwd, 'all')
+    expect(exitCode).toBe(2)
+    expect(items).toMatchObject([
+      {
+        name: 'all big',
+        error: {
+          code: 'PLUGIN_INVALID_RESULT',
+          message: expect.stringContaining(
+            '的 all big 返回值不对，data 不能转成 JSON（Do not know how to serialize a BigInt）',
+          ) as string,
+        },
+      },
+      { name: 'all good', status: 'ok' },
+    ])
+    // 文字输出用不到 data
+    const text = await runCli(['all'], { cwd })
+    expect(text.exitCode).toBe(0)
+  })
+
+  it('内置插件出错时不让人从 ruleo.config.ts 里去掉它：它不在那里', async () => {
+    const crash = (): Promise<unknown> =>
+      Promise.resolve({
+        run: () => {
+          throw new Error('炸了')
+        },
+      })
+    const builtin = {
+      name: 'builtin',
+      apiVersion: 1,
+      commands: {
+        go: { description: 'x', run: crash },
+        all: {
+          description: 'x',
+          multiple: true as const,
+          subcommands: { one: { description: 'x', run: () => Promise.reject(new Error('炸了')) } },
+        },
+      },
+    }
+    const { commands } = createRegistry([], [builtin])
+    const go = commands.get('go')
+    const one = commands.get('all')?.subcommands?.get('one')
+    for (const runnable of [go, one]) {
+      const error = await failureOf(
+        invoke(
+          runnable as Runnable,
+          { mode: {} } as never,
+          createTrace(false, () => {}),
+          {
+            canSetExitCode: false,
+          },
+        ),
+      )
+      const { message } = error as CliError
+      expect(message).toMatch(/^升级 @ruleo\/cli 后重试/u)
+      expect(message).toContain('炸了')
+      expect(message).not.toContain('ruleo.config.ts')
+    }
   })
 
   it('--debug 时带上一路的原因和堆栈', async () => {

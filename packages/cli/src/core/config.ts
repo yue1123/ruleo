@@ -27,6 +27,8 @@ export interface LoadedConfig {
   file: string | undefined
 }
 
+const CONFIG_KEYS = new Set(['plugins', 'scriptInfo', 'generate'])
+
 export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   const directory = findUp(cwd, [CONFIG_FILE])
   if (directory === undefined) return { config: {}, file: undefined }
@@ -41,10 +43,19 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
     })
   }
   const config = module.default
-  if (!isObject(config)) {
+  // 数组和 Promise 也是对象：不拦的话里面的插件会悄悄全部不加载
+  if (!isPlainObject(config) || typeof config.then === 'function') {
     throw cliError(
       'CONFIG_INVALID',
       `${file} 要默认导出配置：export default defineConfig({ plugins: [...] })（defineConfig 从 @ruleo/cli 引入）。`,
+    )
+  }
+  // 键名写错（plugin）时插件会悄悄不加载，少跑的检查看起来像通过了
+  const unknown = Object.keys(config).find((key) => !CONFIG_KEYS.has(key))
+  if (unknown !== undefined) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `把 ${file} 的 ${unknown} 改成 plugins、scriptInfo 或 generate：ruleo.config.ts 只认这三个键。`,
     )
   }
   if (config.plugins !== undefined && !Array.isArray(config.plugins)) {

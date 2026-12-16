@@ -55,6 +55,24 @@ export default {
           setTimeout(() => resolve({ ok: true }), 30_000)
           log.info('ready')
         })),
+        // 一边写日志一边跑，最后发现问题
+        chatty: command(async ({ log }) => {
+          for (let index = 0; index < 20; index += 1) {
+            log.info('第 ' + index + ' 行')
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          return { ok: false }
+        }),
+        // 被中断之后才要把终端交给子进程
+        tardy: command(async ({ foreground, cwd, log, signal }) => {
+          await new Promise((resolve) => {
+            const timer = setTimeout(resolve, 30_000)
+            signal.addEventListener('abort', () => { clearTimeout(timer); resolve() })
+            log.info('ready')
+          })
+          const code = await foreground(process.execPath, ['started.mjs'], { cwd })
+          return { ok: code === 0, exitCode: code }
+        }),
         // 把终端交给子进程，按它的退出码退出
         handover: command(async ({ foreground, cwd }) => {
           const code = await foreground(process.execPath, ['child.mjs'], { cwd })
@@ -65,6 +83,7 @@ export default {
   ],
 }
 `,
+  'started.mjs': `import { writeFileSync } from 'node:fs'\nwriteFileSync('started.txt', '')\n`,
   // 收到 SIGINT 后收尾 0.5 秒再以 5 退出；不处理 SIGTERM
   'child.mjs': `
 process.on('SIGINT', () => {
@@ -134,6 +153,24 @@ export default {
     const result = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' })
     expect(result.stdout).toBe('✓ big（p）\n')
     expect(result.stderr).toBe('')
+  })
+
+  it('读 stderr 的下游提前关了：检查照常跑完，结果和退出码不变', () => {
+    const cwd = project(PROCESS_PROJECT)
+    const command = `{ "${process.execPath}" "${BIN}" chatty 2>&1 >out.txt; echo $? >code.txt; } | head -1`
+    expect(spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' }).stdout).toBe('第 0 行\n')
+    expect(readFileSync(path.join(cwd, 'code.txt'), 'utf8')).toBe('1\n')
+    expect(readFileSync(path.join(cwd, 'out.txt'), 'utf8')).toBe('✗ chatty（p）\n')
+  })
+
+  it('当前目录已经被删除：退出码 2，说清楚怎么办，不是 Node 的堆栈', () => {
+    const cwd = project({ 'gone/.keep': '' })
+    const command = `cd gone && rm -rf ../gone && "${process.execPath}" "${BIN}" check`
+    const { status, stderr } = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' })
+    expect({ status, stderr }).toEqual({
+      status: 2,
+      stderr: '换到一个存在的目录再运行：当前目录已经被删除或改名了。\n',
+    })
   })
 
   it('--debug 的信息写到 stderr，不影响 stdout 里的 JSON', () => {
@@ -245,6 +282,13 @@ describe('信号', () => {
   it('终端交给了子进程：只发给 ruleo 的 SIGTERM 转给子进程，子进程被它结束时退出码是 143', async () => {
     const { status, stdout } = await interrupt(project(PROCESS_PROJECT), 'handover', 'SIGTERM')
     expect({ status, stdout }).toEqual({ status: 143, stdout: '' })
+  })
+
+  it('已经被中断时不再起子进程：按了 Ctrl+C 就不该再跑下一步', async () => {
+    const cwd = project(PROCESS_PROJECT)
+    const { status } = await interrupt(cwd, 'tardy', 'SIGINT')
+    expect(status).toBe(130)
+    expect(existsSync(path.join(cwd, 'started.txt'))).toBe(false)
   })
 
   it('插件不理会中断时，等一小会儿就强制退出', async () => {

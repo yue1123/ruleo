@@ -88,6 +88,11 @@ async function foreground(
   })
   return new Promise((resolve, reject) => {
     flush(() => {
+      // 已经被中断：不再起下一步。起了也等不到它跑完，宽限期一到 ruleo 就退出，留下一个没人管的进程
+      if (abort.signal.aborted) {
+        resolve(state.signalCode ?? SIGNAL_EXIT_CODES.SIGINT)
+        return
+      }
       const child = spawn(target.command, target.parameters, {
         cwd,
         stdio: 'inherit',
@@ -106,8 +111,17 @@ async function foreground(
   })
 }
 
+/** 当前目录已经被删除时 Node 会抛错：给空字符串，由内核报成一句能看懂的话 */
+function currentDirectory(): string {
+  try {
+    return process.cwd()
+  } catch {
+    return ''
+  }
+}
+
 const io = {
-  cwd: process.cwd(),
+  cwd: currentDirectory(),
   env: process.env,
   self: { node: process.execPath, script: import.meta.filename },
   terminal:
@@ -136,7 +150,11 @@ function onStreamError(error: NodeJS.ErrnoException): void {
 }
 
 process.stdout.on('error', onStreamError)
-process.stderr.on('error', onStreamError)
+// stderr 上只有日志和报错，没人读了不影响结果：接着跑完，结果和退出码照常。
+// 不能像 stdout 那样退出：stdout 只在算出结果以后才写，这里多半还没跑完，退出码会变成 0
+process.stderr.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EPIPE') onUncaught(error)
+})
 process.on('uncaughtException', onUncaught)
 process.on('unhandledRejection', onUncaught)
 

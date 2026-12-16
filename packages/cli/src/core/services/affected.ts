@@ -33,8 +33,9 @@ export async function findAffected(root: string, packages: WorkspacePackage[]): 
     git(root, ['diff', '--name-only', '--no-renames', '--relative', '-z', base]),
     git(root, ['ls-files', '--others', '--exclude-standard', '-z']),
   ])
-  const files = [...new Set([...splitNul(tracked), ...splitNul(untracked)])].toSorted(
-    (left, right) => compareStrings(left, right),
+  const ownUntracked = splitNul(untracked).filter((file) => !isForeignRepository(packages, file))
+  const files = [...new Set([...splitNul(tracked), ...ownUntracked])].toSorted((left, right) =>
+    compareStrings(left, right),
   )
   return { base, files, ...affectedBy(packages, files) }
 }
@@ -68,6 +69,18 @@ export function affectedBy(
   return { all: isAll, packages: packages.filter((candidate) => affected.has(candidate.name)) }
 }
 
+/**
+ * 未跟踪的里面结尾带 `/` 的是另一个 git 仓库：git 不进去看，只列出目录。没写进 .gitignore 的嵌套 worktree
+ * （AI 工具常建在 `.claude/worktrees/` 下）就是这样。它和这个仓库的包没关系时不算改动，不然一直都是「所有包受影响」
+ */
+function isForeignRepository(packages: WorkspacePackage[], file: string): boolean {
+  if (!file.endsWith('/')) return false
+  return packages.every(({ dir }) => {
+    const directory = `${dir}/`
+    return dir === '.' || (!file.startsWith(directory) && !directory.startsWith(file))
+  })
+}
+
 /** 文件所在的子包：目录最深的那个；不在任何子包里时是 undefined */
 function ownerOf(children: WorkspacePackage[], file: string): WorkspacePackage | undefined {
   let found: WorkspacePackage | undefined
@@ -86,7 +99,7 @@ async function findBase(root: string): Promise<string> {
   } catch (error) {
     throw cliError(
       'AFFECTED_NOT_GIT',
-      `在有提交的 git 仓库里才能算出这次改动了什么：${root} 不是 git 仓库、还没有提交，或者没有安装 git。改成检查全部（不只查改动的部分）。`,
+      `在有提交的 git 仓库里才能算出这次改动了什么：${root} 不是 git 仓库、还没有提交，或者没有安装 git。改成检查全部（不只查改动的部分）。\n${errorMessage(error)}`,
       { cause: error },
     )
   }
@@ -95,9 +108,13 @@ async function findBase(root: string): Promise<string> {
     const base = await git(root, ['merge-base', 'HEAD', main])
     return base.trim()
   } catch (error) {
+    // 完整的仓库里没有共同的提交，是当前分支本来就另起了历史：取多少都没用，git 也会拒绝 --unshallow
+    const fix = (await isShallow(root))
+      ? '运行 git fetch --unshallow 取回完整的历史'
+      : '改成检查全部（不只查改动的部分）'
     throw cliError(
       'AFFECTED_NO_BASE',
-      `运行 git fetch --unshallow 取回完整的历史：当前分支和主分支 ${main} 没有共同的提交，算不出这次改动了什么。\n${errorMessage(error)}`,
+      `${fix}：当前分支和主分支 ${main} 没有共同的提交，算不出这次改动了什么。\n${errorMessage(error)}`,
       { cause: error },
     )
   }
@@ -110,18 +127,37 @@ async function findMain(root: string): Promise<string> {
     '--short',
     'refs/remotes/origin/HEAD',
   ])
-  if (remoteDefault !== undefined && remoteDefault.trim() !== '') return remoteDefault.trim()
-  for (const reference of MAIN_BRANCHES) {
+  // origin/HEAD 不会自己更新：远端的主分支改过名的话，它还指着已经删掉的那个，所以和别的一样先看在不在
+  const candidates = [
+    ...(remoteDefault === undefined ? [] : [remoteDefault.trim()]),
+    ...MAIN_BRANCHES,
+  ]
+  for (const reference of candidates) {
     // 一个一个试，找到就停
 
     if ((await tryGit(root, ['rev-parse', '--verify', '--quiet', reference])) !== undefined) {
       return reference
     }
   }
+  const reason = '仓库里找不到主分支（origin/HEAD、main、master 都没有），算不出这次改动了什么'
+  if ((await tryGit(root, ['remote', 'get-url', 'origin'])) === undefined) {
+    throw cliError(
+      'AFFECTED_NO_BASE',
+      `把主分支改名为 main（git branch -m <现在的名字> main），或者改成检查全部（不只查改动的部分）：${reason}，也没有名为 origin 的远端。`,
+    )
+  }
+  // 多半是 CI：只拉了当前这一个提交。写明取到哪个引用，不依赖这个克隆配置的 fetch 范围
+  const unshallow = (await isShallow(root)) ? '--unshallow ' : ''
   throw cliError(
     'AFFECTED_NO_BASE',
-    '运行 git remote set-head origin --auto 记下远端的默认分支：仓库里找不到主分支（origin/HEAD、main、master 都没有），算不出这次改动了什么。',
+    `运行 git fetch ${unshallow}origin main:refs/remotes/origin/main && git remote set-head origin main 取回主分支（不叫 main 时换成它的名字；GitHub Actions 的 checkout 写上 fetch-depth: 0 也行）：${reason}。`,
   )
+}
+
+/** 浅克隆：只有最近的几个提交 */
+async function isShallow(root: string): Promise<boolean> {
+  const output = await tryGit(root, ['rev-parse', '--is-shallow-repository'])
+  return output?.trim() === 'true'
 }
 
 async function git(root: string, parameters: string[]): Promise<string> {

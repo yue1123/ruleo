@@ -6,11 +6,11 @@ import type { ContextOf } from '../../api/context.ts'
 import type { Runnable } from '../registry/create.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
 
-import { loadHandler } from './load.ts'
 import { checkResult } from './result.ts'
 import { formatDuration } from '../trace.ts'
+import { CliError, cliError } from '../errors.ts'
 import { isUsageError } from '../../api/errors.ts'
-import { CliError, cliError, errorMessage } from '../errors.ts'
+import { loadHandler, crashMessage } from './load.ts'
 
 /**
  * 失败时抛 CliError：一次只执行一条的让它一路抛到最外层，几条一起执行的在 concurrent.ts 里接住、记到这一条上。
@@ -34,7 +34,10 @@ export async function invoke(
   } catch (error) {
     throw fromPlugin(runnable, error)
   }
-  const result = checkResult(runnable, returned, canSetExitCode)
+  const result = checkResult(runnable, returned, {
+    canSetExitCode,
+    isJson: context.mode.json,
+  })
   const end = performance.now()
   trace.step(`执行 ${name}（${formatDuration(end - loaded)}）`)
   return { name, plugin, status: result.ok ? 'ok' : 'issues', durationMs: end - start, result }
@@ -44,14 +47,10 @@ export async function invoke(
  * 插件抛 UsageError 是在告诉使用者怎么改，原样输出；其他异常都算插件自己出错。
  * 内核服务（经上下文调用的 workspace）报的错不是插件的错：已经带着 code 和改法，原样往外传。
  */
-function fromPlugin({ name, plugin }: Runnable, error: unknown): CliError {
+function fromPlugin(runnable: Runnable, error: unknown): CliError {
   if (error instanceof CliError) return error
   if (isUsageError(error)) {
     return new CliError(error.code ?? 'PLUGIN_USAGE', 'usage', error.message, { cause: error })
   }
-  return cliError(
-    'PLUGIN_CRASHED',
-    `插件「${plugin}」的 ${name} 出错了，修复插件或从 ruleo.config.ts 里去掉它：${errorMessage(error)}`,
-    { cause: error },
-  )
+  return cliError('PLUGIN_CRASHED', crashMessage(runnable, error), { cause: error })
 }

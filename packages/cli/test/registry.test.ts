@@ -381,6 +381,19 @@ describe('插件之间', () => {
     expect(failure(...plugins).code).toBe(code)
   })
 
+  it('和内置插件重名：让使用者给自己的插件换名字，不去说配置里有两个', () => {
+    try {
+      createRegistry([leaf], [{ ...leaf }])
+      expect.unreachable()
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: 'PLUGIN_DUPLICATE',
+        message:
+          '给 ruleo.config.ts 里名为「leaf」的插件换个名字：ruleo 的内置插件已经用了这个名字。',
+      })
+    }
+  })
+
   it('旧版 API 写的插件先报版本不对，不去挑它声明的毛病', () => {
     expect(failure({ name: 'old', apiVersion: 0, commands: [] } as unknown as Plugin).code).toBe(
       'PLUGIN_API_VERSION',

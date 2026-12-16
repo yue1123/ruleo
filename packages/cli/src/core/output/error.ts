@@ -12,7 +12,7 @@ export function renderError(error: unknown, options: { json: boolean; debug: boo
   const known = error instanceof CliError ? error : undefined
   const message =
     known?.message ?? (error instanceof Error ? (error.stack ?? error.message) : String(error))
-  const detail = options.debug ? causeChain(known === undefined ? causeOf(error) : error) : ''
+  const detail = options.debug ? debugDetail(known === undefined ? causeOf(error) : error) : ''
   const exitCode = EXIT_CODE.error
   if (!options.json) return { stdout: '', stderr: `${message}\n${detail}`, exitCode }
 
@@ -32,8 +32,8 @@ function causeOf(error: unknown): unknown {
   return error instanceof Error ? error.cause : undefined
 }
 
-/** 从 error 开始沿着 cause 往下，每一层的堆栈 */
-function causeChain(error: unknown): string {
+/** `--debug` 时接在报错后面的：从 error 开始沿着 cause 往下，每一层的堆栈 */
+export function debugDetail(error: unknown): string {
   const lines: string[] = []
   const seen = new Set<unknown>()
   for (

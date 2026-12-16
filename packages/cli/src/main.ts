@@ -21,6 +21,7 @@ import { isEnabled, shouldColor } from './core/io.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createRegistry } from './core/registry/create.ts'
+import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
 import { peekGlobalFlags } from './core/command-line/split.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
@@ -34,7 +35,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
   const trace = createTrace(isDebug, io.stderr)
   let rendered: Rendered
   try {
-    rendered = await dispatch(argv, io, trace)
+    // 从加载配置开始就接管：ruleo.config.ts 和插件入口打的日志也不能混进 stdout
+    rendered = await withConsoleOnStderr(io.stderr, () => dispatch(argv, io, trace))
   } catch (error) {
     rendered = renderError(error, { json: early.json, debug: isDebug })
   }
@@ -47,7 +49,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
 
 async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered> {
   // 用真实路径：找到的包路径、pnpm 给出的路径都是解析过软链接的，cwd 不解析就对不上
-  const cwd = realpathSync(io.cwd)
+  const cwd = resolveCwd(io.cwd)
   trace.step(`进到内核，进程已经运行 ${performance.now().toFixed(1)}ms；cwd ${cwd}`)
 
   const { config, file } = await loadConfig(cwd)
@@ -55,7 +57,7 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
   // 插件注册进 registry；其余的设置经上下文交给插件
   const { plugins = [], ...settings } = config
 
-  const registry = createRegistry([...BUILTIN_PLUGINS, ...plugins])
+  const registry = createRegistry(plugins, BUILTIN_PLUGINS)
   trace.step(
     `注册了 ${String(registry.plugins.length)} 个插件、${String(registry.commands.size)} 条命令`,
   )
@@ -87,7 +89,18 @@ async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered>
     isColored,
   }
   const outcomes = await execute(invocation, environment)
-  return renderOutcomes(command, outcomes, flags, isColored)
+  return renderOutcomes(command, outcomes, flags, { isColored, isDebug: trace.enabled })
+}
+
+function resolveCwd(directory: string): string {
+  try {
+    return realpathSync(directory)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    throw cliError('CWD_NOT_FOUND', '换到一个存在的目录再运行：当前目录已经被删除或改名了。', {
+      cause: error,
+    })
+  }
 }
 
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */

@@ -4,7 +4,7 @@
  */
 
 import path from 'node:path'
-import { it, expect, describe } from 'vitest'
+import { it, vi, expect, describe } from 'vitest'
 import { rmSync, mkdirSync, writeFileSync } from 'node:fs'
 
 import type { WorkspacePackage } from '../src/index.ts'
@@ -177,6 +177,31 @@ describe('affected：在 git 仓库里算这次改动', () => {
     expect(everything.packages.map((item) => item.name)).toEqual(['root', 'a', 'b', 'c'])
   })
 
+  it('嵌套的 worktree、别的 git 仓库不算改动；在子包里的照常算那个包', async () => {
+    const root = repository()
+    git(root, 'worktree', 'add', '--quiet', '.claude/worktrees/other', '-b', 'other')
+    write(root, 'packages/c/src/index.ts', 'export const c = 2\n')
+    expect(await affected(root)).toEqual({ files: ['packages/c/src/index.ts'], packages: ['c'] })
+    expect(await affected(path.join(root, '.claude/worktrees/other'))).toEqual({
+      files: [],
+      packages: [],
+    })
+
+    write(root, 'packages/b/vendor/index.ts', 'export {}\n')
+    git(path.join(root, 'packages/b/vendor'), 'init', '--quiet')
+    expect(await affected(root)).toEqual({
+      files: ['packages/b/vendor/', 'packages/c/src/index.ts'],
+      packages: ['a', 'b', 'c'],
+    })
+  })
+
+  it('origin/HEAD 指向已经删掉的分支（远端的主分支改过名）：接着找 main', async () => {
+    const root = repository()
+    git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master')
+    write(root, 'packages/c/src/index.ts', 'export const c = 2\n')
+    expect(await affected(root)).toEqual({ files: ['packages/c/src/index.ts'], packages: ['c'] })
+  })
+
   it('一次运行只算一次，几条子命令共用同一份结果', async () => {
     const workspace = createWorkspace(repository())
     expect(await workspace.affected()).toBe(await workspace.affected())
@@ -209,12 +234,68 @@ describe('affected：算不出来时报错，第一行是改法', () => {
     expect((error as CliError).message).toContain('在有提交的 git 仓库里才能算出这次改动了什么')
   })
 
-  it('找不到主分支', async () => {
-    const root = project({ 'package.json': JSON.stringify({ name: 'root' }) })
-    commitAll(root)
-    git(root, 'branch', '--quiet', '--move', 'main', 'develop')
+  const messageOf = async (root: string): Promise<string> => {
     const error = await failureOf(createWorkspace(root).affected())
     expect(error).toMatchObject({ code: 'AFFECTED_NO_BASE', kind: 'usage' })
-    expect((error as CliError).message).toContain('运行 git remote set-head origin --auto')
+    return (error as CliError).message
+  }
+
+  it('git 不让访问这个仓库（dubious ownership）：带上 git 自己的报错，里面有改法', async () => {
+    const root = repository()
+    vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
+    try {
+      const error = await failureOf(createWorkspace(root).affected())
+      expect(error).toMatchObject({ code: 'AFFECTED_NOT_GIT' })
+      expect((error as CliError).message).toContain('safe.directory')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('找不到主分支，也没有远端：说明本地的主分支要叫什么', async () => {
+    const root = repository()
+    git(root, 'branch', '--quiet', '--move', 'main', 'develop')
+    expect(await messageOf(root)).toMatch(
+      /^把主分支改名为 main（git branch -m <现在的名字> main）/u,
+    )
+  })
+
+  it('找不到主分支（CI 里只拉了当前分支的浅克隆）：给出的命令照着敲能用', async () => {
+    const origin = repository()
+    git(origin, 'checkout', '--quiet', '-b', 'feature')
+    write(origin, 'packages/c/src/index.ts', 'export const c = 2\n')
+    git(origin, 'commit', '--quiet', '--all', '--message', 'feat: c')
+    git(origin, 'checkout', '--quiet', 'main')
+    const root = path.join(project({}), 'clone')
+    git(origin, 'clone', '--quiet', '--depth=1', '--branch=feature', `file://${origin}`, root)
+
+    const message = await messageOf(root)
+    const commands = /^运行 (?<fetch>git fetch .+?) && (?<head>git remote set-head .+?) 取回/u.exec(
+      message,
+    )?.groups
+    for (const command of [commands?.fetch, commands?.head]) {
+      git(root, ...(command ?? '').split(' ').slice(1))
+    }
+    expect(await affected(root)).toEqual({ files: ['packages/c/src/index.ts'], packages: ['c'] })
+  })
+
+  it('和主分支没有共同的提交：浅克隆时取回历史，完整的仓库里不这么说（git 会拒绝）', async () => {
+    const root = repository()
+    git(root, 'checkout', '--quiet', '--orphan', 'pages')
+    git(root, 'commit', '--quiet', '--message', 'pages')
+    const message = await messageOf(root)
+    expect(message).toMatch(/^改成检查全部/u)
+    expect(message).not.toContain('--unshallow')
+
+    const shallow = path.join(project({}), 'clone')
+    git(root, 'checkout', '--quiet', 'main')
+    git(root, 'checkout', '--quiet', '-b', 'feature')
+    write(root, 'packages/c/src/index.ts', 'export const c = 2\n')
+    git(root, 'commit', '--quiet', '--all', '--message', 'feat: c')
+    git(root, 'clone', '--quiet', '--depth=1', '--no-single-branch', `file://${root}`, shallow)
+    git(shallow, 'remote', 'set-head', 'origin', 'main')
+    expect(await messageOf(shallow)).toMatch(/^运行 git fetch --unshallow 取回完整的历史/u)
+    git(shallow, 'fetch', '--quiet', '--unshallow')
+    expect(await affected(shallow)).toMatchObject({ packages: ['c'] })
   })
 })

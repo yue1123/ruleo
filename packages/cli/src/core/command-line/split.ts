@@ -44,7 +44,7 @@ export function split(argv: string[]): Split {
       flags[flag] = true
       continue
     }
-    if (word.startsWith('-')) throw beforeCommand(word)
+    if (word.startsWith('-')) throw beforeCommand(word, argv.slice(index + 1))
     return { flags, command: word, rest: argv.slice(index + 1) }
   }
   return { flags, command: undefined, rest: [] }
@@ -78,10 +78,21 @@ export function splitSubcommand(rest: string[]): SubcommandSplit {
   return { flags, subcommand: undefined, rest: [] }
 }
 
-function beforeCommand(word: string): Error {
+/** `following` 是它后面的词 */
+function beforeCommand(word: string, following: string[]): Error {
   const [name = word] = word.split('=', 1)
   const similar = closest(name, LONG_SPELLINGS)
   const allowed = `命令名前面只能写全局参数（${LONG_SPELLINGS.join('、')}）`
+  if (SPELLINGS.has(name)) {
+    return cliError('OPTION_BEFORE_COMMAND', `${name} 是开关，不带值：直接写 ${name}，${allowed}。`)
+  }
+  // 后面没有命令名（ruleo --version）：不是写错了位置，叫人挪到命令名后面也一样报错
+  if (similar === undefined && following.every((each) => each.startsWith('-'))) {
+    return cliError(
+      'OPTION_BEFORE_COMMAND',
+      `没有 ${name} 这个全局参数：运行 pnpm ruleo --help 查看所有命令和参数，${allowed}。`,
+    )
+  }
   return cliError(
     'OPTION_BEFORE_COMMAND',
     similar === undefined

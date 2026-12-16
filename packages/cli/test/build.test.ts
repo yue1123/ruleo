@@ -1,7 +1,7 @@
 /**
  * 构建产物：发布出去的是 tsdown 打包的 dist/，入口、分块和仓库里直接跑源码时不一样。
- * 构建到临时目录后真实运行一遍，不安装依赖：唯一的运行时依赖 jsonc-parser 只有 `turbo-discover --patch` 用到，
- * 这里不测它（打包后装进临时项目的测试在实施方案的阶段 5）。
+ * 构建到临时目录后真实运行一遍。不安装依赖，只把 turbo-discover 要用的 jsonc-parser 链接过去
+ * （打包后装进临时项目的测试在实施方案的阶段 5）。
  * `info layers` 要读项目里装的 @ruleo/depcruise-config，那个包也按发布的形态构建一份放进临时项目。
  */
 
@@ -9,7 +9,14 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, beforeAll } from 'vitest'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  existsSync,
+  symlinkSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 
 import { project, workspace, packageJson, PACKAGE_ROOT } from './helpers.ts'
 import { EMPTY, depcruiseConfig, sharedPackageDirectory } from './info/helpers.ts'
@@ -36,7 +43,13 @@ beforeAll(() => {
     encoding: 'utf8',
   })
   if (result.status !== 0) throw new Error(`构建失败：\n${result.stdout}${result.stderr}`)
-})
+  const modules = path.join(path.dirname(build.directory), 'node_modules')
+  mkdirSync(modules)
+  symlinkSync(
+    realpathSync(path.join(PACKAGE_ROOT, 'node_modules/jsonc-parser')),
+    path.join(modules, 'jsonc-parser'),
+  )
+}, 60_000)
 
 describe('构建产物', () => {
   it('package.json 发布时指向的文件都构建出来了', () => {

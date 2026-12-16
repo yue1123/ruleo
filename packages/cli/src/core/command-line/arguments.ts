@@ -21,7 +21,7 @@ import type {
 
 import { noFlags } from './split.ts'
 import { cliError } from '../errors.ts'
-import { suggestion } from './suggest.ts'
+import { closest, suggestion } from './suggest.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
 import { GLOBAL_FLAGS, isGlobalFlag } from '../reserved.ts'
 
@@ -34,6 +34,8 @@ interface OptionToken {
   value: string | undefined
   /** 值是用 `=` 连着写的 */
   inlineValue: boolean | undefined
+  /** 命令行上的整个词，只有几个简写连着写、里面有认不出的字母时才有：多半是漏写了一个横杠，如 `-changed` */
+  word?: string
 }
 
 /** 不带 `-` 的词，或 `--` 之后的词 */
@@ -84,6 +86,16 @@ export function tokenize(command: Declared, rest: string[]): Tokens {
     tokens: true,
   })
 
+  const known = new Set([...Object.keys(GLOBAL_OPTIONS), ...declared.map(([name]) => name)])
+  // `-changed` 会被拆成 -c、-h、-a……：里面有认不出的字母时整个词都不可信，那个 h 不能当成 -h，
+  // 不然写错的参数变成看帮助、退出码 0，检查没有跑却像通过了
+  const mistyped = new Set(
+    tokens
+      .filter((token) => token.kind === 'option' && !known.has(token.name))
+      .map((token) => token.index)
+      .filter((index) => /^-[^-]{2}/u.test(rest[index] ?? '')),
+  )
+
   const result: Tokens = { flags: noFlags(), options: [], words: [] }
   let isEscaped = false
   for (const token of tokens) {
@@ -91,6 +103,10 @@ export function tokenize(command: Declared, rest: string[]): Tokens {
       isEscaped = true
     } else if (token.kind === 'positional') {
       result.words.push({ value: token.value, index: token.index, isEscaped })
+    } else if (mistyped.has(token.index)) {
+      const word = rest[token.index]
+      if (!isGlobalFlag(token.name))
+        result.options.push({ ...token, ...(word !== undefined && { word }) })
     } else if (!isGlobalFlag(token.name)) {
       result.options.push(token)
     } else if (token.value === undefined) {
@@ -114,19 +130,9 @@ export function readOptions(
   const declared = command.args.options ?? {}
   const values: ArgumentValues = {}
   for (const token of tokens) {
-    const option = declared[token.name]
-    if (option === undefined) {
-      const names = [...Object.keys(declared), ...Object.keys(GLOBAL_FLAGS)]
-      const owner = siblings.find((sibling) => hasOption(sibling, token))
-      const hint =
-        owner === undefined
-          ? suggestion(token.name, names, (name) => `--${name}`)
-          : `（它是 ${owner.name} 的参数）`
-      throw cliError(
-        'UNKNOWN_OPTION',
-        `${command.name} 没有 ${token.rawName} 这个参数${hint}：${seeHelp(command)}`,
-      )
-    }
+    // 不能直接取：--constructor 会拿到对象自带的成员
+    const option = Object.hasOwn(declared, token.name) ? declared[token.name] : undefined
+    if (option === undefined) throw unknownOption(command, token, siblings)
     if (option.type === 'boolean') {
       if (token.value !== undefined) throw switchWithValue(command, token)
       values[token.name] = !isNegated(token)
@@ -142,16 +148,39 @@ export function readOptions(
 
   for (const [name, option] of Object.entries(declared)) {
     if (values[name] !== undefined) continue
-    if (option.multiple === true) values[name] = []
+    if (option.multiple === true && option.required !== true) values[name] = []
     else if (option.default !== undefined) values[name] = option.default
     else if (option.required === true) {
       throw cliError(
         'MISSING_OPTION',
-        `缺少参数 --${name}：${optionUsage(command, name, option)}。`,
+        `缺少参数 --${name}：${optionUsage(command, name, option)}${option.choices === undefined ? '' : `，可选值：${option.choices.join('、')}`}。`,
       )
     }
   }
   return values
+}
+
+/** 不认识的参数：是别的子命令的就说是谁的，否则给出最像的 */
+export function unknownOption(
+  command: Declared,
+  token: OptionToken,
+  siblings: Declared[] = [],
+): Error {
+  const names = [...Object.keys(command.args.options ?? {}), ...Object.keys(GLOBAL_FLAGS)]
+  // 漏写了一个横杠：整个词像某个长参数时说整个词，不说拆出来的那个字母
+  const whole =
+    token.word === undefined || closest(token.word.slice(1), names) === undefined
+      ? undefined
+      : token.word
+  const owner = siblings.find((sibling) => hasOption(sibling, token))
+  const hint =
+    owner === undefined || whole !== undefined
+      ? suggestion(whole?.slice(1) ?? token.name, names, (similar) => `--${similar}`)
+      : `（它是 ${owner.name} 的参数）`
+  return cliError(
+    'UNKNOWN_OPTION',
+    `${command.name} 没有 ${whole ?? token.rawName} 这个参数${hint}：${seeHelp(command)}`,
+  )
 }
 
 function readValue(command: Declared, token: OptionToken, option: OptionSpec): number | string {
@@ -226,7 +255,7 @@ function requiredPositionals(declared: readonly PositionalSpec[]): string {
 }
 
 /** 这条（别的）子命令声明了这个参数：按名字或简写认 */
-function hasOption(command: Declared, token: OptionToken): boolean {
+export function hasOption(command: Declared, token: OptionToken): boolean {
   return Object.entries(command.args.options ?? {}).some(
     ([name, option]) =>
       name === token.name || (option.short !== undefined && token.rawName === `-${option.short}`),

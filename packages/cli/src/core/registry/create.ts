@@ -20,6 +20,8 @@ export interface Runnable {
   run: () => Promise<unknown>
   /** 使用方传给这个插件的选项 */
   options: unknown
+  /** 来自内置插件：它出错时不能让人去 ruleo.config.ts 里去掉它 */
+  isBuiltin?: boolean
 }
 
 /** 普通命令：执行它自己 */
@@ -59,27 +61,31 @@ export interface Registry {
   plugins: string[]
 }
 
-export function createRegistry(plugins: Plugin[]): Registry {
+/** `plugins` 是 ruleo.config.ts 里的；内置插件先注册，注册方式完全一样 */
+export function createRegistry(plugins: Plugin[], builtins: Plugin[] = []): Registry {
   const registry: Registry = { commands: new Map(), plugins: [] }
-  for (const plugin of plugins) {
+  const all = [...builtins, ...plugins]
+  for (const plugin of all) {
     if (registry.plugins.includes(plugin.name)) {
       throw cliError(
         'PLUGIN_DUPLICATE',
-        `ruleo.config.ts 里有两个名为「${plugin.name}」的插件，去掉重复的一个。`,
+        builtins.some((builtin) => builtin.name === plugin.name)
+          ? `给 ruleo.config.ts 里名为「${plugin.name}」的插件换个名字：ruleo 的内置插件已经用了这个名字。`
+          : `ruleo.config.ts 里有两个名为「${plugin.name}」的插件，去掉重复的一个。`,
       )
     }
     registry.plugins.push(plugin.name)
     // 先看版本：旧版 API 写的插件，声明的形状本来就对不上
     checkApiVersion(plugin)
     validatePlugin(plugin)
-    addCommands(registry, plugin)
+    addCommands(registry, plugin, builtins.includes(plugin))
   }
   // 所有命令都注册完再往里加子命令：命令可能来自排在后面的插件
-  for (const plugin of plugins) extendCommands(registry, plugin)
+  for (const plugin of all) extendCommands(registry, plugin, builtins.includes(plugin))
   return registry
 }
 
-function addCommands(registry: Registry, plugin: Plugin): void {
+function addCommands(registry: Registry, plugin: Plugin, isBuiltin: boolean): void {
   const commands = Object.entries(plugin.commands ?? {})
   for (const [name, declaration] of commands) {
     const existing = registry.commands.get(name)
@@ -97,7 +103,7 @@ function addCommands(registry: Registry, plugin: Plugin): void {
     }
     if (declaration.subcommands === undefined) {
       const run = requireRun(name, declaration)
-      registry.commands.set(name, { ...base, run, options: plugin.options })
+      registry.commands.set(name, { ...base, run, options: plugin.options, isBuiltin })
       continue
     }
     const command: ParentCommand = {
@@ -107,12 +113,12 @@ function addCommands(registry: Registry, plugin: Plugin): void {
       defaultSubcommand: declaration.default,
     }
     registry.commands.set(name, command)
-    addSubcommands(command, plugin, declaration.subcommands)
+    addSubcommands(command, plugin, declaration.subcommands, isBuiltin)
   }
 }
 
 /** 插件往别的命令里加的子命令 */
-function extendCommands(registry: Registry, plugin: Plugin): void {
+function extendCommands(registry: Registry, plugin: Plugin, isBuiltin: boolean): void {
   const extensions = Object.entries(plugin.subcommands ?? {})
   for (const [name, subcommands] of extensions) {
     const command = registry.commands.get(name)
@@ -128,7 +134,7 @@ function extendCommands(registry: Registry, plugin: Plugin): void {
         `插件「${plugin.name}」往 ${name} 里加了子命令，但 ${name} 不收别的插件加的子命令：只有声明了 multiple: true 的命令能加。`,
       )
     }
-    addSubcommands(command, plugin, subcommands)
+    addSubcommands(command, plugin, subcommands, isBuiltin)
   }
 }
 
@@ -136,6 +142,7 @@ function addSubcommands(
   command: ParentCommand,
   plugin: Plugin,
   subcommands: Record<string, SubcommandDeclaration>,
+  isBuiltin: boolean,
 ): void {
   for (const [shortName, declaration] of Object.entries(subcommands)) {
     const name = `${command.name} ${shortName}`
@@ -154,6 +161,7 @@ function addSubcommands(
       args: command.multiple ? command.args : (declaration.args ?? {}),
       run: requireRun(name, declaration),
       options: plugin.options,
+      isBuiltin,
     })
   }
 }

@@ -19,7 +19,7 @@ import type {
 import { cliError } from '../errors.ts'
 import { suggestion } from './suggest.ts'
 import { split, splitSubcommand } from './split.ts'
-import { tokenize, readOptions, readPositionals } from './arguments.ts'
+import { tokenize, hasOption, readOptions, unknownOption, readPositionals } from './arguments.ts'
 
 export type Invocation =
   /**
@@ -84,7 +84,13 @@ function parseSubcommands(command: ParentCommand, leading: Leading, rest: string
   const flags = mergeFlags(leading.flags, tokens.flags)
   if (flags.help) {
     // 没写子命令名、或写了几个时，看的是整条命令的帮助：列出有哪些子命令
-    const [first, ...others] = names.map((name) => findSubcommand(command, name))
+    // 参数名写错时，它的值会落进 names（multiple 的命令）：看帮助不校验参数，也就不拿这个值报错
+    const isReliable = tokens.options.every(
+      (token) => declared !== undefined && hasOption(declared, token),
+    )
+    const [first, ...others] = names
+      .filter((name) => isReliable || command.subcommands.has(name))
+      .map((name) => findSubcommand(command, name))
     return { kind: 'help', command, subcommand: others.length === 0 ? first : undefined, flags }
   }
   if (!command.multiple && names.length === 0) rejectMisplaced(command, leading, rest)
@@ -153,17 +159,30 @@ function defaultSubcommands(command: ParentCommand): RegisteredSubcommand[] {
 /**
  * 命令名后面先写了参数，再写子命令名：报错里给出改好的命令。不查的话，名字会被当成默认那条的位置参数，
  * 报的是「默认那条不接受这个位置参数」。
- * 分词用全部子命令的参数，才分得出哪个词是参数的值；同名的以默认那条为准，它合法的写法不会报错。
+ * 分词用全部子命令的参数，才分得出哪个词是参数的值；名字或简写相同的以默认那条为准，它合法的写法不会报错。
+ * 参数名写错时先报它：给出的命令照着敲还是错，而且后面那个词可能本来就是它的值。
  */
 function rejectMisplaced(command: ParentCommand, leading: Leading, rest: string[]): void {
-  const declarations = [...subcommandsOf(command), ...defaultSubcommands(command)]
-  const options = Object.assign(
-    {},
-    ...declarations.map(({ args }) => args.options ?? {}),
-  ) as Record<string, OptionSpec>
-  const { words } = tokenize({ name: command.name, args: { options } }, rest)
+  const siblings = subcommandsOf(command)
+  const options: Record<string, OptionSpec> = {}
+  const shorts = new Set<string>()
+  const declarations = [...defaultSubcommands(command), ...siblings]
+  for (const { args } of declarations) {
+    const entries = Object.entries(args.options ?? {})
+    for (const [name, option] of entries) {
+      if (Object.hasOwn(options, name)) continue
+      const { short, ...withoutShort } = option
+      options[name] = short !== undefined && shorts.has(short) ? withoutShort : option
+      if (short !== undefined) shorts.add(short)
+    }
+  }
+  const { words, options: written } = tokenize({ name: command.name, args: { options } }, rest)
   const misplaced = words.find((word) => !word.isEscaped && command.subcommands.has(word.value))
   if (misplaced === undefined) return
+  const unknown = written.find((token) => siblings.every((sibling) => !hasOption(sibling, token)))
+  if (unknown !== undefined) {
+    throw unknownOption(findSubcommand(command, misplaced.value), unknown, siblings)
+  }
   const others = rest.filter((_, index) => index !== misplaced.index)
   const fixed = [...leading.words, command.name, misplaced.value, ...others]
     .map((word) => quote(word))

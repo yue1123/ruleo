@@ -33,11 +33,14 @@ describe('readPackagePatterns：读 pnpm-workspace.yaml 的 packages', () => {
     ['没有这个字段', 'engineStrict: true\n', []],
     ['缩进的同名字段不算', 'settings:\n  packages:\n    - a\n', []],
     ['Windows 换行', 'packages:\r\n  - a\r\n  - b\r\n', ['a', 'b']],
+    ['开头有 BOM（Windows 上有的编辑器会加）', '\u{FEFF}packages:\n  - a\n', ['a']],
+    ['整份写在花括号里，但没有这个字段', '{ engineStrict: true }\n', []],
   ])('%s', (_, source, expected) => {
     expect(readPackagePatterns(source)).toEqual(expected)
   })
 
   it.each([
+    ['整份写在花括号里', "# 说明\n---\n{ packages: ['a'] }\n"],
     ['多行的方括号写法', 'packages: [\n  a,\n  b\n]\n'],
     ['花括号', "packages: ['{a,b}/*']\n"],
     ['锚点和别名', 'packages:\n  - &first a\n  - *first\n'],
@@ -78,6 +81,29 @@ describe('packages', () => {
     ])
     expect(packages[0]).toMatchObject({ path: root, scripts: { build: 'tsc' } })
     expect(packages[2]?.path).toBe(path.join(root, 'packages/a'))
+  })
+
+  it('排除项和 pnpm 一样：只排除模式匹配到的那个包，嵌套在它里面的包还在', async () => {
+    const directories = async (...patterns: string[]): Promise<string[]> => {
+      const root = project({
+        'package.json': manifest('root'),
+        'pnpm-workspace.yaml': `packages:\n${patterns.map((pattern) => `  - '${pattern}'\n`).join('')}`,
+        'packages/a/package.json': manifest('a'),
+        'packages/a/sub/package.json': manifest('sub'),
+        'packages/b/package.json': manifest('b'),
+      })
+      const packages = await createWorkspace(root).packages()
+      return packages.map((item) => item.dir)
+    }
+    // 期望值是 pnpm ls -r 对这几种写法的真实结果
+    expect(await directories('packages/**', '!packages/a')).toEqual([
+      '.',
+      'packages/a/sub',
+      'packages/b',
+    ])
+    expect(await directories('packages/**', '!./packages/*/')).toEqual(['.', 'packages/a/sub'])
+    expect(await directories('packages/**', '!**/a')).toEqual(['.', 'packages/a/sub', 'packages/b'])
+    expect(await directories('packages/**', '!packages/a/**')).toEqual(['.', 'packages/b'])
   })
 
   it('不是 monorepo 时只有根目录', async () => {
@@ -202,6 +228,16 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
       ['@x/api', {}],
       ['@x/web', { dev: '启动 web', build: '构建' }],
     ])
+  })
+
+  it('脚本名恰好是对象自带的成员（constructor）时照常：没写说明就是没有', async () => {
+    const root = project({
+      'package.json': manifest('root', { scripts: { constructor: 'x', dev: 'y' } }),
+    })
+    const [item] = await createWorkspace(root, {
+      scriptInfo: { common: { dev: '启动' } },
+    }).packages()
+    expect(item?.scriptInfo).toEqual({ dev: '启动' })
   })
 
   it('没有配置时都是空的', async () => {

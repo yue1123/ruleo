@@ -103,7 +103,46 @@ const PLUGIN: Plugin = {
     // 没有默认的子命令
     tool: {
       description: '工具',
-      subcommands: { a: { description: 'A', run: load }, b: { description: 'B', run: load } },
+      subcommands: {
+        a: {
+          description: 'A',
+          args: { options: { x: { type: 'boolean', description: 'X' } } },
+          run: load,
+        },
+        b: { description: 'B', run: load },
+      },
+    },
+    // 两条子命令用了同一个简写，一个带值、一个是开关
+    sync: {
+      description: '同步',
+      default: 'status',
+      subcommands: {
+        pull: {
+          description: '拉取',
+          args: { options: { skip: { type: 'boolean', short: 's', description: '跳过' } } },
+          run: load,
+        },
+        status: {
+          description: '状态',
+          args: { options: { scope: { type: 'string', short: 's', description: '范围' } } },
+          run: load,
+        },
+      },
+    },
+    add: {
+      description: '加回来',
+      args: {
+        options: {
+          tool: {
+            type: 'string',
+            multiple: true,
+            required: true,
+            choices: ['vim', 'code'],
+            description: '哪些工具',
+          },
+        },
+      },
+      run: load,
     },
   },
 }
@@ -151,6 +190,19 @@ describe('split：找出命令名', () => {
     expect(codeOf('--', 'build')).toBe('OPTION_BEFORE_COMMAND')
   })
 
+  it('全局参数带了值：说明它是开关，不说成「没有这个参数」', () => {
+    expect(failure('--json=1', 'build').message).toMatch(/^--json 是开关，不带值：直接写 --json/u)
+  })
+
+  it('后面没有命令名时不建议「写到命令名后面」：照做一样报错', () => {
+    for (const word of ['--version', '-v']) {
+      const { code, message } = failure(word)
+      expect(code).toBe('OPTION_BEFORE_COMMAND')
+      expect(message).toMatch(new RegExp(`^没有 ${word} 这个全局参数`, 'u'))
+      expect(message).not.toContain('写到命令名后面')
+    }
+  })
+
   it('peekGlobalFlags 不解析，只看 -- 之前有没有写', () => {
     expect(peekGlobalFlags(['nope', '--json', '--', '--debug'])).toEqual({
       help: false,
@@ -196,6 +248,9 @@ describe('参数的值', () => {
   it.each([
     [['a', '--nope'], 'UNKNOWN_OPTION'],
     [['a', '-x'], 'UNKNOWN_OPTION'],
+    // 名字恰好是对象自带的成员
+    [['a', '--constructor'], 'UNKNOWN_OPTION'],
+    [['a', '--toString'], 'UNKNOWN_OPTION'],
     [['a', '--no-out'], 'UNKNOWN_OPTION'],
     [['a', '--out'], 'MISSING_VALUE'],
     [['a', '--out', '--watch'], 'MISSING_VALUE'],
@@ -209,6 +264,28 @@ describe('参数的值', () => {
     [['a', 'b', 'c'], 'UNEXPECTED_ARGUMENT'],
   ])('%j → %s', (argv, code) => {
     expect(codeOf('build', ...argv)).toBe(code)
+  })
+
+  it('漏写一个横杠的长参数：里面有 h 也不当成 -h，按整个词猜想写的是哪个', () => {
+    expect(failure('lint', '-changed')).toEqual({
+      code: 'UNKNOWN_OPTION',
+      message:
+        'lint 没有 -changed 这个参数，你是不是想写 --changed：运行 pnpm ruleo lint --help 查看用法。',
+    })
+    expect(failure('build', 'a', '-patch').message).toContain('你是不是想写 --patch')
+    // 猜不出来时说的是认不出的那个字母
+    expect(failure('build', 'a', '-wxh').message).toContain('build 没有 -x 这个参数')
+    // 组里的字母都认得时照常：连写的 -h 还是看帮助
+    expect(parse('build', '-wh')).toMatchObject({ kind: 'help' })
+    expect(parse('lint', '-changed', '--help')).toMatchObject({ kind: 'help' })
+  })
+
+  it('必填、可以写多次的参数：一次都没写时报缺参数，列出可选值', () => {
+    expect(failure('add')).toEqual({
+      code: 'MISSING_OPTION',
+      message: '缺少参数 --tool：pnpm ruleo add --tool <值>（哪些工具），可选值：vim、code。',
+    })
+    expect(chosen('add', '--tool', 'vim')).toEqual({ selected: ['add'], args: { tool: ['vim'] } })
   })
 
   it('缺少位置参数时写出全部必填的位置参数，不只写缺的那一个', () => {
@@ -295,6 +372,16 @@ describe('一次可以执行几条的子命令（multiple）', () => {
     expect(parse('lint', '--help')).toMatchObject({ kind: 'help', subcommand: undefined })
     expect(parse('lint', 'css', 'js', '-h')).toMatchObject({ kind: 'help', subcommand: undefined })
     expect(codeOf('lint', 'nope', '--help')).toBe('UNKNOWN_SUBCOMMAND')
+    // 参数名写错时，它的值会落进子命令名：看帮助时不报
+    expect(parse('lint', '--nope', 'x', '--help')).toMatchObject({
+      kind: 'help',
+      command: { name: 'lint' },
+      subcommand: undefined,
+    })
+    expect(parse('lint', 'css', '--nope', 'x', '--help')).toMatchObject({
+      kind: 'help',
+      subcommand: { name: 'lint css' },
+    })
   })
 })
 
@@ -383,6 +470,24 @@ describe('每次只执行一条的子命令', () => {
       code: 'OPTION_BEFORE_SUBCOMMAND',
       message: `把子命令名 ${name} 挪到 ${command} 后面、参数前面：${fixed}。`,
     })
+  })
+
+  it('参数名写错、又写在子命令名前面：先报参数名', () => {
+    // 先说挪位置的话，给出的命令照着敲还是错；而且后面那个词可能本来就是它的值
+    expect(failure('ai', '--forec', 'pull')).toEqual({
+      code: 'UNKNOWN_OPTION',
+      message:
+        'ai pull 没有 --forec 这个参数，你是不是想写 --force：运行 pnpm ruleo ai pull --help 查看用法。',
+    })
+    expect(codeOf('tool', '--nope', 'b')).toBe('UNKNOWN_OPTION')
+  })
+
+  it('两条子命令用了同一个简写：按默认那条的声明认，它合法的写法不报错', () => {
+    expect(chosen('sync', '-s', 'pull')).toEqual({
+      selected: ['sync status'],
+      args: { scope: 'pull' },
+    })
+    expect(failure('sync', '--skip', 'pull').code).toBe('OPTION_BEFORE_SUBCOMMAND')
   })
 
   it('默认子命令的位置参数：参数后面的词不是子命令名、或写在 -- 后面时照常收下', () => {

@@ -110,7 +110,9 @@ describe('三种输出', () => {
     const raw = { validateStream: false }
     const source = (name: string, plugin: string): string =>
       `${styleText('bold', name, raw)}${styleText('dim', `（${plugin}）`, raw)}`
-    expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS, true).stdout).toBe(
+    expect(
+      renderOutcomes(COMMAND, [passed, found, crashed], FLAGS, { isColored: true }).stdout,
+    ).toBe(
       `${styleText('green', '✓', raw)} ${source('check a', 'p')}\n报告正文\n` +
         `${styleText('red', '✗', raw)} ${source('check b', 'p')}\n  - 只有说明\n  - a.ts  带位置\n` +
         `${styleText('red', '!', raw)} ${source('check c', 'q')}出错了\n  第一行是改法\n  第二行是细节\n`,
@@ -122,7 +124,7 @@ describe('三种输出', () => {
       { ...FLAGS, json: true },
       { ...FLAGS, patch: true },
     ]) {
-      expect(renderOutcomes(COMMAND, [passed, found, crashed], flags, true)).toEqual(
+      expect(renderOutcomes(COMMAND, [passed, found, crashed], flags, { isColored: true })).toEqual(
         renderOutcomes(COMMAND, [passed, found, crashed], flags),
       )
     }
@@ -163,6 +165,51 @@ describe('三种输出', () => {
         },
       ],
     })
+  })
+
+  it('--json：只取结果里约定的字段，多返回的盖不掉内核给的名字和状态', () => {
+    const result = { ok: true, name: '别的名字', status: '完成', durationMs: 'x', extra: 1 }
+    const { stdout } = renderOutcomes(COMMAND, [{ ...passed, result }], { ...FLAGS, json: true })
+    expect((JSON.parse(stdout) as { items: unknown[] }).items).toEqual([
+      { name: 'check a', plugin: 'p', status: 'ok', durationMs: 1, ok: true },
+    ])
+  })
+
+  it('--debug：出错的那一项带上原因和堆栈，三种输出都有；没开时没有', () => {
+    const failed: Outcome = {
+      ...crashed,
+      error: cliError('PLUGIN_CRASHED', '改法', { cause: new Error('真正的原因') }),
+    }
+    const render = (flags: Partial<GlobalFlags>, isDebug: boolean) =>
+      renderOutcomes(COMMAND, [failed, passed], { ...FLAGS, ...flags }, { isDebug })
+    const detail = '原因：\nError: 真正的原因\n    at '
+
+    expect(render({}, true).stdout.replaceAll(/^ {2}/gmu, '')).toContain(detail)
+    expect(render({ patch: true }, true).stderr).toContain(detail)
+    const { items } = JSON.parse(render({ json: true }, true).stdout) as {
+      items: { error?: { detail?: string } }[]
+    }
+    expect(items[0]?.error?.detail).toContain(detail)
+
+    for (const flags of [{}, { patch: true }, { json: true }]) {
+      const { stdout, stderr } = render(flags, false)
+      expect(stdout + stderr).not.toContain('真正的原因')
+    }
+  })
+
+  it('--patch：都没有补丁时 stdout 还是空的，在 stderr 说明是哪几条；有一条给了就不说', () => {
+    const without = (name: string): Outcome => ({ ...passed, name, result: { ok: true } })
+    expect(
+      renderOutcomes(COMMAND, [without('check a'), without('check b')], { ...FLAGS, patch: true }),
+    ).toEqual({
+      stdout: '',
+      stderr:
+        'check a、check b 这次没有给出补丁：没有能直接应用的改法，或者不支持 --patch（不是每个命令都支持）。\n',
+      exitCode: 0,
+    })
+    expect(
+      renderOutcomes(COMMAND, [without('check a'), passed], { ...FLAGS, patch: true }).stderr,
+    ).toBe('')
   })
 
   it('--patch：stdout 只有 patch，出错的项写到 stderr', () => {

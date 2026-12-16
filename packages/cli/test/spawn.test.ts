@@ -42,6 +42,23 @@ describe('windowsTarget', () => {
     })
   })
 
+  it('名字里带点、但不是可执行的扩展名：照样按 PATHEXT 补上', () => {
+    const file = String.raw`C:\py\python3.11.EXE`
+    const find = (command: string) =>
+      windowsTarget(command, [], { PATH: String.raw`C:\py` }, (candidate) => candidate === file)
+    expect(find('python3.11').command).toBe(file)
+    // 已经写了扩展名的按写的找
+    expect(find('python3.11.EXE').command).toBe(file)
+  })
+
+  it('PATH 里的目录可以带引号', () => {
+    const file = String.raw`C:\Program Files\node\node.EXE`
+    const environment = { PATH: String.raw`C:\Windows;"C:\Program Files\node"` }
+    expect(windowsTarget('node', [], environment, (candidate) => candidate === file).command).toBe(
+      file,
+    )
+  })
+
   it('PATH 里找不到时报 ENOENT，和别的平台一样', () => {
     expect(() => target(['run'], [])).toThrow(expect.objectContaining({ code: 'ENOENT' }))
   })

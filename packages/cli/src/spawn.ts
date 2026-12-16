@@ -67,7 +67,7 @@ export function windowsTarget(
   }
 }
 
-/** 按 PATH 和 PATHEXT 找命令；写了路径或扩展名的按写的找 */
+/** 按 PATH 和 PATHEXT 找命令；写了路径或可执行的扩展名的按写的找 */
 function locate(
   command: string,
   environment: Environment,
@@ -76,14 +76,20 @@ function locate(
   const extensions = (readEnvironment(environment, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD')
     .split(';')
     .filter((extension) => extension !== '')
-  const names =
-    path.win32.extname(command) === ''
-      ? extensions.map((extension) => command + extension)
-      : [command]
+  const written = path.win32.extname(command).toUpperCase()
+  const candidates = extensions.map((extension) => command + extension)
+  // 名字里的点不一定是扩展名（python3.11）：不是可执行的扩展名时也补上再找
+  const names = extensions.some((extension) => extension.toUpperCase() === written)
+    ? [command]
+    : written === ''
+      ? candidates
+      : [...candidates, command]
   const directories = /[/\\]/u.test(command)
     ? ['']
     : (readEnvironment(environment, 'PATH') ?? '')
         .split(';')
+        // PATH 里的目录可以写成 "C:\Program Files\x"，引号不是路径的一部分
+        .map((directory) => directory.replace(/^"(?<inner>.*)"$/u, '$<inner>'))
         .filter((directory) => directory !== '')
   for (const directory of directories) {
     for (const name of names) {

@@ -3,14 +3,20 @@
 import type { Result } from '../../api/command.ts'
 import type { Runnable } from '../registry/create.ts'
 
-import { cliError } from '../errors.ts'
+import { cliError, errorMessage } from '../errors.ts'
+
+interface Expected {
+  canSetExitCode: boolean
+  /** `--json`：`data` 要能转成 JSON。在这里查，错才算在这一条头上；等到输出时才发现，别的结果会跟着丢 */
+  isJson: boolean
+}
 
 export function checkResult(
   { name, plugin }: Runnable,
   result: unknown,
-  canSetExitCode: boolean,
+  expected: Expected,
 ): Result {
-  const problem = findProblem(result, canSetExitCode)
+  const problem = findProblem(result, expected)
   if (problem === undefined) return result as Result
   throw cliError(
     'PLUGIN_INVALID_RESULT',
@@ -18,7 +24,7 @@ export function checkResult(
   )
 }
 
-function findProblem(result: unknown, canSetExitCode: boolean): string | undefined {
+function findProblem(result: unknown, { canSetExitCode, isJson }: Expected): string | undefined {
   if (!isRecord(result)) return '返回的不是对象'
   if (typeof result.ok !== 'boolean') return 'ok 要是 true 或 false'
   for (const field of ['text', 'patch']) {
@@ -27,6 +33,8 @@ function findProblem(result: unknown, canSetExitCode: boolean): string | undefin
   }
   const exitCodeProblem = findExitCodeProblem(result.exitCode, canSetExitCode)
   if (exitCodeProblem !== undefined) return exitCodeProblem
+  const dataProblem = isJson ? findDataProblem(result.data) : undefined
+  if (dataProblem !== undefined) return dataProblem
   if (result.issues === undefined) return undefined
   if (!Array.isArray(result.issues)) return 'issues 要是数组'
   for (const [index, issue] of (result.issues as unknown[]).entries()) {
@@ -37,6 +45,17 @@ function findProblem(result: unknown, canSetExitCode: boolean): string | undefin
     if (issue.rule !== undefined && typeof issue.rule !== 'string') return `${at}.rule 要是字符串`
   }
   return undefined
+}
+
+function findDataProblem(data: unknown): string | undefined {
+  try {
+    JSON.stringify(data)
+    return undefined
+  } catch (error) {
+    // 循环引用的报错有好几行（画出引用的路径），只取第一行：报错的第一行要是一句完整的话
+    const [reason = ''] = errorMessage(error).split('\n', 1)
+    return `data 不能转成 JSON（${reason}）`
+  }
 }
 
 function findExitCodeProblem(exitCode: unknown, canSetExitCode: boolean): string | undefined {

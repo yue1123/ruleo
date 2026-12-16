@@ -15,15 +15,20 @@ export interface Rendered {
   exitCode: number
 }
 
-/** `isColored` 只影响文字输出：`--json` 和 `--patch` 是给程序读的，从不上色 */
+/**
+ * `isColored` 只影响文字输出：`--json` 和 `--patch` 是给程序读的，从不上色。
+ * `isDebug`：几条一起执行时，出错的那一条也带上原因和堆栈
+ */
 export function renderOutcomes(
   command: RegisteredCommand,
   outcomes: Outcome[],
   flags: GlobalFlags,
-  isColored = false,
+  { isColored = false, isDebug = false }: { isColored?: boolean; isDebug?: boolean } = {},
 ): Rendered {
   const exitCode = exitCodeOf(outcomes)
-  if (flags.patch) return { ...formatPatch(outcomes), exitCode }
-  const stdout = flags.json ? formatJson(outcomes) : formatText(command, outcomes, isColored)
+  if (flags.patch) return { ...formatPatch(outcomes, isDebug), exitCode }
+  const stdout = flags.json
+    ? formatJson(outcomes, isDebug)
+    : formatText(command, outcomes, { isColored, isDebug })
   return { stdout, stderr: '', exitCode }
 }

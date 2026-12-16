@@ -149,7 +149,9 @@ function withScriptInfo(packages: Listed[], settings: Settings): Described {
     const merged = { ...common, ...specific.get(item) }
     const scriptInfo = Object.fromEntries(
       Object.keys(item.scripts).flatMap((script) => {
-        const description = merged[script]?.replaceAll(/\s+/gu, ' ').trim()
+        // 脚本可以叫 constructor：直接取会拿到对象自带的成员
+        const written = Object.hasOwn(merged, script) ? merged[script] : undefined
+        const description = written?.replaceAll(/\s+/gu, ' ').trim()
         return description === undefined || description === '' ? [] : [[script, description]]
       }),
     )
@@ -179,7 +181,16 @@ function matchDirectories(root: string, patterns: string[]): string[] {
   const exclude = patterns
     .filter((pattern) => pattern.startsWith('!'))
     .map((pattern) => normalize(pattern.slice(1)))
-  return globSync(include, { cwd: root, exclude: ['**/node_modules/**', ...exclude] })
+  // pnpm 的排除项对着 package.json 匹配：`!packages/a` 只去掉 packages/a 这一个包，嵌套在里面的还在；
+  // 写成 `!packages/a/**` 才是整个目录都不要。globSync 的 exclude 匹配到目录就不再往里找，所以只有后一种能交给它
+  const isWholeTree = (pattern: string): boolean => pattern.endsWith('/**')
+  const pruned = ['**/node_modules/**', ...exclude.filter((pattern) => isWholeTree(pattern))]
+  const single = exclude.filter((pattern) => !isWholeTree(pattern))
+  const excluded = new Set(
+    single.length === 0 ? [] : globSync(single, { cwd: root, exclude: pruned }),
+  )
+  return globSync(include, { cwd: root, exclude: pruned })
+    .filter((entry) => !excluded.has(entry))
     .map((entry) => toPosix(entry))
     .filter((directory) => existsSync(path.join(root, directory, MANIFEST)))
 }
@@ -207,10 +218,16 @@ async function listWithPnpm(root: string): Promise<string[]> {
  * 写法认不出来时返回 undefined，由调用方改用 pnpm。
  */
 export function readPackagePatterns(source: string): string[] | undefined {
-  const lines = source.split(/\r?\n/u)
+  // Windows 上有的编辑器会在开头加 BOM：不去掉的话认不出第一行的 packages，会当成不是 monorepo
+  const lines = source.replace(/^\u{FEFF}/u, '').split(/\r?\n/u)
   const start = lines.findIndex((line) => /^(?<quote>["']?)packages\k<quote>\s*:/u.test(line))
   const first = lines[start]
-  if (first === undefined) return []
+  if (first === undefined) {
+    // 整份写成 `{ packages: [...] }` 也是合法的 YAML，这里不认，交给 pnpm
+    const content = lines.find((line) => !/^\s*(?:#.*|---\s*)?$/u.test(line))
+    const isFlowMapping = content?.trimStart().startsWith('{') === true
+    return isFlowMapping && /\bpackages\b/u.test(source) ? undefined : []
+  }
 
   const inline = first.slice(first.indexOf(':') + 1).trim()
   if (inline !== '' && !inline.startsWith('#')) return readInlineList(inline)

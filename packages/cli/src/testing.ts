@@ -20,6 +20,7 @@ import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
 import { spawnTarget, childExitCode } from './spawn.ts'
 import { affectedBy } from './core/services/affected.ts'
+import { withConsoleOnStderr } from './core/run/console.ts'
 import { findPackage, createWorkspace } from './core/services/workspace.ts'
 
 export interface CliRun {
@@ -140,7 +141,7 @@ export async function runCommand(
   }))
   const workspace =
     packages === undefined
-      ? createWorkspace(root)
+      ? createWorkspace(root, options.config)
       : {
           packages: () => Promise.resolve(packages),
           packageOf: (file: string) => Promise.resolve(findPackage(root, packages, file)),
@@ -181,9 +182,9 @@ export async function runCommand(
     run: load,
     options: plugin.options,
   }
-  const { result } = await invoke(runnable, context, createTrace(false, io.stderr), {
-    canSetExitCode,
-  })
+  const { result } = await withConsoleOnStderr(log, () =>
+    invoke(runnable, context, createTrace(false, io.stderr), { canSetExitCode }),
+  )
   return { result, logs }
 }
 

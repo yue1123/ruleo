@@ -4,6 +4,8 @@
  */
 
 const ERROR_KINDS = {
+  /** 当前目录已经被删除 */
+  CWD_NOT_FOUND: 'usage',
   OPTION_BEFORE_COMMAND: 'usage',
   UNKNOWN_COMMAND: 'usage',
   /** 命令带子命令，写的子命令名不对 */

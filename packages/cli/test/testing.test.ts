@@ -2,9 +2,9 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { failureOf } from './helpers.ts'
 import { runCommand } from '../src/testing.ts'
 import { CliError } from '../src/core/errors.ts'
+import { project, failureOf } from './helpers.ts'
 import { defineRun, UsageError, definePlugin, defineArguments } from '../src/index.ts'
 
 interface Options {
@@ -186,6 +186,53 @@ describe('runCommand', () => {
 
     const broken = await failureOf(runCommand(plugin, 'broken'))
     expect(broken).toMatchObject({ code: 'PLUGIN_INVALID_RESULT', kind: 'plugin' })
+  })
+
+  it('logs 里也有 console 写出的：和真实运行时一样，不落到测试的终端上', async () => {
+    const noisy = definePlugin({
+      name: 'noisy',
+      apiVersion: 1,
+      commands: {
+        go: {
+          description: '什么都往外写',
+          run: () =>
+            Promise.resolve({
+              run: defineRun(({ log }) => {
+                // eslint-disable-next-line no-console -- 测的就是插件里的 console
+                console.log('来自 console')
+                log.info('来自 log')
+                return { ok: true }
+              }),
+            }),
+        },
+      },
+    })
+    const { logs } = await runCommand(noisy(), 'go')
+    expect(logs).toEqual(['来自 console', '来自 log'])
+  })
+
+  it('config 里的 scriptInfo 用在从 root 读出的包上，和真实运行时一样', async () => {
+    const described = definePlugin({
+      name: 'described',
+      apiVersion: 1,
+      commands: {
+        go: {
+          description: '列出说明',
+          run: () =>
+            Promise.resolve({
+              run: defineRun(async ({ workspace }) => {
+                const packages = await workspace.packages()
+                return { ok: true, data: packages.map((item) => item.scriptInfo) }
+              }),
+            }),
+        },
+      },
+    })
+    const { result } = await runCommand(described(), 'go', {
+      root: project({ 'package.json': { name: 'root', scripts: { dev: 'vite' } } }),
+      config: { scriptInfo: { common: { dev: '启动' } } },
+    })
+    expect(result.data).toEqual([{ dev: '启动' }])
   })
 
   it('名字不对时列出可以执行的', async () => {

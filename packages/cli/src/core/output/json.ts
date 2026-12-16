@@ -2,13 +2,24 @@
 
 import type { Outcome } from '../run/outcome.ts'
 
-export function formatJson(outcomes: Outcome[]): string {
+import { debugDetail } from './error.ts'
+
+/** `isDebug`：出错的那项带上堆栈，字段和整条命令出错时一样叫 `detail` */
+export function formatJson(outcomes: Outcome[], isDebug: boolean): string {
   const items = outcomes.map((outcome) => {
     const { name, plugin, status, durationMs } = outcome
     const base = { name, plugin, status, durationMs: Math.round(durationMs) }
-    if (outcome.status !== 'error') return { ...base, ...outcome.result }
+    if (outcome.status !== 'error') {
+      // 只取约定的字段：插件多返回的（name、status）会盖掉内核给的
+      const { ok, issues, data, text, patch, exitCode } = outcome.result
+      return { ...base, ok, issues, data, text, patch, exitCode }
+    }
     const { code, kind, message } = outcome.error
-    return { ...base, ok: false, error: { code, kind, message } }
+    return {
+      ...base,
+      ok: false,
+      error: { code, kind, message, ...(isDebug && { detail: debugDetail(outcome.error) }) },
+    }
   })
   const isOk = outcomes.every((outcome) => outcome.status === 'ok')
   return `${JSON.stringify({ ok: isOk, items }, undefined, 2)}\n`

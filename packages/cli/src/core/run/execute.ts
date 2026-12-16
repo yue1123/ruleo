@@ -8,7 +8,6 @@ import type { Runnable, RegisteredCommand } from '../registry/create.ts'
 import { invoke } from './invoke.ts'
 import { createContext } from './context.ts'
 import { runConcurrently } from './concurrent.ts'
-import { withConsoleOnStderr } from './console.ts'
 
 export interface Plan {
   command: RegisteredCommand
@@ -19,7 +18,7 @@ export interface Plan {
 
 export function execute(plan: Plan, environment: Environment): Promise<Outcome[]> {
   const { command, selected, args } = plan
-  const { trace, io } = environment
+  const { trace } = environment
   const isMultiple = command.multiple === true
   const runOne = (runnable: Runnable): Promise<Outcome> => {
     const context = createContext(environment, {
@@ -30,9 +29,7 @@ export function execute(plan: Plan, environment: Environment): Promise<Outcome[]
     })
     return invoke(runnable, context, trace, { canSetExitCode: !isMultiple })
   }
-  return withConsoleOnStderr(io.stderr, () =>
-    isMultiple
-      ? runConcurrently(selected, runOne)
-      : Promise.all(selected.map((runnable) => runOne(runnable))),
-  )
+  return isMultiple
+    ? runConcurrently(selected, runOne)
+    : Promise.all(selected.map((runnable) => runOne(runnable)))
 }

@@ -8,16 +8,18 @@ import { styleText } from 'node:util'
 import type { Outcome } from '../run/outcome.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
+import { debugDetail } from './error.ts'
+
 type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
 
 /** 中间有空行（末尾的换行不算） */
 const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
 
-/** `isColored`：状态行上色（✓ 绿、✗ 和 ! 红，名字加粗，来源变暗）；正文的颜色由插件自己按 `mode.color` 加 */
+/** `isColored`：状态行上色（✓ 绿、✗ 和 ! 红，名字加粗，来源变暗）；正文的颜色由插件自己按 `mode.color` 加。`isDebug`：出错的带上堆栈 */
 export function formatText(
   command: RegisteredCommand,
   outcomes: Outcome[],
-  isColored: boolean,
+  { isColored, isDebug }: { isColored: boolean; isDebug: boolean },
 ): string {
   if (outcomes.length === 0) {
     return `${command.name} 还没有子命令：插件在 subcommands.${command.name} 里添加。\n`
@@ -25,7 +27,7 @@ export function formatText(
   // validateStream: false：要不要上色已经按 Io 判断过了，不让 Node 再去看 process.stdout
   const paint: Paint = (format, text) =>
     isColored ? styleText(format, text, { validateStream: false }) : text
-  const blocks = outcomes.map((outcome) => formatOutcome(outcome, paint))
+  const blocks = outcomes.map((outcome) => formatOutcome(outcome, paint, isDebug))
   return blocks
     .map((block, index) =>
       index < blocks.length - 1 && SECTIONED.test(block) ? `${block}\n` : block,
@@ -33,10 +35,11 @@ export function formatText(
     .join('')
 }
 
-function formatOutcome(outcome: Outcome, paint: Paint): string {
+function formatOutcome(outcome: Outcome, paint: Paint, isDebug: boolean): string {
   const source = `${paint('bold', outcome.name)}${paint('dim', `（${outcome.plugin}）`)}`
   if (outcome.status === 'error') {
-    return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message)}\n`
+    const detail = isDebug ? `\n${debugDetail(outcome.error)}`.trimEnd() : ''
+    return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message + detail)}\n`
   }
   const { result } = outcome
   // 设了 exitCode 的命令把终端交给过子进程（或被取消了）：输出已经在终端上，不再补一行状态
