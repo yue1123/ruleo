@@ -19,13 +19,13 @@
  */
 
 import path from 'node:path'
-import { statSync, existsSync, readFileSync } from 'node:fs'
+import { statSync, lstatSync, existsSync, readFileSync } from 'node:fs'
 
 import type { Framework } from '../../index.ts'
 import type { NameSpec, Generator, GeneratorOption } from './types.ts'
 
 import { generateError } from './errors.ts'
-import { wholeMatch, nameProblem, pathProblem } from './names.ts'
+import { nameProblem, pathProblem, compilePattern } from './names.ts'
 
 export const MANIFEST_FILE = 'generators.json'
 
@@ -53,6 +53,12 @@ export interface Manifest {
 /** 读取并校验；写错时报错，第一句是改法 */
 export function readManifest(root: string): Manifest {
   const file = path.join(root, MANIFEST_FILE)
+  // 读了它指向的文件，解析失败的报错里会带出那个文件开头的内容
+  if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+    throw invalid(
+      `在模板仓库里把 ${MANIFEST_FILE} 换成普通文件：它是符号链接，可能指到模板仓库外面。`,
+    )
+  }
   if (!existsSync(file)) {
     throw invalid(
       `检查 generate.source / --source 是不是指向模板仓库，或在模板仓库的根目录加上 ${MANIFEST_FILE}：模板仓库根目录没有这个文件。`,
@@ -126,7 +132,7 @@ function readNameSpec(generator: string, value: unknown, where: string): NameSpe
   if (pattern === '') throw invalid(`在模板仓库里去掉空的 ${where}.pattern，或写上正则。`)
   if (pattern !== undefined) {
     try {
-      wholeMatch(pattern)
+      compilePattern(pattern)
     } catch (error) {
       throw invalid(
         `在模板仓库里修正 ${where}.pattern：它不是合法的正则（按 u 模式解析）。\n${String(error)}`,

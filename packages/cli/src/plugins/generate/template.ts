@@ -24,6 +24,8 @@ export interface TemplateFile {
   source: string
   /** 文本是字符串；不是 UTF-8 的文件是原来的字节 */
   content: string | Buffer
+  /** 模板仓库里能直接执行（脚本） */
+  isExecutable: boolean
 }
 
 /** 变量名，后面可以接一个 `.变换` */

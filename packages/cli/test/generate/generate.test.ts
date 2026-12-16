@@ -6,11 +6,22 @@
 import path from 'node:path'
 import { userInfo } from 'node:os'
 import { it, expect, describe } from 'vitest'
+import { spawnSync } from 'node:child_process'
 import { styleText, stripVTControlCharacters } from 'node:util'
-import { rmSync, chmodSync, mkdirSync, symlinkSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  rmSync,
+  statSync,
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  symlinkSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
-import { git, project, commitAll } from '../helpers.ts'
+import { BIN, git, runBin, project, commitAll } from '../helpers.ts'
 import {
   PAGE,
   MANIFEST,
@@ -431,6 +442,143 @@ describe('已有的东西挡住了要写的路径', () => {
   })
 })
 
+describe('写不出来、看不了的位置', () => {
+  it.skipIf(process.platform === 'win32')(
+    '写到一半失败（磁盘满了）：不留下半截文件，修好后再运行一次就补齐',
+    () => {
+      const repository = templateRepository({
+        'generators/api/src/api/a.ts': 'ok\n',
+        'generators/api/src/api/b.ts': 'line\n'.repeat(4000),
+      })
+      const root = appProject(repository)
+      const library = path.join(root, 'packages/lib')
+      // 限制单个文件的大小来模拟磁盘满了：忽略 SIGXFSZ 以后写入报 EFBIG
+      const limited = spawnSync(
+        '/bin/sh',
+        [
+          '-c',
+          `trap '' XFSZ; ulimit -f 8; exec "$0" "$@"`,
+          process.execPath,
+          BIN,
+          'generate',
+          'new',
+          'api',
+          'user',
+        ],
+        {
+          cwd: library,
+          encoding: 'utf8',
+          env: { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' },
+        },
+      )
+      expect(limited.status).toBe(2)
+      expect(limited.stderr).toMatch(/^检查 packages\/lib\/src\/api\/b\.ts 能不能写/u)
+      expect(readFile(root, 'packages/lib/src/api/a.ts')).toBe('ok\n')
+      expect(readFile(root, 'packages/lib/src/api/b.ts')).toBeUndefined()
+
+      const again = runBin(library, ['generate', 'new', 'api', 'user'])
+      expect(again.status, again.stderr).toBe(0)
+      expect(readFile(root, 'packages/lib/src/api/b.ts')).toHaveLength(20_000)
+    },
+  )
+
+  it('上级目录经符号链接指到仓库外面：算冲突，不写到外面', async () => {
+    const { root, web } = setup()
+    const outside = project({})
+    mkdirSync(path.join(root, 'packages/web/src'))
+    symlinkSync(outside, path.join(root, 'packages/web/src/stores'))
+    const { exitCode, data, issues } = await generateJson(web, 'new', 'store', 'cart')
+    expect(exitCode).toBe(1)
+    expect(data).toMatchObject({ files: [{ status: 'conflict' }] })
+    expect(issues).toEqual([
+      {
+        message: `换一个名字，或先挪走、改掉这个符号链接：packages/web/src/stores 指到了仓库外面（${outside}）。`,
+        file: 'packages/web/src/stores/cart.ts',
+      },
+    ])
+    expect(readdirSync(outside)).toEqual([])
+  })
+
+  it('包自己是指到仓库外面的符号链接：选了它就写进去', async () => {
+    const repository = templateRepository()
+    const outside = project({ 'package.json': { name: '@x/linked' } })
+    const root = appProject(repository)
+    symlinkSync(outside, path.join(root, 'packages/linked'))
+    const { exitCode } = await generateJson(root, 'new', 'api', 'user', '--package', '@x/linked')
+    expect(exitCode).toBe(0)
+    expect(readFile(outside, 'src/api/user.ts')).toBeDefined()
+  })
+
+  it('上级目录是循环的符号链接：算冲突，不说插件出错', async () => {
+    const { root, web } = setup()
+    mkdirSync(path.join(root, 'packages/web/src'))
+    symlinkSync('stores', path.join(root, 'packages/web/src/stores'))
+    const { exitCode, issues } = await generateJson(web, 'new', 'store', 'cart')
+    expect(exitCode).toBe(1)
+    expect(issues?.[0]?.message).toBe(
+      '换一个名字，或先挪走 packages/web/src/stores：它不是目录，这个文件放不进去。',
+    )
+  })
+
+  // root 用户不受权限限制
+  it.skipIf(userInfo().uid === 0)('没有读权限：报使用者能修的错', async () => {
+    const { root, web } = setup()
+    const directory = path.join(root, 'packages/web/src/stores')
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(path.join(directory, 'cart.ts'), '')
+    chmodSync(path.join(directory, 'cart.ts'), 0)
+    const file = await generateJson(web, 'new', 'store', 'cart')
+    chmodSync(directory, 0)
+    const parent = await generateJson(web, 'new', 'store', 'cart')
+    chmodSync(directory, 0o755)
+    for (const { exitCode, error } of [file, parent]) {
+      expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_READ_FAILED' })
+      expect(error?.message.split('\n', 1)[0]).toBe(
+        '检查 packages/web/src/stores/cart.ts 和它上级目录的读权限，修好后再运行一次：看不了那里现在有什么，这次一个文件都没写。',
+      )
+    }
+  })
+
+  it('名字太长：报使用者能修的错', async () => {
+    const { root, web } = setup()
+    mkdirSync(path.join(root, 'packages/web/src/stores'), { recursive: true })
+    const name = 'a'.repeat(300)
+    const { exitCode, error } = await generateJson(web, 'new', 'store', name)
+    expect({ exitCode, code: error?.code }).toEqual({ exitCode: 2, code: 'GENERATE_INVALID_PATH' })
+    expect(error?.message).toContain('换一个短一点的名字或 --set 的值')
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('可执行权限', () => {
+  function withScript(): string {
+    const repository = templateRepository({ 'generators/api/bin/__name__.sh': '#!/bin/sh\n' })
+    chmodSync(path.join(repository, 'generators/api/bin/__name__.sh'), 0o755)
+    return repository
+  }
+
+  it('模板里能直接执行的，写出来也能；--patch 里是 100755', async () => {
+    const root = appProject(withScript())
+    const library = path.join(root, 'packages/lib')
+    const { stdout } = await runCli(['generate', 'new', 'api', 'user', '--patch'], { cwd: library })
+    expect(stdout).toContain('b/packages/lib/bin/user.sh\nnew file mode 100755\n')
+    expect(stdout).toContain('b/packages/lib/src/api/user.ts\nnew file mode 100644\n')
+    await generateJson(library, 'new', 'api', 'user')
+    const isExecutable = (file: string): boolean =>
+      (statSync(path.join(library, file)).mode & 0o111) !== 0
+    expect(isExecutable('bin/user.sh')).toBe(true)
+    expect(isExecutable('src/api/user.ts')).toBe(false)
+  })
+
+  it('已经存在、内容相同只差权限的不动', async () => {
+    const library = path.join(appProject(withScript()), 'packages/lib')
+    await generateJson(library, 'new', 'api', 'user')
+    chmodSync(path.join(library, 'bin/user.sh'), 0o644)
+    const { data } = await generateJson(library, 'new', 'api', 'user')
+    expect(data).toMatchObject({ files: [{ status: 'unchanged' }, { status: 'unchanged' }] })
+    expect(statSync(path.join(library, 'bin/user.sh')).mode & 0o777).toBe(0o644)
+  })
+})
+
 describe('--patch', () => {
   /** 工作区提交进 git，--patch 的输出写成文件交给 git apply */
   async function applyPatch(root: string, cwd: string, argv: string[]): Promise<string> {
@@ -479,11 +627,29 @@ describe('--patch', () => {
     }
   })
 
+  it('项目在 git 仓库的子目录里：路径从 git 的根目录算，在哪边 git apply 都写对地方', async () => {
+    for (const cwd of ['.', 'frontend']) {
+      const outer = project({})
+      const inner = path.join(outer, 'frontend')
+      cpSync(appProject(templateRepository()), inner, { recursive: true })
+      commitAll(outer)
+      const { stdout } = await runCli(['generate', 'new', 'store', 'cart', '--patch'], {
+        cwd: path.join(inner, 'packages/web'),
+      })
+      const file = path.join(project({}), 'generate.patch')
+      writeFileSync(file, stdout)
+      git(path.join(outer, cwd), 'apply', file)
+      expect(readFile(inner, 'packages/web/src/stores/cart.ts')).toBeDefined()
+    }
+  })
+
   it('全都已存在且相同时补丁是空的；有冲突时补丁是空的，冲突写到 stderr', async () => {
     const { root, web } = setup()
     await runCli(['generate', ...PAGE_ARGUMENTS], { cwd: web })
     const same = await runCli(['generate', ...PAGE_ARGUMENTS, '--patch'], { cwd: web })
-    expect(same).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+    expect({ exitCode: same.exitCode, stdout: same.stdout }).toEqual({ exitCode: 0, stdout: '' })
+    // 内核说一声没有补丁，免得像是没运行
+    expect(same.stderr).toContain('generate new 这次没有给出补丁')
 
     writeFileSync(path.join(root, WEB_PAGE), 'changed\n')
     const conflict = await runCli(['generate', ...PAGE_ARGUMENTS, '--patch'], { cwd: web })

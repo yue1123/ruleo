@@ -13,8 +13,8 @@ import { CreateError, fetchSource, DEFAULT_SOURCE } from '@ruleo/create'
 import type { Manifest } from './manifest.ts'
 import type { Context } from '../../index.ts'
 
-import { generateError } from './errors.ts'
 import { readManifest } from './manifest.ts'
+import { rejectEmpty, generateError } from './errors.ts'
 import { withProjectNames, unknownGenerators } from './project-names.ts'
 
 /** 两条子命令都有的上下文和参数 */
@@ -39,6 +39,8 @@ export async function withGenerators<Value>(
 
 /** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
 function fetchTemplates({ args, config, cwd, root }: SourceContext): FetchedSource {
+  rejectEmpty('source', args.source)
+  rejectEmpty('ref', args.ref)
   // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时两个都不用（本地目录没写 ref 时读工作区）
   const configured = args.source === undefined ? config.generate : undefined
   const source = args.source ?? configured?.source ?? DEFAULT_SOURCE

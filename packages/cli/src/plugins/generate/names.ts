@@ -41,7 +41,15 @@ export function nameProblem(
   return undefined
 }
 
-/** pattern 对整个名字匹配：写了 ^ $ 也不影响。写错时 new RegExp 抛 SyntaxError */
-export function wholeMatch(pattern: string): RegExp {
+/**
+ * 检查 pattern 合不合法，不合法时抛 SyntaxError。单独编译：括号不配对的 `a)|(?:b` 套进 wholeMatch 的写法里
+ * 反而合法，意思却变成「以 a 开头，或以 b 结尾」
+ */
+export function compilePattern(pattern: string): RegExp {
+  return new RegExp(pattern, 'u')
+}
+
+/** pattern 对整个名字匹配：写了 ^ $ 也不影响 */
+function wholeMatch(pattern: string): RegExp {
   return new RegExp(`^(?:${pattern})$`, 'u')
 }

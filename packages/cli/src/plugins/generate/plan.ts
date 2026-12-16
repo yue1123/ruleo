@@ -19,12 +19,16 @@ export interface RenderedFile {
   path: string
   /** 文本是字符串；不是 UTF-8 的文件是原来的字节 */
   content: string | Buffer
+  /** 写出来要能直接执行 */
+  isExecutable: boolean
 }
 
 export interface PlannedFile extends RenderedFile {
   status: FileStatus
   /** 冲突是因为这个上级路径（相对仓库根目录）不是目录 */
   blockedBy?: string
+  /** 冲突是因为上级目录经符号链接指到了仓库外面：哪一级目录、指到哪里 */
+  outside?: { directory: string; target: string }
 }
 
 /**
@@ -54,7 +58,7 @@ export function renderFiles(
         `换一个名字或 --set 的值，或在模板仓库里改 ${previous} 和 ${template.source} 的文件名：两个模板都渲染成了 ${file}。`,
       )
     }
-    return { path: file, content: rendered.content }
+    return { path: file, content: rendered.content, isExecutable: template.isExecutable }
   })
 }
 

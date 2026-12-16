@@ -15,6 +15,7 @@ export type GenerateErrorCode =
   | 'MANIFEST_INVALID'
   | 'TEMPLATE_INVALID'
   // 调用方：命令行
+  | 'EMPTY_OPTION'
   | 'UNKNOWN_GENERATOR'
   | 'INVALID_NAME'
   | 'MALFORMED_SET'
@@ -29,7 +30,8 @@ export type GenerateErrorCode =
   | 'PACKAGE_UNUSED'
   | 'NO_FRAMEWORK'
   | 'FRAMEWORK_UNSUPPORTED'
-  // 写文件、输出补丁
+  // 看磁盘上有什么、写文件、输出补丁
+  | 'READ_FAILED'
   | 'WRITE_FAILED'
   | 'PATCH_BINARY'
 
@@ -39,4 +41,13 @@ export function generateError(
   cause?: unknown,
 ): UsageError {
   return new UsageError(message, { code: `GENERATE_${code}`, cause })
+}
+
+/**
+ * 写了参数、值却是空的：多半是脚本里的变量没有值。当成没写或当成当前目录会悄悄写错地方、拉错版本
+ * （空的目录名就是根目录，空的 ref 是远端的 HEAD）
+ */
+export function rejectEmpty(name: 'package' | 'ref' | 'source', value: string | undefined): void {
+  if (value?.trim() !== '') return
+  throw generateError('EMPTY_OPTION', `给 --${name} 写上值，或去掉它：现在是空的。`)
 }

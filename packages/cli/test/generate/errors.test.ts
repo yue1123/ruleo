@@ -23,8 +23,10 @@ interface Case {
   cwd?: string
   /** 覆盖默认生成器仓库里的文件 */
   repo?: Record<string, Record<string, unknown> | string | undefined>
-  /** 在生成器仓库的这个位置放一个符号链接 */
+  /** 在生成器仓库的这个位置放一个符号链接，代替 repo 里写成 undefined 的文件 */
   link?: string
+  /** 链接指到哪里，默认是不存在的路径 */
+  linkTarget?: string
   /** 不写 generate.source */
   noSource?: true
   code: string
@@ -50,6 +52,32 @@ const CASES: Case[] = [
     code: 'GENERATE_FETCH_FAILED',
     message:
       '拉取模板仓库 /nonexistent/templates 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /nonexistent/templates）。',
+  },
+  {
+    name: '拉取失败：地址里的密码不写出来',
+    argv: ['list', '--source', `http://bob:${['s3', 'cr3t'].join('')}@127.0.0.1:9/templates.git`],
+    code: 'GENERATE_FETCH_FAILED',
+    message:
+      '拉取模板仓库 http://***@127.0.0.1:9/templates.git 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote http://***@127.0.0.1:9/templates.git）。',
+  },
+  {
+    name: '--source 是空的',
+    argv: ['list', '--source', ''],
+    code: 'GENERATE_EMPTY_OPTION',
+    message: '给 --source 写上值，或去掉它：现在是空的。',
+  },
+  {
+    name: '--ref 是空的',
+    argv: ['list', '--ref='],
+    code: 'GENERATE_EMPTY_OPTION',
+    message: '给 --ref 写上值，或去掉它：现在是空的。',
+  },
+  {
+    name: '--package 是空的：不当成根目录',
+    argv: ['new', 'api', 'user', '--package', ''],
+    cwd: '.',
+    code: 'GENERATE_EMPTY_OPTION',
+    message: '给 --package 写上值，或去掉它：现在是空的。',
   },
   {
     name: '生成器名写错',
@@ -234,7 +262,37 @@ const CASES: Case[] = [
       '在模板仓库里修正 generators/api/：生成器 api 里的 src/link.ts 是符号链接，生成项目时不会复制符号链接，换成普通文件。',
   },
 
+  {
+    name: '模板目录自己是符号链接',
+    argv: ['new', 'api', 'user'],
+    repo: { 'generators/api/src/api/__name__.ts.template': undefined },
+    link: 'generators/api',
+    linkTarget: 'package',
+    code: 'GENERATE_TEMPLATE_INVALID',
+    message:
+      '在模板仓库里修正 generators/api/：生成器 api 的目录 generators/api 是符号链接，可能指到模板仓库外面，换成真正的目录。',
+  },
+
   // 模板仓库：generators.json
+  {
+    name: 'generators.json 是符号链接',
+    argv: ['list'],
+    repo: { 'generators.json': undefined, 'other.json': MANIFEST },
+    link: 'generators.json',
+    linkTarget: 'other.json',
+    code: 'GENERATE_MANIFEST_INVALID',
+    message: '在模板仓库里把 generators.json 换成普通文件：它是符号链接，可能指到模板仓库外面。',
+  },
+  {
+    name: 'pattern 的括号不配对：套上整个匹配的写法后反而合法',
+    argv: ['list'],
+    repo: {
+      'generators.json': withPage({ ...PAGE, name: { ...PAGE.name, pattern: 'users)|(?:.*' } }),
+    },
+    code: 'GENERATE_MANIFEST_INVALID',
+    message:
+      '在模板仓库里修正 generators.json 的 generators.page.name.pattern：它不是合法的正则（按 u 模式解析）。',
+  },
   {
     name: '没有 generators.json',
     argv: ['list'],
@@ -366,9 +424,18 @@ const CASES: Case[] = [
 describe('报错：第一句是改法', () => {
   it.each(CASES)(
     '$name',
-    async ({ argv, cwd = 'packages/web', repo, link, noSource, code, message }) => {
+    async ({
+      argv,
+      cwd = 'packages/web',
+      repo,
+      link,
+      linkTarget = 'nowhere',
+      noSource,
+      code,
+      message,
+    }) => {
       const repository = templateRepository(repo)
-      if (link !== undefined) symlinkSync('nowhere', path.join(repository, link))
+      if (link !== undefined) symlinkSync(linkTarget, path.join(repository, link))
       const source = noSource === true ? undefined : repository
       const directory = path.join(appProject(source), cwd)
       await expectError(directory, argv, code, message)
