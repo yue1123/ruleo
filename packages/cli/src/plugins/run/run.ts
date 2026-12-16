@@ -1,5 +1,5 @@
 /**
- * `pnpm ruleo run`：按 SITUATIONS 选做法，从上往下第一条成立的；都不成立时报错。
+ * `pnpm ruleo run`：`--json` 时列出脚本；写了包和脚本时直接运行；没写全又有终端时打开选择列表，没有终端时报错。
  *
  * 运行脚本时在包目录里起 `pnpm run <脚本> [参数…]`，stdio 继承。实测这样从任何目录起，cwd、env 和
  * pre / post 钩子都和 `cd 包目录 && pnpm run` 一样；`pnpm --filter` 会多出 npm_config_recursive，
@@ -8,7 +8,7 @@
 
 import type { runArguments } from './index.ts'
 import type { ScriptEntry } from './search.ts'
-import type { Result, Context } from '../../index.ts'
+import type { Result, Context, Terminal } from '../../index.ts'
 
 import { pickScript } from './picker.ts'
 import { defineRun, UsageError } from '../../index.ts'
@@ -16,40 +16,25 @@ import { toEntries, findPackage, resolveEntry, resolvePackage } from './entries.
 
 type RunContext = Context<typeof runArguments>
 
-interface Situation {
-  when: (context: RunContext) => boolean
-  handle: (context: RunContext) => Promise<Result>
-}
-
-const SITUATIONS: Situation[] = [
-  // --json 又写了脚本
-  {
-    when: ({ mode, args }) => mode.json && args.script !== undefined,
-    handle: refuseJsonWithScript,
-  },
-  // --json：列出脚本，写了包就只列这个包的
-  { when: ({ mode }) => mode.json, handle: list },
-  // 写了包和脚本：直接运行，不提问
-  { when: ({ args }) => args.script !== undefined, handle: runNamed },
-  // 有终端：打开选择列表，写了的词预先填进搜索框
-  { when: ({ terminal }) => terminal !== undefined, handle: pick },
-]
-
 export const run = defineRun<typeof runArguments>(async (context) => {
+  const { args, log, mode, terminal, workspace } = context
   // 对不上的说明只是不显示，不挡着运行脚本
-  const problems = await context.workspace.scriptInfoProblems()
-  for (const problem of problems) context.log.warn(problem)
-  const situation = SITUATIONS.find(({ when }) => when(context))
-  // 都不成立：没有终端（CI、agent、管道）又没写全包和脚本
-  return (situation?.handle ?? refuseWithoutTerminal)(context)
+  const problems = await workspace.scriptInfoProblems()
+  for (const problem of problems) log.warn(problem)
+  if (mode.json) {
+    if (args.script === undefined) return list(context)
+    throw new UsageError('--json 只用来列出脚本；要运行就去掉 --json。', {
+      code: 'RUN_JSON_WITH_SCRIPT',
+    })
+  }
+  // 写了包和脚本：直接运行，不提问
+  if (args.script !== undefined) return runNamed(context, args.script)
+  // 没有终端（CI、agent、管道）又没写全包和脚本
+  if (terminal === undefined) return refuseWithoutTerminal(context)
+  return pick(context, terminal)
 })
 
-function refuseJsonWithScript(): Promise<Result> {
-  throw new UsageError('--json 只用来列出脚本；要运行就去掉 --json。', {
-    code: 'RUN_JSON_WITH_SCRIPT',
-  })
-}
-
+/** 列出脚本，写了包就只列这个包的 */
 async function list({ args, workspace }: RunContext): Promise<Result> {
   const packages = await workspace.packages()
   const scope = args.package === undefined ? packages : [resolvePackage(packages, args.package)]
@@ -63,17 +48,17 @@ async function list({ args, workspace }: RunContext): Promise<Result> {
   return { ok: true, data }
 }
 
-async function runNamed(context: RunContext): Promise<Result> {
+async function runNamed(context: RunContext, script: string): Promise<Result> {
   const { args, workspace } = context
   const packages = await workspace.packages()
   // 位置参数按顺序取：写了脚本就一定写了包
   const owner = resolvePackage(packages, args.package ?? '.')
-  return execute(context, resolveEntry(owner, args.script ?? ''), packages.length > 1)
+  return execute(context, resolveEntry(owner, script), packages.length > 1)
 }
 
-async function pick(context: RunContext): Promise<Result> {
-  const { args, cwd, mode, signal, terminal, workspace } = context
-  if (terminal === undefined) return refuseWithoutTerminal(context)
+/** 打开选择列表，写了的词预先填进搜索框 */
+async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
+  const { args, cwd, mode, signal, workspace } = context
   const packages = await workspace.packages()
   const current = await workspace.packageOf(cwd)
   const chosen = await pickScript(toEntries(packages), {
@@ -88,7 +73,7 @@ async function pick(context: RunContext): Promise<Result> {
   return execute(context, chosen, packages.length > 1)
 }
 
-async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<Result> {
+async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<never> {
   const owner =
     args.package === undefined ? undefined : findPackage(await workspace.packages(), args.package)
   const scripts = Object.keys(owner?.scripts ?? {})

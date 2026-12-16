@@ -253,11 +253,10 @@ async function runWithTurbo(
     throw turboFailed(script, '没有跑完', output)
   }
 
-  const logs = new Map(failed.map(({ id }) => [`${id.replace('#', ':')}: `, [] as string[]]))
-  for (const line of stdout.split('\n')) {
-    for (const [prefix, lines] of logs) {
-      if (line.startsWith(prefix)) lines.push(line.slice(prefix.length))
-    }
+  const lines = stdout.split('\n')
+  const logOf = ({ id }: TurboTask): string[] => {
+    const prefix = `${id.replace('#', ':')}: `
+    return lines.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length))
   }
   return planned
     .filter((task) => isWanted(task) || failed.includes(task))
@@ -269,7 +268,7 @@ async function runWithTurbo(
         ...(task.script !== script && { script: task.script }),
       }
       return failed.includes(task)
-        ? { ...run, ok: false, output: cleanTurboLog(logs.get(`${id.replace('#', ':')}: `) ?? []) }
+        ? { ...run, ok: false, output: cleanTurboLog(logOf(task)) }
         : { ...run, ok: true }
     })
 }
@@ -382,27 +381,19 @@ function capture(
  * 内置的子命令一个一个跑，不同时起：每个都会用满 CPU（turbo、vitest 自己就是并发的），
  * 叠在一起只会互相拖慢，还会让测试超时。所以排在后面的，耗时里包含等前面的时间。
  */
-const state: { last: Promise<void> } = { last: Promise.resolve() }
+const state: { last: Promise<unknown> } = { last: Promise.resolve() }
 
 function exclusive<Value>(task: () => Promise<Value>): Promise<Value> {
   const result = runAfter(state.last, task)
-  state.last = settled(result)
+  state.last = result
   return result
 }
 
+/** 前一项失败也接着跑：失败由它自己的调用方处理 */
 async function runAfter<Value>(
-  previous: Promise<void>,
+  previous: Promise<unknown>,
   task: () => Promise<Value>,
 ): Promise<Value> {
-  await previous
+  await Promise.allSettled([previous])
   return task()
-}
-
-/** 前一项失败不影响后面的排队：失败由它自己的调用方处理 */
-async function settled(promise: Promise<unknown>): Promise<void> {
-  try {
-    await promise
-  } catch {
-    // 见上
-  }
 }

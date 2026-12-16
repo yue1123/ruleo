@@ -70,9 +70,8 @@ export async function discover({ cwd, signal }: DiscoverOptions): Promise<Discov
     ),
   ])
   const scripts: ScriptReport[] = candidates.map((candidate) => {
-    const withDeclared: Candidate = { ...candidate }
     const task = declared.get(`${candidate.package}#${candidate.script}`)
-    if (task) withDeclared.declared = task
+    const withDeclared = { ...candidate, ...(task && { declared: task }) }
     return { ...withDeclared, ...judge(withDeclared) }
   })
 

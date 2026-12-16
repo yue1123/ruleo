@@ -7,7 +7,6 @@
  * 例子不符合规则（agent 照着例子写会被拒绝）。
  */
 
-import type { Manifest } from './manifest.ts'
 import type { NameRule } from '../../index.ts'
 import type { NameSpec, Generator } from './types.ts'
 
@@ -17,22 +16,23 @@ import { generateError } from './errors.ts'
 type NameRules = Readonly<Record<string, NameRule>>
 
 /** 写了规则、模板仓库里却没有的生成器 */
-export function unknownGenerators(manifest: Manifest, rules: NameRules = {}): string[] {
-  const known = new Set(manifest.generators.map((generator) => generator.generator))
+export function unknownGenerators(generators: Generator[], rules: NameRules = {}): string[] {
+  const known = new Set(generators.map((generator) => generator.generator))
   return Object.keys(rules).filter((key) => !known.has(key))
 }
 
 /** 没写 names 时原样返回；没有的生成器的规则不管 */
-export function withProjectNames(manifest: Manifest, rules: NameRules | undefined): Manifest {
-  if (rules === undefined) return manifest
+export function withProjectNames(
+  generators: Generator[],
+  rules: NameRules | undefined,
+): Generator[] {
+  if (rules === undefined) return generators
   // Map 而不是对象：生成器名是 constructor 这样的写法时不会找到原型上的东西
   const byGenerator = new Map(Object.entries(rules))
-  return {
-    generators: manifest.generators.map((generator) => {
-      const rule = byGenerator.get(generator.generator)
-      return rule === undefined ? generator : withRule(generator, rule)
-    }),
-  }
+  return generators.map((generator) => {
+    const rule = byGenerator.get(generator.generator)
+    return rule === undefined ? generator : withRule(generator, rule)
+  })
 }
 
 /** 项目写了 example 时用它（要符合全部规则），没写时模板的例子要符合项目的规则 */

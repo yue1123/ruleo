@@ -10,10 +10,10 @@ import type { FetchedSource } from '@ruleo/create'
 
 import { CreateError, fetchSource, DEFAULT_SOURCE } from '@ruleo/create'
 
-import type { Manifest } from './manifest.ts'
+import type { Generator } from './types.ts'
 import type { Context } from '../../index.ts'
 
-import { readManifest } from './manifest.ts'
+import { readGenerators } from './manifest.ts'
 import { rejectEmpty, generateError } from './errors.ts'
 import { withProjectNames, unknownGenerators } from './project-names.ts'
 
@@ -25,13 +25,13 @@ type SourceContext = Pick<Context, 'config' | 'cwd' | 'log' | 'root'> & {
 /** 拉取模板仓库，把生成器和拉取结果交给 use；use 完成（或抛错）之后删掉临时目录 */
 export async function withGenerators<Value>(
   context: SourceContext,
-  use: (manifest: Manifest, fetched: FetchedSource) => Promise<Value> | Value,
+  use: (generators: Generator[], fetched: FetchedSource) => Promise<Value> | Value,
 ): Promise<Value> {
   const fetched = fetchTemplates(context)
   try {
-    const manifest = applyProjectNames(readManifest(fetched.directory), context)
+    const generators = applyProjectNames(readGenerators(fetched.directory), context)
     // await 在 try 里：临时目录要等读完模板才删
-    return await use(manifest, fetched)
+    return await use(generators, fetched)
   } finally {
     fetched.cleanup()
   }
@@ -69,11 +69,14 @@ function localOrRemote(source: string, base: string): string {
  * 合进项目的名字规则。规则里有模板仓库没有的生成器时报错（多半是写错了）；临时换了 --source 时只提醒：
  * 规则是照配置里的仓库写的，换一个仓库对不上很正常，照着报错去改反而会改坏配置
  */
-function applyProjectNames(manifest: Manifest, { args, config, log }: SourceContext): Manifest {
+function applyProjectNames(
+  generators: Generator[],
+  { args, config, log }: SourceContext,
+): Generator[] {
   const rules = config.generate?.names
-  const unknown = unknownGenerators(manifest, rules)
+  const unknown = unknownGenerators(generators, rules)
   if (args.source === undefined && unknown[0] !== undefined) {
-    const known = manifest.generators.map((generator) => generator.generator)
+    const known = generators.map((generator) => generator.generator)
     throw generateError(
       'CONFIG_INVALID',
       `把 ruleo.config.ts 的 generate.names.${unknown[0]} 换成 ${known.join('、')} 中的一个：模板仓库里没有这个生成器。`,
@@ -84,5 +87,5 @@ function applyProjectNames(manifest: Manifest, { args, config, log }: SourceCont
       `ruleo.config.ts 的 generate.names.${name} 这次不生效：--source 指定的模板仓库里没有这个生成器。`,
     )
   }
-  return withProjectNames(manifest, rules)
+  return withProjectNames(generators, rules)
 }

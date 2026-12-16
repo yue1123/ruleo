@@ -8,7 +8,7 @@ import { withGenerators } from './repository.ts'
 import { formatList, createStyle } from './report.ts'
 
 export const run = defineRun<typeof listArguments>((context) =>
-  withGenerators(context, ({ generators }, { description: source }) => {
+  withGenerators(context, (generators, { description: source }) => {
     const data: ListData = { source, generators }
     return { ok: true, data, text: formatList(generators, source, createStyle(context.mode.color)) }
   }),

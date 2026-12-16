@@ -46,13 +46,8 @@ const GENERATOR_KEYS = ['description', 'name', 'options', 'files', 'frameworks',
 const NAME_KEYS = ['description', 'example', 'pattern']
 const OPTION_KEYS = ['description', 'choices', 'default', 'required']
 
-export interface Manifest {
-  /** 按 generators.json 里写的顺序 */
-  generators: Generator[]
-}
-
-/** 读取并校验；写错时报错，第一句是改法 */
-export function readManifest(root: string): Manifest {
+/** 读取并校验，按写的顺序给出全部生成器；写错时报错，第一句是改法 */
+export function readGenerators(root: string): Generator[] {
   const file = path.join(root, MANIFEST_FILE)
   // 读了它指向的文件，解析失败的报错里会带出那个文件开头的内容
   if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
@@ -87,7 +82,7 @@ export function readManifest(root: string): Manifest {
   const where = `${MANIFEST_FILE} 的 generators`
   const declared = Object.entries(record(manifest.generators, where, '{ "page": { … } }'))
   if (declared.length === 0) throw invalid(`在模板仓库里给 ${where} 至少加一个生成器。`)
-  return { generators: declared.map(([name, value]) => readGenerator(root, name, value)) }
+  return declared.map(([name, value]) => readGenerator(root, name, value))
 }
 
 function readGenerator(root: string, generator: string, value: unknown): Generator {

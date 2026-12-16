@@ -123,10 +123,8 @@ export type TurboConfigLookup = (directory: string) => TurboConfig
 
 /** 按文件和结论收集改法 */
 class Fixes {
+  /** 键是结论和文件；按创建顺序排列 */
   readonly #fixes = new Map<string, Fix>()
-
-  /** 按创建顺序排列 */
-  readonly #list: Fix[] = []
 
   readonly #turboConfigs = new Map<string, TurboConfig>()
 
@@ -142,7 +140,6 @@ class Fixes {
     if (!fix) {
       fix = { create: isMissing, entries: {}, file, for: verdict, kind, notes: [] }
       this.#fixes.set(key, fix)
-      this.#list.push(fix)
     }
     return fix
   }
@@ -181,7 +178,7 @@ class Fixes {
   }
 
   list(): Fix[] {
-    return this.#list
+    return Array.from(this.#fixes, ([, fix]) => fix)
   }
 }
 
