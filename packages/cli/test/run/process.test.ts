@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, beforeAll } from 'vitest'
 
+import { AGENT_VARIABLES } from '../../src/core/io.ts'
 import { BIN, runBin, workspace, packageJson } from '../helpers.ts'
 
 /** 打印 cwd、npm_* / INIT_CWD 和去重后的 PATH（pnpm 会重复加同一个目录，只看第一次出现的顺序） */
@@ -125,8 +126,7 @@ if pid == 0:
     # 新开的伪终端是 0 行 0 列，真终端都有大小：clack 按列数折行，0 列时每个字一行
     fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
     os.chdir(config['cwd'])
-    env = {k: v for k, v in os.environ.items() if k not in ('CI', 'CLAUDECODE', 'AI_AGENT')}
-    os.execve(config['argv'][0], config['argv'], env)
+    os.execv(config['argv'][0], config['argv'])
 
 output = b''
 status = None
@@ -261,7 +261,12 @@ process.stdin.once('data', (data) => {
       ['-I', path.join(root, 'driver.py'), JSON.stringify(config)],
       {
         encoding: 'utf8',
-        env: { ...BASE_ENV, MARKER: path.join(root, 'marker') },
+        env: {
+          ...BASE_ENV,
+          MARKER: path.join(root, 'marker'),
+          // 用例可能在 CI 和 agent 里跑，这里要像人在终端里一样
+          ...Object.fromEntries(['CI', ...AGENT_VARIABLES].map((name) => [name, undefined])),
+        },
       },
     )
     const driven = JSON.parse(result.stdout) as Driven

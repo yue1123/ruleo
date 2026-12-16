@@ -29,7 +29,7 @@
 - **使用方**（根目录 `lefthook.yml`）只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`。2026-11-11 修订：原先还有检查 `.oxlintrc.json` 是否同步的 `oxlintrc-in-sync` 和本仓库的关键路径 `risky-paths-local` 两个 job，已移除
 - 不需要某条规则时，使用方在 hook 级别用 `exclude_tags` 按 tag 关闭
 - **测试**（`configs/lefthook-config/test/`，随 `pnpm verify` 运行）：在临时 git 仓库里模拟使用方，分三层：配置结构（validate、job 顺序、命名约定）、脚本（直接运行，表格覆盖判定边界 + 静态检查）、端到端（真实的 `git commit`，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo）
-- **一份输出，适配终端、Git 客户端和 AI agent（2026-11-07 修订，删除了 `agent.yml` / `lefthook-agent.yml` / `LEFTHOOK_CONFIG`）**：入口设置 `output: [failure]`，全部通过时不输出，失败时先输出失败规则自己的说明。脚本保证失败时第一行是一句完整的话。行为上，规则自动识别 agent（`AI_AGENT`、`CLAUDECODE`，可用 `LEFTHOOK_AGENT=1/0` 手动指定），`risky-paths` 对 agent 是阻断
+- **一份输出，适配终端、Git 客户端和 AI agent（2026-11-07 修订，删除了 `agent.yml` / `lefthook-agent.yml` / `LEFTHOOK_CONFIG`）**：入口设置 `output: [failure]`，全部通过时不输出，失败时先输出失败规则自己的说明。脚本保证失败时第一行是一句完整的话。行为上，规则自动识别 agent（看 agent 工具设的环境变量，可用 `LEFTHOOK_AGENT=1/0` 手动指定），`risky-paths` 对 agent 是阻断
 - **不注入提示词**：不往使用方的 CLAUDE.md 等文件写任何内容，规则的 `fail_text` 就是给 agent 的说明
 - 每个会失败的 job 都写了 `fail_text`，直接告诉 agent 下一步该执行什么
 - **自动安装（2026-11-10 修订，原先不自动安装）**：根 `package.json` 加了 `"prepare": "lefthook install"`，`pnpm install` 后自动安装 hooks。不依赖 lefthook 自带的 postinstall：pnpm 10 默认不运行依赖包的安装脚本，而项目自己的 `prepare` 照常执行。没有 `.git` 的环境里 `lefthook install` 会失败，需要 `pnpm install --ignore-scripts`
@@ -86,7 +86,7 @@
 - 测试约 25 秒（并发执行，一次端到端提交约 3 秒），Turborepo 缓存命中时不重跑
 - `commit-body` 的上限（5 条）写死在脚本里，没有做成可配置：只有一个使用方，数值也还没验证过，需要时再用 lefthook 的 `templates`（使用方定义、共享包不给默认值）实现。`env` 不行：只能写在 job 上，使用方覆盖不了
 - 需要判断的要求（简单改动只写标题、每条一句话、不列文件名）hook 查不了，只写在 `fail_text` 里，agent 第一次被拦下时才看到；每次被拦下都要重跑 pre-commit（约 3 秒）
-- 自动识别 agent 依赖 agent 工具设置的环境变量，目前只验证了 Claude Code；在 Claude Code 里用 `!` 亲自提交也会被当成 agent，需要 `LEFTHOOK_AGENT=0`
+- 自动识别 agent 依赖 agent 工具设置的环境变量（2026-12-16 修订，原先只认 `AI_AGENT`、`CLAUDECODE`，不设这两个的 agent 能自己运行 `approve`；现在加上了 Cursor、Codex、Copilot、Antigravity 的，[清单和来源](/guide/git-hooks/ai-agents#detect)）。只收有文档或源码依据、人在同一个编辑器里自己敲命令时没有的：认错人会让使用者提交不了，比漏认更烦人。`@ruleo/cli` 用同一份清单，一边是 sh、一边是 TS，没法共用代码，由测试对照。只在 Claude Code 上实测过；在 Claude Code 里用 `!` 亲自提交也会被当成 agent，需要 `LEFTHOOK_AGENT=0`
 - `typecheck` 检查的是磁盘上的文件：要检查的包里有未暂存的改动或未跟踪的文件时直接报错（2026-11-09 修订，原先照常检查，结果可能不代表这次提交），需要先 `git add` 或 stash；job 不写 glob、由脚本从 git 取暂存的改动（含删除的文件、`json`），使用方 hook 级别的 `exclude` 对它不生效；monorepo 根目录（不属于任何子包）的文件不检查；npm / yarn workspaces 没装 turbo 时选不出部分包，退回根目录的 `typecheck` 脚本（检查全部）
 - `typecheck` 让每次改动 TS 文件的提交多花几秒（没命中缓存时取决于受影响的包有多大），太慢时可以用 `exclude_tags: [typecheck]` 关闭，交给 CI
 - 测试、depcheck、没被改动波及的包在本地没有自动检查，使用方需要在 CI 里跑完整检查；没有 CI 的项目要自己记得跑

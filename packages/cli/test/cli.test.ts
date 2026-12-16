@@ -14,6 +14,7 @@ import type { Runnable } from '../src/core/registry/create.ts'
 import { runCli } from '../src/testing.ts'
 import { invoke } from '../src/core/run/invoke.ts'
 import { createTrace } from '../src/core/trace.ts'
+import { AGENT_VARIABLES } from '../src/core/io.ts'
 import { createRegistry } from '../src/core/registry/create.ts'
 import { API, project, failureOf, HELLO_PROJECT } from './helpers.ts'
 
@@ -354,11 +355,27 @@ export default defineConfig({
       interactive: false,
       hasTerminal: false,
     })
-    expect(await context({ terminal, env: { CLAUDECODE: '1' } })).toMatchObject({
-      interactive: false,
-      agent: true,
-      hasTerminal: false,
-    })
+    for (const name of AGENT_VARIABLES) {
+      const environment = { [name]: '1' }
+      expect(await context({ terminal, env: environment }), name).toMatchObject({
+        interactive: false,
+        agent: true,
+        hasTerminal: false,
+      })
+      expect(await context({ terminal, env: environment, stdoutIsTTY: true }), name).toMatchObject({
+        color: false,
+      })
+    }
+    // 编辑器里所有终端都有的变量说明不了是谁在敲命令；写成关掉的也不算
+    for (const environment of [
+      { CURSOR_TRACE_ID: 'x', TERM_PROGRAM: 'vscode', ANTIGRAVITY_CLI_ALIAS: 'agy' },
+      { AI_AGENT: '', CURSOR_AGENT: '0', CODEX_CI: 'false' },
+    ]) {
+      expect(await context({ terminal, env: environment })).toMatchObject({
+        agent: false,
+        hasTerminal: true,
+      })
+    }
     expect(await context({})).toMatchObject({ interactive: false, hasTerminal: false })
     expect(await context({ env: { RULEO_DEBUG: '1' } })).toMatchObject({ debug: true })
 

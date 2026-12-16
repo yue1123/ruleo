@@ -75,13 +75,29 @@ sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve
 
 自动识别，不用配置。按顺序看这些环境变量：
 
-| 环境变量         | 含义                                                     |
-| ---------------- | -------------------------------------------------------- |
-| `LEFTHOOK_AGENT` | 手动指定：`1` 是 agent，`0` 是人                         |
-| `AI_AGENT`       | agent 工具自动设置（Claude Code 会设置，其他工具未验证） |
-| `CLAUDECODE`     | Claude Code 自动设置                                     |
+| 环境变量            | 谁设的                                                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LEFTHOOK_AGENT`    | 你手动指定，比下面的都优先：`1` 是 agent，`0` 是人                                                                                                                                                         |
+| `AI_AGENT`          | 几个工具共同的约定：Claude Code、[VS Code 里的 agent](https://github.com/microsoft/vscode/blob/8791bb7b117c5cb6c4c7a55e51668ed14a0f6dc0/src/vs/platform/chat/common/aiAgentEnv.ts#L12-L24)                 |
+| `CLAUDECODE`        | [Claude Code](https://code.claude.com/docs/en/env-vars)                                                                                                                                                    |
+| `CURSOR_AGENT`      | [Cursor](https://cursor.com/docs/agent/tools/terminal.md) 的编辑器和 CLI                                                                                                                                   |
+| `CODEX_CI`          | [Codex](https://github.com/openai/codex/blob/b0e2a7c8fc160e6bd1fead67665ae899b671854f/codex-rs/core/src/unified_exec/process_manager.rs#L103)                                                              |
+| `COPILOT_CLI`       | [Copilot CLI](https://github.com/github/copilot-cli/blob/dbd7932d17edc8a8d17c0784eded8b73a65e1ba9/changelog.md?plain=1#L5641)                                                                              |
+| `COPILOT_AGENT`     | [VS Code 里的 Copilot](https://github.com/microsoft/vscode/blob/8791bb7b117c5cb6c4c7a55e51668ed14a0f6dc0/src/vs/workbench/contrib/terminalContrib/chatAgentTools/browser/toolTerminalCreator.ts#L151-L161) |
+| `ANTIGRAVITY_AGENT` | Antigravity。官方文档没写，是在它发布的程序里看到的，[使用者贴的环境变量](https://github.com/google-antigravity/antigravity-cli/issues/1927)里也有                                                         |
 
-在 Claude Code 里用 `!` 前缀亲自提交时，环境变量是继承来的，你也会被当成 agent。这时加上 `LEFTHOOK_AGENT=0`：
+这些是 2026-12-16 查的文档和源码，除了 Claude Code 没有逐个实测。
+
+::: details 查过、没有用的
+
+- `CURSOR_TRACE_ID`、`ANTIGRAVITY_CLI_ALIAS`、`TERM_PROGRAM`：说的是在哪个编辑器里，你自己敲命令时也有
+- `CODEX_SANDBOX`、`CURSOR_SANDBOX`：只有开了沙箱才有
+- `CODEX_THREAD_ID`：你在 Codex 里用 `!` 运行的命令也有，`CODEX_CI` 没有
+- `AGENT`：各家含义不一样
+- GitHub 上的 Copilot 云端 agent、Cursor 的云端 agent：没找到官方说明，可能和本地的一样，不能确定
+  :::
+
+有两种情况你会被当成 agent：在 Claude Code 里用 `!` 前缀亲自提交，环境变量是继承来的；在 agent 打开的终端里敲命令，VS Code 的 Agents 窗口里打开的终端都算。这时换一个普通的终端，或者加上 `LEFTHOOK_AGENT=0`：
 
 ```sh
 ! LEFTHOOK_AGENT=0 git commit -m 'chore: 更新 tsconfig'

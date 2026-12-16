@@ -79,6 +79,6 @@ pnpm add -D secretlint
 ::: details `risky-paths` 和识别 agent 的局限
 
 - `risky-paths` 查不出删除关键配置文件、删除测试文件；新包里的配置和仓库的第一次提交不用确认，里面写了宽松的配置也不会拦
-- 自动识别 agent 只在 Claude Code 上验证过
+- 自动识别 agent 只在 Claude Code 上实测过，其他工具按它们的文档和源码来，[认得哪些](./ai-agents#detect)
 
 :::

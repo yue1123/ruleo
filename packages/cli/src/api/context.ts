@@ -13,7 +13,7 @@ export interface Mode {
   debug: boolean
   /** 接着终端，而且不是 CI 和 agent：可以提问 */
   interactive: boolean
-  /** 由 agent 运行（环境变量 `AI_AGENT`、`CLAUDECODE`） */
+  /** 由 agent 运行（看 agent 工具设的环境变量，清单在 src/core/io.ts 的 AGENT_VARIABLES） */
   agent: boolean
   /**
    * `text` 可以带颜色：stdout 接着终端、不是 agent，也没有被 `NO_COLOR` 关掉（`FORCE_COLOR` 可以强制打开）。

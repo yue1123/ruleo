@@ -29,9 +29,35 @@ export function isEnabled(value: string | undefined): boolean {
   return value !== undefined && !['', '0', 'false'].includes(value.toLowerCase())
 }
 
-/** 由 agent 运行。和 @ruleo/lefthook-config 的 risky-paths 用同一组环境变量 */
+/**
+ * agent 运行命令时会设的环境变量（2026-12-16 核对）。和 @ruleo/lefthook-config 的 risky-paths.sh 用同一份清单，
+ * 两边要一起改（test/agent-variables.test.ts 守着）。只收「agent 运行的命令里有、人在同一个编辑器的终端里自己敲命令时没有」的，
+ * 每个都要有来源；查过、不能用的写在 docs/guide/git-hooks/ai-agents.md#detect。
+ */
+export const AGENT_VARIABLES = [
+  // 几个工具共同的约定：Claude Code、VS Code 里的 agent
+  // （https://github.com/microsoft/vscode/blob/8791bb7b117c5cb6c4c7a55e51668ed14a0f6dc0/src/vs/platform/chat/common/aiAgentEnv.ts#L12-L24）
+  'AI_AGENT',
+  // Claude Code：https://code.claude.com/docs/en/env-vars
+  'CLAUDECODE',
+  // Cursor 的编辑器和 CLI：https://cursor.com/docs/agent/tools/terminal.md
+  'CURSOR_AGENT',
+  // Codex，开不开沙箱都有；使用者自己的 `!命令` 没有：
+  // https://github.com/openai/codex/blob/b0e2a7c8fc160e6bd1fead67665ae899b671854f/codex-rs/core/src/unified_exec/process_manager.rs#L103
+  'CODEX_CI',
+  // Copilot CLI：https://github.com/github/copilot-cli/blob/dbd7932d17edc8a8d17c0784eded8b73a65e1ba9/changelog.md?plain=1#L5641
+  'COPILOT_CLI',
+  // VS Code 里的 Copilot：
+  // https://github.com/microsoft/vscode/blob/8791bb7b117c5cb6c4c7a55e51668ed14a0f6dc0/src/vs/workbench/contrib/terminalContrib/chatAgentTools/browser/toolTerminalCreator.ts#L151-L161
+  'COPILOT_AGENT',
+  // Antigravity：官方文档没写，在它发布的 CLI 1.5.31 和编辑器 2.10.0 的 shell 集成脚本里看到的，
+  // 使用者贴的环境变量里也有：https://github.com/google-antigravity/antigravity-cli/issues/1927
+  'ANTIGRAVITY_AGENT',
+] as const
+
+/** 由 agent 运行 */
 export function isAgent(environment: Io['env']): boolean {
-  return isEnabled(environment.AI_AGENT) || isEnabled(environment.CLAUDECODE)
+  return AGENT_VARIABLES.some((name) => isEnabled(environment[name]))
 }
 
 /**
