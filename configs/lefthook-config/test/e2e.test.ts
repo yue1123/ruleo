@@ -545,6 +545,20 @@ describe('risky-paths：关键路径由 glob 匹配', () => {
     expect(result.status, result.output).toBe(0)
   })
 
+  it.each(['CURSOR_AGENT', 'CODEX_CI', 'COPILOT_CLI', 'COPILOT_AGENT', 'ANTIGRAVITY_AGENT'])(
+    '设了 %s 的 agent：提交被拦下；同样的改动人提交时放行',
+    async (name) => {
+      const repository = await TemporaryRepository.create()
+      await repository.write('tsconfig.json', '{}\n')
+      await repository.stage('tsconfig.json')
+      const blocked = await repository.commit('chore: config', { [name]: '1' })
+      expect(blocked.status, blocked.output).not.toBe(0)
+      expect(blocked.output).toMatch(failedJob('risky-paths'))
+      const passed = await repository.commit('chore: config', { [name]: '1', LEFTHOOK_AGENT: '0' })
+      expect(passed.status, passed.output).toBe(0)
+    },
+  )
+
   it('agent 删掉 ruleo.config.ts 里的一个插件：提交被拦下，用户 approve 后通过', async () => {
     const repository = await TemporaryRepository.create()
     await repository.write('ruleo.config.ts', 'export default { plugins: ["team-a", "team-b"] };\n')

@@ -17,11 +17,22 @@ mode=${1:-check}
 
 # 是否由 AI agent 提交：
 #   LEFTHOOK_AGENT 手动指定（1 = agent，0 = 人；例如在 Claude Code 里用 ! 前缀亲自提交时设为 0）
-#   否则看 agent 工具自动设置的环境变量：AI_AGENT、CLAUDECODE（Claude Code 会设置）
+#   否则看 agent 工具运行命令时自动设置的环境变量，有一个就算：
+#     AI_AGENT           几个工具共同的约定：Claude Code、VS Code 里的 agent
+#     CLAUDECODE         Claude Code
+#     CURSOR_AGENT       Cursor 的编辑器和 CLI
+#     CODEX_CI           Codex
+#     COPILOT_CLI        Copilot CLI
+#     COPILOT_AGENT      VS Code 里的 Copilot
+#     ANTIGRAVITY_AGENT  Antigravity
+#   只收「人在同一个编辑器的终端里自己敲命令时没有」的；每个的来源、查过不能用的见 docs/guide/git-hooks/ai-agents.md#detect。
+#   @ruleo/cli 用同一份清单（packages/cli/src/core/io.ts 的 AGENT_VARIABLES），两边要一起改，由它的测试对照
 is_agent() {
   case ${LEFTHOOK_AGENT:-} in
     0) return 1 ;;
-    '') [ -n "${AI_AGENT:-}${CLAUDECODE:-}" ] ;;
+    '')
+      [ -n "${AI_AGENT:-}${CLAUDECODE:-}${CURSOR_AGENT:-}${CODEX_CI:-}${COPILOT_CLI:-}${COPILOT_AGENT:-}${ANTIGRAVITY_AGENT:-}" ]
+      ;;
     *) return 0 ;;
   esac
 }

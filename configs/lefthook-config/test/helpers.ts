@@ -4,7 +4,7 @@
  * - `node_modules/@ruleo/lefthook-config` 软链到本包，规则里写死的 `node_modules/@ruleo/lefthook-config/...` 路径照常生效
  * - 只放入调用方指定的工具（`node_modules/.bin/<工具>` 是转发到本包依赖的小脚本），用来模拟「装了 / 没装某个工具」
  * - 用真实的 lefthook 安装 git hooks，测试里执行真实的 `git commit`
- * - 环境变量完全由测试控制：不继承当前会话的 LEFTHOOK_* 和 agent 标识（AI_AGENT、CLAUDECODE）、用户的全局 git 配置；locale 固定为 UTF-8（与开发者的常见环境一致）
+ * - 环境变量完全由测试控制：不继承当前会话的 LEFTHOOK_* 和 agent 标识（AGENT_VARIABLES）、用户的全局 git 配置；locale 固定为 UTF-8（与开发者的常见环境一致）
  * - 所有操作都是异步的：测试并发执行（见 vitest.config.ts），同步的 spawnSync 会让它们排队
  */
 import type { TestContext } from 'vitest'
@@ -56,7 +56,18 @@ pre-commit:
   exclude_tags: [lockfile]
 `
 
-/** 模拟 agent：agent 工具自动设置的 AI_AGENT，规则据此识别 */
+/** agent 工具自动设置的环境变量，risky-paths.sh 据此识别：加了新的要一起加在这里，否则在那个 agent 里跑测试会出错 */
+export const AGENT_VARIABLES = [
+  'AI_AGENT',
+  'CLAUDECODE',
+  'CURSOR_AGENT',
+  'CODEX_CI',
+  'COPILOT_CLI',
+  'COPILOT_AGENT',
+  'ANTIGRAVITY_AGENT',
+]
+
+/** 模拟 agent */
 export const AGENT_ENV = { AI_AGENT: 'test-agent' }
 
 /** 跳过 hooks（准备测试数据时用） */
@@ -68,8 +79,8 @@ const UTF8_LOCALE = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
 function baseEnvironment(home: string): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {}
   for (const [key, value] of Object.entries(process.env)) {
-    // 测试可能在 agent 里运行（如 Claude Code 会设置 AI_AGENT、CLAUDECODE），不继承，否则所有用例都按 agent 处理
-    if (!/^(?:LEFTHOOK|GIT_|AI_AGENT$|CLAUDECODE$)/.test(key)) environment[key] = value
+    // 测试可能在 agent 里运行，不继承它的标识，否则所有用例都按 agent 处理
+    if (!/^(?:LEFTHOOK|GIT_)/.test(key) && !AGENT_VARIABLES.includes(key)) environment[key] = value
   }
   return {
     ...environment,

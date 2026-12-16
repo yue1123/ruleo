@@ -52,7 +52,7 @@ const coreZones = Object.entries(CORE_DEPENDENCIES).map(([target, allowed]) => (
 
 /**
  * 内置插件一个目录一个，彼此不互相引用：共用的能力做成内核服务、经 run 的上下文提供，
- * 一个插件要用另一个插件的功能时（check 里的 turbo），由那个插件往组命令里加单项。
+ * 一个插件要用另一个插件的功能时（check 里的 turbo），由那个插件往命令里加子命令。
  */
 const pluginZones = readdirSync(path.join(import.meta.dirname, 'src/plugins'), {
   withFileTypes: true,
@@ -83,7 +83,8 @@ export default defineConfig(
             {
               target: 'src/api',
               from: ['src/core', 'src/plugins', 'src/index.ts', ...ENTRIES],
-              message: 'src/api/ 是插件和内核之间的契约，只放类型和 define 函数，不依赖其他模块。',
+              message:
+                'src/api/ 是插件和内核之间的契约，只放类型、define 函数和两边共用的小工具（displayWidth、suggestion、compareStrings、isRecord），不依赖其他模块。',
             },
             {
               target: 'src/plugins',

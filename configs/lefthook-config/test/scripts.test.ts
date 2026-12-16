@@ -5,8 +5,8 @@
 
 import path from 'node:path'
 import { expect, describe } from 'vitest'
-import { symlink } from 'node:fs/promises'
 import { readdirSync, readFileSync } from 'node:fs'
+import { symlink, readFile } from 'node:fs/promises'
 
 import {
   it,
@@ -16,6 +16,7 @@ import {
   statusOf,
   firstLine,
   AGENT_ENV,
+  AGENT_VARIABLES,
   checkedPackages,
   createWorkspace,
   TemporaryRepository,
@@ -154,21 +155,35 @@ describe('risky-paths', () => {
   })
 
   it.each([
-    { env: { AI_AGENT: 'claude-code' }, label: 'AI_AGENT', status: 1 },
-    { env: { CLAUDECODE: '1' }, label: 'CLAUDECODE', status: 1 },
+    ...AGENT_VARIABLES.map((name) => ({ env: { [name]: '1' }, label: name, status: 1 })),
     { env: { LEFTHOOK_AGENT: '1' }, label: 'LEFTHOOK_AGENT=1', status: 1 },
     {
-      env: { CLAUDECODE: '1', LEFTHOOK_AGENT: '0' },
+      env: {
+        ...Object.fromEntries(AGENT_VARIABLES.map((name) => [name, '1'])),
+        LEFTHOOK_AGENT: '0',
+      },
       label: 'LEFTHOOK_AGENT=0 覆盖自动识别',
       status: 0,
     },
     { env: {}, label: '都没有（人）', status: 0 },
+    {
+      env: { CURSOR_TRACE_ID: 'x', TERM_PROGRAM: 'vscode', ANTIGRAVITY_CLI_ALIAS: 'agy' },
+      label: '只有编辑器的变量（人在它的终端里）',
+      status: 0,
+    },
   ])('识别 agent：$label → $status', async ({ env, status }) => {
     const repository = await baseRepository()
     await stageConfig(repository)
     expect(await statusOf(repository.script('risky-paths', ['check', 'tsconfig.json'], env))).toBe(
       status,
     )
+  })
+
+  it('测试里清掉的 agent 标识和脚本认的是同一份', async () => {
+    const script = await readFile(path.join(SCRIPTS_DIR, 'risky-paths.sh'), 'utf8')
+    const [condition = ''] = /^ *\[ -n "\$\{AI_AGENT:-\}.*$/m.exec(script) ?? []
+    const names = Array.from(condition.matchAll(/\$\{(\w+):-\}/g), ([, name]) => name)
+    expect(names).toEqual(AGENT_VARIABLES)
   })
 
   it('报错第一行带上文件名，超过 3 个只写前 3 个和总数', async () => {
