@@ -6,16 +6,10 @@ import { it, expect, describe } from 'vitest'
 
 import type { McpServer } from '../../src/plugins/ai/mcp.ts'
 
-import {
-  hashOf,
-  mergeJson,
-  mergeToml,
-  renderCodex,
-  renderEntry,
-  McpParseError,
-  isEmptyMcpJson,
-  literalVariables,
-} from '../../src/plugins/ai/mcp.ts'
+import { hashOf } from '../../src/plugins/ai/ledger.ts'
+import { UnreadableError } from '../../src/plugins/ai/jsonc.ts'
+import { mergeJson, mergeToml, isEmptyMcpJson } from '../../src/plugins/ai/mcp-file.ts'
+import { renderCodex, renderEntry, literalVariables } from '../../src/plugins/ai/mcp.ts'
 
 const STDIO: McpServer = {
   name: 'docs',
@@ -235,9 +229,9 @@ describe('JSON 配置：只改 ruleo 管的条目', () => {
   it('读不出来：报错，不改', () => {
     expect(() =>
       mergeJson('{ "mcpServers": ', { desired: new Map(), ledger: {}, isForced: false }),
-    ).toThrow(McpParseError)
+    ).toThrow(UnreadableError)
     expect(() => mergeJson('[]', { desired: new Map(), ledger: {}, isForced: false })).toThrow(
-      McpParseError,
+      UnreadableError,
     )
   })
 
@@ -404,6 +398,6 @@ describe('Codex 的 config.toml', () => {
         ledger: {},
         isForced: false,
       }),
-    ).toThrow(McpParseError)
+    ).toThrow(UnreadableError)
   })
 })

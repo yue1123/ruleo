@@ -1,10 +1,21 @@
 /**
- * 写文件：先写到旁边再改名，写到一半被杀掉、磁盘满了时原来的文件还在。
+ * 读写文件的小工具。写要经过 writeFileSafely：先写到旁边再改名，写到一半被杀掉、磁盘满了时原来的文件还在。
  * 各工具的配置（`~/.claude.json`）和 ruleo 的账本都经它写：写坏了一半，丢的是使用者的全部设置，或者「哪些文件是 ruleo 写的」。
  */
 
-import { randomUUID } from 'node:crypto'
-import { rm, stat, chmod, lstat, rename, realpath, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  rm,
+  stat,
+  chmod,
+  lstat,
+  mkdir,
+  rename,
+  readFile,
+  realpath,
+  writeFile,
+} from 'node:fs/promises'
 
 /** 旁边放不下临时文件、或者不能改名（目录只读、单独挂载的文件）：退回直接写 */
 const CANNOT_REPLACE = new Set(['EACCES', 'EBUSY', 'EPERM', 'EXDEV'])
@@ -64,4 +75,42 @@ export async function kindOf(file: string): Promise<'directory' | 'file' | 'link
       return undefined
     }
   }
+}
+
+/** ruleo 自己的数据：缩进两格的 JSON，目录不存在时建上 */
+export async function writeJson(file: string, value: unknown): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFileSafely(file, `${JSON.stringify(value, undefined, 2)}\n`)
+}
+
+const MISSING = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
+
+/** 没有这个文件时 undefined；有却读不了（没有权限）时照样报错 */
+export async function readMaybe(file: string): Promise<Buffer | undefined> {
+  try {
+    return await readFile(file)
+  } catch (error) {
+    if (MISSING.has((error as NodeJS.ErrnoException).code ?? '')) return undefined
+    throw error
+  }
+}
+
+/** 读不了就当没有，不管是什么原因 */
+export async function tryReadText(file: string): Promise<string | undefined> {
+  try {
+    return await readFile(file, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+export function sha(content: Buffer | string): string {
+  return createHash('sha256').update(content).digest('hex')
+}
+
+/** file 相对 base 的路径（`/` 分隔）；不在 base 里面时 undefined */
+export function relativeInside(base: string, file: string): string | undefined {
+  const relative = path.relative(base, file)
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return undefined
+  return relative.split(path.sep).join('/')
 }

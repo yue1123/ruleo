@@ -7,13 +7,13 @@
  */
 
 import path from 'node:path'
-import { rm, mkdir, readFile } from 'node:fs/promises'
+import { rm, readFile } from 'node:fs/promises'
 
 import type { TeamHook } from './hooks.ts'
 
 import { aiHome } from './state.ts'
+import { writeJson } from './files.ts'
 import { UsageError } from '../../index.ts'
-import { writeFileSafely } from './files.ts'
 
 type Approvals = Record<string, Record<string, string[]>>
 
@@ -52,7 +52,7 @@ export async function forgetApprovals(repository: string): Promise<void> {
   const { [repository]: _removed, ...rest } = approvals
   await (Object.keys(rest).length === 0
     ? rm(approvalsFile(), { force: true })
-    : writeFileSafely(approvalsFile(), `${JSON.stringify(rest, undefined, 2)}\n`))
+    : writeJson(approvalsFile(), rest))
 }
 
 export async function recordApprovals(repository: string, hooks: TeamHook[]): Promise<void> {
@@ -61,7 +61,5 @@ export async function recordApprovals(repository: string, hooks: TeamHook[]): Pr
   for (const { name, version } of hooks) {
     names[name] = [...new Set([...(names[name] ?? []), version])]
   }
-  await mkdir(aiHome(), { recursive: true })
-  const next = { ...approvals, [repository]: names }
-  await writeFileSafely(approvalsFile(), `${JSON.stringify(next, undefined, 2)}\n`)
+  await writeJson(approvalsFile(), { ...approvals, [repository]: names })
 }

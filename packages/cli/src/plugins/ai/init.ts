@@ -12,11 +12,10 @@ import type { initArguments } from './index.ts'
 import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
 import { redact } from './redact.ts'
-import { toResult } from './report.ts'
 import { requireRoles } from './roles.ts'
-import { describeScope } from './scopes.ts'
+import { settingsResult } from './report.ts'
+import { cloneTeamRepository } from './git.ts'
 import { defineRun, UsageError } from '../../index.ts'
-import { revisionOf, cloneTeamRepository } from './git.ts'
 import { locate, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
 
 export const run = defineRun<typeof initArguments>((context) =>
@@ -62,12 +61,6 @@ export const run = defineRun<typeof initArguments>((context) =>
       ...(roles.length > 0 && { roles }),
     }
     await writeConfig(location, config)
-
-    const rev = await revisionOf(target, context)
-    const described = describeScope({ location, config }, rev)
-    return toResult(
-      { action: 'init', dryRun: false, scopes: [{ ...described, changes: [] }] },
-      context.mode,
-    )
+    return settingsResult('init', { location, config }, context)
   }),
 )

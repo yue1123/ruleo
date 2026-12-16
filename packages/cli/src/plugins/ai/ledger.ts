@@ -1,5 +1,5 @@
 /**
- * 账本按工具拆开、合起来：只卸载或只装回一个工具时，只动账本里它的那部分。
+ * 账本：按它判断一个条目是不是 ruleo 写的、要不要动；以及按工具拆开、合起来（只卸载或只装回一个工具时，只动它的那部分）。
  *
  * 账本不记每个文件属于哪些工具，由路径推出来：TOOLS 里每个工具的目录和配置文件都是固定的，
  * 所以升级前写下的账本也能拆。几个工具可以共用一个目录（Codex 和 Antigravity 的 .agents/skills/），一个文件就有几个主人。
@@ -10,7 +10,41 @@ import path from 'node:path'
 import type { Scope, ToolId } from './tools.ts'
 import type { AiState, ScopeLocation } from './state.ts'
 
+import { sha } from './files.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
+
+/** 条目（MCP、hook）记在账本里的哈希 */
+export function hashOf(content: string): string {
+  return sha(content).slice(0, 16)
+}
+
+export type Decision = 'add' | 'current' | 'keep' | 'remove' | 'skip' | 'update'
+
+export interface Hashes {
+  wanted: string | undefined
+  current: string | undefined
+  recorded: string | undefined
+}
+
+/** 已有条目和期望、账本比较，决定每个名字怎么办（MCP 的 JSON、TOML 和 hook 共用） */
+export function decide(
+  { wanted, current, recorded }: Hashes,
+  isForced: boolean,
+): Decision | undefined {
+  if (wanted === undefined) {
+    if (recorded === undefined || current === undefined) return undefined
+    return current === recorded || isForced ? 'remove' : 'keep'
+  }
+  if (current === undefined) return 'add'
+  if (current === wanted) return 'current'
+  if (recorded === undefined) return isForced ? 'update' : 'skip'
+  return current === recorded || isForced ? 'update' : 'keep'
+}
+
+/** 这个结果要不要改文件 */
+export function isWrite(action: string): boolean {
+  return ['add', 'update', 'remove'].includes(action)
+}
 
 /** 账本里的文件（规则和 skill 的副本、MCP 配置、AGENTS.md）属于哪些工具 */
 export function ownersOf(location: ScopeLocation, file: string): ToolId[] {

@@ -19,9 +19,11 @@ import { runCli } from '../../src/testing.ts'
 import { git, project, commitAll } from '../helpers.ts'
 import { redact } from '../../src/plugins/ai/redact.ts'
 import { visible } from '../../src/plugins/ai/visible.ts'
+import { createPlan } from '../../src/plugins/ai/plan.ts'
+import { emptyDesired } from '../../src/plugins/ai/desired.ts'
+import { applyPlan } from '../../src/plugins/ai/write-plan.ts'
 import { writeFileSafely } from '../../src/plugins/ai/files.ts'
 import { refreshTeamRepository } from '../../src/plugins/ai/git.ts'
-import { applyPlan, createPlan, emptyDesired } from '../../src/plugins/ai/sync.ts'
 import {
   ai,
   read,

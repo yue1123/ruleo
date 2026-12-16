@@ -18,14 +18,13 @@ import type { ScopeLocation } from './state.ts'
 import type { Edit, Rejected } from './push-edits.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 
-import { sha } from './sync.ts'
 import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
 import { redact } from './redact.ts'
 import { confirm } from './prompt.ts'
 import { visible } from './visible.ts'
 import { findSecrets } from './secrets.ts'
-import { writeFileSafely } from './files.ts'
+import { sha, writeJson } from './files.ts'
 import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
 import { defineRun, UsageError } from '../../index.ts'
@@ -247,7 +246,7 @@ async function recordPushes(
 ): Promise<void> {
   const added = prepared.map(({ edit }) => [edit.origin, { hash: sha(edit.content), branch }])
   const pushes = { ...(await readPushes(location)), ...(Object.fromEntries(added) as Pushes) }
-  await writeFileSafely(pushesFile(location), `${JSON.stringify(pushes, undefined, 2)}\n`)
+  await writeJson(pushesFile(location), pushes)
 }
 
 interface Outcome {

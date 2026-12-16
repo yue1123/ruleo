@@ -15,7 +15,7 @@ import type { RuleFormat } from './tools.ts'
 import type { FrontmatterValue } from './frontmatter.ts'
 
 import { parseRule, renderRule } from './rules.ts'
-import { normalize, parseFrontmatter } from './frontmatter.ts'
+import { normalize, FRONTMATTER, parseFrontmatter } from './frontmatter.ts'
 
 /** problem 是推不回去的原因，写成一句改法 */
 export type Restored = { source: string } | { problem: string }
@@ -114,8 +114,6 @@ function globsOf(value: FrontmatterValue | undefined): string[] {
 function isSame(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
-
-const FRONTMATTER = /^---\n([\s\S]*?)\n?---(?:\n|$)/u
 
 /** 换掉正文，frontmatter 和前后的空行不动 */
 function withBody(source: string, body: string): string {

@@ -7,13 +7,15 @@ import path from 'node:path'
 import { mkdir } from 'node:fs/promises'
 
 import type { ToolId } from './tools.ts'
+import type { Desired } from './desired.ts'
+import type { Plan, Change } from './plan.ts'
 import type { Distribution } from './roles.ts'
-import type { Plan, Change, Desired } from './sync.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
 import type { AiState, OtherScope, ScopeLocation } from './state.ts'
 
 import { readTeam } from './team.ts'
 import { distribute } from './roles.ts'
+import { desiredFor } from './desired.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { literalVariables } from './mcp.ts'
 import { addHooks } from './hook-targets.ts'
@@ -21,20 +23,13 @@ import { TOOLS, TRANSPORTS } from './tools.ts'
 import { compareStrings } from '../../index.ts'
 import { requireTeamRepository } from './scopes.ts'
 import { writeState, otherScopes } from './state.ts'
+import { createPlan, hasUnresolved } from './plan.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
+import { readMaybe, relativeInside } from './files.ts'
+import { applyPlan, keptDirectories } from './write-plan.ts'
 import { writeLauncher, removeLauncher } from './launcher.ts'
 import { pruneScripts, hookDirectory, deliverScripts } from './hooks.ts'
 import { writeExclude, excludeFileOf, mainCheckoutOf, excludeMarkers } from './git.ts'
-import {
-  applyPlan,
-  readMaybe,
-  createPlan,
-  desiredFor,
-  pendingState,
-  hasUnresolved,
-  relativeInside,
-  keptDirectories,
-} from './sync.ts'
 
 /** 团队仓库（上次拉下来的版本）按选的角色要给这些工具写什么；写不了的地方警告 */
 export async function desiredOf(
@@ -90,7 +85,8 @@ export async function apply(
   for (const note of hookNotes(plan)) context.log.info(note)
   const withRest = (part: AiState) => (rest === undefined ? part : mergeLedgers(rest, part))
   const next = withRest(plan.state)
-  await writeState(location, withRest(pendingState(state, plan.state)))
+  // 动手之前先记上要新增的，已有的照旧按原来的哈希：写到一半出错时，已经写下去的还认得是 ruleo 的
+  await writeState(location, withRest(mergeLedgers(plan.state, state)))
   // 先放好脚本再写配置，写完才清理没人用的：任何时候配置里写着的脚本都在
   await deliverScripts(desired.scripts)
   const inUse = others.filter(({ isGone }) => !isGone).map((other) => other.state)

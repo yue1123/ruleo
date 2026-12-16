@@ -13,7 +13,7 @@ import type { AiState } from '../../src/plugins/ai/state.ts'
 
 import { git, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
-import { hashOf } from '../../src/plugins/ai/mcp.ts'
+import { hashOf } from '../../src/plugins/ai/ledger.ts'
 import {
   ai,
   MCP,

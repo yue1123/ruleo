@@ -23,6 +23,7 @@ import { readState } from './state.ts'
 import { compareFiles } from './git.ts'
 import { distribute } from './roles.ts'
 import { hookDirectory } from './hooks.ts'
+import { isMatcherMissing } from './hook-targets.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { approvalsOf, recordApprovals } from './approvals.ts'
 import { activeTools, connectedScopes, requireTeamRepository } from './scopes.ts'
@@ -108,7 +109,7 @@ async function pendingHooks(context: AiContext, scope: ConnectedScope): Promise<
       (tool) =>
         hook.tools?.includes(tool) !== false &&
         TOOLS[tool].hooks.events[hook.event] !== undefined &&
-        (hook.matcher === undefined || hook.matcher[tool] !== undefined),
+        !isMatcherMissing(tool, hook),
     )
     if (receivers.length === 0 || isApproved(hook)) continue
     const installed = Object.values(state.hooks).find((records) => records[hook.name] !== undefined)

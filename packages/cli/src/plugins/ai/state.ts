@@ -18,13 +18,12 @@
 import path from 'node:path'
 import { homedir } from 'node:os'
 import { existsSync } from 'node:fs'
-import { createHash } from 'node:crypto'
-import { rm, mkdir, readdir, readFile } from 'node:fs/promises'
+import { rm, readdir, readFile } from 'node:fs/promises'
 
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
-import { writeFileSafely } from './files.ts'
+import { sha, writeJson } from './files.ts'
 import { isRecord, UsageError } from '../../index.ts'
 
 export interface AiConfig {
@@ -84,7 +83,7 @@ export function locate(scope: Scope, root: string): ScopeLocation {
   if (scope === 'user') {
     return { scope, base: homedir(), directory: path.join(aiHome(), 'user') }
   }
-  const digest = createHash('sha256').update(root).digest('hex').slice(0, 12)
+  const digest = sha(root).slice(0, 12)
   const name = `${path.basename(root) || 'root'}-${digest}`
   return { scope, base: root, directory: path.join(aiHome(), 'projects', name) }
 }
@@ -119,14 +118,8 @@ export async function readConfig(location: ScopeLocation): Promise<AiConfig | un
   return value as AiConfig | undefined
 }
 
-async function writeJson(location: ScopeLocation, name: string, value: unknown): Promise<void> {
-  await mkdir(location.directory, { recursive: true })
-  const text = `${JSON.stringify(value, undefined, 2)}\n`
-  await writeFileSafely(path.join(location.directory, name), text)
-}
-
 export async function writeConfig(location: ScopeLocation, config: AiConfig): Promise<void> {
-  await writeJson(location, 'config.json', config)
+  await writeJson(path.join(location.directory, 'config.json'), config)
 }
 
 export interface OtherScope {
@@ -173,7 +166,7 @@ export async function readState(location: ScopeLocation): Promise<AiState> {
 }
 
 export async function writeState(location: ScopeLocation, state: AiState): Promise<void> {
-  await writeJson(location, 'state.json', state)
+  await writeJson(path.join(location.directory, 'state.json'), state)
 }
 
 export async function removeScope(location: ScopeLocation): Promise<void> {

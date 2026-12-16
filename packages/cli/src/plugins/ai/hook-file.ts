@@ -11,19 +11,19 @@
  * 命令前面加一句什么都不做的 `: ruleo-hook <名字>;` 认出是哪一条：你改过的也认得出来，不会再加一条重复的。
  */
 
-import type { ParseError } from 'jsonc-parser'
-
-import { parse, modify, applyEdits, printParseErrorCode } from 'jsonc-parser'
+import { parse, modify, applyEdits } from 'jsonc-parser'
 
 import type { TeamHook } from './hooks.ts'
+import type { Decision } from './ledger.ts'
 import type { HookRecord } from './state.ts'
 import type { Scope, ToolId, HookFormat } from './tools.ts'
 
 import { TOOLS } from './tools.ts'
 import { hookDirectory } from './hooks.ts'
 import { launcherCommand } from './launcher.ts'
+import { decide, hashOf, isWrite } from './ledger.ts'
 import { isRecord, compareStrings } from '../../index.ts'
-import { decide, hashOf, McpParseError, detectFormatting } from './mcp.ts'
+import { parseObject, UnreadableError, detectFormatting } from './jsonc.ts'
 
 export interface HookEntry {
   /** 这个工具里的事件名 */
@@ -116,7 +116,7 @@ function renderValue(
 
 interface HookChange {
   name: string
-  action: 'add' | 'current' | 'keep' | 'remove' | 'skip' | 'unapproved' | 'update'
+  action: Decision | 'unapproved'
 }
 
 export interface HookMerge {
@@ -146,8 +146,6 @@ interface Found {
   hash: string
 }
 
-const WRITES = new Set<HookChange['action']>(['add', 'remove', 'update'])
-
 export function mergeHooks(text: string | undefined, input: HookMergeInput): HookMerge {
   const editor = createEditor(text, input.format)
   const changes: HookChange[] = []
@@ -161,9 +159,9 @@ export function mergeHooks(text: string | undefined, input: HookMergeInput): Hoo
     if (action === undefined || action === 'shared') continue
     changes.push({ name, action })
     if (record !== undefined) ledger[name] = record
-    if (WRITES.has(action)) editor.put(found, input.entries.get(name))
+    if (isWrite(action)) editor.put(found, input.entries.get(name))
   }
-  const isChanged = changes.some(({ action }) => WRITES.has(action))
+  const isChanged = changes.some(({ action }) => isWrite(action))
   return { text: isChanged ? editor.text() : text, changes, ledger, shared }
 }
 
@@ -200,18 +198,18 @@ function createEditor(text: string | undefined, format: HookFormat) {
   const isVersioned = format === 'cursor' || format === 'copilot'
   let next = text ?? (isVersioned ? '{\n  "version": 1\n}\n' : '{}\n')
   // 读不出来的先报错，一个字都不改
-  parseFile(next)
+  parseObject(next)
   const formattingOptions = detectFormatting(next)
   const edit = (path: (number | string)[], value: unknown, isArrayInsertion = false) => {
     next = applyEdits(next, modify(next, path, value, { formattingOptions, isArrayInsertion }))
   }
   const listOf = (event: string): unknown[] | undefined => {
-    const group = parseFile(next)[root]
+    const group = parseObject(next)[root]
     const list = isRecord(group) ? group[event] : undefined
     // 形状不对的不猜，也不能换掉：那是使用者写的
-    if (group !== undefined && !isRecord(group)) throw new McpParseError(`${root} 不是对象`)
+    if (group !== undefined && !isRecord(group)) throw new UnreadableError(`${root} 不是对象`)
     if (list !== undefined && !Array.isArray(list)) {
-      throw new McpParseError(`${root}.${event} 不是数组`)
+      throw new UnreadableError(`${root}.${event} 不是数组`)
     }
     return list
   }
@@ -220,12 +218,12 @@ function createEditor(text: string | undefined, format: HookFormat) {
     if (listOf(event)?.length !== 0) return
     // 删空了的事件和分组也去掉
     edit([root, event], undefined)
-    const group = parseFile(next)[root]
+    const group = parseObject(next)[root]
     if (isRecord(group) && Object.keys(group).length === 0) edit([root], undefined)
   }
   return {
     text: () => next,
-    entryOf: (name: string) => findEntry(parseFile(next), root, name),
+    entryOf: (name: string) => findEntry(parseObject(next), root, name),
     /** 原来有的换成 entry，没有的加在末尾；entry 是 undefined 时删掉 */
     put(found: Found | undefined, entry: HookEntry | undefined) {
       if (found !== undefined && found.event === entry?.event) {
@@ -244,16 +242,6 @@ function createEditor(text: string | undefined, format: HookFormat) {
 
 function entryHash(event: string, value: unknown): string {
   return hashOf(JSON.stringify([event, value]))
-}
-
-function parseFile(text: string): Record<string, unknown> {
-  const errors: ParseError[] = []
-  const parsed: unknown = parse(text, errors, { allowTrailingComma: true })
-  if (errors.length > 0 || !isRecord(parsed)) {
-    const reason = errors[0] === undefined ? '顶层不是对象' : printParseErrorCode(errors[0].error)
-    throw new McpParseError(reason)
-  }
-  return parsed
 }
 
 /** 带着这个名字的标记的条目 */

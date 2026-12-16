@@ -1,7 +1,7 @@
 /** pull 和 status：期望是团队仓库的内容。pull 先拉取再写，status 用上次拉下来的版本、只看不改 */
 
 import type { Scope } from './tools.ts'
-import type { Desired } from './sync.ts'
+import type { Desired } from './desired.ts'
 import type { AiContext } from './scopes.ts'
 import type { Result } from '../../index.ts'
 import type { ScopeReport } from './report.ts'

@@ -5,8 +5,8 @@
 
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { mkdir } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile } from 'node:fs/promises'
 
 import type { Context } from '../../index.ts'
 
@@ -14,7 +14,7 @@ import { aiHome } from './state.ts'
 import { redact } from './redact.ts'
 import { editBlock } from './blocks.ts'
 import { UsageError } from '../../index.ts'
-import { writeFileSafely } from './files.ts'
+import { tryReadText, writeFileSafely } from './files.ts'
 
 const execute = promisify(execFile)
 
@@ -442,12 +442,7 @@ export async function writeExclude(
   id: string,
   paths: string[],
 ): Promise<'malformed' | 'ok'> {
-  let text: string | undefined
-  try {
-    text = await readFile(file, 'utf8')
-  } catch {
-    text = undefined
-  }
+  const text = await tryReadText(file)
   const markers = excludeMarkers(id)
   const patterns = paths.map((item) => excludePattern(item))
   const block =

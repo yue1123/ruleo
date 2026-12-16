@@ -3,19 +3,12 @@
  * 只在 `context.terminal` 有值时用（没有终端、agent、CI 里都没有），所以每个提问都要有等价的参数。
  */
 
-import { styleText } from 'node:util'
-
 import type { ToolId } from './tools.ts'
 import type { AiContext } from './scopes.ts'
 import type { Terminal } from '../../index.ts'
 
 import { TOOLS } from './tools.ts'
-
-type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
-
-function painter({ mode }: Pick<AiContext, 'mode'>): Paint {
-  return (format, text) => (mode.color ? styleText(format, text, { validateStream: false }) : text)
-}
+import { painter } from './paint.ts'
 
 /** 按 Ctrl+D 时 readline 会自己关掉并暂停输入，clack 不知道，会一直等下去：按取消处理，和 Esc 一样收尾 */
 function cancelOnEnd(
@@ -34,7 +27,7 @@ export async function confirm(
   terminal: Terminal,
 ): Promise<boolean | undefined> {
   const { isCancel, ConfirmPrompt } = await import('@clack/core')
-  const paint = painter(context)
+  const paint = painter(context.mode)
   const prompt = new ConfirmPrompt({
     input: terminal.input,
     output: terminal.output,
@@ -64,7 +57,7 @@ export async function pickTools(
   terminal: Terminal,
 ): Promise<ToolId[] | undefined> {
   const { MultiSelectPrompt, isCancel } = await import('@clack/core')
-  const paint = painter(context)
+  const paint = painter(context.mode)
   const width = Math.max(...tools.map((tool) => TOOLS[tool].label.length))
   const prompt = new MultiSelectPrompt<{ value: ToolId }>({
     input: terminal.input,

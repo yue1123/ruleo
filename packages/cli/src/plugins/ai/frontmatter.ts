@@ -11,6 +11,9 @@ export interface Parsed {
   body: string
 }
 
+/** 开头的一段，包括前后的 `---`；第一组是里面的内容。先用 normalize 去掉 BOM 和 CRLF */
+export const FRONTMATTER = /^---\n([\s\S]*?)\n?---(?:\n|$)/u
+
 /** 开头的 BOM 去掉、CRLF 换成 LF：Windows 上编辑过的文件也认得出 frontmatter */
 export function normalize(text: string): string {
   return text.replace(/^\u{FEFF}/u, '').replaceAll('\r\n', '\n')
@@ -18,7 +21,7 @@ export function normalize(text: string): string {
 
 export function parseFrontmatter(source: string): Parsed {
   const text = normalize(source)
-  const match = /^---\n([\s\S]*?)\n?---(?:\n|$)/u.exec(text)
+  const match = FRONTMATTER.exec(text)
   if (match === null) return { data: {}, body: text.trim() }
   return { data: parseData(match[1] ?? ''), body: text.slice(match[0].length).trim() }
 }

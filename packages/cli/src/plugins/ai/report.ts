@@ -7,16 +7,21 @@
 
 import path from 'node:path'
 import { homedir } from 'node:os'
-import { styleText } from 'node:util'
 
 import type { Pin } from './git.ts'
-import type { Change } from './sync.ts'
+import type { Paint } from './paint.ts'
+import type { Change } from './plan.ts'
 import type { Scope } from './tools.ts'
 import type { Mode, Issue, Result } from '../../index.ts'
+import type { AiContext, ConnectedScope } from './scopes.ts'
 import type { AiJson, AiScopeJson, AiChangeJson } from './types.ts'
 
 import { TOOLS } from './tools.ts'
+import { painter } from './paint.ts'
+import { revisionOf } from './git.ts'
 import { AUTO_SYNC } from './hook-file.ts'
+import { describeScope } from './scopes.ts'
+import { teamRepositoryOf } from './state.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 
 /** 和 `--json` 的形状一样，只是 changes 还是绝对路径 */
@@ -24,7 +29,18 @@ export type ScopeReport = Omit<AiScopeJson, 'changes'> & { changes: Change[] }
 
 export type Report = Omit<AiJson, 'scopes'> & { scopes: ScopeReport[] }
 
-const PENDING = new Set(['add', 'update', 'remove'])
+/** 要写文件的几种结果：做完的说法、只看不改时的说法、颜色 */
+const VERBS: Partial<
+  Record<
+    AiChangeJson['action'],
+    { done: string; planned: string; color: 'green' | 'red' | 'yellow' }
+  >
+> = {
+  add: { done: '新增', planned: '要新增', color: 'green' },
+  update: { done: '更新', planned: '要更新', color: 'yellow' },
+  remove: { done: '删除', planned: '要删除', color: 'red' },
+}
+
 const PROBLEMS = new Set(['malformed', 'unreadable'])
 
 /** workspace 相对项目根目录，user 写成 ~/… */
@@ -61,7 +77,7 @@ export function toResult(report: Report, mode: Mode): Result {
   }
   const changes = data.scopes.flatMap((scope) => scope.changes)
   const hasProblem = changes.some((change) => PROBLEMS.has(change.action))
-  const isPending = changes.some((change) => PENDING.has(change.action))
+  const isPending = changes.some((change) => VERBS[change.action] !== undefined)
   const isOk = report.action === 'status' ? !hasProblem && !isPending : !hasProblem
   const issues: Issue[] = []
   for (const change of changes) {
@@ -71,6 +87,17 @@ export function toResult(report: Report, mode: Mode): Result {
   if (mode.json) return { ok: isOk, data, issues }
   const text = data.scopes.map((scope) => scopeText(scope, report, mode)).join('\n\n')
   return { ok: isOk, data, issues, text }
+}
+
+/** 只改了 ruleo 自己的设置、没有写工具文件的子命令：给出改完以后的设置 */
+export async function settingsResult(
+  action: 'init' | 'pin' | 'unpin',
+  scope: ConnectedScope,
+  context: Pick<AiContext, 'env' | 'mode' | 'signal'>,
+): Promise<Result> {
+  const rev = await revisionOf(teamRepositoryOf(scope.location), context)
+  const scopes = [{ ...describeScope(scope, rev), changes: [] }]
+  return toResult({ action, dryRun: false, scopes }, context.mode)
 }
 
 /** 这一处要人处理时的说明（第一句是改法）；不用处理时 undefined */
@@ -120,18 +147,6 @@ function heldMessage({ action, name = '', outdated }: AiChangeJson): string {
   return `运行 pnpm ruleo ai approve ${name} 看过内容再同意：团队的 hook ${name} ${state}。`
 }
 
-/** 要写文件的几种结果：做完的说法、只看不改时的说法、颜色 */
-const VERBS: Partial<
-  Record<
-    AiChangeJson['action'],
-    { done: string; planned: string; color: 'green' | 'red' | 'yellow' }
-  >
-> = {
-  add: { done: '新增', planned: '要新增', color: 'green' },
-  update: { done: '更新', planned: '要更新', color: 'yellow' },
-  remove: { done: '删除', planned: '要删除', color: 'red' },
-}
-
 /** 改的是文件里的哪一部分：写明白，免得以为整个文件被新增或删掉；整个文件时是空的 */
 function partOf(change: AiChangeJson): string {
   if (change.kind === 'rules-block') return ' 里的团队规则'
@@ -167,8 +182,6 @@ function pinText({ pin }: AiScopeJson): string {
   return pin === undefined ? '' : `（固定在 ${PIN_KINDS[pin.kind]} ${pin.ref}）`
 }
 
-type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
-
 /** 这个范围现在的设置：团队仓库、工具、角色…… */
 function scopeLines(scope: AiScopeJson, { action }: Report, paint: Paint): string[] {
   const where =
@@ -202,8 +215,7 @@ function scopeLines(scope: AiScopeJson, { action }: Report, paint: Paint): strin
 }
 
 function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
-  const paint: Paint = (format, text) =>
-    mode.color ? styleText(format, text, { validateStream: false }) : text
+  const paint = painter(mode)
   const { changes } = scope
   const lines = scopeLines(scope, report, paint)
   // 只是看有哪些角色、开着哪些，或者本来就是这样
@@ -216,13 +228,13 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
     lines.push('', next)
     return lines.join('\n')
   }
-  const pending = changes.filter((change) => VERBS[change.action] !== undefined)
-  for (const change of pending) {
+  const pending = changes.flatMap((change) => {
     const verb = VERBS[change.action]
-    if (verb === undefined) continue
+    if (verb === undefined) return []
     const label = paint(verb.color, report.dryRun ? verb.planned : verb.done)
-    lines.push(`  ${label} ${change.path}${partOf(change)}`)
-  }
+    return `  ${label} ${change.path}${partOf(change)}`
+  })
+  lines.push(...pending)
   const current = changes.filter((change) => change.action === 'current').length
   const summary =
     pending.length === 0

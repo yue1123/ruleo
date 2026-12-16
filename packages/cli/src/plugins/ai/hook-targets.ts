@@ -9,8 +9,8 @@
 import path from 'node:path'
 import { platform } from 'node:os'
 
-import type { Desired } from './sync.ts'
 import type { TeamHook } from './hooks.ts'
+import type { Desired } from './desired.ts'
 import type { ScopeLocation } from './state.ts'
 import type { ToolId, HookAnchor } from './tools.ts'
 import type { AiContext, ConnectedScope } from './scopes.ts'
@@ -65,7 +65,7 @@ export async function addHooks(
 }
 
 /** 写了 matcher、但没写这个工具的：不知道它那里叫什么，不写 */
-function isMatcherMissing(tool: ToolId, { matcher }: TeamHook): boolean {
+export function isMatcherMissing(tool: ToolId, { matcher }: TeamHook): boolean {
   return matcher !== undefined && matcher[tool] === undefined
 }
 

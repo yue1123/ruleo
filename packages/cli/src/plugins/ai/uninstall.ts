@@ -18,13 +18,13 @@ import { apply } from './apply.ts'
 import { withLock } from './lock.ts'
 import { toResult } from './report.ts'
 import { pickTools } from './prompt.ts'
-import { emptyDesired } from './sync.ts'
+import { emptyDesired } from './desired.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
 import { forgetApprovals } from './approvals.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { ownersOf, ledgerFiles, splitLedger } from './ledger.ts'
 import { readState, otherScopes, removeScope, writeConfig } from './state.ts'
-import { describeScope, selectedTools, installedTools, connectedScopes } from './scopes.ts'
+import { activeTools, describeScope, selectedTools, connectedScopes } from './scopes.ts'
 
 interface Target extends ConnectedScope {
   state: AiState
@@ -125,10 +125,7 @@ function connectedTools({ config, location }: ConnectedScope, state: AiState): T
 
 /** 选中的里面在用的；init 时写明了 --tool 的，没装也算（它随时可能装回来） */
 function usedTools(config: ConnectedScope['config']): ToolId[] {
-  const selected = selectedTools(config)
-  if (config.tools !== undefined) return selected
-  const installed = new Set(installedTools())
-  return selected.filter((tool) => installed.has(tool))
+  return config.tools === undefined ? activeTools(config) : selectedTools(config)
 }
 
 function requireConnected(tool: ToolId, targets: Target[]): void {

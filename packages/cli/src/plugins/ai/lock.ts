@@ -9,9 +9,10 @@
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { rm, stat, mkdir, rename, utimes, readFile, writeFile } from 'node:fs/promises'
+import { rm, stat, mkdir, rename, utimes, writeFile } from 'node:fs/promises'
 
 import { aiHome } from './state.ts'
+import { tryReadText } from './files.ts'
 import { UsageError } from '../../index.ts'
 
 /** 持有的人多久更新一次，多久没更新算已经没了（毫秒） */
@@ -45,7 +46,7 @@ export async function withLock<Value>(execute: () => Promise<Value>): Promise<Va
     return await execute()
   } finally {
     clearInterval(heartbeat)
-    if ((await readMaybe(lockFile())) === token) await rm(lockFile(), { force: true })
+    if ((await tryReadText(lockFile())) === token) await rm(lockFile(), { force: true })
   }
 }
 
@@ -95,15 +96,7 @@ async function reclaim(): Promise<void> {
   } catch {
     return
   }
-  const token = await readMaybe(moved)
+  const token = await tryReadText(moved)
   if (token !== undefined && !(await isStale(moved))) await isPlaced(token)
   await rm(moved, { force: true })
-}
-
-async function readMaybe(file: string): Promise<string | undefined> {
-  try {
-    return await readFile(file, 'utf8')
-  } catch {
-    return undefined
-  }
 }

@@ -2,7 +2,7 @@
 
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
-import type { ChangeKind, ChangeAction } from './sync.ts'
+import type { ChangeKind, ChangeAction } from './plan.ts'
 
 export interface AiChangeJson {
   /**
