@@ -23,12 +23,11 @@ import type { ToolId, McpFormat, RuleFormat } from './tools.ts'
 import type { AiState, OtherScope, ScopeLocation } from './state.ts'
 
 import { TOOLS } from './tools.ts'
-import { compare } from './compare.ts'
 import { editBlock } from './blocks.ts'
 import { hookToolOf } from './ledger.ts'
 import { hookDirectory } from './hooks.ts'
-import { UsageError } from '../../index.ts'
 import { kindOf, writeFileSafely } from './files.ts'
+import { UsageError, compareStrings } from '../../index.ts'
 import { mergeHooks, isEmptyHookFile } from './hook-file.ts'
 import { renderRule, rulesBlock, RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 import {
@@ -313,7 +312,7 @@ export async function createPlan(input: PlanInput): Promise<Plan> {
   const { mcp, hooks, blocks } = plan.state
   plan.state.created = [...planning.created]
     .filter((file) => mcp[file] !== undefined || hooks[file] !== undefined || blocks.includes(file))
-    .toSorted(compare)
+    .toSorted(compareStrings)
   return plan
 }
 
@@ -466,7 +465,9 @@ function mergeMcp(
 
 async function planMcp(planning: Planning) {
   const { plan, desired, state, isForced, created } = planning
-  const files = [...new Set([...desired.mcp.keys(), ...Object.keys(state.mcp)])].toSorted(compare)
+  const files = [...new Set([...desired.mcp.keys(), ...Object.keys(state.mcp)])].toSorted(
+    compareStrings,
+  )
   for (const file of files) {
     const target = desired.mcp.get(file)
     const tools = target === undefined ? [] : [target.tool]
@@ -504,7 +505,7 @@ async function planMcp(planning: Planning) {
 async function planHooks(planning: Planning) {
   const { desired, state } = planning
   const files = [...new Set([...desired.hooks.keys(), ...Object.keys(state.hooks)])]
-  for (const file of files.toSorted(compare)) {
+  for (const file of files.toSorted(compareStrings)) {
     const tool =
       desired.hooks.get(file)?.tool ?? hookToolOf('workspace', file) ?? hookToolOf('user', file)
     if (tool !== undefined) await planHookFile(planning, file, tool)
@@ -572,7 +573,7 @@ function isBroken(name: string, version: string | undefined): boolean {
 async function planBlocks(planning: Planning) {
   const { plan, desired, state, created } = planning
   const markers = { start: RULES_BLOCK_START, end: RULES_BLOCK_END }
-  const files = [...new Set([...desired.blocks.keys(), ...state.blocks])].toSorted(compare)
+  const files = [...new Set([...desired.blocks.keys(), ...state.blocks])].toSorted(compareStrings)
   for (const file of files) {
     const target = desired.blocks.get(file)
     const block = target?.block

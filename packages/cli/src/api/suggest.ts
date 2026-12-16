@@ -1,4 +1,4 @@
-/** 名字写错时找一个最像的：命令、子命令、参数的报错里用 */
+/** 名字写错时找一个最像的，拼进报错：内核和插件用同一套标准 */
 
 /** 编辑距离，相邻两个字母写反算一步（`tga` → `tag`）。名字都很短，直接算整张表 */
 function distance(from: string, to: string): number {
@@ -24,7 +24,7 @@ function distance(from: string, to: string): number {
 
 /** 最像的一个；差得太远（超过长度的三分之一）时不猜。只写了开头时，唯一以它开头的也算 */
 export function closest(input: string, candidates: Iterable<string>): string | undefined {
-  const names = [...candidates]
+  const names = [...new Set(candidates)]
   let best: { name: string; score: number } | undefined
   for (const name of names) {
     const score = distance(input, name)

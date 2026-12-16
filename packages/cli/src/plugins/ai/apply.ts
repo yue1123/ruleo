@@ -13,12 +13,12 @@ import type { AiContext, ConnectedScope } from './scopes.ts'
 import type { AiState, OtherScope, ScopeLocation } from './state.ts'
 
 import { readTeam } from './team.ts'
-import { compare } from './compare.ts'
 import { distribute } from './roles.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { literalVariables } from './mcp.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
+import { compareStrings } from '../../index.ts'
 import { requireTeamRepository } from './scopes.ts'
 import { writeState, otherScopes } from './state.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
@@ -199,7 +199,7 @@ async function syncExclude(context: AiContext, location: ScopeLocation, state: A
   const paths = [...Object.keys(state.files), ...state.created]
     .map((item) => relativeToRepository(item))
     .filter((item) => item !== undefined)
-  const unique = [...new Set(paths)].toSorted(compare)
+  const unique = [...new Set(paths)].toSorted(compareStrings)
   const id = path.basename(location.directory)
   const outcome = await writeExclude(exclude.file, id, unique)
   if (outcome !== 'malformed') return

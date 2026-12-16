@@ -2,6 +2,8 @@
 
 import { styleText } from 'node:util'
 
+import { compareStrings } from '../../index.ts'
+
 /**
  * 256 色里的 16 种，按色相排：OKLab 亮度 0.63～0.77（深浅背景上都看得清）、彩度够高，
  * 再按两两距离最远挑出来（最近的一对差 0.108）。基础 16 色只有 12 种能用，本仓库 13 个包放不下
@@ -18,7 +20,7 @@ type Paint = (styles: Style[], text: string) => string
  * 所以包不超过 16 个就不会同色；增删一个包，只有和它撞上、被顺延的包会变色
  */
 export function packageColors(names: Iterable<string>): Map<string, number> {
-  const sorted = [...new Set(names)].toSorted((left, right) => compareStrings(left, right))
+  const sorted = [...new Set(names)].toSorted(compareStrings)
   const taken = new Set<number>()
   const colors = new Map<string, number>()
   for (const name of sorted) {
@@ -31,12 +33,6 @@ export function packageColors(names: Iterable<string>): Map<string, number> {
     colors.set(name, PALETTE[slot] ?? 0)
   }
   return colors
-}
-
-/** 按码点比较：结果不随机器的语言环境变 */
-function compareStrings(left: string, right: string): number {
-  if (left === right) return 0
-  return left < right ? -1 : 1
 }
 
 function hash(name: string): number {

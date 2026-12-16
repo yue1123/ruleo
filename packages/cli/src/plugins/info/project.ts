@@ -6,9 +6,8 @@ import { existsSync } from 'node:fs'
 import type { Style } from './style.ts'
 import type { ProjectInfo } from './types.ts'
 
-import { isRecord } from './guards.ts'
 import { createStyle } from './style.ts'
-import { defineRun } from '../../index.ts'
+import { isRecord, defineRun } from '../../index.ts'
 import { SEPARATOR, formatTable, formatWords, paintSeparators } from './layout.ts'
 
 const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc']

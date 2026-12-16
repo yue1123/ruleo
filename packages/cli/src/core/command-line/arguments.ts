@@ -21,8 +21,8 @@ import type {
 
 import { noFlags } from './split.ts'
 import { cliError } from '../errors.ts'
-import { closest, suggestion } from './suggest.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
+import { closest, suggestion } from '../../api/suggest.ts'
 import { GLOBAL_FLAGS, isGlobalFlag } from '../reserved.ts'
 
 /** parseArgs 给出的一个参数词 */

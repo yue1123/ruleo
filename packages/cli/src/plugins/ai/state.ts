@@ -24,9 +24,8 @@ import { rm, mkdir, readdir, readFile } from 'node:fs/promises'
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
-import { isRecord } from './mcp.ts'
-import { UsageError } from '../../index.ts'
 import { writeFileSafely } from './files.ts'
+import { isRecord, UsageError } from '../../index.ts'
 
 export interface AiConfig {
   version: 1

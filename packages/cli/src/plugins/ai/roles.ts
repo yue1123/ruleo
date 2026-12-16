@@ -7,8 +7,7 @@ import type { McpServer } from './mcp.ts'
 import type { ShadowedJson } from './types.ts'
 import type { Team, TeamContent } from './team.ts'
 
-import { compare } from './compare.ts'
-import { UsageError } from '../../index.ts'
+import { UsageError, compareStrings } from '../../index.ts'
 
 export interface Distribution {
   availableRoles: string[]
@@ -85,7 +84,7 @@ function firstOfEach<Item extends Named>(
     if (existing === undefined) used.push(item)
     else shadowed.push({ skipped: describe(item), used: describe(existing) })
   }
-  return used.toSorted((a, b) => compare(a.name, b.name))
+  return used.toSorted((a, b) => compareStrings(a.name, b.name))
 }
 
 export function requireRoles(roles: string[], team: Team): void {

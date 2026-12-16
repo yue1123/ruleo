@@ -22,7 +22,7 @@ import { parse, modify, applyEdits, printParseErrorCode } from 'jsonc-parser'
 import type { Range, TableDefinition } from './toml.ts'
 import type { ToolId, McpFormat, Transport } from './tools.ts'
 
-import { compare } from './compare.ts'
+import { isRecord, compareStrings } from '../../index.ts'
 import { findTable, unclosedLine, isInlineTable } from './toml.ts'
 
 export interface McpServer {
@@ -287,7 +287,7 @@ function reconcile<Value>(
   apply: (change: McpChange) => void,
 ): { changes: McpChange[]; ledger: Record<string, string> } {
   const names = [...new Set([...input.desired.keys(), ...Object.keys(input.ledger)])].toSorted(
-    compare,
+    compareStrings,
   )
   const changes: McpChange[] = []
   const ledger: Record<string, string> = {}
@@ -442,8 +442,4 @@ function trimBlank(lines: string[]): string[] {
   let end = lines.length
   while (end > 0 && (lines[end - 1] ?? '').trim() === '') end -= 1
   return lines.slice(0, end)
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

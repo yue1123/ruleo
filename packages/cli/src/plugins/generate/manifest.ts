@@ -24,6 +24,7 @@ import { statSync, lstatSync, existsSync, readFileSync } from 'node:fs'
 import type { Framework } from '../../index.ts'
 import type { NameSpec, Generator, GeneratorOption } from './types.ts'
 
+import { isRecord } from '../../index.ts'
 import { generateError } from './errors.ts'
 import { nameProblem, pathProblem, compilePattern } from './names.ts'
 
@@ -264,9 +265,7 @@ function directory(root: string, value: unknown, where: string): string {
 }
 
 function record(value: unknown, where: string, example: string): Record<string, unknown> {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return value as Record<string, unknown>
-  }
+  if (isRecord(value)) return value
   throw invalid(`在模板仓库里把 ${where} 写成对象：${example}。`)
 }
 

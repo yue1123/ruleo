@@ -7,6 +7,7 @@ import type { CliError } from '../errors.ts'
 import type { Plugin } from '../../api/plugin.ts'
 
 import { cliError } from '../errors.ts'
+import { isRecord } from '../../api/guards.ts'
 import { isGlobalFlag, isGlobalShort } from '../reserved.ts'
 
 /** 命令名、子命令名：小写字母、数字和 `-`，可以用 `:` 分段 */
@@ -279,8 +280,4 @@ function requireDescription(target: Fields, where: string, fail: Fail): void {
 function requireRun(target: Fields, where: string, fail: Fail): void {
   if (typeof target.run === 'function') return
   throw fail(where, "run 写成 () => import('./模块.ts')，模块导出 run(context)。")
-}
-
-function isRecord(value: unknown): value is Fields {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

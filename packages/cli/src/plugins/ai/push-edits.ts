@@ -18,14 +18,13 @@ import type { AiContext, ConnectedScope } from './scopes.ts'
 import { TOOLS } from './tools.ts'
 import { readTeam } from './team.ts'
 import { revisionOf } from './git.ts'
-import { compare } from './compare.ts'
 import { ownersOf } from './ledger.ts'
 import { distribute } from './roles.ts'
 import { restoreRule } from './restore.ts'
-import { UsageError } from '../../index.ts'
 import { findVersion } from './git-push.ts'
 import { addHooks } from './hook-targets.ts'
 import { readState, otherScopes } from './state.ts'
+import { UsageError, compareStrings } from '../../index.ts'
 import { parseRule, renderRule, ruleNameOf } from './rules.ts'
 import { activeTools, requireTeamRepository } from './scopes.ts'
 import { sha, readMaybe, createPlan, desiredFor, relativeInside } from './sync.ts'
@@ -140,7 +139,7 @@ async function namedEdits(collecting: Collecting, file: string): Promise<(Edit |
     .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
     .map((entry) => path.join(entry.parentPath, entry.name))
     .filter((name) => !isUntouched(collecting.changes.get(name)))
-    .toSorted(compare)
+    .toSorted(compareStrings)
   const edits: (Edit | Rejected)[] = []
   for (const name of names) edits.push(await namedEdit(collecting, name))
   return edits

@@ -26,6 +26,7 @@ import type { Style } from './color.ts'
 import type { Terminal } from '../../index.ts'
 import type { Ranked, ScriptEntry } from './search.ts'
 
+import { displayWidth } from '../../index.ts'
 import { rank, shortName } from './search.ts'
 import { painter, packageColors } from './color.ts'
 
@@ -124,11 +125,15 @@ function drawer(
   )
   const tagWidth = currentPackage === undefined ? 0 : ' cwd'.length
   const shown = displayNames(entries)
-  const packageWidth = Math.max(...Array.from(shown.values(), ({ text }) => width(text))) + tagWidth
+  const packageWidth =
+    Math.max(...Array.from(shown.values(), ({ text }) => displayWidth(text))) + tagWidth
   const total = `${entries.length} scripts`
   const hasDescriptions = entries.some((entry) => entry.description !== undefined)
-  const scriptWidth = Math.max(...entries.map((entry) => width(entry.script)))
-  const descriptionWidth = Math.max(0, ...entries.map((entry) => width(entry.description ?? '')))
+  const scriptWidth = Math.max(...entries.map((entry) => displayWidth(entry.script)))
+  const descriptionWidth = Math.max(
+    0,
+    ...entries.map((entry) => displayWidth(entry.description ?? '')),
+  )
   const descriptionColumn = hasDescriptions ? COMMAND_GAP.length + descriptionWidth : 0
   // 不含焦点行命令的一行有多宽：`│ ●  `、包名、三个空格、脚本名、说明
   const rowWidth = ROW_GAPS + packageWidth + scriptWidth + descriptionColumn
@@ -176,7 +181,7 @@ function drawer(
     const count = shown === entries.length ? total : `${shown} / ${total}`
     const left = `${paint(['cyan'], '❯')} ${typed}`
     const right = Math.min(columns, Math.max(rowWidth, MIN_HEADER_WIDTH))
-    const gap = right - width(stripVTControlCharacters(left)) - count.length
+    const gap = right - displayWidth(stripVTControlCharacters(left)) - count.length
     // 字打多了放不下脚本数时不显示它
     return gap > 1 ? `${left}${' '.repeat(gap)}${paint(['dim'], count)}` : left
   }
@@ -242,11 +247,11 @@ function drawer(
     const name = isGroupStart
       ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
-    const nameWidth = isGroupStart ? width(shortName) + tag : 0
+    const nameWidth = isGroupStart ? displayWidth(shortName) + tag : 0
     const scriptName = truncate(entry.script, widths.script)
     const script = marked(scriptName, highlights.script, isFocused ? ['bold', focusColor] : [])
     // 有说明时脚本名补齐到同一列，说明对齐成一列
-    const scriptPad = hasDescriptions ? ' '.repeat(widths.script - width(scriptName)) : ''
+    const scriptPad = hasDescriptions ? ' '.repeat(widths.script - displayWidth(scriptName)) : ''
     const head = ` ${dot}  ${name}${' '.repeat(Math.max(widths.package - nameWidth, 0))}   ${script}${scriptPad}`
     const text = withTails(head, { entry, highlights }, isFocused, columns - 1)
     return `${bar}${text}`
@@ -284,7 +289,7 @@ function drawer(
     for (const { text: tail, positions, styles } of tails) {
       const shown = truncate(
         tail,
-        room - width(stripVTControlCharacters(text)) - COMMAND_GAP.length,
+        room - displayWidth(stripVTControlCharacters(text)) - COMMAND_GAP.length,
       )
       if (shown === '') break
       text += `${COMMAND_GAP}${marked(shown, positions, styles)}`
@@ -333,23 +338,14 @@ function displayNames(entries: ScriptEntry[]): Map<string, { text: string; offse
   )
 }
 
-/** 东亚宽字符占两列 */
-const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u
-
-function width(text: string): number {
-  let total = 0
-  for (const char of text) total += WIDE.test(char) ? 2 : 1
-  return total
-}
-
 /** 截到 room 列以内，截掉了补 … */
 function truncate(text: string, room: number): string {
-  if (width(text) <= room) return text
+  if (displayWidth(text) <= room) return text
   if (room <= 1) return ''
   let kept = ''
   let used = 0
   for (const char of text) {
-    used += width(char)
+    used += displayWidth(char)
     if (used > room - 1) break
     kept += char
   }

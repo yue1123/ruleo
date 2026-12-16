@@ -14,8 +14,7 @@ import { createRequire } from 'node:module'
 
 import type { WorkspacePackage } from '../../index.ts'
 
-import { UsageError } from '../../index.ts'
-import { isRecord, errorMessage } from './guards.ts'
+import { isRecord, UsageError } from '../../index.ts'
 
 const SHARED_PACKAGE = '@ruleo/depcruise-config'
 
@@ -167,4 +166,9 @@ function isDescription(value: unknown): value is ConfigDescription {
 
 function isStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+/** 报错里带上原因时用：抛出来的不一定是 Error */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

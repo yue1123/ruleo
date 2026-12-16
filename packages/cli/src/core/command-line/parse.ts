@@ -17,7 +17,7 @@ import type {
 } from '../registry/create.ts'
 
 import { cliError } from '../errors.ts'
-import { suggestion } from './suggest.ts'
+import { suggestion } from '../../api/suggest.ts'
 import { split, splitSubcommand } from './split.ts'
 import { tokenize, hasOption, readOptions, unknownOption, readPositionals } from './arguments.ts'
 

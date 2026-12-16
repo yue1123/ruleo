@@ -3,6 +3,7 @@
 import type { Result } from '../../api/command.ts'
 import type { Runnable } from '../registry/create.ts'
 
+import { isRecord } from '../../api/guards.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
 interface Expected {
@@ -69,8 +70,4 @@ function findExitCodeProblem(exitCode: unknown, canSetExitCode: boolean): string
     exitCode >= 0 &&
     exitCode <= 255
   return isValid ? undefined : 'exitCode 要是 0–255 的整数'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

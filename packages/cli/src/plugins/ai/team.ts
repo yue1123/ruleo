@@ -19,13 +19,11 @@ import type { McpServer } from './mcp.ts'
 import type { TeamRule } from './rules.ts'
 import type { TeamHook, TeamFile } from './hooks.ts'
 
-import { isRecord } from './mcp.ts'
 import { parseHook } from './hooks.ts'
 import { parseRule } from './rules.ts'
-import { compare } from './compare.ts'
-import { UsageError } from '../../index.ts'
 import { parseFrontmatter } from './frontmatter.ts'
 import { TOOL_IDS, isToolId, TRANSPORTS } from './tools.ts'
+import { isRecord, UsageError, compareStrings } from '../../index.ts'
 
 interface TeamSkill {
   name: string
@@ -63,7 +61,7 @@ export async function readTeam(directory: string): Promise<Team> {
   const roles: TeamRole[] = []
   const entries = await entriesOf({ root: directory, prefix: '', problems }, 'roles')
   const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-  for (const name of names.toSorted(compare)) {
+  for (const name of names.toSorted(compareStrings)) {
     if (NAME.test(name)) {
       const prefix = `roles/${name}/`
       const content = await readContent({ root: directory, prefix, problems })
@@ -158,7 +156,7 @@ async function readRules(reading: Reading): Promise<TeamRule[]> {
     const source = await readFile(path.join(root, origin), 'utf8')
     rules.push(parseRule(name, source, origin))
   }
-  return rules.toSorted((a, b) => compare(a.name, b.name))
+  return rules.toSorted((a, b) => compareStrings(a.name, b.name))
 }
 
 async function readSkills(reading: Reading): Promise<TeamSkill[]> {
@@ -184,7 +182,7 @@ async function readSkills(reading: Reading): Promise<TeamSkill[]> {
     }
     skills.push({ name: entry.name, origin, files })
   }
-  return skills.toSorted((a, b) => compare(a.name, b.name))
+  return skills.toSorted((a, b) => compareStrings(a.name, b.name))
 }
 
 /** 目录里的全部文件：相对路径 → 内容和能不能直接执行 */
@@ -218,7 +216,7 @@ async function readHooks(reading: Reading): Promise<TeamHook[]> {
     const hook = parseHook(entry.name, origin, files, problems)
     if (hook !== undefined) hooks.push(hook)
   }
-  return hooks.toSorted((a, b) => compare(a.name, b.name))
+  return hooks.toSorted((a, b) => compareStrings(a.name, b.name))
 }
 
 async function readMcp({ root, prefix, problems }: Reading): Promise<McpServer[]> {

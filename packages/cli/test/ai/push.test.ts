@@ -5,7 +5,7 @@ import { chmodSync } from 'node:fs'
 import { it, expect, describe, beforeEach } from 'vitest'
 
 import { git, project } from '../helpers.ts'
-import { compare } from '../../src/plugins/ai/compare.ts'
+import { compareStrings } from '../../src/index.ts'
 import { requestUrl } from '../../src/plugins/ai/git-push.ts'
 import {
   ai,
@@ -133,7 +133,7 @@ describe('推哪些', () => {
     edit(cwd, 'AGENTS.md', 'Conventional Commits', '随便写')
     edit(cwd, '.cursor/mcp.json', 'docs-mcp', 'other-mcp')
     const { item } = await aiJson(cwd, 'push', '--yes')
-    expect(item?.issues?.map(({ file = '' }) => file).toSorted(compare)).toEqual([
+    expect(item?.issues?.map(({ file = '' }) => file).toSorted(compareStrings)).toEqual([
       '.cursor/mcp.json',
       'AGENTS.md',
     ])

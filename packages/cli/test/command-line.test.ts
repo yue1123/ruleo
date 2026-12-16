@@ -4,8 +4,8 @@ import { it, expect, describe } from 'vitest'
 
 import type { Plugin } from '../src/index.ts'
 
+import { closest } from '../src/api/suggest.ts'
 import { CliError } from '../src/core/errors.ts'
-import { closest } from '../src/core/command-line/suggest.ts'
 import { createRegistry } from '../src/core/registry/create.ts'
 import { parseCommandLine } from '../src/core/command-line/parse.ts'
 import { split, peekGlobalFlags, splitSubcommand } from '../src/core/command-line/split.ts'

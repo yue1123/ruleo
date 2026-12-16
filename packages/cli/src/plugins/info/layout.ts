@@ -4,6 +4,8 @@
  * 颜色在对齐、折行之后才加，宽度按不带颜色码的文字算。
  */
 
+import { displayWidth } from '../../index.ts'
+
 /** 每行最多占几格（含缩进）。固定值，不随终端宽度变：管道那头的程序、文档里的例子看到的都一样 */
 export const LINE_WIDTH = 100
 
@@ -170,7 +172,7 @@ function pieces(text: string): string[] {
   let run = ''
   const flush = (): void => {
     if (run === '') return
-    if (isWide(run)) result.push(...segmentWords(run))
+    if (isChinese(run)) result.push(...segmentWords(run))
     else result.push(run)
     run = ''
   }
@@ -180,7 +182,7 @@ function pieces(text: string): string[] {
       result.push(character)
     } else {
       // 全角和半角交界的地方断开：一串里只有一种
-      if (run !== '' && isWide(run) !== isWide(character)) flush()
+      if (run !== '' && isChinese(run) !== isChinese(character)) flush()
       run += character
     }
   }
@@ -188,24 +190,9 @@ function pieces(text: string): string[] {
   return result
 }
 
-/** 终端里占几格。只认得到我们会输出的那些：CJK 的文字和标点、全角字符占两格，其余一格 */
-function displayWidth(text: string): number {
-  let width = 0
-  for (const character of text) width += isWide(character) ? 2 : 1
-  return width
-}
-
-function isWide(character: string): boolean {
-  const codePoint = character.codePointAt(0) ?? 0
-  return (
-    // 中日韩的标点、假名、注音、统一表意文字（含扩展 A）
-    (codePoint >= 0x2e_80 && codePoint <= 0x9f_ff) ||
-    // 兼容表意文字
-    (codePoint >= 0xf9_00 && codePoint <= 0xfa_ff) ||
-    // 全角的字母、数字和标点
-    (codePoint >= 0xff_00 && codePoint <= 0xff_60) ||
-    (codePoint >= 0xff_e0 && codePoint <= 0xff_e6) ||
-    // 扩展 B 以后的表意文字
-    (codePoint >= 0x2_00_00 && codePoint <= 0x3_ff_fd)
+/** 按第一个字符看是不是中文（汉字、假名、全角标点）：折行时只有它们要分词。比「占两列」窄，emoji 和谚文不算 */
+function isChinese(text: string): boolean {
+  return /^[\u{2E80}-\u{9FFF}\u{F900}-\u{FAFF}\u{FF00}-\u{FF60}\u{FFE0}-\u{FFE6}\u{20000}-\u{3FFFD}]/u.test(
+    text,
   )
 }

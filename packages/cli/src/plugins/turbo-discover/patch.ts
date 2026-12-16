@@ -20,6 +20,7 @@ import { parseTree, stripComments, findNodeAtLocation } from 'jsonc-parser'
 
 import type { Fix, DiscoverResult } from './types.ts'
 
+import { isRecord } from '../../index.ts'
 import { DiscoverError } from './settings.ts'
 
 const execute = promisify(execFile)
@@ -224,10 +225,6 @@ function inline(value: unknown): string {
   const entries = Object.entries(value)
   if (entries.length === 0) return '{}'
   return `{ ${entries.map(([key, item]) => `${JSON.stringify(key)}: ${inline(item)}`).join(', ')} }`
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 沿用原文的缩进和换行符；看不出来时按 2 个空格 */

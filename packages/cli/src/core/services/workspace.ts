@@ -15,6 +15,8 @@ import type { Config } from '../../api/plugin.ts'
 import type { Affected, Framework, Workspace, WorkspacePackage } from '../../api/context.ts'
 
 import { findAffected } from './affected.ts'
+import { isRecord } from '../../api/guards.ts'
+import { compareStrings } from '../../api/compare.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
@@ -167,7 +169,7 @@ async function packageDirectories(root: string): Promise<string[]> {
   const found = patterns === undefined ? await listWithPnpm(root) : matchDirectories(root, patterns)
   const children = [...new Set(found)]
     .filter((directory) => directory !== '.')
-    .toSorted((left, right) => compareStrings(left, right))
+    .toSorted(compareStrings)
   return existsSync(path.join(root, MANIFEST)) ? ['.', ...children] : children
 }
 
@@ -275,9 +277,7 @@ function readManifest(root: string, directory: string): Record<string, unknown> 
   const file = path.join(root, directory, MANIFEST)
   try {
     const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest)) {
-      return manifest as Record<string, unknown>
-    }
+    if (isRecord(manifest)) return manifest
     throw new TypeError('最外层不是对象')
   } catch (error) {
     throw cliError('WORKSPACE_INVALID', `修正 ${file} 里的错误后重试：${errorMessage(error)}`, {
@@ -303,7 +303,7 @@ function localDependencies(manifest: Record<string, unknown>, names: Set<string>
       if (names.has(name)) found.add(name)
     }
   }
-  return [...found].toSorted((left, right) => compareStrings(left, right))
+  return [...found].toSorted(compareStrings)
 }
 
 function detectFramework(manifest: Record<string, unknown>): Framework | undefined {
@@ -320,12 +320,6 @@ function stringEntries(value: unknown): Record<string, string> {
       (entry): entry is [string, string] => typeof entry[1] === 'string',
     ),
   )
-}
-
-/** 按码点比较：结果不随机器的语言环境变 */
-function compareStrings(left: string, right: string): number {
-  if (left === right) return 0
-  return left < right ? -1 : 1
 }
 
 function toPosix(file: string): string {

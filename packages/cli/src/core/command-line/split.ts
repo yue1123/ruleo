@@ -11,9 +11,9 @@
 
 import type { GlobalFlag, GlobalFlags } from '../reserved.ts'
 
-import { closest } from './suggest.ts'
 import { cliError } from '../errors.ts'
 import { GLOBAL_FLAGS } from '../reserved.ts'
+import { closest } from '../../api/suggest.ts'
 
 /** 全局参数在命令行上的写法 → 名字 */
 const SPELLINGS = new Map<string, GlobalFlag>()
@@ -37,17 +37,10 @@ export interface Split {
 }
 
 export function split(argv: string[]): Split {
-  const flags = noFlags()
-  for (const [index, word] of argv.entries()) {
-    const flag = SPELLINGS.get(word)
-    if (flag !== undefined) {
-      flags[flag] = true
-      continue
-    }
-    if (word.startsWith('-')) throw beforeCommand(word, argv.slice(index + 1))
-    return { flags, command: word, rest: argv.slice(index + 1) }
-  }
-  return { flags, command: undefined, rest: [] }
+  const { flags, rest } = takeGlobalFlags(argv)
+  const [command, ...following] = rest
+  if (command?.startsWith('-') === true) throw beforeCommand(command, following)
+  return { flags, command, rest: following }
 }
 
 export interface SubcommandSplit {
@@ -64,18 +57,24 @@ export interface SubcommandSplit {
  * 以 - 开头（参数或 `--`）说明没写子命令，剩下的原样留给默认的子命令：
  * 子命令的参数要等知道是哪条子命令才能解析，同样不去猜 `--x y` 里的 y 是不是子命令名。
  */
-export function splitSubcommand(rest: string[]): SubcommandSplit {
-  const flags = noFlags()
-  for (const [index, word] of rest.entries()) {
-    const flag = SPELLINGS.get(word)
-    if (flag !== undefined) {
-      flags[flag] = true
-      continue
-    }
-    if (word.startsWith('-')) return { flags, subcommand: undefined, rest: rest.slice(index) }
-    return { flags, subcommand: word, rest: rest.slice(index + 1) }
+export function splitSubcommand(words: string[]): SubcommandSplit {
+  const { flags, rest } = takeGlobalFlags(words)
+  const [subcommand, ...following] = rest
+  if (subcommand === undefined || subcommand.startsWith('-')) {
+    return { flags, subcommand: undefined, rest }
   }
-  return { flags, subcommand: undefined, rest: [] }
+  return { flags, subcommand, rest: following }
+}
+
+/** 取下开头连着的全局参数 */
+function takeGlobalFlags(words: string[]): { flags: GlobalFlags; rest: string[] } {
+  const flags = noFlags()
+  for (const [index, word] of words.entries()) {
+    const flag = SPELLINGS.get(word)
+    if (flag === undefined) return { flags, rest: words.slice(index) }
+    flags[flag] = true
+  }
+  return { flags, rest: [] }
 }
 
 /** `following` 是它后面的词 */

@@ -18,9 +18,8 @@ import type { AiState } from './state.ts'
 import type { ToolId, HookEvent } from './tools.ts'
 
 import { aiHome } from './state.ts'
-import { isRecord } from './mcp.ts'
-import { compare } from './compare.ts'
 import { hasHidden } from './visible.ts'
+import { isRecord, compareStrings } from '../../index.ts'
 import { isToolId, TOOL_IDS, HOOK_EVENTS } from './tools.ts'
 
 /** 团队仓库里原样复制的一个文件（skill、hook 的脚本） */
@@ -144,7 +143,7 @@ export function parseHook(
 
 function versionOf(files: Map<string, TeamFile>): string {
   const hash = createHash('sha256')
-  const sorted = [...files].toSorted(([a], [b]) => compare(a, b))
+  const sorted = [...files].toSorted(([a], [b]) => compareStrings(a, b))
   for (const [file, { content, isExecutable }] of sorted) {
     // 写上长度：不同的文件名和内容拼不出同一串
     hash.update(`${JSON.stringify([file, isExecutable, content.length])}\n`)

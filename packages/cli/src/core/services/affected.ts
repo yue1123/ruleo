@@ -7,12 +7,12 @@
  * 只有文档（*.md）例外。宁可多查，不漏查。
  */
 
-import path from 'node:path'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 
 import type { Affected, WorkspacePackage } from '../../api/context.ts'
 
+import { compareStrings } from '../../api/compare.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
 const execute = promisify(execFile)
@@ -34,9 +34,7 @@ export async function findAffected(root: string, packages: WorkspacePackage[]): 
     git(root, ['ls-files', '--others', '--exclude-standard', '-z']),
   ])
   const ownUntracked = splitNul(untracked).filter((file) => !isForeignRepository(packages, file))
-  const files = [...new Set([...splitNul(tracked), ...ownUntracked])].toSorted((left, right) =>
-    compareStrings(left, right),
-  )
+  const files = [...new Set([...splitNul(tracked), ...ownUntracked])].toSorted(compareStrings)
   return { base, files, ...affectedBy(packages, files) }
 }
 
@@ -179,14 +177,5 @@ async function tryGit(root: string, parameters: string[]): Promise<string | unde
 }
 
 function splitNul(output: string): string[] {
-  return output
-    .split('\0')
-    .filter((file) => file !== '')
-    .map((file) => file.split(path.sep).join('/'))
-}
-
-/** 按码点比较：结果不随机器的语言环境变 */
-function compareStrings(left: string, right: string): number {
-  if (left === right) return 0
-  return left < right ? -1 : 1
+  return output.split('\0').filter((file) => file !== '')
 }

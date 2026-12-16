@@ -20,10 +20,10 @@ import type { HookRecord } from './state.ts'
 import type { Scope, ToolId, HookFormat } from './tools.ts'
 
 import { TOOLS } from './tools.ts'
-import { compare } from './compare.ts'
 import { hookDirectory } from './hooks.ts'
 import { launcherCommand } from './launcher.ts'
-import { decide, hashOf, isRecord, McpParseError, detectFormatting } from './mcp.ts'
+import { isRecord, compareStrings } from '../../index.ts'
+import { decide, hashOf, McpParseError, detectFormatting } from './mcp.ts'
 
 export interface HookEntry {
   /** 这个工具里的事件名 */
@@ -154,7 +154,7 @@ export function mergeHooks(text: string | undefined, input: HookMergeInput): Hoo
   const ledger: Record<string, HookRecord> = {}
   const shared: string[] = []
   const names = [...new Set([...input.entries.keys(), ...input.held, ...Object.keys(input.ledger)])]
-  for (const name of names.toSorted(compare)) {
+  for (const name of names.toSorted(compareStrings)) {
     const found = editor.entryOf(name)
     const { action, record } = decideHook(name, found, input)
     if (action === 'shared') shared.push(name)

@@ -25,5 +25,9 @@ export type {
   Foreground,
   WorkspacePackage,
 } from './api/context.ts'
+export { isRecord } from './api/guards.ts'
 export { UsageError } from './api/errors.ts'
+export { suggestion } from './api/suggest.ts'
+export { compareStrings } from './api/compare.ts'
+export { displayWidth } from './api/display-width.ts'
 export { defineRun, defineConfig, definePlugin, defineArguments } from './api/define.ts'

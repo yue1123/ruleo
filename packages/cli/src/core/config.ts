@@ -9,14 +9,15 @@ import { pathToFileURL } from 'node:url'
 
 import type { Config } from '../api/plugin.ts'
 
+import { isRecord } from '../api/guards.ts'
 import { cliError, errorMessage } from './errors.ts'
 
 const CONFIG_FILE = 'ruleo.config.ts'
 
-/** 从 directory 往上找第一个含有这些文件之一的目录 */
-function findUp(directory: string, names: string[]): string | undefined {
+/** 从 directory 往上找第一个含有这个文件的目录 */
+function findUp(directory: string, name: string): string | undefined {
   for (let current = path.resolve(directory); ; current = path.dirname(current)) {
-    if (names.some((name) => existsSync(path.join(current, name)))) return current
+    if (existsSync(path.join(current, name))) return current
     if (path.dirname(current) === current) return undefined
   }
 }
@@ -30,7 +31,7 @@ export interface LoadedConfig {
 const CONFIG_KEYS = new Set(['plugins', 'scriptInfo', 'generate'])
 
 export async function loadConfig(cwd: string): Promise<LoadedConfig> {
-  const directory = findUp(cwd, [CONFIG_FILE])
+  const directory = findUp(cwd, CONFIG_FILE)
   if (directory === undefined) return { config: {}, file: undefined }
   const file = path.join(directory, CONFIG_FILE)
 
@@ -44,7 +45,7 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   }
   const config = module.default
   // 数组和 Promise 也是对象：不拦的话里面的插件会悄悄全部不加载
-  if (!isPlainObject(config) || typeof config.then === 'function') {
+  if (!isRecord(config) || typeof config.then === 'function') {
     throw cliError(
       'CONFIG_INVALID',
       `${file} 要默认导出配置：export default defineConfig({ plugins: [...] })（defineConfig 从 @ruleo/cli 引入）。`,
@@ -63,7 +64,7 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   }
   const plugins: unknown[] = config.plugins ?? []
   for (const [index, plugin] of plugins.entries()) {
-    if (!isObject(plugin) || typeof plugin.name !== 'string' || plugin.name === '') {
+    if (!isRecord(plugin) || typeof plugin.name !== 'string' || plugin.name === '') {
       throw cliError(
         'CONFIG_INVALID',
         `${file} 的 plugins[${String(index)}] 不是插件：写成调用 definePlugin 返回的函数的结果，如 plugins: [myPlugin()]。`,
@@ -142,13 +143,13 @@ function checkNameRule(rule: unknown, where: string): void {
   requireText(pattern, `${where}.pattern`, NAME_RULE_HINTS.pattern)
   requireText(description, `${where}.description`, NAME_RULE_HINTS.description)
   if (example !== undefined) requireText(example, `${where}.example`, NAME_RULE_HINTS.example)
-  compilePattern(pattern, `${where}.pattern`)
+  requirePattern(pattern, `${where}.pattern`)
 }
 
 /** 和 ruleo generate 匹配名字时一样按 u 模式解析：写错时在这里报，而不是生成时才出错 */
-function compilePattern(pattern: string, where: string): RegExp {
+function requirePattern(pattern: string, where: string): void {
   try {
-    return new RegExp(pattern, 'u')
+    void new RegExp(pattern, 'u')
   } catch (error) {
     throw cliError(
       'CONFIG_INVALID',
@@ -164,7 +165,7 @@ function requireObject(
   where: string,
   hint: string,
 ): asserts value is Record<string, unknown> {
-  if (!isPlainObject(value)) throw cliError('CONFIG_INVALID', `${where} 要写成对象${hint}`)
+  if (!isRecord(value)) throw cliError('CONFIG_INVALID', `${where} 要写成对象${hint}`)
 }
 
 function requireText(value: unknown, where: string, hint: string): asserts value is string {
@@ -221,13 +222,5 @@ function checkRecord(record: unknown, where: string): void {
  */
 export function findRoot(cwd: string, configFile: string | undefined): string {
   if (configFile !== undefined) return path.dirname(configFile)
-  return findUp(cwd, ['pnpm-workspace.yaml']) ?? findUp(cwd, ['package.json']) ?? cwd
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return isObject(value) && !Array.isArray(value)
+  return findUp(cwd, 'pnpm-workspace.yaml') ?? findUp(cwd, 'package.json') ?? cwd
 }

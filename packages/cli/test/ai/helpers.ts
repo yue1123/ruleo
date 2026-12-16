@@ -16,8 +16,8 @@ import type { ToolId } from '../../src/plugins/ai/tools.ts'
 import type { AiJson } from '../../src/plugins/ai/types.ts'
 
 import { runCli } from '../../src/testing.ts'
+import { compareStrings } from '../../src/index.ts'
 import { git, project, commitAll } from '../helpers.ts'
-import { compare } from '../../src/plugins/ai/compare.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 
 /** 每个用例一个新的家目录：HOME 指向它，os.homedir() 和 git 都用它 */
@@ -144,7 +144,7 @@ export function snapshot(directory: string): Record<string, string> {
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(directory, path.join(entry.parentPath, entry.name)))
     .filter((file) => !file.split(path.sep).includes('.git') && !file.startsWith('.ruleo'))
-    .toSorted(compare)
+    .toSorted(compareStrings)
   return Object.fromEntries(files.map((file) => [file, read(directory, file)]))
 }
 

@@ -351,10 +351,13 @@ describe('画面', () => {
     await picked
   })
 
-  it('脚本名里有宽字符时，说明那一列照样对齐', async () => {
+  it.each([
+    ['宽字符', '构建', ['┃ ●  web   构建    甲    b', '│          dev     乙']],
+    ['emoji', '🚀', ['┃ ●  web   🚀     甲    b', '│          dev    乙']],
+  ])('脚本名里有%s时，说明那一列照样对齐', async (_, script, expected) => {
     const owner = { name: 'web', dir: 'web', path: '/r/web', isRoot: false }
     const described: ScriptEntry[] = [
-      { package: owner, script: '构建', command: 'b', description: '甲' },
+      { package: owner, script, command: 'b', description: '甲' },
       { package: owner, script: 'dev', command: 'd', description: '乙' },
     ]
     const fake = fakeTerminal(80)
@@ -369,7 +372,7 @@ describe('画面', () => {
       await new Promise((resolve) => {
         setTimeout(resolve, 5)
       })
-    expect(rows(fake.text())).toEqual(['┃ ●  web   构建    甲    b', '│          dev     乙'])
+    expect(rows(fake.text())).toEqual(expected)
     await press(fake.input, '\u{3}')
     await picked
   })

@@ -8,6 +8,8 @@ import { styleText } from 'node:util'
 import type { PlannedFile } from './plan.ts'
 import type { Generator, FileStatus } from './types.ts'
 
+import { displayWidth } from '../../index.ts'
+
 type Paint = (text: string) => string
 
 interface Style {
@@ -84,13 +86,6 @@ function target(generator: Generator): string {
 /** 名字里常有 zsh 会当成通配符的 `[id]`：带这类字符时加上单引号，复制过去能直接运行 */
 function shellWord(word: string): string {
   return /^[\w./@-]+$/u.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`
-}
-
-/** 终端里占几格：汉字和全角标点两格（选项的值可能是中文） */
-function displayWidth(text: string): number {
-  let width = 0
-  for (const character of text) width += (character.codePointAt(0) ?? 0) >= 0x2e_80 ? 2 : 1
-  return width
 }
 
 const STATUS_LABELS: Record<FileStatus, string> = {

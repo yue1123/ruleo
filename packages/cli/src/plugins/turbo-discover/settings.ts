@@ -16,7 +16,7 @@
 
 import type { Classification } from './types.ts'
 
-import { UsageError } from '../../index.ts'
+import { isRecord, UsageError } from '../../index.ts'
 
 /** 使用者自己能修的错（配置写错、没装 turbo、turbo 本身报错）：内核原样输出，退出码 2 */
 export class DiscoverError extends UsageError {
@@ -136,8 +136,4 @@ export function fromOverride(override: Override, source: string): Classification
   }
   const category = typeof override === 'object' ? override.category : override
   return { category: category === 'ignore' ? 'skip' : category, outputs: [], reasons }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

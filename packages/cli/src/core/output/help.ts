@@ -5,6 +5,7 @@ import type { Registry, RegisteredCommand, RegisteredSubcommand } from '../regis
 
 import { GLOBAL_FLAGS } from '../reserved.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
+import { displayWidth } from '../../api/display-width.ts'
 
 interface HelpArguments {
   options: Record<string, OptionSpec>
@@ -178,11 +179,4 @@ function notes(option: OptionSpec): string {
 function row(name: string, description: string, indent = 2): string {
   const padding = Math.max(2, 22 - indent - displayWidth(name))
   return `${' '.repeat(indent)}${name}${' '.repeat(padding)}${description}`
-}
-
-/** 终端里占几列：中日韩文字和全角符号占两列，padEnd 按字符数算会对不齐 */
-function displayWidth(text: string): number {
-  let width = 0
-  for (const character of text) width += (character.codePointAt(0) ?? 0) >= 0x2e_80 ? 2 : 1
-  return width
 }
