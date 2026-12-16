@@ -15,6 +15,7 @@ import { pickScript } from '../../src/plugins/run/picker.ts'
 
 const UP = '\u{1B}[A'
 const DOWN = '\u{1B}[B'
+const LEFT = '\u{1B}[D'
 const ENTER = '\r'
 const BACKSPACE = '\u{7F}'
 
@@ -124,10 +125,11 @@ describe('按键', () => {
   })
 
   it.each([
-    ['Ctrl+C', '\u{3}'],
-    ['Esc', '\u{1B}'],
-  ])('%s 取消：关掉 raw mode、暂停输入、不再监听按键', async (_, key) => {
-    const { input, picked, rawModes } = await open('dev')
+    ['Ctrl+C', 'dev', '\u{3}'],
+    ['Esc', 'dev', '\u{1B}'],
+    ['搜索框空着时 Ctrl+D', '', '\u{4}'],
+  ])('%s 取消：关掉 raw mode、暂停输入、不再监听按键', async (_, query, key) => {
+    const { input, picked, rawModes } = await open(query)
     await press(input, key)
     expect(await picked).toBeUndefined()
     expect(rawModes.at(0)).toBe(true)
@@ -140,6 +142,7 @@ describe('按键', () => {
     ['Ctrl+C', '', '\u{3}'],
     ['Esc', '', '\u{1B}'],
     ['打了字再 Esc', 'cli', '\u{1B}'],
+    ['Ctrl+D', '', '\u{4}'],
   ])('%s 取消后终端上什么都不留，光标回到运行前的位置', async (_, query, key) => {
     const { input, picked, raw } = await open(query)
     await press(input, key)
@@ -156,12 +159,20 @@ describe('按键', () => {
     expect(input.listenerCount('keypress')).toBe(0)
   })
 
-  it('进程被终止（signal）时取消', async () => {
+  it('搜索框里有字时 Ctrl+D 和 shell 里一样删掉光标后面的字，不取消', async () => {
+    const { input, picked } = await open('frame testx')
+    await press(input, LEFT, '\u{4}', ENTER)
+    expect(idOf(await picked)).toBe('@ruleo/frame test')
+  })
+
+  it('进程被终止（signal）时取消，终端上同样什么都不留', async () => {
     const controller = new AbortController()
-    const { picked, rawModes } = await open('', 100, controller.signal)
+    const { input, picked, rawModes, raw } = await open('', 100, controller.signal)
     controller.abort()
     expect(await picked).toBeUndefined()
     expect(rawModes.at(-1)).toBe(false)
+    expect(input.listenerCount('keypress')).toBe(0)
+    expect(screen(raw())).toEqual({ lines: [], row: 0 })
   })
 })
 
@@ -247,6 +258,49 @@ describe('画面', () => {
     expect(focused).toMatch(/^┃ ● {2}cli +lint:fix {4}oxlint .*…$/u)
     expect(focused).toHaveLength(59)
     expect(others.every((line) => !line.includes('oxlint'))).toBe(true)
+    await press(input, '\u{3}')
+    await picked
+  })
+
+  it('终端放不下包名和脚本名时截断它们：一个脚本还是一行，不折行', async () => {
+    const owner = { name: 'a-rather-long-package-name', dir: 'web', path: '/r/web', isRoot: false }
+    const long: ScriptEntry[] = [
+      { package: owner, script: 'build:production', command: 'vite build', description: '打包' },
+      { package: owner, script: 'dev', command: 'vite', description: '启动开发服务器' },
+    ]
+    const frame = async (columns: number): Promise<string[]> => {
+      const fake = fakeTerminal(columns)
+      const picked = pickScript(long, {
+        terminal: fake.terminal,
+        query: '',
+        color: true,
+        currentPackage: owner.name,
+        signal: new AbortController().signal,
+      })
+      while (!fake.text().includes('⏎'))
+        await new Promise((resolve) => {
+          setTimeout(resolve, 5)
+        })
+      await press(fake.input, '\u{3}')
+      await picked
+      return fake.text().split('\n')
+    }
+    const rowsOf = (lines: string[]): string[] =>
+      lines.filter((line) => /^[│┃]/u.test(line)).map((line) => line.trimEnd())
+    const narrow = await frame(40)
+    expect(rowsOf(narrow)).toEqual([
+      '┃ ◉  a-rather-l… cwd   build:production',
+      '│                      dev',
+    ])
+    // 再窄也不报错
+    const tiny = await frame(6)
+    expect(tiny.some((line) => line.startsWith('┃'))).toBe(true)
+  })
+
+  it('← 以后光标画在要插入字的位置上', async () => {
+    const { input, picked, raw } = await open('cli')
+    await press(input, LEFT)
+    expect(raw()).toContain('cl\u{1B}[7mi\u{1B}[27m')
     await press(input, '\u{3}')
     await picked
   })

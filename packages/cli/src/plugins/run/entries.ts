@@ -10,8 +10,15 @@ import { UsageError } from '../../index.ts'
 
 /** 顺序同 `workspace.packages()`：根目录第一，其余按目录排序 */
 export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
-  return packages.flatMap(({ name, dir, path: directory, scripts, scriptInfo }) => {
-    const owner = { name, dir, path: directory, isRoot: dir === '.' }
+  return packages.flatMap(({ name, dir, path: directory, manifest, scripts, scriptInfo }) => {
+    const isUnnamed = name === dir && manifest.name !== name
+    const owner = {
+      name,
+      dir,
+      path: directory,
+      isRoot: dir === '.',
+      ...(isUnnamed && { isUnnamed }),
+    }
     return Object.entries(scripts).map(([script, command]) => {
       const description = scriptInfo[script]
       return { package: owner, script, command, ...(description !== undefined && { description }) }
@@ -27,8 +34,10 @@ export function findPackage(
   packages: WorkspacePackage[],
   input: string,
 ): WorkspacePackage | undefined {
+  // 空的路径规范化以后是 .：变量没有值时会悄悄选中根目录
+  if (input.trim() === '') return undefined
   const directory = path.posix.normalize(input.replaceAll('\\', '/')).replace(/(?<=.)\/$/u, '')
-  const byShortName = packages.filter((candidate) => shortName(candidate.name) === input)
+  const byShortName = withShortName(packages, input)
   return (
     packages.find((candidate) => candidate.name === input) ??
     packages.find((candidate) => candidate.dir === directory) ??
@@ -36,10 +45,27 @@ export function findPackage(
   )
 }
 
+function withShortName(packages: WorkspacePackage[], input: string): WorkspacePackage[] {
+  return packages.filter((candidate) => shortName(candidate.name) === input)
+}
+
 /** 同 findPackage，找不到时报错，第一行是改法 */
 export function resolvePackage(packages: WorkspacePackage[], input: string): WorkspacePackage {
   const found = findPackage(packages, input)
   if (found !== undefined) return found
+  if (input.trim() === '') {
+    throw new UsageError(
+      '给 <包> 写上包名、相对仓库根目录的目录或 .：现在是空的，pnpm ruleo run --json 列出所有脚本。',
+      { code: 'RUN_UNKNOWN_PACKAGE' },
+    )
+  }
+  const namesakes = withShortName(packages, input)
+  if (namesakes.length > 1) {
+    throw new UsageError(
+      `把 ${input} 换成 ${namesakes.map(({ name }) => name).join('、')} 中的一个：这几个包去掉 scope 后同名。`,
+      { code: 'RUN_AMBIGUOUS_PACKAGE' },
+    )
+  }
   const candidates = packages.flatMap(({ name, dir }) => [name, dir, shortName(name)])
   throw new UsageError(
     `没有 ${input} 这个包${suggestion(input, candidates)}：写包名、相对仓库根目录的目录或 .，pnpm ruleo run --json 列出所有脚本。`,

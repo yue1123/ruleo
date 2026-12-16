@@ -110,7 +110,13 @@ async function execute(
   isWorkspace: boolean,
 ): Promise<Result> {
   // pnpm 10 把脚本名后面的词原样交给脚本，`--` 也不例外：这里再加 `--`，脚本就会收到它
-  const target = owner.isRoot ? (isWorkspace ? ['-w'] : []) : ['--filter', owner.name]
+  const target = owner.isRoot
+    ? isWorkspace
+      ? ['-w']
+      : []
+    : owner.isUnnamed === true
+      ? ['-C', owner.path]
+      : ['--filter', owner.name]
   const line = `$ ${['pnpm', ...target, 'run', script, ...args.args].map((word) => quote(word)).join(' ')}`
   // 不上色：这行写到 stderr，接着终端的是 stdout，stderr 可能被重定向到文件
   log.info(line)

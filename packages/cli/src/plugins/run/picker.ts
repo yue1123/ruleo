@@ -55,6 +55,8 @@ const CHROME_ROWS = 5
 const MIN_HEADER_WIDTH = 48
 const MAX_ROWS = 12
 const COMMAND_GAP = ' '.repeat(4)
+/** 一行里包名和脚本名以外的列：`│ ●  ` 和包名后面的三个空格 */
+const ROW_GAPS = 8
 
 /** 选中的脚本；取消时是 undefined */
 export async function pickScript(
@@ -62,14 +64,14 @@ export async function pickScript(
   { terminal, query, color, currentPackage, signal }: PickOptions,
 ): Promise<ScriptEntry | undefined> {
   const { AutocompletePrompt, isCancel } = await import('@clack/core')
+  if (signal.aborted) return undefined
   const draw = drawer(entries, terminal.output, { color, currentPackage })
   // clack 每画一次都取一遍 options，换了搜索词才重新排。新排出的都是新对象，clack 找不到原来的焦点，
   // 就停在第一个（最匹配的）上；沿用旧对象的话，焦点会留在上一次的那个上
   let cached: { query: string; rows: Row[] } | undefined
-  const chosen = await new AutocompletePrompt<Row>({
+  const prompt = new AutocompletePrompt<Row>({
     input: terminal.input,
     output: terminal.output,
-    signal,
     initialUserInput: query,
     options() {
       // eslint-disable-next-line unicorn/no-this-outside-of-class -- clack 只经 this 给出搜索框里的字
@@ -86,7 +88,18 @@ export async function pickScript(
       // eslint-disable-next-line unicorn/no-this-outside-of-class -- clack 经 this 给出状态
       return draw(this)
     },
-  }).prompt()
+  })
+  // 空行上按 Ctrl+D，readline 会自己关掉并暂停输入，clack 不知道，会一直等下去：按取消处理
+  prompt.on('key', () => {
+    if (terminal.input.isPaused()) prompt.state = 'cancel'
+  })
+  // 不把 signal 交给 clack：它收到后直接结束，不清掉列表。当成按了 Esc，收尾和取消一样
+  const cancel = (): void => {
+    terminal.input.emit('keypress', '\u{1B}', { name: 'escape', sequence: '\u{1B}' })
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+  const chosen = await prompt.prompt()
+  signal.removeEventListener('abort', cancel)
   // 取消时清掉了列表，只剩画面开头的空行，clack 收尾又换了一行：退回这两行，终端回到运行前的样子
   if (isCancel(chosen)) terminal.output.write('\u{1B}[2A')
   return chosen === undefined || Array.isArray(chosen) || isCancel(chosen)
@@ -118,7 +131,7 @@ function drawer(
   const descriptionWidth = Math.max(0, ...entries.map((entry) => width(entry.description ?? '')))
   const descriptionColumn = hasDescriptions ? COMMAND_GAP.length + descriptionWidth : 0
   // 不含焦点行命令的一行有多宽：`│ ●  `、包名、三个空格、脚本名、说明
-  const rowWidth = 5 + packageWidth + 3 + scriptWidth + descriptionColumn
+  const rowWidth = ROW_GAPS + packageWidth + scriptWidth + descriptionColumn
 
   return (prompt) => {
     // 写满一行时有的终端会自动换行：少用一列
@@ -142,13 +155,23 @@ function drawer(
     }
   }
 
+  /**
+   * 包名和脚本名各占几列。终端放不下时截断它们：折成两行的话，12 个脚本会占 24 行，搜索框和焦点都滚出屏幕。
+   * 先截包名，最多截到一半，还放不下再截脚本名
+   */
+  function columnWidths(columns: number): { package: number; script: number } {
+    const room = Math.max(columns - ROW_GAPS, 2)
+    const packageColumn = Math.min(packageWidth, Math.max(room - scriptWidth, Math.floor(room / 2)))
+    return { package: packageColumn, script: Math.min(scriptWidth, room - packageColumn) }
+  }
+
   /** 搜索框，脚本数靠右：右边对齐到列表的宽度，不超过终端 */
   function header(prompt: Prompt, columns: number): string {
     // 输入的字用终端的默认前景色：深色主题里是白色，浅色主题里也看得清
     const typed =
       prompt.userInput === ''
         ? `${prompt.userInputWithCursor}${paint(['gray'], PLACEHOLDER)}`
-        : prompt.userInputWithCursor
+        : typedText(prompt)
     const shown = prompt.filteredOptions.length
     const count = shown === entries.length ? total : `${shown} / ${total}`
     const left = `${paint(['cyan'], '❯')} ${typed}`
@@ -156,6 +179,18 @@ function drawer(
     const gap = right - width(stripVTControlCharacters(left)) - count.length
     // 字打多了放不下脚本数时不显示它
     return gap > 1 ? `${left}${' '.repeat(gap)}${paint(['dim'], count)}` : left
+  }
+
+  /**
+   * 输入的字和光标。不用 clack 的 userInputWithCursor：1.6.0 里光标不在末尾时，它把列表焦点的序号当成了光标的位置。
+   * 真正的位置 `_cursor` 在类型里是 protected
+   */
+  function typedText(prompt: Prompt): string {
+    const position = Reflect.get(prompt, '_cursor') as number
+    const [under, ...after] = prompt.userInput.slice(position)
+    return under === undefined
+      ? `${prompt.userInput}\u{2588}`
+      : `${prompt.userInput.slice(0, position)}${paint(['inverse'], under)}${after.join('')}`
   }
 
   function footer(prompt: Prompt): string {
@@ -197,18 +232,22 @@ function drawer(
     const focusColor: Style = owner.isRoot ? 'whiteBright' : color
     const bar = isFocused ? paint([focusColor], '┃') : paint(['gray'], '│')
     const dot = isGroupStart ? paint([color], isCurrent ? '◉' : '●') : ' '
-    const { text: shortName, offset } = shown.get(owner.name) ?? { text: owner.name, offset: 0 }
+    const widths = columnWidths(columns)
+    const tag = isCurrent ? tagWidth : 0
+    const { text: fullName, offset } = shown.get(owner.name) ?? { text: owner.name, offset: 0 }
     const positions = new Set(
       [...highlights.package].filter((index) => index >= offset).map((index) => index - offset),
     )
+    const shortName = truncate(fullName, widths.package - tag)
     const name = isGroupStart
       ? `${marked(shortName, positions, [color])}${isCurrent ? paint(['dim'], ' cwd') : ''}`
       : ''
-    const nameWidth = isGroupStart ? width(shortName) + (isCurrent ? tagWidth : 0) : 0
-    const script = marked(entry.script, highlights.script, isFocused ? ['bold', focusColor] : [])
+    const nameWidth = isGroupStart ? width(shortName) + tag : 0
+    const scriptName = truncate(entry.script, widths.script)
+    const script = marked(scriptName, highlights.script, isFocused ? ['bold', focusColor] : [])
     // 有说明时脚本名补齐到同一列，说明对齐成一列
-    const scriptPad = hasDescriptions ? ' '.repeat(scriptWidth - width(entry.script)) : ''
-    const head = ` ${dot}  ${name}${' '.repeat(packageWidth - nameWidth)}   ${script}${scriptPad}`
+    const scriptPad = hasDescriptions ? ' '.repeat(widths.script - width(scriptName)) : ''
+    const head = ` ${dot}  ${name}${' '.repeat(Math.max(widths.package - nameWidth, 0))}   ${script}${scriptPad}`
     const text = withTails(head, { entry, highlights }, isFocused, columns - 1)
     return `${bar}${text}`
   }

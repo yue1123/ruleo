@@ -131,11 +131,15 @@ if pid == 0:
 output = b''
 status = None
 
+# 列表上了色（mode.color），要等的字中间可能夹着颜色码：去掉转义序列再找
+def seen(needle):
+    return needle.encode() in re.sub(bytes([27]) + rb'[[0-9;?]*[A-Za-z]', b'', output)
+
 def pump(seconds, needle=None):
     global output, status
     end = time.time() + seconds
     while time.time() < end:
-        if needle is not None and needle.encode() in output:
+        if needle is not None and seen(needle):
             return True
         if status is None:
             done, code = os.waitpid(pid, os.WNOHANG)
@@ -152,8 +156,7 @@ def pump(seconds, needle=None):
                 break
         elif status is not None:
             break
-    # 列表上了色（mode.color），要等的字中间可能夹着颜色码：去掉转义序列再找
-    return needle is None or needle.encode() in re.sub(bytes([27]) + rb'[[0-9;?]*[A-Za-z]', b'', output)
+    return needle is None or seen(needle)
 
 def finish(error=None):
     print(json.dumps({'error': error, 'output': output.decode('utf-8', 'replace')}))
@@ -321,13 +324,11 @@ process.stdin.once('data', (data) => {
   })
 
   it.each([
-    ['Esc', '\u{1B}'],
-    ['Ctrl+C', '\u{3}'],
-  ])('选择列表：%s 取消，退出码 130，终端设置和之前一样', (_, key) => {
-    const { exitCode, output } = drive(withStty('run', 'dev'), [
-      { wait: 'esc exit' },
-      { write: key },
-    ])
+    ['Esc', ['run', 'dev'], '\u{1B}'],
+    ['Ctrl+C', ['run', 'dev'], '\u{3}'],
+    ['搜索框空着时 Ctrl+D', ['run'], '\u{4}'],
+  ])('选择列表：%s 取消，退出码 130，终端设置和之前一样', (_, argv, key) => {
+    const { exitCode, output } = drive(withStty(...argv), [{ wait: 'esc exit' }, { write: key }])
     expect(exitCode, output).toBe(130)
     expect(output).not.toContain('$ pnpm')
     sttyUnchanged()

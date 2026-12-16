@@ -162,6 +162,18 @@ describe('写了包和脚本：直接运行', () => {
     expect(stderr).toBe('$ pnpm run show\n')
   })
 
+  it('包没写 name 时等价命令写 -C 和绝对路径：--filter 按目录名找不到它', async () => {
+    const root = workspace({
+      ...FILES,
+      'packages/unnamed/package.json': { scripts: { show: SHOW } },
+      'packages/unnamed/show.mjs': SHOW_SCRIPT,
+    })
+    const { stdout, stderr } = await runCli(['run', 'packages/unnamed', 'show'], { cwd: root })
+    const directory = path.join(root, 'packages/unnamed')
+    expect(shown(stdout).cwd).toBe(directory)
+    expect(stderr).toBe(`$ pnpm -C ${directory} run show\n`)
+  })
+
   it('脚本的退出码原样传出', async () => {
     const { exitCode, stdout } = await runCli(['run', 'web', 'fail'], { cwd: workspace(FILES) })
     expect(exitCode).toBe(3)
@@ -189,6 +201,20 @@ describe('报错：第一行是改法', () => {
       code: 'RUN_UNKNOWN_PACKAGE',
       message:
         '没有 webb 这个包，你是不是想写 web：写包名、相对仓库根目录的目录或 .，pnpm ruleo run --json 列出所有脚本。',
+    },
+    {
+      name: '包是空的（变量没有值），不当成根目录',
+      argv: ['', 'show'],
+      code: 'RUN_UNKNOWN_PACKAGE',
+      message:
+        '给 <包> 写上包名、相对仓库根目录的目录或 .：现在是空的，pnpm ruleo run --json 列出所有脚本。',
+    },
+    {
+      name: '没有终端，只写了一个空的词',
+      argv: [''],
+      code: 'RUN_NO_TERMINAL',
+      message:
+        '写明要运行的包和脚本：pnpm ruleo run <包> <脚本>。没有终端（CI、agent、管道）时不能用选择列表，pnpm ruleo run --json 列出所有脚本。',
     },
     {
       name: '脚本写错，列出能运行的',
@@ -233,6 +259,21 @@ describe('报错：第一行是改法', () => {
       runCommand(run(), 'run', { args: { package: name, script, args: [] }, cwd: root }),
     )
     expect(error).toMatchObject({ code, kind: 'usage', message })
+  })
+
+  it('几个包的短名相同：列出全名，不说没有这个包', async () => {
+    const root = workspace({
+      'packages/a/package.json': packageJson('@a/ui', { dev: 'vite' }),
+      'packages/b/package.json': packageJson('@b/ui', { dev: 'vite' }),
+    })
+    const { exitCode, stdout } = await runCli(['run', 'ui', '--json'], { cwd: root })
+    expect(exitCode).toBe(2)
+    expect(JSON.parse(stdout)).toMatchObject({
+      error: {
+        code: 'RUN_AMBIGUOUS_PACKAGE',
+        message: '把 ui 换成 @a/ui、@b/ui 中的一个：这几个包去掉 scope 后同名。',
+      },
+    })
   })
 
   it('agent 和 CI 里也不打开选择列表', async () => {

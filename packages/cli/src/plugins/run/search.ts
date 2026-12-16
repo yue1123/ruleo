@@ -13,7 +13,14 @@
 
 /** 一个可以运行的脚本 */
 export interface ScriptEntry {
-  package: { name: string; dir: string; path: string; isRoot: boolean }
+  package: {
+    name: string
+    dir: string
+    path: string
+    isRoot: boolean
+    /** package.json 没写 name：name 就是目录，`pnpm --filter` 按它找不到包 */
+    isUnnamed?: true
+  }
   script: string
   command: string
   /** ruleo.config.ts 里写的说明 */
