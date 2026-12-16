@@ -19,8 +19,10 @@ import { spawn } from 'node:child_process'
 import { enableCompileCache } from 'node:module'
 
 const argv = process.argv.slice(2)
+// 和 core/io.ts 的 isEnabled 一样判断，不能引用它：内核要等编译缓存打开以后再加载
 const isDebug =
-  argv.includes('--debug') || !['', '0', 'false', undefined].includes(process.env.RULEO_DEBUG)
+  argv.includes('--debug') ||
+  !['', '0', 'false'].includes((process.env.RULEO_DEBUG ?? '').toLowerCase())
 
 // 必须在加载内核之前：静态 import 会先于这里执行，所以内核用动态 import。
 // 缓存的是编译结果（包括类型擦除后的 ruleo.config.ts 和插件）；收集覆盖率时不开，V8 对缓存出来的函数统计不准

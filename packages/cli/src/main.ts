@@ -30,21 +30,28 @@ import { CliError, cliError, errorMessage } from './core/errors.ts'
 /** `argv` 不含 node 和脚本路径 */
 export async function run(argv: string[], io: Io): Promise<number> {
   // 报错和调试输出的格式要在解析之前就知道：配置文件写错时还没到解析参数
-  const early = peekGlobalFlags(argv)
-  const isDebug = early.debug || isEnabled(io.env.RULEO_DEBUG)
-  const trace = createTrace(isDebug, io.stderr)
+  const format = errorFormat(argv, io)
+  const trace = createTrace(format.debug, io.stderr)
   let rendered: Rendered
   try {
     // 从加载配置开始就接管：ruleo.config.ts 和插件入口打的日志也不能混进 stdout
     rendered = await withConsoleOnStderr(io.stderr, () => dispatch(argv, io, trace))
   } catch (error) {
-    rendered = renderError(error, { json: early.json, debug: isDebug })
+    rendered = renderError(error, format)
   }
   // 被中断时不输出：结果不完整，退出码由 bin.ts 按信号给
-  if (io.signal.aborted) return rendered.exitCode
-  if (rendered.stderr !== '') io.stderr(rendered.stderr)
-  if (rendered.stdout !== '') io.stdout(rendered.stdout)
+  if (!io.signal.aborted) write(rendered, io)
   return rendered.exitCode
+}
+
+function errorFormat(argv: string[], io: Io): { json: boolean; debug: boolean } {
+  const { json, debug } = peekGlobalFlags(argv)
+  return { json, debug: debug || isEnabled(io.env.RULEO_DEBUG) }
+}
+
+function write({ stdout, stderr }: Rendered, io: Io): void {
+  if (stderr !== '') io.stderr(stderr)
+  if (stdout !== '') io.stdout(stdout)
 }
 
 async function dispatch(argv: string[], io: Io, trace: Trace): Promise<Rendered> {
@@ -105,11 +112,8 @@ function resolveCwd(directory: string): string {
 
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */
 function report(error: unknown, argv: string[], io: Io): number {
-  const early = peekGlobalFlags(argv)
-  const isDebug = early.debug || isEnabled(io.env.RULEO_DEBUG)
-  const rendered = renderError(error, { json: early.json, debug: isDebug })
-  if (rendered.stderr !== '') io.stderr(rendered.stderr)
-  if (rendered.stdout !== '') io.stdout(rendered.stdout)
+  const rendered = renderError(error, errorFormat(argv, io))
+  write(rendered, io)
   return rendered.exitCode
 }
 

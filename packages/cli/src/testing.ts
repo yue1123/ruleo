@@ -53,15 +53,9 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     output.stderr += text
   }
   const io: Io = {
-    cwd: options.cwd ?? process.cwd(),
-    env: options.env ?? {},
-    self: options.self ?? { node: process.execPath, script: '' },
+    ...testIo(options, stdout, stderr),
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
-    signal: options.signal ?? new AbortController().signal,
-    stdout,
-    stderr,
-    foreground: pipedForeground(stdout, stderr),
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }
@@ -110,26 +104,14 @@ export async function runCommand(
   options: RunCommandOptions = {},
 ): Promise<CommandRun> {
   const { load, canSetExitCode } = findRun(plugin, name)
-  const cwd = options.cwd ?? process.cwd()
-  const root = options.root ?? cwd
-  const isDebug = options.mode?.debug ?? false
   const logs: string[] = []
   const log = (text: string): void => {
     logs.push(text.replace(/\n$/u, ''))
   }
-  const io: Io = {
-    cwd,
-    env: options.env ?? {},
-    self: options.self ?? { node: process.execPath, script: '' },
-    terminal: undefined,
-    stdoutIsTTY: false,
-    signal: options.signal ?? new AbortController().signal,
-    stdout: () => {
-      // 单个命令没有 stdout：结果就是返回值
-    },
-    stderr: log,
-    foreground: pipedForeground(log, log),
-  }
+  // 单个命令没有 stdout：结果就是返回值，子进程的输出也记进日志
+  const io = testIo(options, log, log)
+  const { cwd, env, self, signal, terminal, foreground } = io
+  const root = options.root ?? cwd
   const packages = options.packages?.map((item) => ({
     path: path.join(root, item.dir),
     manifest: {},
@@ -158,8 +140,8 @@ export async function runCommand(
     cwd,
     root,
     config: options.config ?? {},
-    env: io.env,
-    self: io.self,
+    env,
+    self,
     mode: {
       json: false,
       patch: false,
@@ -169,11 +151,11 @@ export async function runCommand(
       color: false,
       ...options.mode,
     },
-    log: createLogger(io, isDebug),
-    signal: io.signal,
+    log: createLogger(io, options.mode?.debug ?? false),
+    signal,
     workspace,
-    terminal: undefined,
-    foreground: io.foreground,
+    terminal,
+    foreground,
   }
   const runnable = {
     name,
@@ -186,6 +168,25 @@ export async function runCommand(
     invoke(runnable, context, createTrace(false, io.stderr), { canSetExitCode }),
   )
   return { result, logs }
+}
+
+/** 两个入口共用的默认值：不接终端，环境变量是空的 */
+function testIo(
+  options: Pick<RunCliOptions, 'cwd' | 'env' | 'self' | 'signal'>,
+  stdout: (text: string) => void,
+  stderr: (text: string) => void,
+): Io {
+  return {
+    cwd: options.cwd ?? process.cwd(),
+    env: options.env ?? {},
+    self: options.self ?? { node: process.execPath, script: '' },
+    signal: options.signal ?? new AbortController().signal,
+    terminal: undefined,
+    stdoutIsTTY: false,
+    stdout,
+    stderr,
+    foreground: pipedForeground(stdout, stderr),
+  }
 }
 
 /**
