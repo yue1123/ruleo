@@ -51,6 +51,9 @@ function expire() {
   rmSync(path.join(scopeDirectory(), 'last-sync.json'), { force: true })
 }
 
+/** 后台那次不管成没成，都正常结束、什么都不输出 */
+const SILENT = { exitCode: 0, stdout: '', stderr: '' }
+
 const background = (cwd: string) => ai(cwd, 'pull', '--background', '--scope', 'workspace')
 
 /** 从 Cursor 的配置里取出会话开始要运行的命令 */
@@ -265,7 +268,7 @@ describe('后台 pull', () => {
     expire()
     const before = snapshot(cwd)
     renameSync(team, `${team}-moved`)
-    expect(await background(cwd)).toMatchObject({ exitCode: 0, stderr: '' })
+    expect(await background(cwd)).toEqual(SILENT)
     expect(snapshot(cwd)).toEqual(before)
     const log = readLog()
     expect(log).toContain('拉取')
@@ -278,7 +281,7 @@ describe('后台 pull', () => {
     await ai(cwd, 'auto-sync', 'on')
     expire()
     write(scopeDirectory(), 'state.json', '{')
-    expect(await background(cwd)).toMatchObject({ exitCode: 0, stderr: '' })
+    expect(await background(cwd)).toEqual(SILENT)
     expect(readLog()).toContain('没有同步：')
   })
 
@@ -286,7 +289,7 @@ describe('后台 pull', () => {
     const { cwd, team } = await connect()
     await ai(cwd, 'auto-sync', 'on')
     changeTeam(team, { 'rules/new.md': '新的\n' })
-    await background(cwd)
+    expect(await background(cwd)).toEqual(SILENT)
     expect(hasFile(cwd, '.cursor/rules/new.mdc')).toBe(false)
     await ai(cwd, 'pull')
     expect(hasFile(cwd, '.cursor/rules/new.mdc')).toBe(true)
@@ -298,7 +301,7 @@ describe('后台 pull', () => {
     expire()
     changeTeam(team, { 'rules/new.md': '新的\n' })
     const results = await Promise.all(Array.from({ length: 6 }, () => background(cwd)))
-    expect(results.every(({ exitCode }) => exitCode === 0)).toBe(true)
+    expect(results).toEqual(results.map(() => SILENT))
     expect(readLog().match(/--scope workspace/gu)).toHaveLength(1)
     expect(hasFile(cwd, '.cursor/rules/new.mdc')).toBe(true)
     expect(hasFile(home.current, '.ruleo/ai/lock')).toBe(false)
@@ -312,7 +315,7 @@ describe('后台 pull', () => {
     await background(cwd)
     const linked = path.join(project({}), 'linked')
     git(cwd, 'worktree', 'add', '--quiet', linked)
-    expect(await background(linked)).toMatchObject({ exitCode: 0, stderr: '' })
+    expect(await background(linked)).toEqual(SILENT)
     expect(hasFile(cwd, '.cursor/rules/new.mdc')).toBe(false)
     expect(readLog()).toBe('')
   })

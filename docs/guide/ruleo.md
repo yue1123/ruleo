@@ -500,7 +500,7 @@ MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env":
 团队仓库的 `roles/<角色>/` 下可以再放一套 `rules/`、`skills/`、`mcp/`、`hooks/`，只给选了这个角色的人，根目录的给所有人：
 
 ```sh
-pnpm ruleo ai role web   # 可以写几个；不写时列出有哪些
+pnpm ruleo ai role web   # 可以写几个；不写时列出选了哪些、还可以选哪些
 pnpm ruleo ai pull
 ```
 

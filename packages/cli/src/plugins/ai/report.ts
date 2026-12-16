@@ -175,9 +175,15 @@ const NEXT_STEPS: Partial<Record<AiJson['action'], string>> = {
   unpin: '解除了固定。运行 pnpm ruleo ai pull 换成默认分支的内容。',
 }
 
-/** 选了哪些角色；团队仓库里没有角色时不提 */
-function rolesText({ roles, availableRoles = [] }: AiScopeJson): string | undefined {
-  if (roles.length > 0) return roles.join('、')
+/** 选了哪些角色；团队仓库里没有角色时不提。`isListing`（不带参数的 ai role）：选过了也列出还有哪些 */
+function rolesText(
+  { roles, availableRoles = [] }: AiScopeJson,
+  isListing: boolean,
+): string | undefined {
+  if (roles.length > 0) {
+    const others = isListing ? availableRoles.filter((role) => !roles.includes(role)) : []
+    return `${roles.join('、')}${others.length === 0 ? '' : `（还可以选 ${others.join('、')}）`}`
+  }
   if (availableRoles.length === 0) return undefined
   return `没选（有 ${availableRoles.join('、')}，运行 pnpm ruleo ai role <角色> 选）`
 }
@@ -189,7 +195,7 @@ function pinText({ pin }: AiScopeJson): string {
 }
 
 /** 这个范围现在的设置：团队仓库、工具、角色…… */
-function scopeLines(scope: AiScopeJson, { action }: Report, paint: Paint): string[] {
+function scopeLines(scope: AiScopeJson, { action, dryRun }: Report, paint: Paint): string[] {
   const where =
     scope.scope === 'user' ? '家目录（--scope user）' : `项目 ${scope.base}（--scope workspace）`
   const tools = scope.tools.map((tool) => TOOLS[tool].label).join('、')
@@ -206,7 +212,7 @@ function scopeLines(scope: AiScopeJson, { action }: Report, paint: Paint): strin
   } else if (action === 'auto-sync') {
     lines.push('  自动同步 关着')
   }
-  const roles = rolesText(scope)
+  const roles = rolesText(scope, action === 'role' && dryRun)
   if (roles !== undefined) lines.push(`  角色 ${roles}`)
   const shadowed = scope.shadowed ?? []
   for (const { skipped, used } of shadowed) {

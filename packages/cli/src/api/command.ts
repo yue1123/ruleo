@@ -30,7 +30,7 @@ export interface Result {
   patch?: string
   /**
    * 进程按这个退出码退出（0–255 的整数），文字模式下不输出状态行：命令把终端交给了子进程（`foreground`）、
-   * 或被使用者取消时用。只有一次只执行一条的能设：`multiple` 的命令里的子命令不能
+   * 被使用者取消、或本来就不该有输出（在后台运行）时用。只有一次只执行一条的能设：`multiple` 的命令里的子命令不能
    */
   exitCode?: number
 }

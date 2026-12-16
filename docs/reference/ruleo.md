@@ -760,7 +760,7 @@ Antigravity 的 `timeoutSeconds` 同时限制连接和每次工具调用（不�
 团队仓库根目录的内容给所有人，`roles/<角色>/` 里的只给选了这个角色的人。自己选，可以选几个：
 
 ```sh
-pnpm ruleo ai role             # 有哪些角色、选了哪些
+pnpm ruleo ai role             # 选了哪些、还可以选哪些
 pnpm ruleo ai role web design  # 换成这两个，下次 pull 生效
 pnpm ruleo ai role --clear     # 一个都不选，只要公共的
 ```

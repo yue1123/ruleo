@@ -39,7 +39,8 @@ export async function pullInBackground(
   } catch {
     // 日志写不进去（磁盘满了、没有权限）：没有别的地方可以说了
   }
-  return { ok: true }
+  // 设了 exitCode 内核就不输出状态行：后台那次什么都不该输出
+  return { ok: true, exitCode: 0 }
 }
 
 function reasonOf(error: unknown): string {

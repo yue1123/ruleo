@@ -110,6 +110,20 @@ describe('role', () => {
     })
   })
 
+  it('选过以后再看：选了哪些、还有哪些；全选了就不提，status 里也只写选了的', async () => {
+    const { cwd } = await connect({ team: teamRepository(FILES) })
+    await ai(cwd, 'role', 'frontend')
+    const list = await ai(cwd, 'role')
+    expect(list.exitCode).toBe(0)
+    expect(list.stdout).toMatch(/^ {2}角色 frontend（还可以选 backend）$/mu)
+    const status = await ai(cwd, 'status')
+    expect(status.stdout).toMatch(/^ {2}角色 frontend$/mu)
+
+    await ai(cwd, 'role', 'frontend', 'backend')
+    const all = await ai(cwd, 'role')
+    expect(all.stdout).toMatch(/^ {2}角色 frontend、backend$/mu)
+  })
+
   it('同名的：先选的角色优先，其次后选的，最后公共的；告诉跳过了哪一份', async () => {
     const { cwd } = await connect({ team: teamRepository(FILES) })
     await ai(cwd, 'role', 'backend', 'frontend')

@@ -42,7 +42,7 @@ function formatOutcome(outcome: Outcome, paint: Paint, isDebug: boolean): string
     return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message + detail)}\n`
   }
   const { result } = outcome
-  // 设了 exitCode 的命令把终端交给过子进程（或被取消了）：输出已经在终端上，不再补一行状态
+  // 设了 exitCode 的命令把终端交给过子进程、被取消了，或本来就不该有输出：不再补一行状态
   const lines =
     result.exitCode === undefined
       ? [`${result.ok ? paint('green', '✓') : paint('red', '✗')} ${source}`]
