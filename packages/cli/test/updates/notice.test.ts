@@ -83,7 +83,7 @@ async function ruleo({ state, script = install('1.2.0'), argv, cwd, io }: Option
     self: { node: process.execPath, script },
     terminal: fakeTerminal(80).terminal,
     stdoutIsTTY: false,
-    stderrIsTTY: true,
+    stderrTerminal: { columns: 80, rows: 24 },
     signal: new AbortController().signal,
     stdout: (text) => {
       output.stdout += text
@@ -264,7 +264,7 @@ export default {
     ['--json', { argv: ['hello:sub', 'pass', '--json'] }],
     ['--patch', { argv: ['hello:sub', 'pass', '--patch'] }],
     ['没有终端（管道）', { io: { terminal: undefined } }],
-    ['stderr 重定向到了文件', { io: { stderrIsTTY: false } }],
+    ['stderr 重定向到了文件', { io: { stderrTerminal: undefined } }],
     ['agent', { io: { env: { CLAUDECODE: '1' } } }],
     ['CI', { io: { env: { CI: 'true' } } }],
     ['NO_UPDATE_NOTIFIER', { io: { env: { NO_UPDATE_NOTIFIER: '1' } } }],

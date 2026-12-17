@@ -86,6 +86,8 @@ packages/cli/
 │   │   ├── trace.ts        # --debug 的输出
 │   │   ├── usage.ts        # 参数在用法里的写法，报错和帮助共用
 │   │   ├── config.ts       # 找 ruleo.config.ts 并加载、检查形状；定仓库根目录
+│   │   ├── status.ts       # 各种状态的符号和颜色：结果、运行中的显示、警告和报错共用
+│   │   ├── display.ts      # 运行中的显示：画在 stderr 上，结果出来之前清掉
 │   │   ├── registry/       # 插件 → 注册表
 │   │   │   ├── create.ts       # 注册命令和子命令，检查重名，记录来源和选项
 │   │   │   ├── validate.ts     # 检查插件的声明，写错的算到插件头上
@@ -101,6 +103,7 @@ packages/cli/
 │   │   │   ├── result.ts       # 检查 run 的返回值
 │   │   │   ├── concurrent.ts   # 几条子命令并发执行、互不影响
 │   │   │   ├── context.ts      # 建上下文
+│   │   │   ├── progress.ts     # 上下文的 progress：步骤写在哪一行
 │   │   │   ├── console.ts      # 插件运行期间把 console 改写到 stderr
 │   │   │   └── outcome.ts      # 一项的执行结果
 │   │   ├── output/         # 执行结果 → 要输出的字符串和退出码，不碰进程
@@ -187,6 +190,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - **只有 `bin.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程
 - **失败是数据**。几条子命令一起执行时，一条出错只记在它自己的 `Outcome` 上，其他的照常给出结果；每种报错有稳定的 `code`（`core/errors.ts` 的 `ERROR_KINDS`），测试按 `code` 断言
 - **stdout 只放内核输出的那一份结果**，整个运行只写一次；日志、调试信息走 stderr
+- **执行期间写 stderr 都经过 `display.write`**：运行中的状态画在最下面，直接写会和它叠在一起。`Io` 进 `dispatch` 之前 `stderr` 已经换成它，之后的代码照常写 `io.stderr`
 
 依赖方向由本包 `eslint.config.ts` 守着（`import/no-restricted-paths`），报错会写明能引用哪些模块：
 
@@ -285,6 +289,7 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `config`     | `ruleo.config.ts` 里 `plugins` 以外的设置（`scriptInfo`、`generate`），已经校验过；没有配置文件时是 `{}`                                                                                                                                                                                                   |
 | `mode`       | `json`、`patch`、`debug`、`interactive`（接着终端，且不是 CI 和 agent）、`agent`、`color`（`text` 可以带颜色，见下面）                                                                                                                                                                                    |
 | `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；几条子命令一起执行时，每行带上自己的全名                                                                                                                                                                                           |
+| `progress`   | `progress(说明, 任务, { waiting? })`：执行任务期间在终端里显示正在做什么，返回任务的结果。联网、起子进程这类要等的步骤都包上，见下面                                                                                                                                                                      |
 | `env`        | 环境变量。起子进程要改其中几个时用 `{ ...env, 名字: 值 }`，不要读 `process.env`；颜色、agent、CI 看 `mode`                                                                                                                                                                                                |
 | `signal`     | Ctrl+C 或进程被终止时触发，传给子进程和请求                                                                                                                                                                                                                                                               |
 | `workspace`  | `packages()` 列出仓库里的包（带上 `ruleo.config.ts` 里写的脚本说明 `scriptInfo`），`packageOf(file)` 查文件属于哪个包，`affected()` 算这次改动影响到哪些包，`scriptInfoProblems()` 给出 `scriptInfo` 里对不上的包和脚本（不让 `packages()` 失败，由用说明的命令提示）；第一次调用才读，一次运行只读一次    |
@@ -294,6 +299,20 @@ export default defineConfig({ plugins: [deploy({ registry: 'https://registry.exa
 | `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                                                                                                                                          |
 
 上下文里没有运行工具和 git 的服务：插件自己用 `node:child_process` 调用，把 `signal` 传进去。收进上下文的标准是「内核本来就知道」或「几条子命令要共用一份结果」。
+
+要等一会儿的步骤用 `progress` 包上，不然看起来像卡住了：
+
+```ts
+const templates = await progress('拉取模板仓库', () => fetchTemplates(url, signal))
+```
+
+- 做完、抛错都会自己清掉；成功还是失败看最后的状态行，不用再报一次。没有人在看时（管道、agent、CI）只执行任务，什么都不写，插件不用判断
+- `multiple` 的命令里，每条子命令内核已经给了一行，`progress` 的说明写在它后面；不写也看得到它在跑。其他命令不写 `progress` 就什么都不显示：内核不知道你什么时候要提问
+- 任务里不能提问（`terminal`），画面会叠在一起：提问放在两次 `progress` 之间。`foreground` 可以，内核会先收起来
+- 任务不能是同步的（`spawnSync`、`execFileSync`）：事件循环卡住，显示不出来，Ctrl+C 也没有反应
+- 还没轮到、在等别的先做完时写 `{ waiting: true }`，显示成 `·`，不转圈
+
+`log.warn` 打过警告的，通过了状态行也是 `⚠`；退出码和 `--json` 不变。
 
 `mode.color` 说的是 `text` 能不能带颜色（什么时候是 true 见 [参考](/reference/ruleo#color)）。状态行内核自己上色；正文要上色的插件照下面的写法，`mode.color` 是 false 时一个颜色码都不能有，这时读它的是管道那头的程序或者 agent：
 

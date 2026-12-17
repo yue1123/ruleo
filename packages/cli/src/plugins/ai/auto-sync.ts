@@ -40,7 +40,7 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
       { code: 'AI_AUTO_SYNC_STATE_REQUIRED' },
     )
   }
-  return withLock(async () => {
+  return withLock(context, async () => {
     const connected = await connectedScopes(root, args.scope)
     const selected = new Set(connected.flatMap(({ config }) => selectedTools(config)))
     for (const tool of tools) {

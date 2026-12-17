@@ -40,13 +40,13 @@ const DEPENDENCY_FIELDS = [
 /** npm 包名：小写，可带 scope */
 const PACKAGE_NAME_PATTERN = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
 
-export function generate(options: GenerateOptions): GenerateResult {
+export async function generate(options: GenerateOptions): Promise<GenerateResult> {
   const targetDirectory = path.resolve(options.targetDirectory)
   const projectName = options.projectName ?? path.basename(targetDirectory)
   validateProjectName(projectName)
   checkTargetDirectory(options.targetDirectory)
   // 写完文件还要用 git：现在就确认，免得没装 git 时留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」
-  assertGitAvailable()
+  await assertGitAvailable()
 
   const { files, packageJsons } = composeTemplate(
     options.templateRoot,
@@ -73,8 +73,8 @@ export function generate(options: GenerateOptions): GenerateResult {
     )
   }
 
-  const isInsideRepository = isInsideWorkTree(targetDirectory)
-  if (!isInsideRepository) initGit(targetDirectory)
+  const isInsideRepository = await isInsideWorkTree(targetDirectory)
+  if (!isInsideRepository) await initGit(targetDirectory)
   return {
     projectName,
     files: [...output].map(([file]) => file).toSorted(compareStrings),
@@ -128,10 +128,10 @@ function normalizePackageJson(packageJson: Record<string, unknown>): Record<stri
 }
 
 /** lefthook 的 prepare 脚本要在 git 仓库里才能装上 hooks */
-function initGit(directory: string): void {
-  runGitOrThrow(
+async function initGit(directory: string): Promise<void> {
+  await runGitOrThrow(
     ['init', '--quiet', '--initial-branch=main'],
-    directory,
+    { cwd: directory },
     `项目已生成，但 git init 失败，在 ${directory} 里手动运行 git init。`,
   )
 }

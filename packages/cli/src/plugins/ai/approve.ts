@@ -68,7 +68,7 @@ export const run = defineRun<typeof approveArguments>(async (context) => {
     }
   }
   if (approved.length > 0) {
-    await withLock(async () => {
+    await withLock(context, async () => {
       for (const { subject, repo } of approved) await recordApproval(repo, subject)
     })
   }

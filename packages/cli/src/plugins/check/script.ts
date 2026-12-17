@@ -61,7 +61,7 @@ export async function runScript(context: CheckContext, script: string): Promise<
     )
   }
   if (targets.length + declaredOnly.length === 0) return nothingToRun()
-  return exclusive(async () => {
+  return exclusive(context, async () => {
     const viaTurbo = hasTurbo
       ? await runWithTurbo(context, script, { all, wanted: [...declaredOnly, ...targets] })
       : []
@@ -93,7 +93,7 @@ export async function runRootScript(context: CheckContext, script: string): Prom
     const affected = await affectedNames(context)
     if (affected.size === 0) return skipped(script, '这次改动没有影响到任何包')
   }
-  return exclusive(async () =>
+  return exclusive(context, async () =>
     toResult(script, 'pnpm', await runInEachPackage(context, script, [root])),
   )
 }
@@ -207,7 +207,7 @@ async function runWithTurbo(
   script: string,
   { all, wanted }: { all: WorkspacePackage[]; wanted: WorkspacePackage[] },
 ): Promise<PackageRun[]> {
-  const { root, signal } = context
+  const { root, signal, progress } = context
   const binary = path.join(root, 'node_modules/.bin/turbo')
   if (!existsSync(binary)) {
     throw new UsageError(
@@ -231,7 +231,10 @@ async function runWithTurbo(
     // 设了 FORCE_COLOR 时前缀里会夹着颜色码，认不出来
     '--no-color',
   ]
-  const { code, stdout, output } = await capture(binary, parameters, { cwd: root, signal })
+  const { code, stdout, output } = await progress(
+    `经 turbo 在 ${String(selected.length)} 个包里运行 ${script}`,
+    () => capture(binary, parameters, { cwd: root, signal }),
+  )
   if (code === 0) {
     return selected.map(({ id, dir }) => ({ name: nameOf(all, dir, id), dir, ok: true }))
   }
@@ -294,10 +297,11 @@ const MAX_PARALLEL_PACKAGES = 4
 
 /** 逐包运行：每个包里 `pnpm run <脚本>`，同时跑几个 */
 async function runInEachPackage(
-  { signal }: CheckContext,
+  { signal, progress }: CheckContext,
   script: string,
   targets: WorkspacePackage[],
 ): Promise<PackageRun[]> {
+  if (targets.length === 0) return []
   const runs = new Map<WorkspacePackage, PackageRun>()
   const queue = [...targets]
   const worker = async (): Promise<void> => {
@@ -322,7 +326,12 @@ async function runInEachPackage(
     }
   }
   const limit = Math.max(1, Math.min(MAX_PARALLEL_PACKAGES, availableParallelism()))
-  await Promise.all(Array.from({ length: Math.min(targets.length, limit) }, worker))
+  const [first] = targets
+  const where =
+    targets.length === 1 && first?.dir === '.' ? '根目录' : ` ${String(targets.length)} 个包里`
+  await progress(`在${where}运行 ${script}`, () =>
+    Promise.all(Array.from({ length: Math.min(targets.length, limit) }, worker)),
+  )
   return targets.flatMap((target) => runs.get(target) ?? [])
 }
 
@@ -382,17 +391,18 @@ function capture(
  */
 const state: { last: Promise<unknown> } = { last: Promise.resolve() }
 
-function exclusive<Value>(task: () => Promise<Value>): Promise<Value> {
-  const result = runAfter(state.last, task)
+function exclusive<Value>(context: CheckContext, task: () => Promise<Value>): Promise<Value> {
+  const result = runAfter(context, state.last, task)
   state.last = result
   return result
 }
 
 /** 前一项失败也接着跑：失败由它自己的调用方处理 */
 async function runAfter<Value>(
+  { progress }: CheckContext,
   previous: Promise<unknown>,
   task: () => Promise<Value>,
 ): Promise<Value> {
-  await Promise.allSettled([previous])
+  await progress('等前面的检查跑完', () => Promise.allSettled([previous]), { waiting: true })
   return task()
 }

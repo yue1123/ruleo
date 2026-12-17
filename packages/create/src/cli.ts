@@ -67,11 +67,11 @@ async function main(): Promise<number> {
   validateProjectName(path.basename(path.resolve(directory)))
   checkTargetDirectory(directory)
 
-  const fetched = fetchSource(source, values.ref)
+  const fetched = await fetchSource(source, values.ref)
   try {
     const { templates } = readManifest(fetched.directory)
     const template = await chooseTemplate(templates, values.template, isInteractive)
-    const result = generate({
+    const result = await generate({
       templateRoot: fetched.directory,
       templateFiles: fetched.files,
       template,

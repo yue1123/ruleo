@@ -10,7 +10,8 @@ import { existsSync, readdirSync, symlinkSync, readFileSync } from 'node:fs'
 
 import type { ProcessRun } from './helpers.ts'
 
-import { waitUntil, humanEnvironment } from './terminal.ts'
+import { driveTerminal } from './pseudo-terminal.ts'
+import { screenOf, waitUntil, hasPython, humanEnvironment } from './terminal.ts'
 import {
   BIN,
   write,
@@ -59,6 +60,15 @@ export default {
           signal.addEventListener('abort', () => { clearTimeout(timer); log.info('收尾'); resolve({ ok: true }) })
           log.info('ready')
         })),
+        // 有进度可看的长任务，被中断时不收尾
+        slow: command(({ progress }) =>
+          progress('慢慢做', () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 30_000))),
+        ),
+        // 正显示着进度时有一个没人接的异常
+        'slow:crash': command(({ progress }) => {
+          setTimeout(() => { throw new Error('定时器里抛错') }, 500)
+          return progress('慢慢做', () => new Promise(() => {}))
+        }),
         // 不理会中断
         stubborn: command(({ log }) => new Promise((resolve) => {
           setTimeout(() => resolve({ ok: true }), 30_000)
@@ -438,5 +448,30 @@ export default {}
       cwd: home,
       argv: ['self-update', '--check'],
     })
+  })
+})
+
+describe.skipIf(!hasPython)('伪终端里的运行状态（需要 python3）', () => {
+  const start = (command: string) => [process.execPath, BIN, command]
+
+  it('Ctrl+C：退出码 130，正在显示的清得干干净净', () => {
+    const { exitCode, output } = driveTerminal(
+      start('slow'),
+      [{ wait: '慢慢做' }, { write: '\u{3}' }],
+      { cwd: project(PROCESS_PROJECT) },
+    )
+    expect(exitCode, output).toBe(130)
+    expect(screenOf(output)).toEqual([''])
+  })
+
+  it('没接住的异常：先清掉正在显示的，再写报错', () => {
+    const { exitCode, output } = driveTerminal(start('slow:crash'), [{ wait: '慢慢做' }], {
+      cwd: project(PROCESS_PROJECT),
+    })
+    expect(exitCode, output).toBe(2)
+    expect(screenOf(output)).toEqual([
+      expect.stringMatching(/^! 有一个没被接住的异常.*定时器里抛错$/u),
+      '',
+    ])
   })
 })

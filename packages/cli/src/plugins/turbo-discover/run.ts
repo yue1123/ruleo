@@ -6,8 +6,9 @@ import { discover } from './discover.ts'
 import { defineRun } from '../../index.ts'
 import { formatReport } from './report.ts'
 
-export const run = defineRun<typeof discoverArguments>(async ({ args, cwd, mode, signal }) => {
-  const result = await discover({ cwd, signal })
+export const run = defineRun<typeof discoverArguments>(async (context) => {
+  const { args, cwd, mode, signal, progress } = context
+  const result = await progress('向 turbo 查询脚本和生效的配置', () => discover({ cwd, signal }))
   const isSuspicious = result.scripts.some((script) => script.verdict === 'suspicious')
   let patch = ''
   if (mode.patch) {

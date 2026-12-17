@@ -18,7 +18,7 @@
 pnpm ruleo check
 ```
 
-每项检查一行，`✓` 通过、`✗` 发现问题。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
+每项检查一行，`✓` 通过、`✗` 发现问题，还没跑完时在终端里看得到[跑到哪了](/reference/ruleo#progress)。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
 
 ```
 ✓ check typecheck（check）

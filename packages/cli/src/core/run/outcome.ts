@@ -1,4 +1,5 @@
 import type { CliError } from '../errors.ts'
+import type { FinalStatus } from '../status.ts'
 import type { Result } from '../../api/command.ts'
 
 interface Base {
@@ -11,6 +12,8 @@ interface Base {
 /** 跑完的一条：通过，或发现了问题（`result.ok` 是 false） */
 export interface Finished extends Base {
   status: 'issues' | 'ok'
+  /** 执行时打过警告（`log.warn`）：通过了也要让人看到上面有警告 */
+  hasWarnings?: boolean
   result: Result
 }
 
@@ -21,3 +24,8 @@ export interface Failed extends Base {
 }
 
 export type Outcome = Failed | Finished
+
+/** 给人看的状态：比 `status` 多一种「通过但有警告」。`--json` 和退出码不分这一种，仍然算通过 */
+export function finalStatusOf(outcome: Outcome): FinalStatus {
+  return outcome.status === 'ok' && outcome.hasWarnings === true ? 'warning' : outcome.status
+}

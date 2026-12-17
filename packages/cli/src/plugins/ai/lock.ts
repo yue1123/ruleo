@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { rm, stat, mkdir, rename, utimes, writeFile } from 'node:fs/promises'
 
+import type { AiContext } from './scopes.ts'
+
 import { aiHome } from './state.ts'
 import { tryReadText } from './files.ts'
 import { UsageError } from '../../index.ts'
@@ -27,9 +29,26 @@ function lockFile(): string {
 }
 
 /** 拿着锁执行；别人拿着时等一会儿，还等不到就报错 */
-export async function withLock<Value>(execute: () => Promise<Value>): Promise<Value> {
+export async function withLock<Value>(
+  { progress }: Pick<AiContext, 'progress'>,
+  execute: () => Promise<Value>,
+): Promise<Value> {
   const deadline = Date.now() + WAIT
-  let token = await acquire()
+  const token =
+    (await acquire()) ??
+    (await progress('等另一个 ruleo ai 结束', () => waitForLock(deadline), { waiting: true }))
+  const heartbeat = setInterval(() => void touch(), HEARTBEAT)
+  heartbeat.unref()
+  try {
+    return await execute()
+  } finally {
+    clearInterval(heartbeat)
+    if ((await tryReadText(lockFile())) === token) await rm(lockFile(), { force: true })
+  }
+}
+
+async function waitForLock(deadline: number): Promise<string> {
+  let token: string | undefined
   while (token === undefined) {
     if (Date.now() > deadline) {
       throw new UsageError(
@@ -40,14 +59,7 @@ export async function withLock<Value>(execute: () => Promise<Value>): Promise<Va
     await sleep(RETRY)
     token = await acquire()
   }
-  const heartbeat = setInterval(() => void touch(), HEARTBEAT)
-  heartbeat.unref()
-  try {
-    return await execute()
-  } finally {
-    clearInterval(heartbeat)
-    if ((await tryReadText(lockFile())) === token) await rm(lockFile(), { force: true })
-  }
+  return token
 }
 
 async function touch(): Promise<void> {

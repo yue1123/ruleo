@@ -7,14 +7,22 @@ import type { Rendered } from './render.ts'
 
 import { CliError } from '../errors.ts'
 import { EXIT_CODE } from './exit-code.ts'
+import { statusMark, createPaint } from '../status.ts'
 
-export function renderError(error: unknown, options: { json: boolean; debug: boolean }): Rendered {
+/** `isColored`：stderr 上能上色时，前面加上和状态行一样的红色符号；其余时候第一行就是改法本身 */
+export function renderError(
+  error: unknown,
+  options: { json: boolean; debug: boolean; isColored?: boolean },
+): Rendered {
   const known = error instanceof CliError ? error : undefined
   const message =
     known?.message ?? (error instanceof Error ? (error.stack ?? error.message) : String(error))
   const detail = options.debug ? debugDetail(known === undefined ? causeOf(error) : error) : ''
   const exitCode = EXIT_CODE.error
-  if (!options.json) return { stdout: '', stderr: `${message}\n${detail}`, exitCode }
+  if (!options.json) {
+    const mark = options.isColored === true ? `${statusMark('error', createPaint(true))} ` : ''
+    return { stdout: '', stderr: `${mark}${message}\n${detail}`, exitCode }
+  }
 
   const body = {
     ok: false,

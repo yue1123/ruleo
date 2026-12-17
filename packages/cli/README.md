@@ -124,7 +124,8 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 参数用 `defineArguments` 单独声明，`context.args` 的类型从它推出；`run` 指向的模块和声明对不上时编译失败
 - 传给插件工厂的选项经 `context.options` 交给 `run`
 - `run` 返回 `{ ok, issues?, data?, text?, patch?, exitCode? }`，由内核输出；要告诉使用者怎么改时抛 `UsageError`。设了 `exitCode` 就按它退出、不输出状态行（和别的几条一起执行的子命令不能设）
-- 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`env`、`self`（这个 ruleo 和 Node 的路径）、`updates`（ruleo 自己的版本、最新版本和更新日志）、`mode`、`log`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
+- 上下文：`args`、`options`、`cwd`、`root`、`config`（`ruleo.config.ts` 里除 `plugins` 以外的部分）、`env`、`self`（这个 ruleo 和 Node 的路径）、`updates`（ruleo 自己的版本、最新版本和更新日志）、`mode`、`log`、`progress`、`signal`、`workspace`（`packages()`、`packageOf(file)`、`affected()`）、`terminal`、`foreground`。运行工具和 git 由插件自己调用
+- 要等一会儿的步骤（联网、起子进程）用 `progress('拉取模板仓库', () => …)` 包上：终端里显示正在做什么，做完自己清掉；管道、agent 和 CI 里什么都不写。任务里不能提问，也不能用同步的 `spawnSync`
 - 要把终端交给子进程（运行使用者的脚本）时用 `foreground(命令, 参数, { cwd })`，它返回子进程的退出码；子进程运行期间 Ctrl+C 由子进程处理，ruleo 等它退出。`terminal` 只在接着终端、且不是 CI 和 agent 时才有，自己读按键时用它，调 `foreground` 之前还原
 - 往 `check` 里加的子命令，`args` 是 `check` 的参数（几条共用）：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 命令不写 `run`、写 `subcommands` 就是带子命令的命令。默认每次只执行一条，各有自己的 `args`，`default` 指定只写命令名时执行哪一条；写了 `multiple: true` 的，不写子命令时全部执行，参数声明在命令上、几条共用，别的插件能往里加

@@ -75,7 +75,7 @@ export const run = defineRun<typeof uninstallArguments>(async (context) => {
       mode,
     )
   }
-  return isDryRun ? remove() : withLock(remove)
+  return isDryRun ? remove() : withLock(context, remove)
 })
 
 async function targetsOf(context: AiContext, scope: Scope | undefined): Promise<Target[]> {

@@ -75,6 +75,21 @@ describe('退出码', () => {
   })
 })
 
+describe('通过但打过警告', () => {
+  const warned: Outcome = { ...passed, hasWarnings: true }
+
+  it('状态行是 ⚠，退出码照样是 0；发现了问题、出错的不受影响', () => {
+    const { stdout, exitCode } = renderOutcomes(COMMAND, [warned], FLAGS)
+    expect({ stdout, exitCode }).toEqual({ stdout: '⚠ check a（p）\n报告正文\n', exitCode: 0 })
+    expect(renderOutcomes(COMMAND, [{ ...found, hasWarnings: true }], FLAGS).stdout).toMatch(/^✗ /u)
+  })
+
+  it('--json 不变：还是 ok', () => {
+    const json = { ...FLAGS, json: true }
+    expect(renderOutcomes(COMMAND, [warned], json)).toEqual(renderOutcomes(COMMAND, [passed], json))
+  })
+})
+
 describe('三种输出', () => {
   it('文字：每项一行状态，问题缩进列出，正文去掉末尾的空行，出错的项带上报错', () => {
     expect(renderOutcomes(COMMAND, [passed, found, crashed], FLAGS)).toEqual({

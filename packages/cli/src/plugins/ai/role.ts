@@ -48,5 +48,5 @@ export const run = defineRun<typeof roleArguments>((context) => {
     }
     return toResult({ action: 'role', dryRun: !isChanging, scopes }, mode)
   }
-  return isChanging ? withLock(select) : select()
+  return isChanging ? withLock(context, select) : select()
 })

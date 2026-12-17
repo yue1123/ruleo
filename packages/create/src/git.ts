@@ -1,13 +1,28 @@
 /**
  * 运行 git 子进程。去掉指向某个仓库的 GIT_* 环境变量：在 git hook 等环境里运行时，
  * 继承下来的 GIT_DIR / GIT_WORK_TREE 会让 git 操作外层仓库，而不是 cwd 指定的目录。
+ *
+ * 不用同步的 spawnSync：拉取要等网络，这段时间里调用方（ruleo）还要刷新加载状态、响应中断。
  */
 
-import type { SpawnSyncReturns } from 'node:child_process'
-
-import { spawnSync } from 'node:child_process'
+import { promisify } from 'node:util'
+import { execFile } from 'node:child_process'
 
 import { CreateError } from './errors.ts'
+
+const execute = promisify(execFile)
+
+export interface GitOptions {
+  cwd: string
+  /** 中断时让 git 一起停 */
+  signal?: AbortSignal | undefined
+}
+
+interface GitRun {
+  isOk: boolean
+  stdout: string
+  stderr: string
+}
 
 /** 会改变 git 操作哪个仓库的环境变量 */
 const REPOSITORY_VARIABLES = [
@@ -28,34 +43,49 @@ function gitEnvironment(): NodeJS.ProcessEnv {
 }
 
 /** 没装 git 时报错。在改动文件系统之前调用：生成到一半才发现没有 git，留下的目录要使用者自己清理 */
-export function assertGitAvailable(): void {
-  runGit(['--version'], process.cwd())
+export async function assertGitAvailable(): Promise<void> {
+  await runGit(['--version'], { cwd: process.cwd() })
 }
 
-/** 在 cwd 里运行 git；没装 git 时报错，退出码由调用方判断 */
-function runGit(gitArguments: string[], cwd: string): SpawnSyncReturns<string> {
-  const result = spawnSync('git', gitArguments, {
-    cwd,
-    encoding: 'utf8',
-    env: gitEnvironment(),
-    // ls-files 列出整个工作区，默认的 1 MB 不够大时会被当成出错
-    maxBuffer: 64 * 1024 * 1024,
-  })
-  if (result.error) {
-    throw new CreateError(`没有找到 git，先安装 git 再运行。\n${result.error.message}`)
+/** 在 cwd 里运行 git；没装 git、被中断时报错，git 自己失败了由调用方判断 */
+async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Promise<GitRun> {
+  try {
+    const { stdout, stderr } = await execute('git', gitArguments, {
+      cwd,
+      signal,
+      encoding: 'utf8',
+      env: gitEnvironment(),
+      // ls-files 列出整个工作区，默认的 1 MB 不够大时会被当成出错
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    return { isOk: true, stdout, stderr }
+  } catch (error) {
+    signal?.throwIfAborted()
+    const failed = error as Error & { code?: unknown; stdout: string; stderr: string }
+    // git 跑起来又失败了时 code 是退出码，被信号结束时是 null；是字符串说明没跑起来
+    if (typeof failed.code === 'string') {
+      throw new CreateError(`没有找到 git，先安装 git 再运行。\n${failed.message}`)
+    }
+    return { isOk: false, stdout: failed.stdout, stderr: failed.stderr }
   }
-  return result
 }
 
 /** 在 cwd 里运行 git，失败时报错：第一行是 `message`（一句完整的修改方法），后面附上 git 的原始报错 */
-export function runGitOrThrow(gitArguments: string[], cwd: string, message: string): string {
-  const result = runGit(gitArguments, cwd)
-  if (result.status !== 0) throw new CreateError(`${message}\n${result.stderr.trim()}`)
-  return result.stdout
+export async function runGitOrThrow(
+  gitArguments: string[],
+  options: GitOptions,
+  message: string,
+): Promise<string> {
+  const { isOk, stdout, stderr } = await runGit(gitArguments, options)
+  if (!isOk) throw new CreateError(`${message}\n${stderr.trim()}`)
+  return stdout
 }
 
 /** 目录是否在某个 git 仓库的工作区里（在 .git 目录里面不算） */
-export function isInsideWorkTree(directory: string): boolean {
-  const result = runGit(['rev-parse', '--is-inside-work-tree'], directory)
-  return result.status === 0 && result.stdout.trim() === 'true'
+export async function isInsideWorkTree(directory: string, signal?: AbortSignal): Promise<boolean> {
+  const { isOk, stdout } = await runGit(['rev-parse', '--is-inside-work-tree'], {
+    cwd: directory,
+    signal,
+  })
+  return isOk && stdout.trim() === 'true'
 }

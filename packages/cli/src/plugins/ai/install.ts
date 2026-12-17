@@ -67,5 +67,5 @@ export const run = defineRun<typeof installArguments>((context) => {
     }
     return toResult({ action: 'install', dryRun: isDryRun, scopes, only: tools }, mode)
   }
-  return isDryRun ? install() : withLock(install)
+  return isDryRun ? install() : withLock(context, install)
 })

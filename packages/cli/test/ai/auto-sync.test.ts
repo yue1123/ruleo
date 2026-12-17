@@ -420,11 +420,13 @@ describe('日志', () => {
 
 describe('锁', () => {
   const lock = () => path.join(home.current, '.ruleo/ai/lock')
+  /** 没有人在看：只执行任务 */
+  const UNWATCHED: Parameters<typeof withLock>[0] = { progress: async (_, task) => await task() }
 
   it('一个一个来', async () => {
     const events: string[] = []
     const work = (name: string) =>
-      withLock(async () => {
+      withLock(UNWATCHED, async () => {
         events.push(`${name} 开始`)
         await new Promise((resolve) => {
           setTimeout(resolve, 20)
@@ -442,7 +444,7 @@ describe('锁', () => {
     write(home.current, '.ruleo/ai/lock', 'dead')
     const old = new Date(Date.now() - 60_000)
     utimesSync(lock(), old, old)
-    expect(await withLock(() => Promise.resolve('ok'))).toBe('ok')
+    expect(await withLock(UNWATCHED, () => Promise.resolve('ok'))).toBe('ok')
   })
 
   it('一直等不到：报错，出错时也放开自己的锁', async () => {
@@ -454,10 +456,12 @@ describe('锁', () => {
       .spyOn(Date, 'now')
       .mockReturnValueOnce(now)
       .mockReturnValue(now + 31_000)
-    await expect(withLock(() => Promise.resolve())).rejects.toMatchObject({ code: 'AI_BUSY' })
+    await expect(withLock(UNWATCHED, () => Promise.resolve())).rejects.toMatchObject({
+      code: 'AI_BUSY',
+    })
     clock.mockRestore()
     rmSync(lock())
-    await expect(withLock(() => Promise.reject(new Error('x')))).rejects.toThrow('x')
+    await expect(withLock(UNWATCHED, () => Promise.reject(new Error('x')))).rejects.toThrow('x')
     expect(hasFile(home.current, '.ruleo/ai/lock')).toBe(false)
   })
 })

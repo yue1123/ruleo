@@ -70,3 +70,42 @@ export async function waitUntil(isReady: () => boolean): Promise<void> {
     })
   }
 }
+
+/**
+ * 把写到终端的内容还原成屏幕上看到的样子，每行一项，去掉颜色和行尾的空格。
+ * 只认运行中的显示用到的控制序列，遇到别的直接报错，免得还原错了还以为对。
+ */
+export function screenOf(written: string): string[] {
+  const lines: string[][] = [[]]
+  const cursor = { row: 0, column: 0, saved: { row: 0, column: 0 } }
+  const tokens = written.matchAll(
+    /\u{1B}(?:\[(?<count>[\d;]*)(?<final>[A-Za-z])|(?<save>[78]))|./gsu,
+  )
+  for (const { 0: token, groups } of tokens) {
+    const { count, final, save } = groups ?? {}
+    if (final === 'm') continue
+    if (final === 'A') cursor.row = Math.max(0, cursor.row - Number(count))
+    else if (final === 'J') {
+      lines.length = cursor.row + 1
+      lines[cursor.row]!.length = cursor.column
+    } else if (save === '7') cursor.saved = { row: cursor.row, column: cursor.column }
+    else if (save === '8') Object.assign(cursor, cursor.saved)
+    else if (token.startsWith('\u{1B}'))
+      throw new Error(`不认识的控制序列：${JSON.stringify(token)}`)
+    else if (token === '\r') cursor.column = 0
+    else if (token === '\n') {
+      cursor.row += 1
+      cursor.column = 0
+      lines[cursor.row] ??= []
+    } else {
+      lines[cursor.row]![cursor.column] = token
+      cursor.column += 1
+    }
+  }
+  // 跳着写过的格子是 undefined
+  return lines.map((line) =>
+    Array.from(line, (cell: string | undefined = ' ') => cell)
+      .join('')
+      .trimEnd(),
+  )
+}

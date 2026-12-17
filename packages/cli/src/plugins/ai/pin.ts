@@ -14,12 +14,15 @@ import { readState, writeConfig } from './state.ts'
 import { onlyScope, requireTeamRepository } from './scopes.ts'
 
 export const run = defineRun<typeof pinArguments>((context) =>
-  withLock(async () => {
-    const { args } = context
+  withLock(context, async () => {
+    const { args, progress } = context
     const scope = await onlyScope(context.root, args.scope)
     const state = await readState(scope.location)
     const repository = requireTeamRepository(scope)
-    const pin = await pinTeamRepository(repository, args.ref, () => readTeam(repository), context)
+    const check = () => readTeam(repository)
+    const pin = await progress('拉取团队仓库', () =>
+      pinTeamRepository(repository, args.ref, check, context),
+    )
     const config = { ...scope.config, pin }
     await writeConfig(scope.location, config)
     return settingsResult('pin', { ...scope, config }, state, context)

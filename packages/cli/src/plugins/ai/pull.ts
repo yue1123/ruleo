@@ -27,5 +27,5 @@ export const run = defineRun<typeof pullArguments>((context) => {
       isDryRun,
     })
   // --dry-run 不写工具的文件，但也要拉取、换掉克隆里的文件：别的正在读它时不能动，所以一样要拿锁
-  return withLock(pull)
+  return withLock(context, pull)
 })

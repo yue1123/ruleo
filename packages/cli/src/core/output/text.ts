@@ -3,19 +3,18 @@
  * 正文自己分了段（里面有空行）的，和下一项之间也空一行：不然下一项的状态行会贴在它最后一段后面。
  */
 
-import { styleText } from 'node:util'
-
+import type { Paint } from '../status.ts'
 import type { Outcome } from '../run/outcome.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
 import { debugDetail } from './error.ts'
-
-type Paint = (format: Parameters<typeof styleText>[0], text: string) => string
+import { finalStatusOf } from '../run/outcome.ts'
+import { statusMark, createPaint } from '../status.ts'
 
 /** 中间有空行（末尾的换行不算） */
 const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
 
-/** `isColored`：状态行上色（✓ 绿、✗ 和 ! 红，名字加粗，来源变暗）；正文的颜色由插件自己按 `mode.color` 加。`isDebug`：出错的带上堆栈 */
+/** `isColored`：状态行上色（✓ 绿、⚠ 黄、✗ 和 ! 红，名字加粗，来源变暗）；正文的颜色由插件自己按 `mode.color` 加。`isDebug`：出错的带上堆栈 */
 export function formatText(
   command: RegisteredCommand,
   outcomes: Outcome[],
@@ -24,9 +23,7 @@ export function formatText(
   if (outcomes.length === 0) {
     return `${command.name} 还没有子命令：插件在 subcommands.${command.name} 里添加。\n`
   }
-  // validateStream: false：要不要上色已经按 Io 判断过了，不让 Node 再去看 process.stdout
-  const paint: Paint = (format, text) =>
-    isColored ? styleText(format, text, { validateStream: false }) : text
+  const paint = createPaint(isColored)
   const blocks = outcomes.map((outcome) => formatOutcome(outcome, paint, isDebug))
   return blocks
     .map((block, index) =>
@@ -36,17 +33,15 @@ export function formatText(
 }
 
 function formatOutcome(outcome: Outcome, paint: Paint, isDebug: boolean): string {
+  const mark = statusMark(finalStatusOf(outcome), paint)
   const source = `${paint('bold', outcome.name)}${paint('dim', `（${outcome.plugin}）`)}`
   if (outcome.status === 'error') {
     const detail = isDebug ? `\n${debugDetail(outcome.error)}`.trimEnd() : ''
-    return `${paint('red', '!')} ${source}出错了\n${indent(outcome.error.message + detail)}\n`
+    return `${mark} ${source}出错了\n${indent(outcome.error.message + detail)}\n`
   }
   const { result } = outcome
   // 设了 exitCode 的命令把终端交给过子进程、被取消了，或本来就不该有输出：不再补一行状态
-  const lines =
-    result.exitCode === undefined
-      ? [`${result.ok ? paint('green', '✓') : paint('red', '✗')} ${source}`]
-      : []
+  const lines = result.exitCode === undefined ? [`${mark} ${source}`] : []
   const issues = result.issues ?? []
   for (const issue of issues) {
     // 位置写在前面（同 ESLint、tsc）：接在说明后面时，读起来像说明的最后一个词

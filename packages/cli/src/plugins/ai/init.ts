@@ -19,7 +19,7 @@ import { defineRun, UsageError } from '../../index.ts'
 import { locate, readState, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
 
 export const run = defineRun<typeof initArguments>((context) =>
-  withLock(async () => {
+  withLock(context, async () => {
     const { args, root, cwd } = context
     const scope: Scope = args.scope ?? (path.resolve(root) === homedir() ? 'user' : 'workspace')
     const location = locate(scope, root)
@@ -40,7 +40,7 @@ export const run = defineRun<typeof initArguments>((context) =>
     const target = teamRepositoryOf(location)
     const incoming = `${target}.incoming`
     await rm(incoming, { recursive: true, force: true })
-    await cloneTeamRepository(repository, incoming, context)
+    await context.progress('克隆团队仓库', () => cloneTeamRepository(repository, incoming, context))
     try {
       const team = await readTeam(incoming)
       requireRoles(roles, team)

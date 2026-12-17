@@ -48,14 +48,20 @@ interface Prepared {
 }
 
 export const run = defineRun<typeof pushArguments>(async (context) => {
-  const { args, cwd, root } = context
+  const { args, cwd, root, progress } = context
   const scope = await onlyScope(root, args.scope)
   const repository = requireTeamRepository(scope)
   const files = args.files.map((file) => path.resolve(cwd, file))
-  return withLock(async () => {
-    const { edits, rejected } = await collectEdits(context, scope, files)
-    const target = await fetchTarget(repository, scope.config.pin, context)
-    const { prepared, conflicts, notes } = await prepare(context, scope, { edits, target })
+  return withLock(context, async () => {
+    const { edits, rejected } = await progress('找出你改过的文件', () =>
+      collectEdits(context, scope, files),
+    )
+    const target = await progress('拉取团队仓库', () =>
+      fetchTarget(repository, scope.config.pin, context),
+    )
+    const { prepared, conflicts, notes } = await progress('和团队最新的内容合并', () =>
+      prepare(context, scope, { edits, target }),
+    )
     const problems = [...rejected, ...conflicts]
     const outcome: Outcome = {
       scope,
@@ -85,7 +91,8 @@ export const run = defineRun<typeof pushArguments>(async (context) => {
         if (!answer) return report(context, outcome)
       }
       const branch = newBranch()
-      const commit = await commitAndPush(worktree, { branch, message }, context)
+      const push = () => commitAndPush(worktree, { branch, message }, context)
+      const commit = await progress(`推送分支 ${branch}`, push)
       await recordPushes(scope.location, prepared, branch)
       return report(context, { ...outcome, pushed: { branch, commit } })
     })

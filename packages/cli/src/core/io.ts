@@ -14,8 +14,8 @@ export interface Io {
   terminal: Terminal | undefined
   /** stdout 接着终端：结果是给人看的，可以上色（stdin 接着管道也不影响） */
   stdoutIsTTY: boolean
-  /** stderr 接着终端：提示写在那里，重定向到文件时使用者看不到，就不该提示 */
-  stderrIsTTY: boolean
+  /** stderr 接着终端时才有，大小随时读（窗口会变）：运行中的显示画在这里；重定向到文件时使用者看不到，也不该提示 */
+  stderrTerminal: { readonly columns: number; readonly rows: number } | undefined
   /** Ctrl+C 或进程被终止时触发 */
   signal: AbortSignal
   /** 这次运行的结果，整个运行只写一次 */
@@ -70,13 +70,13 @@ export function isInteractive({ env, terminal }: Io): boolean {
 }
 
 /**
- * 文字输出要不要上色：只在人对着终端看的时候上。
- * stdout 接着管道或文件、由 agent 运行时不上色（颜色码对程序和模型都是干扰）。
+ * 文字要不要上色：只在人对着终端看的时候上。`isTTY` 是要写的那一个（stdout 或 stderr）接没接着终端。
+ * 接着管道或文件、由 agent 运行时不上色（颜色码对程序和模型都是干扰）。
  * 环境变量按通行的约定：`FORCE_COLOR` 写了就听它的（0 / false 是关），`NO_COLOR` 非空、`TERM=dumb` 是关。
  */
-export function shouldColor({ env, stdoutIsTTY }: Io): boolean {
-  const forced = env.FORCE_COLOR
+export function shouldColor(environment: Io['env'], isTTY: boolean): boolean {
+  const forced = environment.FORCE_COLOR
   if (forced !== undefined && forced !== '') return isEnabled(forced)
-  if ((env.NO_COLOR ?? '') !== '' || env.TERM === 'dumb') return false
-  return stdoutIsTTY && !isAgent(env)
+  if ((environment.NO_COLOR ?? '') !== '' || environment.TERM === 'dumb') return false
+  return isTTY && !isAgent(environment)
 }

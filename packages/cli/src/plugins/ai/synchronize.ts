@@ -33,7 +33,7 @@ export async function synchronize(
   context: AiContext,
   { action, scope: onlyScope, isForced, isDryRun, isBackground }: SynchronizeOptions,
 ): Promise<Result> {
-  const { log } = context
+  const { log, progress } = context
   const scopes: ScopeReport[] = []
   const connected = await connectedScopes(context.root, onlyScope)
   for (const scope of connected) {
@@ -41,10 +41,8 @@ export async function synchronize(
     const repository = requireTeamRepository(scope)
     let isFetched = false
     if (action === 'pull') {
-      const { warnings, isFetched: isOk } = await refreshTeamRepository(
-        repository,
-        config.pin,
-        context,
+      const { warnings, isFetched: isOk } = await progress('拉取团队仓库', () =>
+        refreshTeamRepository(repository, config.pin, context),
       )
       for (const warning of warnings) log.warn(warning)
       isFetched = isOk

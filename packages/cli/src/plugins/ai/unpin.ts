@@ -10,12 +10,14 @@ import { readState, writeConfig } from './state.ts'
 import { onlyScope, requireTeamRepository } from './scopes.ts'
 
 export const run = defineRun<typeof unpinArguments>((context) =>
-  withLock(async () => {
-    const { args, log } = context
+  withLock(context, async () => {
+    const { args, log, progress } = context
     const scope = await onlyScope(context.root, args.scope)
     const state = await readState(scope.location)
     const repository = requireTeamRepository(scope)
-    const { warnings } = await unpinTeamRepository(repository, context)
+    const { warnings } = await progress('拉取团队仓库', () =>
+      unpinTeamRepository(repository, context),
+    )
     for (const warning of warnings) log.warn(warning)
     const config = { ...scope.config, pin: undefined }
     await writeConfig(scope.location, config)

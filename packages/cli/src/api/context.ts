@@ -38,6 +38,17 @@ export type Foreground = (
   options: { cwd: string },
 ) => Promise<number>
 
+/**
+ * 执行 `task` 期间，在终端里显示正在做 `message`（转圈）；做完、抛错都会清掉，返回 `task` 的结果。
+ * 要等一会儿的步骤（联网、起子进程）都包上，不然看起来像卡住了。没有人在看时（管道、agent、CI）只执行 `task`。
+ * `waiting`：还没轮到，在等别的先做完，不转圈。`task` 里不能提问（`terminal`）：画面会叠在一起
+ */
+export type Progress = <Value>(
+  message: string,
+  task: () => Promise<Value> | Value,
+  options?: { waiting?: boolean },
+) => Promise<Value>
+
 /** 正在运行的这个 ruleo：要在别的时候再起一次自己（如写进别的工具的 hook 里）时用，不能假定 PATH 里找得到 */
 export interface Self {
   /** Node 的绝对路径 */
@@ -184,6 +195,7 @@ export interface ContextOf<Values, Options> {
   self: Self
   mode: Mode
   log: Logger
+  progress: Progress
   /** Ctrl+C 或进程被终止时触发：传给子进程和请求，让它们一起停 */
   signal: AbortSignal
   workspace: Workspace

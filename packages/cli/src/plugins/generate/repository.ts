@@ -18,7 +18,7 @@ import { rejectEmpty, generateError } from './errors.ts'
 import { withProjectNames, unknownGenerators } from './project-names.ts'
 
 /** 两条子命令都有的上下文和参数 */
-type SourceContext = Pick<Context, 'config' | 'cwd' | 'log' | 'root'> & {
+type SourceContext = Pick<Context, 'config' | 'cwd' | 'log' | 'progress' | 'root' | 'signal'> & {
   args: { source?: string; ref?: string }
 }
 
@@ -27,7 +27,7 @@ export async function withGenerators<Value>(
   context: SourceContext,
   use: (generators: Generator[], fetched: FetchedSource) => Promise<Value> | Value,
 ): Promise<Value> {
-  const fetched = fetchTemplates(context)
+  const fetched = await fetchTemplates(context)
   try {
     const generators = applyProjectNames(readGenerators(fetched.directory), context)
     // await 在 try 里：临时目录要等读完模板才删
@@ -38,7 +38,14 @@ export async function withGenerators<Value>(
 }
 
 /** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
-function fetchTemplates({ args, config, cwd, root }: SourceContext): FetchedSource {
+async function fetchTemplates({
+  args,
+  config,
+  cwd,
+  root,
+  signal,
+  progress,
+}: SourceContext): Promise<FetchedSource> {
   rejectEmpty('source', args.source)
   rejectEmpty('ref', args.ref)
   // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时两个都不用（本地目录没写 ref 时读工作区）
@@ -52,7 +59,10 @@ function fetchTemplates({ args, config, cwd, root }: SourceContext): FetchedSour
   }
   try {
     const base = args.source === undefined ? root : cwd
-    return fetchSource(localOrRemote(source, base), args.ref ?? configured?.ref)
+    // await 在 try 里：拉取失败要在这里换成带 code 的报错
+    return await progress('拉取模板仓库', () =>
+      fetchSource(localOrRemote(source, base), args.ref ?? configured?.ref, { signal }),
+    )
   } catch (error) {
     if (error instanceof CreateError) throw generateError('FETCH_FAILED', error.message, error)
     throw error

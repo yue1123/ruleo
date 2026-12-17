@@ -66,12 +66,13 @@ async function synchronizeDue(
       GCM_INTERACTIVE: 'never',
     },
     log: { debug: () => {}, info: () => {}, warn: collect },
+    progress: async (_, task) => await task(),
     signal: AbortSignal.any([context.signal, AbortSignal.timeout(TIME_LIMIT)]),
   }
   const connected = await connectedScopes(context.root, scope)
   for (const { location, config } of connected) {
     if (autoSyncTools(config).length === 0 || (await isRecentlySynced(location))) continue
-    await withLock(async () => {
+    await withLock(quiet, async () => {
       if (await isRecentlySynced(location)) return
       try {
         const { issues = [], text = '' } = await synchronize(quiet, {

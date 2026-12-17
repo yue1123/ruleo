@@ -19,7 +19,7 @@ import { locate, readConfig, teamRepositoryOf } from './state.ts'
 /** 各子命令都用到的上下文 */
 export type AiContext = Pick<
   Context,
-  'env' | 'log' | 'mode' | 'root' | 'self' | 'signal' | 'terminal'
+  'env' | 'log' | 'mode' | 'progress' | 'root' | 'self' | 'signal' | 'terminal'
 >
 
 export interface ConnectedScope {

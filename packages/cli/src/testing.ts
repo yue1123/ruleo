@@ -39,6 +39,8 @@ export interface RunCliOptions {
   terminal?: Terminal
   /** 默认 false。true 时文字输出带颜色（`mode.color`），和 `terminal` 分开：测交互的用例不会因此多出颜色码 */
   stdoutIsTTY?: boolean
+  /** 默认没有。给了就当作 stderr 接着这么大的终端：`stderr` 里会有运行中的显示（光标移动）和颜色 */
+  stderrTerminal?: { columns: number; rows: number }
   signal?: AbortSignal
   /** `context.self`，默认是当前的 Node 和空的脚本路径 */
   self?: Self
@@ -57,6 +59,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     ...testIo(options, stdout, stderr),
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
+    stderrTerminal: options.stderrTerminal,
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }
@@ -154,7 +157,9 @@ export async function runCommand(
       color: false,
       ...options.mode,
     },
-    log: createLogger(io, options.mode?.debug ?? false),
+    log: createLogger(io, { isDebug: options.mode?.debug ?? false }),
+    // 没有终端：只执行任务，和真实运行时接着管道一样
+    progress: async <Value>(_: string, task: () => Promise<Value> | Value) => await task(),
     signal,
     workspace,
     updates: { ...createUpdates(io, cwd), ...options.updates },
@@ -187,7 +192,7 @@ function testIo(
     signal: options.signal ?? new AbortController().signal,
     terminal: undefined,
     stdoutIsTTY: false,
-    stderrIsTTY: false,
+    stderrTerminal: undefined,
     stdout,
     stderr,
     foreground: pipedForeground(stdout, stderr),

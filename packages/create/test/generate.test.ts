@@ -9,16 +9,16 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-it('没装 git 时在写入文件之前报错：照报错装好 git 再运行，不会撞上「不是空目录」', () => {
+it('没装 git 时在写入文件之前报错：照报错装好 git 再运行，不会撞上「不是空目录」', async () => {
   const templateRoot = templateRepository(BASIC_REPO)
   const targetDirectory = path.join(temporaryDirectory(), 'app')
   vi.stubEnv('PATH', temporaryDirectory())
-  expect(() =>
+  await expect(
     generate({
       templateRoot,
       template: BASIC_TEMPLATE,
       targetDirectory,
     }),
-  ).toThrow('没有找到 git，先安装 git 再运行。')
+  ).rejects.toThrow('没有找到 git，先安装 git 再运行。')
   expect(existsSync(targetDirectory)).toBe(false)
 })

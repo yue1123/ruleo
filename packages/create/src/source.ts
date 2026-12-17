@@ -31,12 +31,16 @@ export interface FetchedSource {
   cleanup: () => void
 }
 
-/** `ref` 为 undefined 时：本地目录读工作区，git 地址拉 DEFAULT_REF */
-export function fetchSource(source: string, reference: string | undefined): FetchedSource {
+/** `ref` 为 undefined 时：本地目录读工作区，git 地址拉 DEFAULT_REF。`signal` 中断时 git 一起停，临时目录照样删掉 */
+export async function fetchSource(
+  source: string,
+  reference: string | undefined,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<FetchedSource> {
   const localDirectory = path.resolve(source)
   const isLocal = existsSync(localDirectory) && statSync(localDirectory).isDirectory()
   if (isLocal && reference === undefined) {
-    const files = listWorkingTreeFiles(localDirectory)
+    const files = await listWorkingTreeFiles(localDirectory, signal)
     return {
       directory: localDirectory,
       files,
@@ -54,13 +58,14 @@ export function fetchSource(source: string, reference: string | undefined): Fetc
   const cleanup = (): void => rmSync(directory, { recursive: true, force: true })
   const shown = withoutCredentials(source)
   const failure = `拉取模板仓库 ${shown} 的 ${resolvedReference} 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote ${shown}）。`
-  const git = (gitArguments: string[]): string => runGitOrThrow(gitArguments, directory, failure)
+  const git = (gitArguments: string[]): Promise<string> =>
+    runGitOrThrow(gitArguments, { cwd: directory, signal }, failure)
   try {
     // init + fetch 而不是 clone --branch：这样 ref 可以是分支、tag，也可以是 commit
-    git(['init', '--quiet'])
+    await git(['init', '--quiet'])
     // -- 之后的才是地址和 ref：以 - 开头的值不会被当成 git 的选项
-    git(['fetch', '--quiet', '--depth', '1', '--', url, resolvedReference])
-    git(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'])
+    await git(['fetch', '--quiet', '--depth', '1', '--', url, resolvedReference])
+    await git(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'])
   } catch (error) {
     cleanup()
     throw error
@@ -82,12 +87,15 @@ function withoutCredentials(address: string): string {
  * 目录在 git 仓库里时，列出工作区里提交过的和没被 .gitignore 忽略的新文件（git ls-files -co --exclude-standard）；
  * 不在 git 仓库里时返回 undefined
  */
-function listWorkingTreeFiles(directory: string): Set<string> | undefined {
-  if (!isInsideWorkTree(directory)) return undefined
+async function listWorkingTreeFiles(
+  directory: string,
+  signal: AbortSignal | undefined,
+): Promise<Set<string> | undefined> {
+  if (!(await isInsideWorkTree(directory, signal))) return undefined
   // 路径相对 cwd（即 --source 指向的目录）；-z 不转义中文等特殊字符
-  const listed = runGitOrThrow(
+  const listed = await runGitOrThrow(
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    directory,
+    { cwd: directory, signal },
     `列出 ${directory} 里的文件失败，在这个目录里运行 git status 看看仓库是否正常。`,
   )
   return new Set(listed.split('\0').filter((file) => file !== ''))

@@ -149,7 +149,7 @@ const io = {
       ? { input: process.stdin, output: process.stdout }
       : undefined,
   stdoutIsTTY: process.stdout.isTTY === true,
-  stderrIsTTY: process.stderr.isTTY === true,
+  stderrTerminal: process.stderr.isTTY === true ? process.stderr : undefined,
   signal: abort.signal,
   stdout: (text: string) => {
     process.stdout.write(text)

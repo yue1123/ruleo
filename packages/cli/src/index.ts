@@ -19,6 +19,7 @@ export type {
   Logger,
   Context,
   Updates,
+  Progress,
   Affected,
   Terminal,
   Workspace,
