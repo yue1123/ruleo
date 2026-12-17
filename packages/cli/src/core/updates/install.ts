@@ -20,6 +20,11 @@ export interface LatestQuery {
   read: (stdout: string) => unknown
 }
 
+/** `brew info --json=v2` 的输出里用到的部分 */
+interface BrewInfo {
+  formulae?: { versions?: { stable?: unknown } }[]
+}
+
 interface Rule {
   /** 对着统一成 `/` 的路径比，Windows 也能认 */
   pattern: RegExp
@@ -50,9 +55,7 @@ const RULES: Rule[] = [
       {
         command: 'brew',
         parameters: ['info', '--json=v2', formula],
-        read: (stdout) =>
-          (JSON.parse(stdout) as { formulae?: { versions?: { stable?: unknown } }[] }).formulae?.[0]
-            ?.versions?.stable,
+        read: (stdout) => (JSON.parse(stdout) as BrewInfo).formulae?.[0]?.versions?.stable,
       },
     ],
   },
