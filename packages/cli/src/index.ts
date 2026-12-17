@@ -26,6 +26,7 @@ export type {
   Foreground,
   ReleaseNotes,
   InstalledRuleo,
+  GlobalManager,
   WorkspacePackage,
 } from './api/context.ts'
 export { isRecord } from './api/guards.ts'

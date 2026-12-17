@@ -39,8 +39,20 @@ export async function press(input: PassThrough, ...keys: string[]): Promise<void
   }
 }
 
+/** 这台机器上有没有这个命令。`cwd` 默认是当前目录：yarn 经 corepack 运行，在本仓库里会被 packageManager 拒绝 */
+export function isInstalled(command: string, cwd?: string): boolean {
+  return spawnSync(command, ['--version'], { cwd, stdio: 'ignore' }).status === 0
+}
+
 /** 伪终端用 python3 的 pty，没有 python3 的机器上跳过那些用例 */
-export const hasPython = spawnSync('python3', ['--version']).status === 0
+export const hasPython = isInstalled('python3')
+
+const PTY = 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))'
+
+/** 在伪终端里运行 `argv` 的命令行：被运行的程序以为自己接着终端，输出照常从管道出来 */
+export function inTerminal(argv: string[]): string[] {
+  return ['python3', '-I', '-c', PTY, ...argv]
+}
 
 /** 像人在自己的终端里一样的环境变量：去掉 CI、agent 的标记，和外层 pnpm 设的 npm_*、INIT_CWD */
 export function humanEnvironment(): Record<string, string | undefined> {

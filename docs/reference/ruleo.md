@@ -1127,22 +1127,39 @@ ruleo self-update            # 更新到最新版本，再显示更新日志
 ruleo self-update --check    # 只查有没有新版本，加 --json 给程序读
 ```
 
-| ruleo 装在哪                                | `self-update` 做什么                                                                                        |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| 全局（`pnpm add -g`）                      | 运行 `pnpm add --global @ruleo/cli@<最新版本>`，成功后由新版本显示更新日志；失败时退出码是 pnpm 的           |
-| 全局，但不是 pnpm 装的（`npm install -g`） | 不更新，报错里说明用当初安装的方式更新：用 pnpm 会另装一份，运行的还是旧的                                  |
-| 项目里                                     | 不更新，报错里给出在哪个目录运行什么（退出码 `2`）：会改 `package.json` 和 lockfile，影响整个团队，由你决定 |
-| ruleo 自己的仓库，直接跑源码                | 报错，用 `git pull` 更新                                                                                    |
+| ruleo 装在哪                                              | `self-update` 做什么                                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 全局，pnpm 装的（`pnpm add -g`）                         | 运行 `pnpm add --global @ruleo/cli@<最新版本>`，成功后由新版本显示更新日志；失败时退出码是 pnpm 的           |
+| 全局，别的包管理器装的                                   | 不更新，报错里给出同一个包管理器的命令（见下表）：用 pnpm 会另装一份，运行的还是旧的                        |
+| 全局，认不出是怎么装的                                   | 问 pnpm 正在运行的是不是它装的，是就照上面更新，不是就报错，请你用当初安装的方式更新                        |
+| 项目里（在项目外直接运行 `node_modules/.bin/ruleo` 也算） | 不更新，报错里给出在哪个目录运行什么（退出码 `2`）：会改 `package.json` 和 lockfile，影响整个团队，由你决定 |
+| `npx`、`pnpm dlx`、`yarn dlx`、`bunx` 临时运行           | 报错，下次运行时写上新版本号；也不会出现新版本的提示                                                        |
+| ruleo 自己的仓库，直接跑源码                              | 报错，用 `git pull` 更新                                                                                    |
+
+是哪个包管理器装的，按 ruleo 的真实安装路径认，不去问包管理器（每条命令都要知道，问一次要几百毫秒）：
+
+| 包管理器 | 认的路径                                                                                                                 | 给出的命令                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| pnpm     | `pnpm/global/`（`PNPM_HOME` 下；改过 `global-dir` 的认不出，`self-update` 会再问 pnpm）                                  | `ruleo self-update`                      |
+| npm      | `<前缀>/lib/node_modules/`（nvm、fnm 装的 Node 也是）；Windows 是 `npm\`、`nodejs\`、`nvm\v<版本>\` 下的 `node_modules\` | `npm install --global @ruleo/cli@<版本>` |
+| yarn 1   | `yarn/global/node_modules/`，Windows 是 `Yarn\Data\global\node_modules\`                                                 | `yarn global add @ruleo/cli@<版本>`      |
+| bun      | `install/global/node_modules/`（`~/.bun` 下）                                                                            | `bun add --global @ruleo/cli@<版本>`     |
+| Volta    | `tools/image/packages/`（`~/.volta` 下）                                                                                 | `volta install @ruleo/cli@<版本>`        |
+| Homebrew | `Cellar/<formula>/`                                                                                                      | `brew upgrade <formula>`                |
+
+别的包管理器的命令只给出、不代替你运行：各家的全局目录、权限和发布时间的限制都不一样。npm、yarn 1、bun 实测过照着运行能更新；Volta、Homebrew 用模拟的命令照它们的目录布局测过，没有用真的实测；Windows 上的路径照文档写，没有实测。
 
 刚发布的版本，pnpm 可能不肯装：你设了 [`minimumReleaseAge`](https://pnpm.io/settings#minimumreleaseage) 时，pnpm 10 会直接拒绝（11 以后要再打开 `minimumReleaseAgeStrict`）。ruleo 不绕过这个设置，过了设定的时间再更新，或把 `@ruleo/cli` 加进 `minimumReleaseAgeExclude`。
 
-最新版本用 `pnpm view` 查，源、token 和代理都按你的 `.npmrc`。`--json` 只能和 `--check` 一起用，`data` 是：
+最新版本用 `pnpm view` 查，没装 pnpm 时用 `npm view`，源、token 和代理都按你的 `.npmrc`。Homebrew 装的用 `brew info` 查 formula 的版本：brew 只能升到 formula 里写的版本，tap 还没跟上时不提示装不上的新版本。`--json` 只能和 `--check` 一起用，`data` 是：
 
 ```ts
 interface UpdateCheck {
   current: string
   latest: string
-  install: 'global' | 'project'
+  install: 'global' | 'project' | 'temporary'
+  /** 全局安装、认得出包管理器时才有 */
+  manager?: 'pnpm' | 'npm' | 'yarn' | 'bun' | 'volta' | 'brew'
 }
 ```
 
@@ -1257,9 +1274,11 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `GENERATE_READ_FAILED`                                                   | `generate new`：看不了目标位置上现在有什么（没有读权限），一个文件都没写                                                                                                                                   |
 | `GENERATE_WRITE_FAILED`                                                  | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
 | `GENERATE_PATCH_BINARY`                                                  | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
-| `UPDATE_QUERY_FAILED`                                                    | `self-update`：查不到最新版本（网络不通、`.npmrc` 里的源不对、没装 pnpm），报错里带着原因                                                                                                                  |
+| `UPDATE_QUERY_FAILED`                                                    | `self-update`：查不到最新版本（网络不通、`.npmrc` 里的源不对、pnpm 和 npm 都没有），报错里给出问的是哪条命令和原因                                                                                         |
 | `SELF_UPDATE_IN_PROJECT`、`SELF_UPDATE_SOURCE`                           | `self-update`：ruleo 装在项目里，或直接跑的源码，按报错里给的命令更新                                                                                                                                       |
-| `SELF_UPDATE_NOT_PNPM`                                                   | `self-update`：ruleo 不是 pnpm 全局安装的，用当初安装的方式更新                                                                                                                                             |
+| `SELF_UPDATE_OTHER_MANAGER`                                              | `self-update`：ruleo 是别的包管理器全局安装的，运行报错里给出的命令                                                                                                                                         |
+| `SELF_UPDATE_UNKNOWN_INSTALL`                                            | `self-update`：认不出 ruleo 是怎么装的，pnpm 也不认，用当初安装的方式更新                                                                                                                                   |
+| `SELF_UPDATE_TEMPORARY`                                                  | `self-update`：`npx` 这类临时运行的，下次运行时写上新版本号                                                                                                                                                |
 | `SELF_UPDATE_JSON`                                                       | `self-update`：`--json` 没有和 `--check` 一起用                                                                                                                                                            |
 | `CHANGELOG_INVALID_VERSION`                                              | `changelog`：`--since` 写的不是完整的版本号                                                                                                                                                                |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`                                                                                                                       |

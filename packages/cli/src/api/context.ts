@@ -48,19 +48,26 @@ export interface Self {
 
 /**
  * 正在运行的这个 ruleo 的版本，和它是怎么装的。
- * `global` 只说明不在当前项目里，是不是 pnpm 装的要再问 `isPnpmGlobal`
+ * `global` 的 `manager` 是按安装路径认出来的，用来给出更新命令；要真的运行 `pnpm add --global`，还要再问 pnpm
  */
 export type InstalledRuleo = {
   /** 包名 */
   name: string
   version: string
-} & (
-  | { install: 'global' }
-  /** `project` 是装它的项目（绝对路径） */
-  | { install: 'project'; project: string }
-  /** 在 ruleo 自己的仓库里直接运行源码 */
-  | { install: 'source' }
-)
+} &
+  /** 不在当前项目里。`manager` 是用哪个包管理器装的，认不出来是 undefined */
+  (
+    | { install: 'global'; manager: GlobalManager | undefined }
+    /** npx、pnpm dlx、yarn dlx、bunx 临时运行的，没有装好的一份可以更新 */
+    | { install: 'temporary' }
+    /** `project` 是装它的项目（绝对路径） */
+    | { install: 'project'; project: string }
+    /** 在 ruleo 自己的仓库里直接运行源码 */
+    | { install: 'source' }
+  )
+
+/** 全局安装 ruleo 用的包管理器 */
+export type GlobalManager = 'pnpm' | 'npm' | 'yarn' | 'bun' | 'volta' | 'brew'
 
 /** 一个版本的更新日志 */
 export interface ReleaseNotes {
@@ -74,8 +81,11 @@ export interface Updates {
   current: () => Promise<InstalledRuleo>
   /** 现在去查最新发布的版本，要联网；查不到时抛错 */
   latest: () => Promise<string>
-  /** 正在运行的是不是 pnpm 全局安装的那一份：只有它能用 `pnpm add --global` 更新。要问 pnpm，几百毫秒；问不出来是 false */
-  isPnpmGlobal: () => Promise<boolean>
+  /**
+   * 别的包管理器全局安装的：使用者要自己运行、用同一个包管理器更新到 `version` 的命令（给人看的一行）。
+   * pnpm 装的（`pnpm add --global` 由 self-update 运行）、认不出来的、不是全局安装的是 undefined
+   */
+  updateCommand: (version: string) => Promise<string | undefined>
   /** 随包发布的更新日志里比 `since` 新的各个版本，新的在前；不写 `since` 时只有当前版本。没有日志时是空数组 */
   changelog: (since?: string) => Promise<ReleaseNotes[]>
   /** 记下使用者看过了从 `since` 到当前版本的日志，以后的命令不再显示。中间有没看过的版本时不记 */

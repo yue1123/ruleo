@@ -32,9 +32,12 @@ export async function updateNotice({
   columns,
   isColored,
 }: NoticeOptions): Promise<string | undefined> {
-  const installed = await updates.current()
-  if (installed.install === 'source') return undefined
-  const { checkedAt, notifiedAt, seen } = await readState()
+  const [installed, { checkedAt, notifiedAt, seen }] = await Promise.all([
+    updates.current(),
+    readState(),
+  ])
+  // 源码 git pull 更新；临时运行的下次写上版本就是新的，都不用提示
+  if (installed.install === 'source' || installed.install === 'temporary') return undefined
   const now = Date.now()
   const time = new Date(now).toISOString()
   const isCheckDue = isDue(checkedAt, now)
@@ -49,7 +52,7 @@ export async function updateNotice({
   const text = isUpdated
     ? await updatedText(seen, installed.version, updates)
     : isNoticeDue
-      ? box(availableLines(installed, latest, paint), { columns, paint })
+      ? box(await availableLines(installed, latest, { updates, paint }), { columns, paint })
       : undefined
 
   const changes: UpdateState = {
@@ -83,15 +86,18 @@ async function updatedText(from: string, to: string, updates: Updates): Promise<
 }
 
 /** 用词和颜色照 pnpm：旧版本红、新版本绿、命令洋红 */
-function availableLines(installed: InstalledRuleo, latest: string, paint: Paint): string[] {
-  const { name, version } = installed
-  const command =
-    installed.install === 'project'
-      ? // 路径可能很长，命令单独一行
-        [
-          `更新请在 ${installed.project} 里运行：`,
-          paint('magenta', `pnpm update ${name}@${latest}`),
-        ]
-      : [`更新请运行：${paint('magenta', 'ruleo self-update')}`]
-  return [`ruleo 有新版本！${paint('red', version)} → ${paint('green', latest)}`, ...command]
+async function availableLines(
+  installed: InstalledRuleo,
+  latest: string,
+  { updates, paint }: { updates: Updates; paint: Paint },
+): Promise<string[]> {
+  const title = `ruleo 有新版本！${paint('red', installed.version)} → ${paint('green', latest)}`
+  if (installed.install === 'project') {
+    // 路径可能很长，命令单独一行
+    const command = `pnpm update ${installed.name}@${latest}`
+    return [title, `更新请在 ${installed.project} 里运行：`, paint('magenta', command)]
+  }
+  // 别的包管理器装的，给出它自己的命令；pnpm 装的、认不出来的交给 self-update，它会再问 pnpm，更新或说明怎么办
+  const command = (await updates.updateCommand(latest)) ?? 'ruleo self-update'
+  return [title, `更新请运行：${paint('magenta', command)}`]
 }

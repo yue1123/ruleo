@@ -1,0 +1,15 @@
+#!/bin/sh
+# 模拟的 Volta，只认 `volta install <包>@<版本>`，给测试和演示用。
+# 照 Volta 的目录布局：npm install 到 $VOLTA_HOME/tools/image/packages/<包名>，命令链接到 $VOLTA_HOME/bin。
+set -eu
+
+home=${VOLTA_HOME:?模拟的 volta 要设 VOLTA_HOME}
+[ "${1:-}" = install ] || { echo "模拟的 volta 只认 install" >&2; exit 1; }
+target=${2:?要写包名和版本}
+name=${target%@*}
+image="$home/tools/image/packages/$name"
+rm -rf "$image"
+npm install --global --prefix "$image" --loglevel=error --no-fund --no-audit "$target" >/dev/null
+mkdir -p "$home/bin"
+ln -sf "$image/bin/ruleo" "$home/bin/ruleo"
+echo "success: installed and set $target (with executables: ruleo)（模拟）"

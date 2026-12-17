@@ -1103,12 +1103,12 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         'issues[0].message 要是字符串',
       ],
       [
-        // 测试里的环境变量是空的，找不到 pnpm
+        // 测试里的环境变量是空的，pnpm、npm 都找不到：报最后问的那个
         '查不到 ruleo 的最新版本',
         HELLO_PROJECT,
         ['self-update', '--check'],
         'UPDATE_QUERY_FAILED',
-        '运行 pnpm view @ruleo/cli 看看网络和 .npmrc 里的源对不对：查不到最新版本。',
+        '运行 npm view @ruleo/cli dist-tags.latest 看看网络和源对不对：查不到最新版本。',
       ],
     ] as const
   ).map(([name, files, argv, code, message]) => ({ name, files, argv, code, message }))

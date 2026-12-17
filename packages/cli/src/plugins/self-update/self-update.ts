@@ -1,4 +1,7 @@
-/** `ruleo self-update`：更新交给 `pnpm add -g`，更新日志由装好的新版本自己给出 */
+/**
+ * `ruleo self-update`：pnpm 全局安装的交给 `pnpm add -g` 更新，更新日志由装好的新版本自己给出。
+ * 别的包管理器装的只给出它的命令：各家的全局目录、权限和发布时间的限制都不一样，不代替使用者运行
+ */
 
 import { gt } from 'semver'
 import { homedir } from 'node:os'
@@ -6,6 +9,7 @@ import { homedir } from 'node:os'
 import type { selfUpdateArguments } from './index.ts'
 import type { Result, Context } from '../../index.ts'
 
+import { isPnpmGlobal } from './pnpm-global.ts'
 import { defineRun, UsageError } from '../../index.ts'
 
 type UpdateContext = Context<typeof selfUpdateArguments>
@@ -26,7 +30,8 @@ export const run = defineRun<typeof selfUpdateArguments>(async (context) => {
   }
 
   const latest = await updates.latest()
-  const data = { current: version, latest, install }
+  const manager = installed.install === 'global' ? installed.manager : undefined
+  const data = { current: version, latest, install, ...(manager !== undefined && { manager }) }
   if (!gt(latest, version)) return { ok: true, data, text: `${version} 已经是最新版本。` }
   if (args.check === true) return { ok: true, data, text: `有新版本：${version} → ${latest}` }
   if (installed.install === 'project') {
@@ -36,10 +41,25 @@ export const run = defineRun<typeof selfUpdateArguments>(async (context) => {
       { code: 'SELF_UPDATE_IN_PROJECT' },
     )
   }
-  if (!(await updates.isPnpmGlobal())) {
+  if (installed.install === 'temporary') {
     throw new UsageError(
-      `用当初安装它的方式更新，如 npm install -g ${name}@${latest}：正在运行的 ruleo 不是 pnpm 全局安装的（${self.script}），用 pnpm 更新会另装一份。`,
-      { code: 'SELF_UPDATE_NOT_PNPM' },
+      `下次运行时写上版本，如 npx ${name}@${latest}：现在是 npx、pnpm dlx 这类临时运行的，没有装好的 ruleo 可以更新。`,
+      { code: 'SELF_UPDATE_TEMPORARY' },
+    )
+  }
+  const command = await updates.updateCommand(latest)
+  if (command !== undefined) {
+    // 别的包管理器各有各的全局目录和权限，不代替使用者运行；换 pnpm 装会另装一份，运行的还是旧的
+    throw new UsageError(
+      `运行 ${command}：ruleo 是用这个包管理器全局安装的，要用它来更新，换别的包管理器会另装一份。`,
+      { code: 'SELF_UPDATE_OTHER_MANAGER' },
+    )
+  }
+  // 路径像 pnpm 的、认不出来的，都要 pnpm 确认装的就是正在运行的这一份
+  if (!(await isPnpmGlobal(name, context))) {
+    throw new UsageError(
+      `用当初安装 ruleo 的包管理器更新到 ${latest}：认不出正在运行的 ruleo（${self.script}）是怎么装的，用 pnpm 更新可能会另装一份。`,
+      { code: 'SELF_UPDATE_UNKNOWN_INSTALL' },
     )
   }
   return updateGlobal(context, { name, from: version, to: latest })

@@ -18,11 +18,40 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const PACKAGE_ROOT = path.join(import.meta.dirname, '../..')
 
+/** 模拟的 brew、volta：这台机器上不能、也没有装真的 */
+export const MOCKS = path.join(import.meta.dirname, 'mocks')
+
+/** 手动试用（simulate.ts、tour.ts）发布的更新日志 */
+export const DEMO_CHANGELOG = `# @ruleo/cli
+
+## 1.3.0
+
+### 新功能
+
+- 新增 ruleo self-update：更新 ruleo 自己，更新后显示更新日志
+- 有新版本时在命令结果后面提示，按安装方式给出更新命令
+
+## 1.2.1
+
+### 修复
+
+- check --changed 不再漏掉未跟踪的文件
+
+## 1.2.0
+
+- 第一个版本
+`
+
+/** 1.2.0 发布时，日志里只有它自己 */
+export const DEMO_CHANGELOG_1_2_0 = DEMO_CHANGELOG.slice(DEMO_CHANGELOG.indexOf('## 1.2.0'))
+
 export interface FakeRegistry {
   /** 发布一个版本，成为 latest；`changelog` 是整份 CHANGELOG.md，不写时包里没有这个文件 */
   publish: (version: string, changelog?: string) => void
   /** 在这个环境里运行命令用的环境变量：家目录、全局目录和 PATH 都指到临时目录 */
   env: Record<string, string>
+  /** 把这几个目录放到 `env.PATH` 前面，返回 `{ PATH }`：让某个包管理器装的 ruleo 先被找到 */
+  withPath: (...directories: string[]) => { PATH: string }
   /** 包名 */
   name: string
   home: string
@@ -96,7 +125,14 @@ export async function startRegistry(directory: string): Promise<FakeRegistry> {
       writeFileSync(path.join(staging, 'package.json'), JSON.stringify(manifest))
       if (changelog !== undefined) writeFileSync(path.join(staging, 'CHANGELOG.md'), changelog)
       const file = path.join(directory, `${version}.tgz`)
-      execFileSync('tar', ['-czf', file, '-C', path.dirname(staging), 'package'])
+      // 和 npm pack 一样用 ustar：macOS 的 tar 默认带扩展属性的头，yarn 1 解包时会卡住不动
+      execFileSync(
+        'tar',
+        ['--format=ustar', '-czf', file, '-C', path.dirname(staging), 'package'],
+        {
+          env: { ...process.env, COPYFILE_DISABLE: '1' },
+        },
+      )
       const content = readFileSync(file)
       const url = `/${name}/-/${version}.tgz`
       tarballs.set(url, content)
@@ -117,6 +153,9 @@ export async function startRegistry(directory: string): Promise<FakeRegistry> {
       COREPACK_HOME: process.env.COREPACK_HOME ?? path.join(homedir(), '.cache/node/corepack'),
       PATH: [pnpmHome, process.env.PATH ?? ''].join(path.delimiter),
     },
+    withPath: (...directories) => ({
+      PATH: [...directories, pnpmHome, process.env.PATH ?? ''].join(path.delimiter),
+    }),
     name,
     home,
     close: () => {

@@ -10,28 +10,8 @@ import { tmpdir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { rmSync, mkdtempSync, realpathSync } from 'node:fs'
 
-import { startRegistry } from './release.ts'
 import { humanEnvironment } from '../terminal.ts'
-
-const CHANGELOG = `# @ruleo/cli
-
-## 1.3.0
-
-### 新功能
-
-- 新增 ruleo self-update：更新 ruleo 自己，更新后显示更新日志
-- 有新版本时在命令结果后面提示
-
-## 1.2.1
-
-### 修复
-
-- check --changed 不再漏掉未跟踪的文件
-
-## 1.2.0
-
-- 第一个版本
-`
+import { startRegistry, DEMO_CHANGELOG, DEMO_CHANGELOG_1_2_0 } from './release.ts'
 
 const GUIDE = `
 现在装的是 1.2.0，1.3.0 刚刚发布。依次运行：
@@ -65,9 +45,9 @@ async function run(command: string, ...parameters: string[]): Promise<void> {
 // Ctrl+C 交给里面的 shell，不然这里先退出，临时目录就没人删了
 process.on('SIGINT', () => {})
 try {
-  registry.publish('1.2.0', CHANGELOG.slice(CHANGELOG.indexOf('## 1.2.0')))
+  registry.publish('1.2.0', DEMO_CHANGELOG_1_2_0)
   await run('pnpm', 'add', '--global', `${registry.name}@1.2.0`)
-  registry.publish('1.3.0', CHANGELOG)
+  registry.publish('1.3.0', DEMO_CHANGELOG)
   process.stdout.write(`${GUIDE}\n`)
   await run('/bin/sh')
 } finally {

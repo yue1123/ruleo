@@ -4,19 +4,27 @@
  */
 
 import path from 'node:path'
-import { spawn } from 'node:child_process'
-import { rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { spawn, spawnSync } from 'node:child_process'
 import { it, expect, describe, afterAll, beforeAll, onTestFinished } from 'vitest'
+import { rmSync, mkdirSync, existsSync, symlinkSync, readFileSync, writeFileSync } from 'node:fs'
 
 import type { FakeRegistry } from './release.ts'
 
 import { project } from '../helpers.ts'
-import { startRegistry } from './release.ts'
-import { hasPython, waitUntil, humanEnvironment } from '../terminal.ts'
+import { MOCKS, startRegistry } from './release.ts'
+import { hasPython, waitUntil, inTerminal, isInstalled, humanEnvironment } from '../terminal.ts'
 
 const CHANGELOG = '## 1.3.0\n\n- 三\n\n## 1.2.1\n\n- 二\n\n## 1.2.0\n\n- 一\n'
 
-const PTY = 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))'
+const hasBun = isInstalled('bun')
+/** yarn 1 经 corepack 运行，在仓库外面问一次版本：corepack 缓存里没有时不联网下载 */
+const yarnVersion = spawnSync('yarn', ['--version'], {
+  cwd: tmpdir(),
+  encoding: 'utf8',
+  env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', COREPACK_ENABLE_NETWORK: '0' },
+})
+const hasYarn = yarnVersion.status === 0 && yarnVersion.stdout.startsWith('1.')
 
 describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () => {
   let registry: FakeRegistry
@@ -58,7 +66,7 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
 
   /** 像人在终端里一样运行 ruleo */
   const ruleo = (argv: string[], options?: Parameters<typeof execute>[1]) =>
-    execute(['python3', '-I', '-c', PTY, 'ruleo', ...argv], options)
+    execute(inTerminal(['ruleo', ...argv]), options)
 
   const stateDirectory = (): string => path.join(registry.home, '.ruleo/update')
   const state = (name: 'latest' | 'state'): Record<string, string> => {
@@ -116,10 +124,10 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
   it('装在项目里：不代替使用者更新，给出的命令管用', async () => {
     const cwd = project({ 'package.json': { name: 'app', private: true } })
     await execute(['pnpm', 'add', '--save-dev', `${registry.name}@1.3.0`], { cwd })
-    const environment = {
-      PATH: [path.join(cwd, 'node_modules/.bin'), registry.env.PATH].join(path.delimiter),
-    }
-    const refused = await ruleo(['self-update'], { cwd, env: environment })
+    const refused = await ruleo(['self-update'], {
+      cwd,
+      env: registry.withPath(path.join(cwd, 'node_modules/.bin')),
+    })
     expect(refused.exitCode, refused.output).toBe(2)
     const command = /^在 (?<directory>.+) 里运行 (?<line>pnpm update \S+)：/mu.exec(refused.output)
     expect(command?.groups).toEqual({
@@ -140,7 +148,7 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
     const checked = await ruleo(['self-update', '--check'])
     expect(checked.exitCode).toBe(2)
     expect(checked.output).toContain(
-      '运行 pnpm view @ruleo/cli 看看网络和 .npmrc 里的源对不对：查不到最新版本。\n',
+      '运行 pnpm view @ruleo/cli dist-tags.latest 看看网络和源对不对：查不到最新版本。\n',
     )
     const before = await ruleo(['info', 'layers'])
     expect(before.exitCode).toBe(0)
@@ -170,21 +178,156 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
     expect(after.output).not.toContain('ruleo 已更新')
   })
 
-  it('用 npm 全局安装的：不用 pnpm 另装一份，说明该怎么更新', async () => {
-    const prefix = path.join(registry.home, 'npm')
-    const installed = await execute([
-      'npm',
-      'install',
-      '--global',
-      '--prefix',
-      prefix,
-      `${registry.name}@1.3.0`,
-    ])
+  /**
+   * 用别的包管理器全局装一份 1.3.0，self-update 应当给出它自己的命令；照着运行，装上的就是最新版本。
+   * `install` 是完整的安装命令，`bin` 是装好的命令行在哪些目录；`environment` 把这个包管理器的全局目录
+   * 指到临时目录，装和更新都不碰这台机器上真的全局目录。`release` 在装好以后、检查新版本之前调用
+   */
+  async function updateWith(
+    install: string[],
+    {
+      bin,
+      environment: globalDirectory = {},
+      cwd = registry.home,
+      release,
+    }: {
+      bin: string[]
+      environment?: Record<string, string>
+      cwd?: string
+      release?: () => Promise<void> | void
+    },
+  ): Promise<string> {
+    const environment = { ...globalDirectory, ...registry.withPath(...bin) }
+    const installed = await execute(install, { cwd, env: environment })
     expect(installed.exitCode, installed.output).toBe(0)
-    const environment = { PATH: [path.join(prefix, 'bin'), registry.env.PATH].join(path.delimiter) }
-    const { exitCode, output } = await ruleo(['self-update'], { env: environment })
-    expect(exitCode, output).toBe(2)
-    expect(output).toContain('用当初安装它的方式更新，如 npm install -g @ruleo/cli@1.5.0')
-    expect(output).not.toContain('$ pnpm add')
+    await release?.()
+    const refused = await ruleo(['self-update'], { env: environment })
+    expect(refused.exitCode, refused.output).toBe(2)
+    expect(refused.output).not.toContain('$ pnpm add')
+    const matched = /^运行 (?<line>.+?)：ruleo 是用这个包管理器全局安装的/mu.exec(refused.output)
+    const command = matched?.groups?.line
+    expect(command, refused.output).toBeDefined()
+    const updated = await execute((command ?? '').split(' '), { cwd, env: environment })
+    expect(updated.exitCode, updated.output).toBe(0)
+    const latest = await ruleo(['self-update', '--check', '--json'], { env: environment })
+    expect(latest.output).toMatch(/"current": ?"1\.5\.0"/u)
+    return command ?? ''
+  }
+
+  const OLD = () => `${registry.name}@1.3.0`
+
+  it('用 npm 全局安装的：给出 npm 的命令，照着运行能更新', async () => {
+    const prefix = path.join(registry.home, 'npm')
+    const command = await updateWith(['npm', 'install', '--global', OLD()], {
+      bin: [path.join(prefix, 'bin')],
+      environment: { NPM_CONFIG_PREFIX: prefix },
+    })
+    expect(command).toBe('npm install --global @ruleo/cli@1.5.0')
+  })
+
+  it.skipIf(!hasBun)('用 bun 全局安装的：给出 bun 的命令，照着运行能更新', async () => {
+    // 不放在家目录下：家目录在假 registry 的目录里，那里有 package.json，bun 会把它当成项目根目录装进去
+    const bunInstall = path.join(project({}), '.bun')
+    const command = await updateWith(['bun', 'add', '--global', OLD()], {
+      bin: [path.join(bunInstall, 'bin')],
+      environment: { BUN_INSTALL: bunInstall },
+    })
+    expect(command).toBe('bun add --global @ruleo/cli@1.5.0')
+  })
+
+  it.skipIf(!hasYarn)('用 yarn 1 全局安装的：给出 yarn 的命令，照着运行能更新', async () => {
+    // 命令行的目录放在 .bin 的上一级（prefix），写进临时家目录的 .yarnrc；全局包本来就在 ~/.config/yarn/global
+    const prefix = path.join(registry.home, 'yarn')
+    writeFileSync(path.join(registry.home, '.yarnrc'), `prefix "${prefix}"\n`)
+    const command = await updateWith(['yarn', 'global', 'add', OLD()], {
+      bin: [path.join(prefix, 'bin')],
+      // 不在假 registry 的目录下运行：corepack 看到上级 package.json 写的是 pnpm 会拒绝
+      cwd: project({}),
+    })
+    expect(command).toBe('yarn global add @ruleo/cli@1.5.0')
+  })
+
+  /**
+   * Homebrew、Volta 用 mocks/ 里模拟的命令：真的 brew 要往 /opt/homebrew 写，Volta 这台机器上没装。
+   * 模拟的命令照它们的目录布局用 npm 装，ruleo 按路径认出来；更新时运行 ruleo 给出的那条命令
+   */
+  it('用 Homebrew 安装的：按 formula 的版本提示，formula 更新以后照 brew upgrade 能更新', async () => {
+    const prefix = path.join(project({}), 'homebrew')
+    const formula = (version: string): void => {
+      mkdirSync(path.join(prefix, 'formula'), { recursive: true })
+      writeFileSync(path.join(prefix, 'formula/ruleo'), version)
+    }
+    formula('1.3.0')
+    const environment = { HOMEBREW_PREFIX: prefix }
+    const command = await updateWith(['brew', 'install', 'ruleo'], {
+      bin: [path.join(prefix, 'bin'), MOCKS],
+      environment,
+      release: async () => {
+        // registry 上已经是 1.5.0，tap 里的 formula 还是 1.3.0：brew 升不上去，不算有新版本
+        const lagging = await ruleo(['self-update', '--check'], {
+          env: { ...environment, ...registry.withPath(path.join(prefix, 'bin'), MOCKS) },
+        })
+        expect(lagging.output).toContain('1.3.0 已经是最新版本。')
+        formula('1.5.0')
+      },
+    })
+    expect(command).toBe('brew upgrade ruleo')
+  })
+
+  it('用 Volta 安装的：给出 volta install，照着运行能更新', async () => {
+    const voltaHome = path.join(project({}), '.volta')
+    const command = await updateWith(['volta', 'install', OLD()], {
+      bin: [path.join(voltaHome, 'bin'), MOCKS],
+      environment: { VOLTA_HOME: voltaHome },
+    })
+    expect(command).toBe('volta install @ruleo/cli@1.5.0')
+  })
+
+  it('没装 pnpm：改问 npm，照样查得到新版本、给出提示', async () => {
+    const prefix = path.join(registry.home, 'npm-only')
+    // 只放 node、npm 和伪终端要的 python3：PATH 里找不到 pnpm
+    const tools = path.join(project({}), 'bin')
+    mkdirSync(tools)
+    for (const tool of ['node', 'npm', 'python3']) {
+      const found = spawnSync('sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' })
+      symlinkSync(found.stdout.trim(), path.join(tools, tool))
+    }
+    const environment = {
+      NPM_CONFIG_PREFIX: prefix,
+      PATH: [path.join(prefix, 'bin'), tools, '/usr/bin', '/bin'].join(path.delimiter),
+    }
+    const installed = await execute(['npm', 'install', '--global', OLD()], { env: environment })
+    expect(installed.exitCode, installed.output).toBe(0)
+    const checked = await ruleo(['self-update', '--check'], { env: environment })
+    expect(checked.output).toContain('有新版本：1.3.0 → 1.5.0')
+    rmSync(stateDirectory(), { recursive: true, force: true })
+    await ruleo(['info', 'layers'], { env: environment })
+    await waitUntil(() => state('latest').latest === '1.5.0')
+    const { output } = await ruleo(['info', 'layers'], { env: environment })
+    expect(output).toContain('更新请运行：npm install --global @ruleo/cli@1.5.0')
+  })
+
+  /** 临时运行：ruleo 不是装好的，下次写上版本号就是新的；也没有新版本的提示 */
+  async function runTemporarily(runner: string[]): Promise<void> {
+    // 不在假 registry 的目录下运行：pnpm dlx、npx 都会认上级的 package.json
+    const cwd = project({})
+    const target = `${registry.name}@1.4.0`
+    const run = (argv: string[]) => execute(inTerminal([...runner, target, ...argv]), { cwd })
+    const refused = await run(['self-update'])
+    expect(refused.exitCode, refused.output).toBe(2)
+    expect(refused.output).toContain('下次运行时写上版本，如 npx @ruleo/cli@1.5.0')
+    const { output } = await run(['info', 'layers'])
+    expect(output).not.toContain('新版本')
+  }
+
+  it.each([
+    ['npx', ['npx', '--yes']],
+    ['pnpm dlx', ['pnpm', 'dlx']],
+  ])('%s 临时运行：不提示，self-update 说明下次怎么用新版本', async (_, runner) => {
+    await runTemporarily(runner)
+  })
+
+  it.skipIf(!hasBun)('bunx 临时运行：不提示，self-update 说明下次怎么用新版本', async () => {
+    await runTemporarily(['bunx'])
   })
 })

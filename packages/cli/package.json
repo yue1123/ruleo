@@ -39,13 +39,18 @@
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "test": "vitest run",
-    "simulate-update": "node test/updates/simulate.ts"
+    "simulate-update": "node test/updates/simulate.ts",
+    "simulate-update:tour": "node test/updates/tour.ts"
   },
   "turboDiscover": {
     "scripts": {
       "simulate-update": {
         "category": "side-effect",
         "reason": "手动试用更新流程：打开一个交互的 shell，等人退出"
+      },
+      "simulate-update:tour": {
+        "category": "side-effect",
+        "reason": "给人看的演示：用各包管理器真实安装再更新，每次输出都不同，不该缓存"
       }
     }
   },

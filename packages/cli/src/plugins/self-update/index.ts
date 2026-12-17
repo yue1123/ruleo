@@ -1,7 +1,8 @@
 /**
  * self-update：更新 ruleo 自己，看更新日志。
  *
- *   ruleo self-update                  全局安装的更新到最新版本，再给出更新日志；装在项目里的只给出命令
+ *   ruleo self-update                  pnpm 全局安装的更新到最新版本，再给出更新日志；
+ *                                     别的包管理器装的、装在项目里的只给出命令
  *   ruleo self-update --check          只查有没有新版本。内核每天在后台运行一次的也是它
  *   ruleo changelog [--since <版本>]   当前版本的更新日志，或从某个版本以来的
  *

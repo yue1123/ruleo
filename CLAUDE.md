@@ -220,7 +220,7 @@ router → pages → components → hooks → api / stores → types / utils
   - 查版本只在后台进程里做，不能让命令等网络；起后台进程的 `Io.background` 只有 `bin.ts` 给，测试里没有它就不查、不写 `~/.ruleo/update/`
   - 提示只给终端前的人看，agent、CI、`--json`、`--patch`、管道里都没有；出什么错都不影响命令的结果和退出码
   - 状态分两个文件：前台的命令写 `state.json`，检查写 `latest.json`，**不要合成一个**：两边会同时写，合在一起会互相盖掉
-  - `self-update` 先用 `isPnpmGlobal` 确认正在运行的是 pnpm 全局安装的再更新；不绕过使用者设的 `minimumReleaseAge`。运行 `pnpm add -g` 以后，旧版本的文件可能已经删了：后面不能再动态 import
+  - 全局安装的是哪个包管理器装的，只在 `src/core/updates/install.ts` 里按安装路径认（不问包管理器），每个包管理器怎么认、怎么查最新版本、怎么更新都写在 `RULES` 的一条里，新增包管理器加一条并在 `test/updates/install.test.ts` 加路径；别的包管理器只给出命令，不代替运行。`self-update` 先用插件里的 `isPnpmGlobal`（`src/plugins/self-update/pnpm-global.ts`，上下文不提供运行工具的服务）确认正在运行的是 pnpm 全局安装的再更新；不绕过使用者设的 `minimumReleaseAge`。运行 `pnpm add -g` 以后，旧版本的文件可能已经删了：后面不能再动态 import
   - 发版流程和 `CHANGELOG.md` 的生成还没定（`docs/todo.md`），现在用假的 registry 和日志模拟：`test/updates/release.ts`，手动试用 `pnpm --filter @ruleo/cli simulate-update`
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开

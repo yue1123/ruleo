@@ -580,7 +580,7 @@ pnpm ruleo ai push .claude/skills/review      # 新建的要写出来
    ╰──────────────────────────────────╯
 ```
 
-全局安装的，运行 `ruleo self-update`。更新完会显示从旧版本到新版本之间的更新日志：
+用 pnpm 全局安装的，运行 `ruleo self-update`。更新完会显示从旧版本到新版本之间的更新日志：
 
 ```
 ruleo 已更新：1.2.0 → 1.3.0
@@ -593,6 +593,8 @@ ruleo 已更新：1.2.0 → 1.3.0
 ```
 
 自己运行 `pnpm add -g` 更新也可以，日志会在下一条 ruleo 命令后面显示。以后想再看，用 `ruleo changelog`。
+
+用 npm、yarn、bun、Volta 或 Homebrew 全局安装的，提示里给出的是那个包管理器自己的命令，如 `npm install --global @ruleo/cli@1.3.0`，照着运行就行，日志同样在下一条命令后面显示。ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](/reference/ruleo#self-update)。用 `npx` 这类临时运行的不会提示。
 
 装在项目里的，提示里给出的是 `pnpm update` 命令：它会改 `package.json` 和 lockfile，和其他依赖升级一样提交、评审。
 

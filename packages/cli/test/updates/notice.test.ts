@@ -5,8 +5,8 @@
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
-import { mkdirSync, symlinkSync, readFileSync } from 'node:fs'
 import { styleText, stripVTControlCharacters } from 'node:util'
+import { mkdirSync, renameSync, symlinkSync, readFileSync } from 'node:fs'
 
 import type { Io } from '../../src/core/io.ts'
 
@@ -38,19 +38,23 @@ const home = useHome()
 const stateFile = (): string => path.join(home.current, '.ruleo/update/state.json')
 const readState = (): unknown => JSON.parse(readFileSync(stateFile(), 'utf8'))
 
-/** 一份装好的 ruleo，返回入口脚本的路径。`changelog` 是 false 时包里没有这个文件 */
+/**
+ * 一份装好的 ruleo，返回入口脚本的路径。`changelog` 是 false 时包里没有这个文件；
+ * `at` 是包目录在临时目录里的位置，按它认是哪个包管理器装的
+ */
 function install(
   version: string,
   {
     changelog = CHANGELOG,
     entry = 'dist/bin.mjs',
-  }: { changelog?: string | false; entry?: string } = {},
+    at = 'ruleo',
+  }: { changelog?: string | false; entry?: string; at?: string } = {},
 ): string {
   const directory = project({
-    'package.json': { name: '@ruleo/cli', version },
-    'CHANGELOG.md': changelog === false ? undefined : changelog,
+    [`${at}/package.json`]: { name: '@ruleo/cli', version },
+    [`${at}/CHANGELOG.md`]: changelog === false ? undefined : changelog,
   })
-  return path.join(directory, entry)
+  return path.join(directory, at, entry)
 }
 
 interface Options {
@@ -180,6 +184,44 @@ describe('有新版本', () => {
     })
     expect(stderr).toContain(`   更新请在 ${cwd} 里运行：   │\n`)
     expect(stderr).toMatch(/│ +pnpm update @ruleo\/cli@1\.3\.0 +│\n/u)
+  })
+
+  it.each([
+    ['npm', 'lib/node_modules/@ruleo/cli', 'npm install --global @ruleo/cli@1.3.0'],
+    ['bun', '.bun/install/global/node_modules/@ruleo/cli', 'bun add --global @ruleo/cli@1.3.0'],
+    ['Homebrew', 'Cellar/ruleo/1.2.0/libexec/lib/node_modules/@ruleo/cli', 'brew upgrade ruleo'],
+    [
+      'pnpm：self-update 会再确认',
+      '.pnpm/@ruleo+cli@1.2.0/node_modules/@ruleo/cli',
+      'ruleo self-update',
+    ],
+    ['认不出来：self-update 会去问 pnpm', 'tools/@ruleo/cli', 'ruleo self-update'],
+  ])('全局安装，%s：给出同一个包管理器的命令', async (_, at, command) => {
+    const { stderr } = await ruleo({ state, script: install('1.2.0', { at }) })
+    expect(stderr).toContain(`更新请运行：${command}`)
+  })
+
+  it('在项目外面直接运行项目里装的那一份：仍然算装在项目里', async () => {
+    const app = project({ 'package.json': { name: 'app', private: true } })
+    const script = install('1.2.0', { at: '' })
+    const store = path.join(app, 'node_modules/.pnpm/@ruleo+cli@1.2.0/node_modules/@ruleo')
+    mkdirSync(store, { recursive: true })
+    const directory = path.join(store, 'cli')
+    renameSync(path.dirname(path.dirname(script)), directory)
+    mkdirSync(path.join(app, 'node_modules/@ruleo'))
+    symlinkSync(directory, path.join(app, 'node_modules/@ruleo/cli'))
+    const { stderr } = await ruleo({
+      state,
+      script: path.join(directory, 'dist/bin.mjs'),
+      io: { terminal: fakeTerminal(400).terminal },
+    })
+    expect(stderr).toContain(`更新请在 ${app} 里运行：`)
+  })
+
+  it('临时运行的（npx）：不查也不提示', async () => {
+    const script = install('1.2.0', { at: '.npm/_npx/0123/node_modules/@ruleo/cli' })
+    const { stderr, checks } = await ruleo({ state, script })
+    expect({ stderr, checks }).toEqual({ stderr: '', checks: [] })
   })
 
   it('两行不一样宽时居中，和 pnpm 一样偏左', async () => {

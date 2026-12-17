@@ -1,0 +1,34 @@
+#!/bin/sh
+# 模拟的 Homebrew，只认 `brew install ruleo`、`brew upgrade ruleo` 和 `brew info --json=v2 ruleo`，给测试和演示用。
+# 照 Homebrew 装 Node 包的做法（std_npm_args）：npm install 到 Cellar/<formula>/<版本>/libexec，
+# 再把命令链接到 <前缀>/bin。formula 的版本写在 $HOMEBREW_PREFIX/formula/<formula>（相当于 tap 里的 formula），
+# 发版时由测试改它，和真实的 tap 一样：formula 没更新，upgrade 就升不上去。
+set -eu
+
+prefix=${HOMEBREW_PREFIX:?模拟的 brew 要设 HOMEBREW_PREFIX}
+action=${1:-}
+[ "$action" != info ] || shift
+formula=${2:-}
+[ "$formula" = ruleo ] || { echo "Error: No available formula with the name \"$formula\"." >&2; exit 1; }
+version=$(cat "$prefix/formula/$formula")
+# 按版本号排，不按文字排：1.10.0 比 1.9.0 新
+current=$(ls "$prefix/Cellar/$formula" 2>/dev/null | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1 || true)
+
+case "$action" in
+  info) echo "{\"formulae\":[{\"name\":\"$formula\",\"versions\":{\"stable\":\"$version\"}}]}"; exit 0 ;;
+  install) [ -z "$current" ] || { echo "Warning: $formula $current is already installed and up-to-date."; exit 0; } ;;
+  upgrade)
+    [ -n "$current" ] || { echo "Error: $formula not installed" >&2; exit 1; }
+    [ "$current" != "$version" ] || { echo "Warning: $formula $current already installed"; exit 0; }
+    echo "==> Upgrading $formula"
+    echo "  $current -> $version" ;;
+  *) echo "模拟的 brew 只认 install、upgrade" >&2; exit 1 ;;
+esac
+
+echo "==> Installing $formula $version（模拟：npm install 到 Cellar）"
+libexec="$prefix/Cellar/$formula/$version/libexec"
+npm install --global --prefix "$libexec" --loglevel=error --no-fund --no-audit "@ruleo/cli@$version" >/dev/null
+mkdir -p "$prefix/bin"
+ln -sf "$libexec/bin/ruleo" "$prefix/bin/ruleo"
+[ -z "$current" ] || [ "$current" = "$version" ] || rm -rf "$prefix/Cellar/$formula/$current"
+echo "🍺  $prefix/Cellar/$formula/$version"

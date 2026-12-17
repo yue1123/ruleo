@@ -11,6 +11,7 @@ import type { Io } from '../io.ts'
 import type { Updates, InstalledRuleo } from '../../api/context.ts'
 
 import { readState, updateState, recordLatest } from './state.ts'
+import { latestQueries, globalInstall, globalUpdateCommand } from './install.ts'
 
 export interface UpdatesService extends Updates {
   /** 这次的命令查过最新版本或读过更新日志：它自己就在说版本的事，不用再提示 */
@@ -21,22 +22,26 @@ export function createUpdates(io: Io, cwd: string): UpdatesService {
   const usage = { isUsed: false }
   // 入口是 src/bin.ts 或 dist/bin.mjs，上两级都是包目录
   const directory = path.dirname(path.dirname(io.self.script))
-  const current = (): Promise<InstalledRuleo> => readInstalled(io.self.script, directory, cwd)
+  // 一次运行里不会变：每个方法都要用，只读一次 package.json、只往上找一次项目
+  let installed: Promise<InstalledRuleo> | undefined
+  const current = (): Promise<InstalledRuleo> => {
+    installed ??= readInstalled(io.self.script, directory, cwd)
+    return installed
+  }
   return {
     isUsed: () => usage.isUsed,
     current,
     latest: async () => {
       usage.isUsed = true
       const { name } = await current()
-      const { queryLatest } = await import('./pnpm.ts')
-      const latest = await queryLatest(name, installRoot(directory), io)
+      const { queryLatest } = await import('./latest.ts')
+      const latest = await queryLatest(latestQueries(directory, name), installRoot(directory), io)
       await attempt(() => recordLatest(latest))
       return latest
     },
-    isPnpmGlobal: async () => {
-      const { name } = await current()
-      const { isPnpmGlobal } = await import('./pnpm.ts')
-      return isPnpmGlobal(name, directory, io)
+    updateCommand: async (version) => {
+      const { name, install } = await current()
+      return install === 'global' ? globalUpdateCommand(directory, { name, version }) : undefined
     },
     changelog: async (since) => {
       usage.isUsed = true
@@ -89,20 +94,37 @@ async function readInstalled(
   }
   // 发布的产物是 .mjs；.ts 说明是在 ruleo 自己的仓库里直接跑源码
   if (script.endsWith('.ts')) return { name, version, install: 'source' }
-  const project = findProject(name, directory, cwd)
+  const global = globalInstall(directory)
+  // 认不出的全局安装，可能是在项目外面直接运行了项目里装的那一份（node_modules/.bin/ruleo）
+  const project =
+    findProject(name, directory, cwd) ??
+    (global.install === 'global' && global.manager === undefined
+      ? ownerProject(name, directory)
+      : undefined)
   return project === undefined
-    ? { name, version, install: 'global' }
+    ? { name, version, ...global }
     : { name, version, install: 'project', project }
 }
 
+/** 包目录所在的项目：最外层 node_modules 的上一级有 package.json，它的 node_modules 里装的就是这一份 */
+function ownerProject(name: string, directory: string): string | undefined {
+  const root = installRoot(directory)
+  if (root === directory || !existsSync(path.join(root, 'package.json'))) return undefined
+  return isInstalledAt(root, name, directory) ? root : undefined
+}
+
+function isInstalledAt(root: string, name: string, directory: string): boolean {
+  const installed = path.join(root, 'node_modules', name)
+  return existsSync(installed) && realpathSync(installed) === directory
+}
+
 /**
- * 从 cwd 往上，哪个项目的 node_modules 里装的就是这一份。都不是就先当成全局安装：
- * 每条命令都可能走到这里，问 pnpm 要多等几百毫秒。真要更新时再由 isPnpmGlobal 确认。
+ * 从 cwd 往上，哪个项目的 node_modules 里装的就是这一份。都不是就是全局安装（或临时运行），
+ * 是哪个包管理器装的按路径认（install.ts）。
  */
 function findProject(name: string, directory: string, cwd: string): string | undefined {
   for (let candidate = cwd; ; candidate = path.dirname(candidate)) {
-    const installed = path.join(candidate, 'node_modules', name)
-    if (existsSync(installed) && realpathSync(installed) === directory) return candidate
+    if (isInstalledAt(candidate, name, directory)) return candidate
     if (candidate === path.dirname(candidate)) return undefined
   }
 }
