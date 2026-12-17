@@ -9,6 +9,8 @@ export type GenerateErrorCode =
   // 调用方：来源
   | 'NO_SOURCE'
   | 'FETCH_FAILED'
+  // 调用方：项目根目录 package.json 里记下的模板来源（ruleo.template）写坏了
+  | 'PROVENANCE_INVALID'
   // 调用方：ruleo.config.ts 的 generate.names 和模板仓库对不上
   | 'CONFIG_INVALID'
   // 模板仓库：generators.json、模板文件

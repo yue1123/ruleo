@@ -14,9 +14,9 @@ import type { AiJson } from '../../src/plugins/ai/types.ts'
 import type { Scope, ToolId } from '../../src/plugins/ai/tools.ts'
 
 import { runCli } from '../../src/testing.ts'
+import { inFakeTerminal } from '../terminal.ts'
 import { compareStrings } from '../../src/index.ts'
 import { git, write, project, commitAll } from '../helpers.ts'
-import { press, waitUntil, fakeTerminal } from '../terminal.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 
 export { write } from '../helpers.ts'
@@ -130,20 +130,12 @@ export function snapshot(directory: string): Record<string, string> {
 }
 
 /** 在假终端里运行：画面里出现 `until` 以后依次按下 keys */
-export async function aiInTerminal(
+export function aiInTerminal(
   cwd: string,
-  { until, keys }: { until: string; keys: string[] },
+  step: { until: string; keys: string[] },
   ...parameters: string[]
 ) {
-  const { terminal, input, text } = fakeTerminal(100)
-  const running = runAi(cwd, parameters, terminal)
-  const state = { isDone: false }
-  void running.finally(() => {
-    state.isDone = true
-  })
-  await waitUntil(() => text().includes(until) || state.isDone)
-  await press(input, ...keys)
-  return { ...(await running), screen: text() }
+  return inFakeTerminal((terminal) => runAi(cwd, parameters, terminal), [step])
 }
 
 export async function aiJson(cwd: string, ...parameters: string[]) {

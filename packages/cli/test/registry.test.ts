@@ -152,6 +152,11 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       '加上 description',
     ],
     [
+      '外部插件声明了 standalone：配置读不了时它本身就不在，写了也不生效',
+      plugin({ commands: { go: { description: 'x', standalone: true, run } } }),
+      '去掉 standalone。只有 ruleo 的内置命令能声明不依赖项目配置',
+    ],
+    [
       'run 不是函数',
       plugin({ commands: { go: { description: 'x', run: './go.ts' } } }),
       "run 写成 () => import('./模块.ts')",
@@ -344,6 +349,11 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
     expect(actual).toContain('插件「p」')
     expect(actual).toContain(message)
   })
+})
+
+it('内置插件可以声明 standalone', () => {
+  const builtin = plugin({ commands: { go: { description: 'x', standalone: true, run } } })
+  expect(createRegistry([], [builtin]).commands.has('go')).toBe(true)
 })
 
 describe('插件之间', () => {

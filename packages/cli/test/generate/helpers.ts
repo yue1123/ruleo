@@ -1,6 +1,6 @@
 /**
  * generate 的用例共用：在临时目录里写一个生成器仓库（模板仓库里 generators.json 和模板目录那部分），
- * 再建一个用它的 pnpm 工作区。拉取走真实的 @ruleo/create fetchSource，不 mock。
+ * 再建一个用它的 pnpm 工作区。拉取走真实的 @ruleo/templates fetchSource，不 mock。
  */
 
 import path from 'node:path'

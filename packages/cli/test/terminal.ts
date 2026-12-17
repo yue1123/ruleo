@@ -39,6 +39,30 @@ export async function press(input: PassThrough, ...keys: string[]): Promise<void
   }
 }
 
+/** 按键 */
+export const KEYS = { enter: '\r', escape: '\u{1B}', down: '\u{1B}[B', space: ' ', ctrlD: '\u{4}' }
+
+/**
+ * 在假终端里运行 `start` 起的命令：每一步等画面里出现 `until`（或命令已经结束）再按下 `keys`。
+ * 返回命令的结果和画面上的全部文字
+ */
+export async function inFakeTerminal<Result extends object>(
+  start: (terminal: Terminal) => Promise<Result>,
+  steps: readonly { until: string; keys: readonly string[] }[],
+): Promise<Result & { screen: string }> {
+  const { terminal, input, text } = fakeTerminal(100)
+  const running = start(terminal)
+  const state = { isDone: false }
+  void running.finally(() => {
+    state.isDone = true
+  })
+  for (const { until, keys } of steps) {
+    await waitUntil(() => text().includes(until) || state.isDone)
+    await press(input, ...keys)
+  }
+  return { ...(await running), screen: text() }
+}
+
 /** 这台机器上有没有这个命令。`cwd` 默认是当前目录：yarn 经 corepack 运行，在本仓库里会被 packageManager 拒绝 */
 export function isInstalled(command: string, cwd?: string): boolean {
   return spawnSync(command, ['--version'], { cwd, stdio: 'ignore' }).status === 0

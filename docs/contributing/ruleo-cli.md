@@ -49,18 +49,18 @@ flowchart LR
 
 从决策里摘出来的硬约束，每个阶段的代码评审都按这张表过一遍：
 
-| 方面         | 约束                                                                                                                                                                                    |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 调用         | 装成 devDependency，一律写 `pnpm ruleo <命令>`（文档、skill、`AGENTS.md`、报错提示里都是）；`package.json` 的脚本里直接写 `ruleo <命令>`                                                  |
-| 交互         | 没有 TTY 时不提问，缺参数直接报错                                                                                                                                                       |
-| 输出         | 每个命令都有 `--json`；退出码 `0` 通过、`1` 发现问题、`2` 命令本身出错；报错第一行是一句完整的改法                                                                                      |
-| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff；例外是 `generate`，它只新建文件、从不改已有的                                                                                 |
-| 插件能做的   | 新增命令；往声明了 `multiple: true` 的命令里加子命令。任何重名都报错                                                                                                                    |
-| 插件不能做的 | 替换、删除、关闭内置命令和子命令；拿到内置检查的结果去改；碰内核（输出、参数解析、加载）                                                                                                |
-| 内置插件     | 放在 `src/plugins/<名字>/`，只能引用插件 API 的公开入口，彼此不互相 import；要用另一个插件的功能时，由那个插件往命令里加子命令（`check turbo`）                                         |
-| 插件入口     | 只放声明，重的依赖在 `run` 里动态 import                                                                                                                                                |
-| 依赖         | 不把 ESLint、dependency-cruiser、turbo 这些要调用的工具放进 `dependencies`，用项目里装的（turbo 是可选的 peer）；运行时要用的库放 `dependencies`，只在用到的 `run` 里动态 import        |
-| 报错         | 内核用 `CliError`（照 `CreateError`、`ConventionsError` 的写法；`RepoError` 过不了 unicorn 的缩写检查），第一行是改法，每种报错有稳定的 `code`；插件要告诉使用者怎么改时抛 `UsageError` |
+| 方面         | 约束                                                                                                                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 调用         | 装成 devDependency，一律写 `pnpm ruleo <命令>`（文档、skill、`AGENTS.md`、报错提示里都是）；`package.json` 的脚本里直接写 `ruleo <命令>`                                                                            |
+| 交互         | 没有 TTY 时不提问，缺参数直接报错                                                                                                                                                                                 |
+| 输出         | 每个命令都有 `--json`；退出码 `0` 通过、`1` 发现问题、`2` 命令本身出错；报错第一行是一句完整的改法                                                                                                                |
+| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff；例外是 `generate`，它只新建文件、从不改已有的                                                                                                           |
+| 插件能做的   | 新增命令；往声明了 `multiple: true` 的命令里加子命令。任何重名都报错                                                                                                                                              |
+| 插件不能做的 | 替换、删除、关闭内置命令和子命令；拿到内置检查的结果去改；碰内核（输出、参数解析、加载）                                                                                                                          |
+| 内置插件     | 放在 `src/plugins/<名字>/`，只能引用插件 API 的公开入口，彼此不互相 import；要用另一个插件的功能时，由那个插件往命令里加子命令（`check turbo`）                                                                   |
+| 插件入口     | 只放声明，重的依赖在 `run` 里动态 import                                                                                                                                                                          |
+| 依赖         | 不把 ESLint、dependency-cruiser、turbo 这些要调用的工具放进 `dependencies`，用项目里装的（turbo 是可选的 peer）；运行时要用的库放 `dependencies`，只在用到的 `run` 里动态 import                                  |
+| 报错         | 内核用 `CliError`（照 `CreateError`（现在的 `TemplateError`）、`ConventionsError` 的写法；`RepoError` 过不了 unicorn 的缩写检查），第一行是改法，每种报错有稳定的 `code`；插件要告诉使用者怎么改时抛 `UsageError` |
 
 ## 包结构 {#structure}
 
@@ -146,6 +146,11 @@ packages/cli/
 │       │   ├── entries.ts      # 脚本清单，<包>、<脚本> 对应哪一个，写错时的提示
 │       │   ├── picker.ts       # 选择列表（@clack/core 的 AutocompletePrompt，画面自己画）
 │       │   └── search.ts、color.ts  # 搜索打分、每个包的颜色（上不上色看 mode.color）
+│       ├── create/         # 命令 create（也是 pnpm create @ruleo）：从模板仓库的 templates.json 创建项目，见「维护创建项目」
+│       │   ├── index.ts        # 声明：位置参数 directory，--template、--source、--ref
+│       │   ├── create.ts       # 检查目录 → 确认 git → 拉取 → 选模板 → 生成 → 输出
+│       │   ├── prompts.ts      # 没写目录、模板时在终端里问（@clack/prompts）
+│       │   └── errors.ts       # CREATE_* 的 code
 │       ├── generate/       # 命令 generate：按模板仓库的 generators.json 新建代码
 │       │   ├── index.ts        # 声明：命令 generate 和子命令 list（默认）/ new，各自的参数
 │       │   ├── list.ts         # generate list 的 run
@@ -552,7 +557,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 **info 已完成**（`explain` 还没开始）。定下来的做法，以及和上面的计划不一样的地方：
 
 - `info` 和 `check` 一样是一次可以执行几条子命令的命令，内核没有改。内置两条：`info project`（仓库形态和每个包）、`info layers`（分层表和目录约定）；外部插件用 `subcommands.info` 加自己的内容，重名报 `SUBCOMMAND_CONFLICT`
-- 「用了哪些层」指架构分层：预设的每一层标出目录在项目里建了没有。create 模板的层给不了，`create-ruleo` 生成项目时不记录用了哪个模板和哪些层；等做 `add <层>` 时再定要不要记
+- 「用了哪些层」指架构分层：预设的每一层标出目录在项目里建了没有。create 模板的层当时给不了，`create-ruleo` 生成项目时不记录用了哪个模板和哪些层（2026-12-18 起记在根目录 `package.json` 的 `ruleo.template`，见 [修订](/design/decisions/ruleo-cli#revision-create)）
 - 「目录约定」和分层表是同一份数据，并在 `info layers` 里，没有单独成项
 - 分层表不在 CLI 里，也不依赖共享包：`info layers` 加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`，调新导出的 [`describeConfig`](/reference/depcheck/common#describe)。给出的是生效的配置，改了 `sourceDirectory`、关掉的规则都算数。为此 `@ruleo/depcruise-config` 的每一层加了 `description`、预设加了 `conventions`
 - 「识别项目类型」一开始没有做成内核服务，放在插件里：当时只有 `info project` 一个使用者。做 `generate` 时有了第二个，提成了 `WorkspacePackage.framework`（`src/core/services/workspace.ts`），规则没变
@@ -630,7 +635,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 - 内核的用例用测试插件自己的命令（`HELLO_PROJECT` 的 `hello:all` 和 `hello:sub`），不用内置的 `check`：内置的子命令增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
 - `test/info/` 的临时项目要装 `@ruleo/depcruise-config`：`test/info/helpers.ts` 的 `projectWithDepcruise` 把本仓库的那个包链接进临时项目的 `node_modules`，配置文件和 CLI 都从那里找到它
 - 要按键、看画面的用例用 `test/terminal.ts` 的假终端，不起进程
-- `test/generate/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/create` 真实拉取，不 mock
+- `test/generate/`、`test/create/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/templates` 真实拉取，不 mock。`@ruleo/templates` 运行 git 时读 `process.env`，和环境变量有关的用例用 `vi.stubEnv`
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
 - `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell
 - 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到

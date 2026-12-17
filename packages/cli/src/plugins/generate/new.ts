@@ -8,9 +8,9 @@
 import path from 'node:path'
 import { statSync, readFileSync } from 'node:fs'
 
-import type { FetchedSource } from '@ruleo/create'
+import type { FetchedSource } from '@ruleo/templates'
 
-import { CreateError, listTemplateFiles } from '@ruleo/create'
+import { TemplateError, listTemplateFiles } from '@ruleo/templates'
 
 import type { PlannedFile } from './plan.ts'
 import type { newArguments } from './index.ts'
@@ -127,7 +127,7 @@ function listTemplates(fetched: FetchedSource, generator: string, directory: str
   try {
     return listTemplateFiles(fetched.directory, directory, `生成器 ${generator}`, fetched.files)
   } catch (error) {
-    if (!(error instanceof CreateError)) throw error
+    if (!(error instanceof TemplateError)) throw error
     throw generateError(
       'TEMPLATE_INVALID',
       `在模板仓库里修正 ${directory}/：${error.message}`,

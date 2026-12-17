@@ -90,6 +90,15 @@ CLI 读到不认识的 `schemaVersion` 时报错，提示升级 CLI。
 
 - 模板仓库确定地址后，写进 `DEFAULT_SOURCE`
 - 业务选项（路由、状态管理、CSS 方案）：在 `templates.json` 里为模板声明可选的层，创建时询问
-- 和 [CLI 与 skill](./cli-skills) 里的统一 CLI 是什么关系：`pnpm create` 要求包名以 `create` 结尾，所以先单独成包
+- 和 [CLI 与 skill](./cli-skills) 里的统一 CLI 是什么关系：`pnpm create` 要求包名以 `create` 结尾，所以先单独成包（2026-12-18：并进了 ruleo，见下面的修订）
 
 用法见 [创建项目](/guide/create/)，模板仓库怎么组织见 [维护模板仓库](/guide/create/templates)。
+
+## 修订：流程并进 ruleo create，生成的项目记下来源（2026-12-18） {#revision-ruleo}
+
+CLI 的流程搬进了 `@ruleo/cli` 的 `create` 插件（`ruleo create`），拉取、组合、写入的库改名为 `@ruleo/templates`，`@ruleo/create` 只剩把参数转给 `ruleo create` 的一行，`pnpm create @ruleo` 的用法不变。原因和取舍见 [ruleo CLI 的修订](./ruleo-cli#revision-create)。
+
+本篇的决策都不变：模板仍在独立仓库、按层组合、质量工具不给开关。变的有两处：
+
+- 生成时在根目录 `package.json` 的 `ruleo.template` 里记下模板名、层和来源（按 git 拉取时的地址、ref、提交），见 [参考](/reference/create#provenance)。「代价与约束」里「CLI 不改写模板」多了这一处例外
+- 报错按 ruleo 的约定：退出码 `2`，带 `CREATE_*` 的 code；没写 `--source` 时先用 `ruleo.config.ts` 的 `generate.source`

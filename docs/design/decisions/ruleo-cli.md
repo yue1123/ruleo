@@ -15,7 +15,7 @@
 
 - 包名 `@ruleo/cli`，命令 `ruleo`（原来定的是 `repo`，为什么改见 [修订](#revision-ruleo)），作为 devDependency 装进项目，版本跟着共享包一起锁住
 - 一律用 `pnpm ruleo <命令>` 调用：`node_modules/.bin` 不在 PATH 里，直接敲 `ruleo` 找不到。skill 和 `AGENTS.md` 里的写法也照这个
-- `create-ruleo` 仍然是单独的命令：它在项目还不存在时用 `pnpm create` 临时运行一次，而 `ruleo` 的命令要和项目里装的共享包版本一致，两者的安装方式不同
+- `create-ruleo` 仍然是单独的命令：它在项目还不存在时用 `pnpm create` 临时运行一次，而 `ruleo` 的命令要和项目里装的共享包版本一致，两者的安装方式不同（2026-12-18 推翻：create 并进了 ruleo，`create-ruleo` 只做转发，见 [修订](#revision-create)）
 
 ### 什么功能收进 CLI
 
@@ -758,3 +758,39 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 **多了「通过但有警告」（`⚠`）。** 团队仓库拉不下来时 `ai pull` 用上次的版本继续，以前状态行是 `✓`，警告在它上面几行，容易当成拉到了最新的。只改给人看的状态行：退出码还是 0，`--json` 的 `status` 还是 `ok`，已有的脚本不受影响。
 
 **`@ruleo/create` 的 `fetchSource`、`generate` 改成了异步。** 原来用 `spawnSync` 调 git，拉取期间事件循环是卡住的，画不出来，中断也收不到。
+
+## 修订：create 并进 ruleo，create-ruleo 只做转发（2026-12-18） {#revision-create}
+
+**推翻了开头的「`create-ruleo` 仍然是单独的命令」。** 当初的理由是 ruleo 装在项目里、版本跟着共享包锁住，而创建项目时还没有项目。现在 ruleo 可以全局安装、能更新自己（[修订](#revision-update)），这个理由不成立了。反过来，两个命令分开的问题越来越明显：create-ruleo 有自己的一套参数解析、提问界面、报错格式和帮助，ruleo 已经有的 `--json`、agent 下不提问、运行中的状态、报错 code 它都没有；生成项目以后也不记下来源，在新项目里 `ruleo generate` 还得再写一遍 `--source`。
+
+现在分三个包，实现只有一份：
+
+| 包                | 做什么                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `@ruleo/templates` | 原来 `@ruleo/create` 的库部分改名：拉取、读清单、组合、写入、记下来源。`create` 和 `generate` 共用 |
+| `@ruleo/cli`       | 新的内置插件 `create`，命令 `ruleo create`                                                         |
+| `@ruleo/create`    | 只剩一行：把 `create` 插到参数前面，加载 `@ruleo/cli/bin`。`pnpm create @ruleo` 只认这个包名        |
+
+库要改名，是因为 `@ruleo/create` 这个名字得留给 `pnpm create @ruleo`，而它依赖 `@ruleo/cli`、`@ruleo/cli` 又依赖库，同名就成了循环。共用的代码放在单独的包里而不是 ruleo 的内核：内置插件之间不能互相引用，内核也不提供这类服务。
+
+参考了几个社区项目：
+
+| 项目          | 怎么做                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Svelte        | `create-svelte` 和社区的 `svelte-add` 合并成 `sv`（`sv create`、`sv add`），旧的 `npm create svelte` 只提示改用 `npx sv create` |
+| Nx            | `create-nx-workspace` 走预设时先在临时目录装好 `nx`，再交给 `nx new` 生成：真正的逻辑在主包里                                   |
+| Nuxt          | 方向相反：`nuxt init` 从 `@nuxt/cli` 删掉，改用独立的 `npm create nuxt`，理由是创建用的包要小、启动快                           |
+| Turborepo     | `create-turbo` 只建新仓库；仓库里加包用 `turbo gen workspace`                                                                   |
+| copier、cruft | 生成时写下模板地址和提交（`.copier-answers.yml`、`.cruft.json`），之后能对照模板更新                                            |
+
+选了 Svelte、Nx 的方向。Nuxt 拆开的理由在这里不成立：ruleo 的运行时依赖只有几个（`turbo` 是可选的 peer，不会被自动装上），`pnpm create @ruleo` 多装的这点不影响什么。转发不另起进程，在加载 ruleo 的 bin 之前改 `process.argv`：编译缓存、信号、退出码、后台检查更新都由 ruleo 的 bin 按它自己的位置处理，`pnpm create` 运行时 ruleo 认出是临时运行，不提示更新。代价是两种写法看到的帮助、内核的参数报错里写的都是 `pnpm ruleo create`；插件自己的报错只写参数，不写命令名。
+
+**生成的项目记下模板来源，写在根目录 `package.json` 的 `ruleo.template`**（模板名、层，按 git 拉取时还有地址、ref、提交；字段见 [参考](/reference/create#provenance)）。`ruleo generate` 没有别的配置时从这里拉生成器，以后「给项目加一层」「对照模板看落后了多少」也读它，[info 的修订](#revision-info) 里「模板的层生成后的项目查不到」不再成立。没有写进 `ruleo.config.ts`：模板里的 Knip 会把它报成没人用的文件、tsconfig 也没有包含它，新项目第一次 `pnpm verify` 就失败；它还是给人改的配置，在提交检查的关键路径里。本地目录和带密码的地址不记地址。
+
+**`ruleo create` 用 `ruleo.config.ts` 的 `generate.source`。** 模板仓库只有一个，项目模板和生成器都在里面，在团队的仓库里新建项目时不用再写地址。配置的键叫 `generate` 是历史原因，没有改名。
+
+**创建以后不自动 `pnpm install`。** Nuxt 默认安装、`sv create` 可以选；这里先不装：供应链防护会让 install 因为太新的版本、带安装脚本的新依赖失败，这时要停下来看是哪个包，自动装会把它藏在一大段输出里。以后加 `--install` 时用 `context.foreground` 运行，失败时保留生成好的项目。
+
+**命令可以声明不依赖项目配置（`standalone: true`）。** ruleo 每条命令执行前都要读 `ruleo.config.ts`、注册里面的插件，读不了就失败。`create-ruleo` 以前从不读它，并进 ruleo 以后，在还没 `pnpm install` 的团队仓库里建项目会被这一步挡住。声明了 `standalone` 的内置命令，这一步出错时只警告，只用内置插件、空的设置照常执行。`create`、`self-update`、`changelog` 声明了它：项目配置用了新版 ruleo 的写法、全局的 ruleo 读不懂时，`self-update` 正是用来升级的，不能也被挡住。内核要在读配置之前就知道要执行的命令声明了没有，这时外部插件还没加载，所以只有内置插件能写，外部插件写了报 `PLUGIN_INVALID`。没有选「只让 `@ruleo/create` 跳过配置」：直接运行 `ruleo create` 的人还会被挡，`self-update` 的问题也没解决。
+
+`--patch` 会报错（`CREATE_PATCH_UNSUPPORTED`）：别的命令不支持 `--patch` 时只是不给补丁，`create` 照常执行就会真的建出项目，和「只看改法」的意思相反。

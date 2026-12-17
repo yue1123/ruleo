@@ -1,42 +1,59 @@
-# 维护 create-ruleo
+# 维护创建项目（ruleo create）
 
-本页写给修改 `packages/create` 的人。模板本身不在这个仓库里，改模板见 [维护模板仓库](/guide/create/templates)。
+本页写给修改「创建项目」的人。模板本身不在这个仓库里，改模板见 [维护模板仓库](/guide/create/templates)。
+
+创建项目分在三个包里，实现只有一份：
+
+| 包                                        | 做什么                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `@ruleo/templates`（`packages/templates`） | 库：拉取模板仓库、读 `templates.json`、按层组合、写入、记下来源、`git init`。`ruleo create` 和 `ruleo generate` 共用 |
+| `@ruleo/cli` 的 `create` 插件              | 命令 `ruleo create`：参数、提问、报错 code、输出                                                                    |
+| `@ruleo/create`（`packages/create`）       | 只有一行转发：`pnpm create @ruleo` 只认这个包名，它把参数交给 `ruleo create`                                         |
+
+为什么这样分，见 [架构决策：ruleo CLI 的修订](/design/decisions/ruleo-cli#revision-create)。
 
 ## 目录结构
 
 ```
-packages/create/
+packages/templates/
 ├── src/
-│   ├── cli.ts        # 命令行：解析参数、交互询问、打印结果
-│   ├── source.ts     # 拉取模板仓库：git fetch，或直接读本地工作区（按 .gitignore 筛）；DEFAULT_SOURCE、DEFAULT_REF
-│   ├── manifest.ts   # 读取并校验 templates.json
-│   ├── compose.ts    # 按层组合文件：package.json 深合并，其他文件重复、只差大小写、文件和目录同名时报错
-│   ├── generate.ts   # 检查目标目录、写入、改 name、排序依赖、git init
-│   ├── git.ts        # 运行 git：去掉 GIT_DIR 等变量，不受外层仓库影响
-│   ├── errors.ts     # CreateError
-│   ├── json.ts       # isRecord
-│   └── index.ts      # 对外导出
-└── test/
-    ├── helpers.ts           # 临时模板仓库、真实运行 CLI
-    ├── manifest.test.ts     # 清单校验
-    ├── compose.test.ts      # 组合规则
-    ├── generate.test.ts     # 写入前的检查（没装 git）
-    └── cli.test.ts          # 端到端：在临时 git 仓库里真实运行 CLI
+│   ├── source.ts      # 拉取模板仓库：git fetch，或直接读本地工作区（按 .gitignore 筛）；拉到的是哪一份（origin）
+│   ├── manifest.ts    # 读取并校验 templates.json
+│   ├── compose.ts     # 按层组合文件：package.json 深合并，其他文件重复、只差大小写、文件和目录同名时报错
+│   ├── generate.ts    # 检查目标目录、写入、改 name、记下来源、排序依赖、git init
+│   ├── provenance.ts  # 根目录 package.json 的 ruleo.template：写什么、怎么读
+│   ├── git.ts         # 运行 git：去掉 GIT_DIR 等变量，不受外层仓库影响
+│   ├── errors.ts      # TemplateError
+│   ├── json.ts        # isRecord
+│   └── index.ts       # 对外导出
+└── test/              # 清单、组合、写入前的检查、来源
+
+packages/cli/src/plugins/create/
+├── index.ts           # 声明：参数
+├── create.ts          # 执行：检查目录 → 确认 git → 拉取 → 选模板 → 生成 → 输出
+├── prompts.ts         # 没写目录、模板时在终端里问（@clack/prompts）
+└── errors.ts          # CREATE_* 的 code，TemplateError 按步骤换成带 code 的报错
+
+packages/cli/test/create/  # 端到端：进程内运行 ruleo create，临时模板仓库，真实拉取和 git init
+
+packages/create/
+├── src/bin.ts         # 把 create 插到参数最前面，加载 @ruleo/cli/bin
+└── test/bin.test.ts   # 起真实进程，确认参数、输出、退出码原样过去
 ```
 
 ## 几条设计约束
 
-**CLI 只管流程，不管内容。** 模板文件、依赖版本都在模板仓库里，不要把模板文件加进本仓库，也不要在 CLI 里改写模板的内容（除了根目录 `package.json` 的 `name` 和依赖排序）。这样改模板不需要发 CLI。
+**只管流程，不管内容。** 模板文件、依赖版本都在模板仓库里，不要把模板文件加进本仓库，也不要改写模板的内容（除了根目录 `package.json` 的 `name`、`ruleo.template` 和依赖排序）。这样改模板不需要发版。
 
 **不加关闭质量工具的开关。** 用哪些工具由模板的 `layers` 决定。将来要加创建选项，只加业务上的选择（路由、状态管理、CSS 方案），实现方式是在 `templates.json` 里为模板声明可选的层。原因见 [架构决策：创建项目](/design/decisions/create)。
 
-`ruleo generate` 的生成器也放在模板仓库里（根目录的 `generators.json`），由 `@ruleo/cli` 读取，这个包不管；它复用这里导出的 `fetchSource`、`listTemplateFiles`、`PathRegistry`，改它们时也要跑 `@ruleo/cli` 的测试。
+**`@ruleo/create` 里不放任何逻辑。** 它在加载 ruleo 的 bin 之前把 `create` 插进 `process.argv`，不另起进程：编译缓存、信号、退出码、后台检查更新都由 ruleo 的 bin 按它自己的位置处理。要改行为就改 `create` 插件，两种写法自然一致。所以 `create` 插件的报错和提示里**只写参数，不写命令名**（「加上 --template <模板>」，而不是「pnpm ruleo create … --template」）；内核自己报的参数错误写的是 `pnpm ruleo create`，这一点接受。
 
-**冲突时报错，不覆盖。** 组合规则只有「`package.json` 深合并」和「其他文件不能重复」两条。想加新的合并规则（比如合并别的 JSON 文件）时，先想清楚注释怎么办：`.vscode/*.json`、`.oxlintrc.json` 都是带注释的 JSONC，解析再序列化会丢掉注释。
+**报错第一行是一句完整的修改方法。** 库里用 `TemplateError`，只有 `message`。`create` 插件按出错的步骤换成带 `CREATE_*` code 的 `UsageError`（`asCreateError` / `rethrowAs`），原文不改；新增一种报错时在 `errors.ts` 的 `CreateErrorCode` 加一个，并同步 [参考里的报错表](/reference/create#errors)。
 
-**报错第一行是一句完整的修改方法。** 用 `CreateError`，CLI 只打印 `message`，不打印堆栈。
+**不依赖模板仓库的检查放在拉取之前。** 目录名、目标目录、有没有 git 都先查，写错时不用白等一次拉取。
 
-**git 子进程统一经过 `src/git.ts`。** 失败就要报错的用 `runGitOrThrow`（报错第一行传进去，后面附上 git 的原始报错），判断是否在仓库里用 `isInsideWorkTree`。底层的 `runGit` 去掉 `GIT_DIR`、`GIT_WORK_TREE` 等变量：在 git hook 里运行时这些变量指向外层仓库，继承下来会让 `git init`、`git checkout` 改到外层项目。传给 git 的地址和 ref 放在 `--` 之后，以 `-` 开头的值不会被当成选项。
+**git 子进程统一经过 `src/git.ts`。** 失败就要报错的用 `runGitOrThrow`（报错第一行传进去，后面附上 git 的原始报错），判断是否在仓库里用 `isInsideWorkTree`。底层的 `runGit` 去掉 `GIT_DIR`、`GIT_WORK_TREE` 等变量：在 git hook 里运行时这些变量指向外层仓库，继承下来会让 `git init`、`git checkout` 改到外层项目。传给 git 的地址和 ref 放在 `--` 之后，以 `-` 开头的值不会被当成选项。它读的是 `process.env`，ruleo 的测试里要改环境变量用 `vi.stubEnv`。
 
 **用 git 之前不写任何文件。** 写完文件还要 `git init`，所以 `generate` 在写入之前先确认 git 可用；否则没装 git 时会留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」。
 
@@ -44,16 +61,19 @@ packages/create/
 
 **用 git 拉取，不下载 tarball。** 私有仓库直接用开发者已有的 git 凭据。拉取用 `git init` + `git fetch --depth 1` + `checkout FETCH_HEAD`，ref 才能是 commit。
 
+**相对路径按调用方给的 cwd 解析。** `fetchSource`、`generate`、`checkTargetDirectory` 都接受 `cwd`：ruleo 的 `context.cwd` 不一定是进程的 cwd（测试里就不是）。本地目录在输出里一律写成绝对路径。
+
+**记下的来源只能是别人也拉得到的。** `ruleo.template` 里的 `source` 只记 git 地址：本地目录换一台机器就不对了；地址里带密码时原样记会把密码提交进项目，记成 `***` 又拉不下来，所以都不记，`ref` 跟着不记（不然会被套到默认仓库上）。`commit` 只要是按 git 拉的就记。改字段时同时改 `readProvenance` 的校验和 [参考](/reference/create#provenance)；以后加字段，旧项目里没有它也要能读。
+
 ## 测试
 
-`pnpm --filter @ruleo/create test`，随 `pnpm verify` 运行。
-
-- 改组合规则：先在 `compose.test.ts` 加用例
-- 改清单格式：同时改 `manifest.test.ts`；结构有不兼容的变化时，`SCHEMA_VERSION` 加一
-- 改命令行行为、报错文字：`cli.test.ts` 在临时 git 仓库里真实运行 CLI，非交互模式（stdin 不是终端）。交互询问的部分没有自动测试，改了要在终端里手动试一遍
-- 改了报错文字，同步更新 [create-ruleo 参考](/reference/create#errors) 和 [创建项目](/guide/create/#faq) 里的例子，例子要实际运行得到
+- `pnpm --filter @ruleo/templates test`：改组合规则先在 `compose.test.ts` 加用例；改清单格式同时改 `manifest.test.ts`，结构有不兼容的变化时 `SCHEMA_VERSION` 加一；来源相关的在 `provenance.test.ts`
+- `pnpm --filter @ruleo/cli test`：命令行行为、报错文字在 `test/create/create.test.ts`（没有终端的情况）；询问目录、选模板、取消在 `test/create/interactive.test.ts`，用 `test/terminal.ts` 的假终端驱动，真终端里的画面改了还要手动看一眼；`ruleo generate` 怎么用记下的来源在 `test/generate/generate.test.ts` 的「来源」
+- `pnpm --filter @ruleo/create test`：只确认转发
+- 改了报错文字，同步更新 [参考](/reference/create#errors) 和 [创建项目](/guide/create/#faq) 里的例子，例子要实际运行得到
 
 ## 待办
 
-- 模板仓库地址确定后，填进 `src/source.ts` 的 `DEFAULT_SOURCE`，同步改 `--help` 和文档里「暂无，必填」的说明
+- 模板仓库地址确定后，填进 `packages/templates/src/source.ts` 的 `DEFAULT_SOURCE`，同步改 `--help` 和文档里「暂无，必填」的说明
 - `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
+- 创建后自动安装依赖（`--install`，经 `context.foreground` 跑 `pnpm install`）、给已有项目加一层（读 `ruleo.template`）还没做

@@ -1,13 +1,17 @@
 /**
- * 把组合好的模板写进目标目录：根目录 package.json 的 name 改成项目名，依赖按字母排序。
+ * 把组合好的模板写进目标目录：根目录 package.json 的 name 改成项目名、记下模板来源（`ruleo.template`），
+ * 依赖按字母排序。
  */
 
 import path from 'node:path'
 import { statSync, mkdirSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 
 import type { Template } from './manifest.ts'
+import type { SourceOrigin } from './source.ts'
 
-import { CreateError } from './errors.ts'
+import { isRecord } from './json.ts'
+import { TemplateError } from './errors.ts'
+import { provenanceOf, PROVENANCE_KEY } from './provenance.ts'
 import { PACKAGE_JSON, compareStrings, composeTemplate } from './compose.ts'
 import { runGitOrThrow, isInsideWorkTree, assertGitAvailable } from './git.ts'
 
@@ -17,9 +21,12 @@ export interface GenerateOptions {
   template: Template
   /** 只读模板仓库里的这些文件（见 FetchedSource.files），不写时读目录下的所有文件 */
   templateFiles?: ReadonlySet<string>
+  /** 相对路径按 cwd 解析 */
   targetDirectory: string
-  /** 写进根目录 package.json 的 name，默认取目标目录名 */
-  projectName?: string
+  /** 不用进程的 cwd：库里的路径都按调用方给的解析 */
+  cwd: string
+  /** 模板仓库拉到的是哪一份（FetchedSource.origin），和模板名、层一起记进根目录 package.json 的 ruleo.template */
+  origin?: SourceOrigin
 }
 
 export interface GenerateResult {
@@ -41,10 +48,12 @@ const DEPENDENCY_FIELDS = [
 const PACKAGE_NAME_PATTERN = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
 
 export async function generate(options: GenerateOptions): Promise<GenerateResult> {
-  const targetDirectory = path.resolve(options.targetDirectory)
-  const projectName = options.projectName ?? path.basename(targetDirectory)
+  const { cwd } = options
+  const targetDirectory = path.resolve(cwd, options.targetDirectory)
+  // 根目录 package.json 的 name 取目标目录名
+  const projectName = path.basename(targetDirectory)
   validateProjectName(projectName)
-  checkTargetDirectory(options.targetDirectory)
+  checkTargetDirectory(options.targetDirectory, cwd)
   // 写完文件还要用 git：现在就确认，免得没装 git 时留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」
   await assertGitAvailable()
 
@@ -55,7 +64,10 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   )
   const output = new Map(files)
   for (const [file, packageJson] of packageJsons) {
-    const finalized = file === PACKAGE_JSON ? { ...packageJson, name: projectName } : packageJson
+    const finalized =
+      file === PACKAGE_JSON
+        ? withProvenance({ ...packageJson, name: projectName }, options.template, options.origin)
+        : packageJson
     const json = JSON.stringify(normalizePackageJson(finalized), undefined, 2)
     output.set(file, Buffer.from(`${json}\n`))
   }
@@ -68,7 +80,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
       writeFileSync(target, content)
     }
   } catch (error) {
-    throw new CreateError(
+    throw new TemplateError(
       `写入 ${options.targetDirectory} 失败，检查这个目录的写权限后，清空它再运行。\n${String(error)}`,
     )
   }
@@ -84,31 +96,47 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
 
 export function validateProjectName(name: string): void {
   if (!PACKAGE_NAME_PATTERN.test(name) || name.length > 214) {
-    throw new CreateError(
+    throw new TemplateError(
       `项目名 ${name} 不能作为 npm 包名：目录名就是项目名，只能用小写字母、数字和 - . _ ~。`,
     )
   }
 }
 
 /**
- * 目标目录必须不存在或为空；`directory` 按使用者写的原样出现在报错里。
+ * 目标目录必须不存在或为空；`directory` 按使用者写的原样出现在报错里，相对路径按 cwd 解析。
  * CLI 在拉取模板仓库之前先调用一次，免得白等一次拉取。
  */
-export function checkTargetDirectory(directory: string): void {
-  const resolved = path.resolve(directory)
+export function checkTargetDirectory(directory: string, cwd: string): void {
+  const resolved = path.resolve(cwd, directory)
   if (!existsSync(resolved)) return
   let entries: string[]
   try {
     if (!statSync(resolved).isDirectory()) {
-      throw new CreateError(`${directory} 已经存在，而且不是目录，换一个目录名。`)
+      throw new TemplateError(`${directory} 已经存在，而且不是目录，换一个目录名。`)
     }
     entries = readdirSync(resolved)
   } catch (error) {
-    if (error instanceof CreateError) throw error
-    throw new CreateError(`读不了 ${directory}，检查它的权限，或者换一个目录名。\n${String(error)}`)
+    if (error instanceof TemplateError) throw error
+    throw new TemplateError(
+      `读不了 ${directory}，检查它的权限，或者换一个目录名。\n${String(error)}`,
+    )
   }
   if (entries.length > 0) {
-    throw new CreateError(`${directory} 不是空目录，换一个目录名或先清空它。`)
+    throw new TemplateError(`${directory} 不是空目录，换一个目录名或先清空它。`)
+  }
+}
+
+/** 模板自己在 package.json 里写了 ruleo 的其他设置时保留，只加上 template */
+function withProvenance(
+  packageJson: Record<string, unknown>,
+  template: Template,
+  origin: SourceOrigin = {},
+): Record<string, unknown> {
+  const section = packageJson[PROVENANCE_KEY]
+  const others = isRecord(section) ? section : {}
+  return {
+    ...packageJson,
+    [PROVENANCE_KEY]: { ...others, template: provenanceOf(template, origin) },
   }
 }
 

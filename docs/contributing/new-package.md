@@ -5,7 +5,7 @@
 ## 1. 命名和目录 {#naming}
 
 - 配置预设（使用方在配置文件里引用，如 `@ruleo/eslint-config`、`@ruleo/ts-config`）：包名用 `@ruleo/xxx-config`，目录放在 `configs/xxx-config/`
-- 其他包（命令行工具、进产物的运行时包，如 `@ruleo/create`、`@ruleo/frame`）：包名直接写它是什么，目录放在 `packages/xxx/`
+- 其他包（命令行工具、库、进产物的运行时包，如 `@ruleo/templates`、`@ruleo/frame`）：包名直接写它是什么，目录放在 `packages/xxx/`
 - 目录名和包名去掉 `@ruleo/` 后相同；`pnpm-workspace.yaml` 已经包含 `configs/*` 和 `packages/*`，不需要改
 
 一个典型的配置预设：

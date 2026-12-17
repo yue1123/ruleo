@@ -10,9 +10,11 @@ import { realpathSync } from 'node:fs'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
+import type { Config } from './api/plugin.ts'
 import type { Display } from './core/display.ts'
 import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
+import type { Registry } from './core/registry/create.ts'
 import type { UpdatesService } from './core/updates/service.ts'
 
 import { createTrace } from './core/trace.ts'
@@ -21,16 +23,17 @@ import { createDisplay } from './core/display.ts'
 import { renderHelp } from './core/output/help.ts'
 import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { renderError } from './core/output/error.ts'
+import { createLogger } from './core/run/context.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createUpdates } from './core/updates/service.ts'
 import { createRegistry } from './core/registry/create.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
-import { peekGlobalFlags } from './core/command-line/split.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
 import { CliError, cliError, errorMessage } from './core/errors.ts'
 import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
+import { split, peekGlobalFlags } from './core/command-line/split.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
 const CHECK_COMMAND = ['self-update', '--check']
@@ -104,12 +107,7 @@ async function dispatch(
   const cwd = resolveCwd(io.cwd)
   trace.step(`进到内核，进程已经运行 ${performance.now().toFixed(1)}ms；cwd ${cwd}`)
 
-  const { config, file } = await loadConfig(cwd)
-  trace.step(file === undefined ? '没有找到 ruleo.config.ts，只有内置插件' : `配置 ${file}`)
-  // 插件注册进 registry；其余的设置经上下文交给插件
-  const { plugins = [], ...settings } = config
-
-  const registry = createRegistry(plugins, BUILTIN_PLUGINS)
+  const { registry, settings, file, isConfigSkipped } = await loadProject(argv, cwd, io, trace)
   trace.step(
     `注册了 ${String(registry.plugins.length)} 个插件、${String(registry.commands.size)} 条命令`,
   )
@@ -143,11 +141,74 @@ async function dispatch(
     updates,
     isColored,
   }
-  const outcomes = await execute(invocation, environment)
+  const executed = await execute(invocation, environment)
+  // 跳过了项目配置时开头打过警告：通过了也是 ⚠，不能看起来和平常一样
+  const outcomes = isConfigSkipped
+    ? executed.map((outcome) =>
+        outcome.status === 'ok' ? { ...outcome, hasWarnings: true } : outcome,
+      )
+    : executed
   return {
     rendered: renderOutcomes(command, outcomes, flags, { isColored, isDebug: trace.enabled }),
     notice: () => noticeUpdate(io, flags, updates, { trace, isColored }),
   }
+}
+
+interface Project {
+  registry: Registry
+  /** ruleo.config.ts 里 plugins 以外的设置，经上下文交给插件 */
+  settings: Omit<Config, 'plugins'>
+  /** 没有配置文件、或跳过了它时是 undefined */
+  file: string | undefined
+  /** 配置出错、因为命令声明了 standalone 而跳过了它 */
+  isConfigSkipped: boolean
+}
+
+/**
+ * 读 ruleo.config.ts、把插件注册进 registry。要执行的是声明了 standalone 的内置命令时，这一步的错只警告：
+ * 只用内置插件、没有项目设置，照常执行。这类命令（create、self-update）用不到项目配置，不能被它挡住：
+ * 在还没装依赖的仓库里建项目；全局的 ruleo 太旧、读不懂项目配置时，正要靠 self-update 升级
+ */
+async function loadProject(argv: string[], cwd: string, io: Io, trace: Trace): Promise<Project> {
+  try {
+    const { config, file } = await loadConfig(cwd)
+    trace.step(file === undefined ? '没有找到 ruleo.config.ts，只有内置插件' : `配置 ${file}`)
+    const { plugins = [], ...settings } = config
+    return {
+      registry: createRegistry(plugins, BUILTIN_PLUGINS),
+      settings,
+      file,
+      isConfigSkipped: false,
+    }
+  } catch (error) {
+    const command = standaloneCommand(argv)
+    if (command === undefined || !(error instanceof CliError)) throw error
+    createLogger(io, { isDebug: trace.enabled }).warn(
+      `${command} 不依赖项目配置，这次跳过它照常执行；别的命令要先处理好：${error.message}`,
+    )
+    trace.step('项目配置出错，只用内置插件')
+    return {
+      registry: createRegistry([], BUILTIN_PLUGINS),
+      settings: {},
+      file: undefined,
+      isConfigSkipped: true,
+    }
+  }
+}
+
+/** 要执行的命令是声明了 standalone 的内置命令时，返回它的名字。命令行写错了不算：交给后面照常报错 */
+function standaloneCommand(argv: string[]): string | undefined {
+  let command: string | undefined
+  try {
+    command = split(argv).command
+  } catch {
+    return undefined
+  }
+  if (command === undefined) return undefined
+  const isStandalone = BUILTIN_PLUGINS.some(
+    (plugin) => plugin.commands?.[command]?.standalone === true,
+  )
+  return isStandalone ? command : undefined
 }
 
 /** 只提示给终端前的人看；出什么错都不影响这条命令 */

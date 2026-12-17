@@ -12,6 +12,7 @@ import { ai } from './ai/index.ts'
 import { run } from './run/index.ts'
 import { info } from './info/index.ts'
 import { check } from './check/index.ts'
+import { create } from './create/index.ts'
 import { generate } from './generate/index.ts'
 import { selfUpdate } from './self-update/index.ts'
 import { turboDiscover } from './turbo-discover/index.ts'
@@ -21,6 +22,7 @@ export const BUILTIN_PLUGINS: Plugin[] = [
   info(),
   turboDiscover(),
   run(),
+  create(),
   generate(),
   ai(),
   selfUpdate(),

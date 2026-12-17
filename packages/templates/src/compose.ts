@@ -13,7 +13,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import type { Template } from './manifest.ts'
 
 import { isRecord } from './json.ts'
-import { CreateError } from './errors.ts'
+import { TemplateError } from './errors.ts'
 
 export const PACKAGE_JSON = 'package.json'
 
@@ -53,7 +53,7 @@ export function composeTemplate(
         continue
       }
       if (previous !== undefined) {
-        throw new CreateError(
+        throw new TemplateError(
           `${file} 同时出现在${previous} 和${label} 里，只能放在其中一处（只有 ${PACKAGE_JSON} 会合并）。`,
         )
       }
@@ -87,11 +87,11 @@ export class PathRegistry {
       if (existing === undefined) {
         this.entries.set(key, { path: current, label, kind })
       } else if (existing.path !== current) {
-        throw new CreateError(
+        throw new TemplateError(
           `${current}（${label}）和 ${existing.path}（${existing.label}）只差大小写，在不区分大小写的文件系统上会互相覆盖，把其中一个改名。`,
         )
       } else if (existing.kind !== kind) {
-        throw new CreateError(
+        throw new TemplateError(
           `${current} 在${existing.label} 里是${existing.kind}，在${label} 里是${kind}，生成时两者放不进同一个位置，把其中一个改名。`,
         )
       } else if (kind === '文件') {
@@ -121,7 +121,7 @@ export function listTemplateFiles(
 ): string[] {
   const link = symbolicLinkIn(root, prefix)
   if (link !== undefined) {
-    throw new CreateError(
+    throw new TemplateError(
       `${label} 的目录 ${link} 是符号链接，可能指到模板仓库外面，换成真正的目录。`,
     )
   }
@@ -148,7 +148,7 @@ function listFiles(directory: string, label: string, prefix = ''): string[] {
     if (SKIPPED_NAMES.has(entry.name)) continue
     const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`
     if (entry.isSymbolicLink()) {
-      throw new CreateError(
+      throw new TemplateError(
         `${label} 里的 ${relative} 是符号链接，生成项目时不会复制符号链接，换成普通文件。`,
       )
     }
@@ -163,9 +163,9 @@ function parsePackageJson(content: Buffer, where: string): Record<string, unknow
   try {
     parsed = JSON.parse(content.toString('utf8'))
   } catch (error) {
-    throw new CreateError(`${where} 不是合法的 JSON，修正后再运行。\n${String(error)}`)
+    throw new TemplateError(`${where} 不是合法的 JSON，修正后再运行。\n${String(error)}`)
   }
-  if (!isRecord(parsed)) throw new CreateError(`${where} 要写成对象。`)
+  if (!isRecord(parsed)) throw new TemplateError(`${where} 要写成对象。`)
   return parsed
 }
 
@@ -196,7 +196,7 @@ class JsonMerger {
         result[key] = mergeArrays(existing, value)
       } else if (JSON.stringify(existing) !== JSON.stringify(value)) {
         const previous = this.origins.get(originKey) ?? '前面的层'
-        throw new CreateError(
+        throw new TemplateError(
           `${file} 的 ${childPath} 在${previous} 和${label} 里写了不同的值，只在其中一处写它。`,
         )
       }

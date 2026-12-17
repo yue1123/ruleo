@@ -1,18 +1,14 @@
 /**
- * 测试用的临时模板仓库：写入文件，按需 git init 并提交，真实运行 CLI。
+ * 测试用的临时模板仓库：写入文件，按需 git init 并提交。
  */
 
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterAll } from 'vitest'
-import { fileURLToPath } from 'node:url'
-import { spawnSync, execFileSync } from 'node:child_process'
-import { rmSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { rmSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 
 import type { Template } from '../src/manifest.ts'
-
-const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLI = path.join(PKG_ROOT, 'src/cli.ts')
 
 const temporaryDirectories: string[] = []
 
@@ -100,34 +96,4 @@ export function git(cwd: string, ...gitArguments: string[]): string {
       GIT_COMMITTER_EMAIL: 'test@example.com',
     },
   }).trim()
-}
-
-export interface CliResult {
-  status: number | null
-  stdout: string
-  stderr: string
-}
-
-/** 非交互地运行 CLI（stdin 不是终端） */
-export function runCli(cwd: string, ...cliArguments: string[]): CliResult {
-  return runCliWithEnvironment(cwd, {}, ...cliArguments)
-}
-
-/** 同 runCli，额外设置环境变量 */
-export function runCliWithEnvironment(
-  cwd: string,
-  environment: Record<string, string>,
-  ...cliArguments: string[]
-): CliResult {
-  const result = spawnSync(process.execPath, [CLI, ...cliArguments], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, ...environment },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
-}
-
-export function readJson(file: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
 }

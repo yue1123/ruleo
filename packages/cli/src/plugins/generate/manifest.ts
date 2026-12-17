@@ -14,7 +14,7 @@
  *     }
  *   }
  *
- * 严格校验，写法照 @ruleo/create 的 templates.json：多余的键、类型不对、目录不存在都报错。
+ * 严格校验，写法照 @ruleo/templates 的 templates.json：多余的键、类型不对、目录不存在都报错。
  * 这些都是模板仓库的问题，模板仓库的 CI 跑一遍 generate 就能拦下，所以宁可报错也不猜。
  */
 
@@ -33,7 +33,7 @@ export const MANIFEST_FILE = 'generators.json'
 /** 本 CLI 认识的格式版本；模板仓库改了结构时加一，旧 CLI 提示升级，而不是生成出错的文件 */
 const SCHEMA_VERSION = 1
 
-/** 生成器名写在命令行上，和 @ruleo/create 的模板名同一个写法 */
+/** 生成器名写在命令行上，和 @ruleo/templates 的模板名同一个写法 */
 const GENERATOR_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 /** 选项名是模板里的变量名 */
 const OPTION_NAME = /^[a-z][a-zA-Z0-9]*$/u

@@ -18,6 +18,7 @@ it('没装 git 时在写入文件之前报错：照报错装好 git 再运行，
       templateRoot,
       template: BASIC_TEMPLATE,
       targetDirectory,
+      cwd: templateRoot,
     }),
   ).rejects.toThrow('没有找到 git，先安装 git 再运行。')
   expect(existsSync(targetDirectory)).toBe(false)

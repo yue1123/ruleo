@@ -18,6 +18,7 @@
     info layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
   turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
   run                 列出各包的脚本，搜索、选一个运行（run）
+  create              从模板仓库创建项目，lint、检查、hooks、测试都已配好（create）
   generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
     generate list     列出生成器，每个带一条能直接运行的用法（generate）
     generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
@@ -511,6 +512,14 @@ export default defineConfig({
 
 说明里的换行和连续空白压成一个空格，列表里一个脚本占一行。
 
+## create {#create}
+
+```
+用法：pnpm ruleo create [<directory>] [--template <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
+```
+
+从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并在根目录 `package.json` 的 `ruleo.template` 记下模板和来源。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](./create)。
+
 ## generate {#generate}
 
 ```
@@ -587,7 +596,9 @@ export default defineConfig({
 | `names.<生成器>.description` | 必填。名字不符合时写在报错里，也显示在生成器列表里                                                      |
 | `names.<生成器>.example`     | 代替模板仓库给的例子。模板的例子不符合项目规则时必须写，因为 agent 会照着例子写                         |
 
-私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`。
+没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 项目创建时记下的来源（根目录 `package.json` 的 [`ruleo.template`](./create#provenance) 里的 `source`，连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 从 git 地址创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里和记下的 `ref` 都不用；`ruleo.template` 写坏了时报 `GENERATE_PROVENANCE_INVALID`。
+
+私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`，`ruleo create` 也不会把这样的地址记进 `ruleo.template`。
 
 ### --json 的字段 {#generate-json}
 
@@ -1235,7 +1246,7 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `OPTION_BEFORE_SUBCOMMAND`                                               | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
 | `OPTION_BEFORE_COMMAND`                                                  | 命令名前面写了全局参数以外的参数                                                                                                                                                                           |
 | `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对                                                                                                                                                                        |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                                                 |
 | `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                        |
 | `WORKSPACE_INVALID`                                                      | 某个包的 `package.json` 写错；`pnpm-workspace.yaml` 的 `packages` 认不出来，用 `pnpm ls` 也列不出包                                                                                                        |
 | `CWD_NOT_FOUND`                                                          | 当前目录已经被删除或改名                                                                                                                                                                                   |
@@ -1283,8 +1294,10 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `AI_PUSH_CONFIRM_REQUIRED`                                               | `ai push`：没有终端又没写 `--yes`                                                                                                                                                                          |
 | `AI_PUSH_DENIED`、`AI_PUSH_FAILED`                                       | `ai push`：没有写权限；提交或推送失败                                                                                                                                                                      |
 | `AI_GIT_NOT_FOUND`                                                       | `ai`：没装 git                                                                                                                                                                                             |
+| `CREATE_*`                                                               | `create`：见 [创建项目的参考](./create#errors)                                                                                                                                                             |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
+| `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                                |
 | `GENERATE_CONFIG_INVALID`                                                | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
 | `GENERATE_MANIFEST_INVALID`                                              | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
 | `GENERATE_TEMPLATE_INVALID`                                              | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
@@ -1309,4 +1322,4 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`                                                                                                                       |
 | `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈                                                                                                              |
 
-内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`GENERATE_*`、`AI_*`、`SELF_UPDATE_*`、`CHANGELOG_*`）在各插件里。
+内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`CREATE_*`、`GENERATE_*`、`AI_*`、`SELF_UPDATE_*`、`CHANGELOG_*`）在各插件里。

@@ -25,7 +25,7 @@ README.md 等          模板仓库自己的文件，不会进入生成的项目
 }
 ```
 
-每个字段的含义见 [create-ruleo 参考：templates.json](/reference/create#manifest)。`schemaVersion` 只在清单的结构变了、旧版 CLI 读不懂时才加一，新增模板、改层的内容都不用改它。
+每个字段的含义见 [创建项目的参考：templates.json](/reference/create#manifest)。`schemaVersion` 只在清单的结构变了、旧版 ruleo 读不懂时才加一，新增模板、改层的内容都不用改它。
 
 ## 生成项目时怎么组合 {#compose}
 
@@ -111,12 +111,12 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 ### 1. 用本地的模板仓库生成一个项目 {#local}
 
 ```sh
-node <ruleo 路径>/packages/create/src/cli.ts my-app --template vue-app --source ../fe-templates
+node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --source ../fe-templates
 ```
 
 `--source` 指向本地目录、并且不写 `--ref` 时，CLI 直接读工作区的文件，改了不用先提交；被 `.gitignore` 忽略的文件（`.env.local`、`dist/` 等）不会被复制。加上 `--ref my-branch` 则按 git 提交拉取，适合确认提交后的结果。
 
-`create-ruleo` 还没有发布，所以这里直接运行 ruleo 仓库里的源码。给生成的项目装依赖的办法见 [共享包发布之前怎么试用](./#before-publish)。
+`@ruleo/cli` 还没有发布，所以这里直接运行 ruleo 仓库里 ruleo 的源码（`pnpm create @ruleo` 运行的也是它）。给生成的项目装依赖的办法见 [共享包发布之前怎么试用](./#before-publish)。
 
 ### 2. 在生成的项目里跑通检查 {#checklist}
 

@@ -4,7 +4,7 @@
 
 import path from 'node:path'
 
-import { CreateError, PathRegistry } from '@ruleo/create'
+import { PathRegistry, TemplateError } from '@ruleo/templates'
 
 import type { FileStatus } from './types.ts'
 import type { Variables, TemplateFile } from './template.ts'
@@ -67,7 +67,7 @@ function register(paths: PathRegistry, file: string, source: string): string | u
   try {
     return paths.add(file, source)
   } catch (error) {
-    if (!(error instanceof CreateError)) throw error
+    if (!(error instanceof TemplateError)) throw error
     throw generateError(
       'INVALID_PATH',
       `换一个名字或 --set 的值，或在模板仓库里改文件名：${error.message}`,

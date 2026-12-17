@@ -31,9 +31,9 @@ describe('readManifest', () => {
     )
   })
 
-  it('schemaVersion 比 CLI 新时提示升级 CLI', () => {
+  it('schemaVersion 比 ruleo 认识的新时提示升级 ruleo', () => {
     expect(() => readManifest(withManifest({ schemaVersion: 2, templates: {} }))).toThrow(
-      '升级 @ruleo/create 后再运行',
+      '升级 ruleo 后再运行（pnpm ruleo self-update）',
     )
   })
 

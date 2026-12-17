@@ -1,9 +1,18 @@
-export type { FetchedSource } from './source.ts'
 export type { ComposedTemplate } from './compose.ts'
 export type { Manifest, Template } from './manifest.ts'
+export type { TemplateProvenance } from './provenance.ts'
 export type { GenerateResult, GenerateOptions } from './generate.ts'
-export { CreateError } from './errors.ts'
-export { DEFAULT_REF, fetchSource, DEFAULT_SOURCE } from './source.ts'
+export type {
+  FetchOptions,
+  SourceOrigin,
+  ChosenSource,
+  FetchedSource,
+  SourceSetting,
+} from './source.ts'
+export { TemplateError } from './errors.ts'
+export { assertGitAvailable } from './git.ts'
+export { readProvenance } from './provenance.ts'
 export { readManifest, MANIFEST_FILE, SCHEMA_VERSION } from './manifest.ts'
 export { PathRegistry, composeTemplate, listTemplateFiles } from './compose.ts'
 export { generate, validateProjectName, checkTargetDirectory } from './generate.ts'
+export { DEFAULT_REF, fetchSource, chooseSource, DEFAULT_SOURCE } from './source.ts'

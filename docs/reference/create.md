@@ -1,39 +1,50 @@
-# create-ruleo
+# 创建项目：create-ruleo 和 ruleo create
 
-`@ruleo/create` 提供的命令。怎么用见 [快速开始](/guide/getting-started) 和 [创建项目](/guide/create/)，生成的项目里有什么见 [认识生成的项目](/guide/project)；模板仓库怎么组织，见 [维护模板仓库](/guide/create/templates)。
+`pnpm create @ruleo` 和 `pnpm ruleo create` 是同一条命令：`@ruleo/create` 只把参数原样转给 `@ruleo/cli` 的 `create`，提问、报错、输出和退出码都一样。怎么用见 [快速开始](/guide/getting-started) 和 [创建项目](/guide/create/)，生成的项目里有什么见 [认识生成的项目](/guide/project)；模板仓库怎么组织，见 [维护模板仓库](/guide/create/templates)。
 
 ## 命令行 {#cli}
 
-```
-create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
+```sh
+pnpm create @ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
+pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 ```
 
-用 `pnpm create @ruleo` 调用时，后面的参数原样传给 `create-ruleo`。
+| 参数             | 说明                                                            | 默认值                                                            |
+| ---------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `目录`           | 项目目录，目录名写进 `package.json` 的 `name`。必须不存在或为空 | 终端里询问；没有终端时必填                                        |
+| `-t, --template` | 模板名，取模板仓库 `templates.json` 里的键                      | 终端里列出供选择；没有终端时必填                                  |
+| `--source`       | 模板仓库：git 地址，或本地目录、git bundle 文件（相对当前目录） | `ruleo.config.ts` 的 `generate.source`；都没有时必填（暂无默认值） |
+| `--ref`          | 分支、tag 或 commit（完整的 40 位 SHA）                         | 没写 `--source` 时用 `generate.ref`，否则 `main`                  |
 
-| 参数             | 说明                                                            | 默认值                           |
-| ---------------- | --------------------------------------------------------------- | -------------------------------- |
-| `目录`           | 项目目录，目录名写进 `package.json` 的 `name`。必须不存在或为空 | 终端里询问；非交互环境必填       |
-| `-t, --template` | 模板名，取模板仓库 `templates.json` 里的键                      | 终端里列出供选择；非交互环境必填 |
-| `--source`       | 模板仓库：git 地址，或本地目录                                  | 暂无，必填                       |
-| `--ref`          | 分支、tag 或 commit（完整的 40 位 SHA）                         | `main`                           |
-| `-h, --help`     | 显示帮助                                                        | —                                |
+还有 ruleo 每个命令都有的 `--help`、`--json`、`--debug`。`create` 不依赖项目配置：当前目录往上找到的 `ruleo.config.ts` 读不了时（比如还没 `pnpm install` 的仓库），只在 stderr 警告一句，照常创建，这时也用不到它的 `generate.source`。`--patch` 会报错：创建项目要新建整个目录和 git 仓库，没有补丁可给。
 
 `--help` 的输出：
 
 ```
-用法：create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
+用法：pnpm ruleo create [<directory>] [--template <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
 
-从模板仓库创建项目，沿用 @ruleo/* 的统一规范（TS、lint、样式检查、依赖检查、Git hooks、测试）。
-用哪些工具由模板决定，创建时不能关掉；要调整某条规则，在生成的配置文件里用共享包的 rules 选项。
+从模板仓库创建项目，lint、检查、hooks、测试都已配好（create）
 
-  目录             项目目录，目录名就是 package.json 的 name；不写时询问
-  -t, --template   模板名；不写时列出模板仓库里的模板供选择
-  --source         模板仓库：git 地址，或本地目录（调试模板用，不写 --ref 时直接读工作区）
-  --ref            分支、tag 或 commit，默认 main
-  -h, --help       显示帮助
+位置参数：
+  <directory>         项目目录，目录名就是 package.json 的 name；不写时在终端里询问
+
+参数：
+  -t, --template <值>  模板名；不写时列出模板仓库里的模板供选择
+  --source <值>       模板仓库：git 地址，或本地目录（调试模板用，不写 --ref 时直接读工作区）；不写时用 ruleo.config.ts 的 generate.source，再其次是默认的模板仓库
+  --ref <值>          模板仓库的分支、tag 或 commit，默认 main
 ```
 
-### `--source` 和 `--ref` 怎么决定读什么 {#source}
+用 `pnpm create @ruleo --help` 看到的是同一份，用法一行也写的是 `pnpm ruleo create`。
+
+### 从哪个模板仓库拉 {#source}
+
+按顺序取第一个有的：
+
+1. `--source`（和 `--ref`）
+2. 往上找到的 `ruleo.config.ts` 里的 `generate.source`（和 `generate.ref`；只写了 `ref` 时它配的是默认的模板仓库，和 `ruleo generate` 一样），本地目录相对 `ruleo.config.ts` 所在的目录。和 [`ruleo generate`](./ruleo#generate-config) 用的是同一个模板仓库
+3. 默认的模板仓库：还没有定，现在走到这一步就报 `CREATE_NO_SOURCE`
+
+`--source` 和 `--ref` 怎么决定读什么：
 
 | `--source` | 写了 `--ref`            | 没写 `--ref`                   |
 | ---------- | ----------------------- | ------------------------------ |
@@ -44,13 +55,75 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 
 拉取用的是 `git init` + `git fetch --depth 1 <地址> <ref>`，而不是 `git clone --branch`，所以 ref 可以是 commit，但要写完整的 SHA。拉到的文件放在系统临时目录里，生成完就删除。
 
+### 输出 {#output}
+
+```
+✓ create（create）
+
+  已创建 my-app：模板 vue-app，46 个文件
+  模板来源  /Users/me/fe-templates（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）
+
+  接下来
+    cd my-app
+    pnpm install
+    pnpm dev
+    pnpm build
+    pnpm verify
+```
+
+目标目录已经在一个 git 仓库里时多一行「目标目录已经在一个 git 仓库里，没有执行 git init」。目标目录在一个 pnpm 工作区里时，stderr 上先提醒一句（状态是 `⚠`，照样生成）：生成的是一个独立的仓库，往已有的仓库里加包应该用 `ruleo generate`。
+
+`--json` 时 `items[0].data` 是：
+
+| 字段             | 说明                                                |
+| ---------------- | --------------------------------------------------- |
+| `project`        | 写进 `package.json` 的 `name`                       |
+| `directory`      | 项目目录的绝对路径                                  |
+| `template`       | 模板名                                              |
+| `source`         | 模板仓库和版本，给人看的                            |
+| `files`          | 写入的文件，相对项目目录，排好序                    |
+| `gitInitialized` | 有没有执行 `git init`                               |
+| `next`           | 接下来要运行的命令，按顺序（`cd`、`pnpm install`…） |
+
 ### 退出码 {#exit-codes}
 
-| 退出码 | 含义                                   |
-| ------ | -------------------------------------- |
-| `0`    | 创建成功                               |
-| `1`    | 参数、模板仓库或目标目录有问题，见报错 |
-| `130`  | 在询问时按了 Ctrl+C 取消               |
+| 退出码 | 含义                                                  |
+| ------ | ----------------------------------------------------- |
+| `0`    | 创建成功                                              |
+| `2`    | 参数、模板仓库或目标目录有问题，见报错和 `error.code` |
+| `130`  | 在询问时按了 Esc 或 Ctrl+C 取消                       |
+
+## 记下的模板来源 {#provenance}
+
+生成的项目在根目录 `package.json` 里记下自己是从哪个模板、哪一份模板仓库来的：
+
+```json
+{
+  "ruleo": {
+    "template": {
+      "name": "vue-app",
+      "layers": ["base", "eslint", "stylelint", "depcheck", "knip", "vitest", "msw", "http"],
+      "source": "git@git.example.com:web/templates.git",
+      "ref": "main",
+      "commit": "4fd5cfa…"
+    }
+  }
+}
+```
+
+| 字段     | 什么时候有                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | 总有，模板名                                                                                                                                                           |
+| `layers` | 总有，模板用到的层，按组合的顺序                                                                                                                                       |
+| `source` | 按 git 地址拉取时。只在这台机器上有效的不记（本地目录、git bundle 文件、`file://` 地址、绝对路径，换一台机器就拉不下来）；地址里带着密码时也不记，免得把密码提交进项目 |
+| `ref`    | 和 `source` 一起出现，就是拉取时用的 ref                                                                                                                               |
+| `commit` | 按 git 拉取时（包括本地目录写了 `--ref`），拉到的那个提交；读工作区时没有                                                                                              |
+
+`ruleo generate` 没写 `--source`、`ruleo.config.ts` 里也没配 `generate.source` 时，从这里记下的 `source` 和 `ref` 拉生成器，所以新项目里不用再写一遍模板仓库的地址。以后「给项目加一层」「对照模板看落后了多少」也读这里。这一段由工具写，不要手改；写坏了时 `ruleo generate` 报 `GENERATE_PROVENANCE_INVALID`。
+
+::: info 为什么写在 package.json 里
+写成 `ruleo.config.ts` 的话，模板里的 Knip 会把它报成没人用的文件，tsconfig 也没有包含它，新项目第一次 `pnpm verify` 就失败；而且它是给人改的配置，在提交检查的关键路径里。`package.json` 本来就由生成过程改写（`name`、依赖排序），JSON 也不会被 Knip、tsc、ESLint 当成代码。copier（`.copier-answers.yml`）、cruft（`.cruft.json`）、create-t3-app（`ct3aMetadata`）都会这样记下来源。
+:::
 
 ## templates.json {#manifest}
 
@@ -68,12 +141,12 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 }
 ```
 
-| 字段                           | 说明                                                                    |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `schemaVersion`                | 清单格式的版本，现在必须是 `1`。比 CLI 认识的版本新时报错，提示升级 CLI |
-| `templates`                    | 模板表，键是模板名，至少要有一个模板                                    |
-| `templates.<模板>.description` | 一句说明，选择模板和报错时显示给使用者，不能为空                        |
-| `templates.<模板>.layers`      | 按顺序叠加的层名，对应 `layers/<层>/` 目录；不能重复，可以是空数组      |
+| 字段                           | 说明                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `schemaVersion`                | 清单格式的版本，现在必须是 `1`。比 ruleo 认识的版本新时报错，提示升级 ruleo |
+| `templates`                    | 模板表，键是模板名，至少要有一个模板                                      |
+| `templates.<模板>.description` | 一句说明，选择模板和报错时显示给使用者，不能为空                          |
+| `templates.<模板>.layers`      | 按顺序叠加的层名，对应 `layers/<层>/` 目录；不能重复，可以是空数组        |
 
 模板名和层名都是目录名，只能用小写字母、数字和 `-`。每个模板必须有对应的 `templates/<模板>/` 目录，每个层必须有对应的 `layers/<层>/` 目录。多余的字段会报错，避免写错字段名却没有发现。
 
@@ -81,31 +154,32 @@ create-ruleo [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 
 ## 报错 {#errors}
 
-CLI 自己的报错，第一行都是一句完整的说明，写明怎么改。选项写错时（不认识的选项、`--ref` 后面没有值）打印的是 Node 的英文报错，不在下表里。
+报错的第一行都是一句完整的说明，写明怎么改；`--json` 时 `error.code` 是下面的 code。参数写错（不认识的参数、`--ref` 后面没有值、位置参数多了）由 ruleo 统一报，code 见 [ruleo 的报错](./ruleo#errors)。
 
-| 报错（开头）                                  | 原因和改法                                                     |
-| --------------------------------------------- | -------------------------------------------------------------- |
-| `还没有配置默认的模板仓库`                    | 没写 `--source`，用它指定模板仓库                              |
-| `非交互环境下要写出项目目录`                  | CI、agent 里运行时必须写目录                                   |
-| `非交互环境下要用 --template 指定模板`        | CI、agent 里运行时必须写模板，报错里列出了可选的模板           |
-| `只能写一个目录`                              | 位置参数写了不止一个                                           |
-| `模板仓库里没有模板 xxx`                      | 模板名写错，报错里列出了可选的模板                             |
-| `拉取模板仓库 … 失败`                         | 地址或 ref 写错，或者本机没有权限；后面附带 git 的原始报错     |
-| `没有找到 git`                                | 本机没有安装 git；写入任何文件之前就会检查                     |
-| `列出 … 里的文件失败`                         | 读本地模板仓库的工作区时 `git ls-files` 失败，先检查仓库本身   |
-| `项目名 … 不能作为 npm 包名`                  | 目录名不符合 npm 包名规则，改成小写字母、数字和 `-`            |
-| `… 不是空目录`                                | 目标目录里已经有文件，换一个目录或先清空                       |
-| `… 已经存在，而且不是目录`                    | 目标路径是一个文件，换一个目录名                               |
-| `读不了 …`                                    | 目标目录没有读权限                                             |
-| `写入 … 失败`                                 | 目标目录没有写权限；检查权限后清空目录再运行                   |
-| `… 里的 … 是符号链接`                         | 模板里有符号链接，CLI 不复制符号链接，换成普通文件             |
-| `… 的目录 … 是符号链接`                       | 模板或层的目录是符号链接，可能指到模板仓库外面，换成真正的目录 |
-| `templates.json 是符号链接`                   | 同上，换成普通文件                                             |
-| `模板仓库根目录没有 templates.json`           | `--source` 指向的不是模板仓库                                  |
-| `… 只认识第 1 版，升级 @ruleo/create 后再运行` | 模板仓库的清单格式比 CLI 新                                    |
-| `templates.json 的 …`                         | 清单写错，按报错改对应字段                                     |
-| `… 在层 a 和层 b 里写了不同的值`              | 两个层的 `package.json` 给同一个键写了不同的值，只在其中一处写 |
-| `… 同时出现在层 a 和模板 b 里`                | 同一个文件出现在两个地方，只保留一处                           |
-| `…（层 a）和 …（模板 b）只差大小写`           | 两处的路径只差大小写，不区分大小写的文件系统上会互相覆盖，改名 |
-| `… 在层 a 里是文件，在模板 b 里是目录`        | 同一个路径一处是文件、一处是目录，生成时放不下，改名           |
-| `项目已生成，但 git init 失败`                | 文件已经写入，在项目目录里手动运行 `git init`                  |
+| code                        | 报错（开头）                                                                     | 原因和改法                                                  |
+| --------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `CREATE_NO_SOURCE`          | `加上 --source <模板仓库的 git 地址或本地目录>`                                  | 没写 `--source`，配置里也没有，又还没有默认的模板仓库       |
+| `CREATE_DIRECTORY_REQUIRED` | `写上项目目录`                                                                   | 没有终端（CI、agent、管道）时必须写目录                     |
+| `CREATE_TEMPLATE_REQUIRED`  | `加上 --template <模板>`                                                         | 没有终端时必须写模板，报错里列出了可选的模板                |
+| `CREATE_UNKNOWN_TEMPLATE`   | `把 --template 换成下面其中一个`                                                 | 模板名写错，报错里列出了可选的模板                          |
+| `CREATE_EMPTY_OPTION`       | `给 --source 写上值，或去掉它`                                                   | 参数写了却是空的，多半是脚本里的变量没有值                  |
+| `CREATE_PATCH_UNSUPPORTED`  | `去掉 --patch`                                                                   | 创建项目不能只输出补丁                                      |
+| `CREATE_INVALID_NAME`       | `项目名 … 不能作为 npm 包名`                                                     | 目录名不符合 npm 包名规则，改成小写字母、数字和 `-`         |
+| `CREATE_TARGET_UNAVAILABLE` | `… 不是空目录`、`… 已经存在，而且不是目录`、`读不了 …`                           | 目标目录里已经有文件、目标路径是文件、没有读权限            |
+| `CREATE_GIT_MISSING`        | `没有找到 git`                                                                   | 本机没有安装 git；拉取之前、写入任何文件之前就会检查        |
+| `CREATE_FETCH_FAILED`       | `拉取模板仓库 … 失败`、`列出 … 里的文件失败`                                     | 地址或 ref 写错、本机没有权限；后面附带 git 的原始报错      |
+| `CREATE_MANIFEST_INVALID`   | `模板仓库根目录没有 templates.json`、`templates.json 的 …`、`升级 ruleo 后再运行` | `--source` 指向的不是模板仓库、清单写错、清单格式比 ruleo 新 |
+| `CREATE_WRITE_FAILED`       | 见下                                                                             | 组合模板或写入时出错                                        |
+
+`CREATE_WRITE_FAILED` 的几种报错：
+
+| 报错（开头）                           | 原因和改法                                                     |
+| -------------------------------------- | -------------------------------------------------------------- |
+| `写入 … 失败`                          | 目标目录没有写权限；检查权限后清空目录再运行                   |
+| `… 里的 … 是符号链接`                  | 模板里有符号链接，不复制符号链接，换成普通文件                 |
+| `… 的目录 … 是符号链接`                | 模板或层的目录是符号链接，可能指到模板仓库外面，换成真正的目录 |
+| `… 在层 a 和层 b 里写了不同的值`       | 两个层的 `package.json` 给同一个键写了不同的值，只在其中一处写 |
+| `… 同时出现在层 a 和模板 b 里`         | 同一个文件出现在两个地方，只保留一处                           |
+| `…（层 a）和 …（模板 b）只差大小写`    | 两处的路径只差大小写，不区分大小写的文件系统上会互相覆盖，改名 |
+| `… 在层 a 里是文件，在模板 b 里是目录` | 同一个路径一处是文件、一处是目录，生成时放不下，改名           |
+| `项目已生成，但 git init 失败`         | 文件已经写入，在项目目录里手动运行 `git init`                  |

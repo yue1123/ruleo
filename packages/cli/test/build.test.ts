@@ -60,7 +60,7 @@ describe('构建产物', () => {
       ...Object.values(publishConfig.bin),
       ...Object.values(publishConfig.exports).flatMap((entry) => Object.values(entry)),
     ]
-    expect(files).toHaveLength(5)
+    expect(files).toHaveLength(7)
     for (const file of files) {
       const built = path.join(build.directory, path.relative('dist', file))
       expect(existsSync(built), file).toBe(true)

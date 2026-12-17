@@ -88,6 +88,13 @@ export function createRegistry(plugins: Plugin[], builtins: Plugin[] = []): Regi
 function addCommands(registry: Registry, plugin: Plugin, isBuiltin: boolean): void {
   const commands = Object.entries(plugin.commands ?? {})
   for (const [name, declaration] of commands) {
+    // 内核要在读 ruleo.config.ts 之前就知道哪些命令不依赖它，外部插件这时还没加载：写了也不会生效
+    if (!isBuiltin && declaration.standalone !== undefined) {
+      throw cliError(
+        'PLUGIN_INVALID',
+        `插件「${plugin.name}」的命令 ${name}：去掉 standalone。只有 ruleo 的内置命令能声明不依赖项目配置，外部插件本身就是从 ruleo.config.ts 加载的。`,
+      )
+    }
     const existing = registry.commands.get(name)
     if (existing !== undefined) {
       throw cliError(

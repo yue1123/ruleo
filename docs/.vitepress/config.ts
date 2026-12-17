@@ -139,7 +139,7 @@ const NAV: DefaultTheme.NavItem[] = [
           { text: 'conventions() 选项', link: '/reference/vite/conventions' },
           { text: 'tsconfig 预设', link: '/reference/typescript' },
           { text: 'Git hooks 规则', link: '/reference/git-hooks/rules' },
-          { text: 'create-ruleo 参数', link: '/reference/create' },
+          { text: '创建项目的参数', link: '/reference/create' },
         ],
       },
     ],
@@ -282,7 +282,7 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
     items: [{ text: 'conventions() 选项', link: '/reference/vite/conventions' }],
   },
   { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
-  { text: '创建项目', items: [{ text: 'create-ruleo', link: '/reference/create' }] },
+  { text: '创建项目', items: [{ text: 'create-ruleo / ruleo create', link: '/reference/create' }] },
   { text: '命令行', items: [{ text: 'ruleo 的命令', link: '/reference/ruleo' }] },
 ]
 
@@ -365,7 +365,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: 'Tailwind', link: '/contributing/tailwind' },
       { text: '@ruleo/frame', link: '/contributing/frame' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
-      { text: 'create-ruleo', link: '/contributing/create' },
+      { text: '创建项目', link: '/contributing/create' },
       { text: 'ruleo CLI（实施方案）', link: '/contributing/ruleo-cli' },
     ],
   },

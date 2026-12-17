@@ -8,7 +8,7 @@
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 
-import { CreateError } from './errors.ts'
+import { TemplateError } from './errors.ts'
 
 const execute = promisify(execFile)
 
@@ -64,7 +64,7 @@ async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Prom
     const failed = error as Error & { code?: unknown; stdout: string; stderr: string }
     // git 跑起来又失败了时 code 是退出码，被信号结束时是 null；是字符串说明没跑起来
     if (typeof failed.code === 'string') {
-      throw new CreateError(`没有找到 git，先安装 git 再运行。\n${failed.message}`)
+      throw new TemplateError(`没有找到 git，先安装 git 再运行。\n${failed.message}`)
     }
     return { isOk: false, stdout: failed.stdout, stderr: failed.stderr }
   }
@@ -77,7 +77,7 @@ export async function runGitOrThrow(
   message: string,
 ): Promise<string> {
   const { isOk, stdout, stderr } = await runGit(gitArguments, options)
-  if (!isOk) throw new CreateError(`${message}\n${stderr.trim()}`)
+  if (!isOk) throw new TemplateError(`${message}\n${stderr.trim()}`)
   return stdout
 }
 

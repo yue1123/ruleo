@@ -1,0 +1,63 @@
+/**
+ * create 的报错：都是 UsageError（使用者能修），code 带 `CREATE_` 前缀，`--json` 和测试按它区分。
+ * 第一句是改法，只写参数不写命令名：`pnpm create @ruleo` 和 `pnpm ruleo create` 看到的是同一句。
+ * @ruleo/templates 的报错（TemplateError）按出错的步骤归类，原文不改。
+ */
+
+import { TemplateError } from '@ruleo/templates'
+
+import { UsageError } from '../../index.ts'
+
+export type CreateErrorCode =
+  // 命令行
+  | 'EMPTY_OPTION'
+  | 'PATCH_UNSUPPORTED'
+  | 'DIRECTORY_REQUIRED'
+  | 'TEMPLATE_REQUIRED'
+  | 'UNKNOWN_TEMPLATE'
+  // 目标目录：名字不能做包名、已存在且不是空目录
+  | 'INVALID_NAME'
+  | 'TARGET_UNAVAILABLE'
+  // 本机没装 git：拉取、读工作区、git init 都要用
+  | 'GIT_MISSING'
+  // 模板仓库：没配、拉不下来、templates.json 写错了
+  | 'NO_SOURCE'
+  | 'FETCH_FAILED'
+  | 'MANIFEST_INVALID'
+  // 组合和写入：模板的层之间冲突、写不进去、没有 git
+  | 'WRITE_FAILED'
+
+export function createError(code: CreateErrorCode, message: string, cause?: unknown): UsageError {
+  return new UsageError(message, { code: `CREATE_${code}`, cause })
+}
+
+/** TemplateError 换成带 `code` 的报错，其余的原样抛出 */
+export function rethrowAs(code: CreateErrorCode, error: unknown): never {
+  if (error instanceof TemplateError) throw createError(code, error.message, error)
+  throw error
+}
+
+/** 执行 `step`，它抛出的 TemplateError 换成带 `code` 的报错 */
+export async function asCreateError<Value>(
+  code: CreateErrorCode,
+  step: () => Promise<Value> | Value,
+): Promise<Value> {
+  try {
+    // await 在 try 里：异步的失败也要在这里换
+    return await step()
+  } catch (error) {
+    rethrowAs(code, error)
+  }
+}
+
+/**
+ * 写了参数、值却是空的：多半是脚本里的变量没有值。空的 ref 是远端的 HEAD、空的目录就是当前目录，都会悄悄弄错
+ */
+export function rejectEmpty(
+  name: 'directory' | 'ref' | 'source' | 'template',
+  value: string | undefined,
+): void {
+  if (value?.trim() !== '') return
+  const label = name === 'directory' ? '项目目录' : `--${name}`
+  throw createError('EMPTY_OPTION', `给 ${label} 写上值，或去掉它：现在是空的。`)
+}

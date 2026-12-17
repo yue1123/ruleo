@@ -46,7 +46,7 @@ pnpm 默认只对版本不符打一条警告、照样安装，结果是装好之
 ## 1. 创建项目 {#create}
 
 ::: warning 共享包还没有发布
-`@ruleo/*` 和 `@ruleo/create` 还没有发布到包注册表，下面的命令现在用不了。想在本机完整试一遍，见 [共享包发布之前怎么试用](./create/#before-publish)。
+`@ruleo/*`（包括 `@ruleo/create` 和 `@ruleo/cli`）还没有发布到包注册表，下面的命令现在用不了。想在本机完整试一遍，见 [共享包发布之前怎么试用](./create/#before-publish)。
 :::
 
 ```sh
@@ -54,20 +54,23 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
 ```
 
 ```
-已创建 my-app：模板 vue-app，45 个文件
-模板来源：<模板仓库地址>#main
+✓ create（create）
 
-接下来：
-  cd my-app
-  pnpm install
-  pnpm dev
-  pnpm build
-  pnpm verify
+  已创建 my-app：模板 vue-app，46 个文件
+  模板来源  <模板仓库地址>#main
+
+  接下来
+    cd my-app
+    pnpm install
+    pnpm dev
+    pnpm build
+    pnpm verify
 ```
 
 - `my-app` 是项目目录，也是 `package.json` 里的 `name`
 - `--template` 是模板名。现在只有 `vue-app`（Vite + Vue Router + Pinia + TanStack Query）
 - `--source` 是模板仓库的地址。模板放在一个独立的 git 仓库里，地址还没有定下来，现在每次都要写
+- 装了 ruleo 的话，`pnpm ruleo create` 是同一条命令
 
 更多用法（指定模板版本、私有仓库的权限、报错怎么办）见 [创建项目](./create/)。
 

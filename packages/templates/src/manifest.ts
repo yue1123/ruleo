@@ -15,7 +15,7 @@ import path from 'node:path'
 import { statSync, lstatSync, existsSync, readFileSync } from 'node:fs'
 
 import { isRecord } from './json.ts'
-import { CreateError } from './errors.ts'
+import { TemplateError } from './errors.ts'
 
 export const MANIFEST_FILE = 'templates.json'
 
@@ -43,41 +43,41 @@ export function readManifest(root: string): Manifest {
   const file = path.join(root, MANIFEST_FILE)
   // 读了它指向的文件，解析失败的报错里会带出那个文件开头的内容
   if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
-    throw new CreateError(
+    throw new TemplateError(
       `${MANIFEST_FILE} 是符号链接，可能指到模板仓库外面，在模板仓库里换成普通文件。`,
     )
   }
   if (!existsSync(file)) {
-    throw new CreateError(`模板仓库根目录没有 ${MANIFEST_FILE}，检查 --source 是否指向模板仓库。`)
+    throw new TemplateError(`模板仓库根目录没有 ${MANIFEST_FILE}，检查 --source 是否指向模板仓库。`)
   }
   let raw: unknown
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
   } catch (error) {
-    throw new CreateError(`${MANIFEST_FILE} 不是合法的 JSON，修正后再运行。\n${String(error)}`)
+    throw new TemplateError(`${MANIFEST_FILE} 不是合法的 JSON，修正后再运行。\n${String(error)}`)
   }
-  if (!isRecord(raw)) throw new CreateError(`${MANIFEST_FILE} 要写成对象。`)
+  if (!isRecord(raw)) throw new TemplateError(`${MANIFEST_FILE} 要写成对象。`)
 
   const { schemaVersion } = raw
   if (typeof schemaVersion === 'number' && schemaVersion > SCHEMA_VERSION) {
-    throw new CreateError(
-      `模板仓库的 ${MANIFEST_FILE} 是第 ${schemaVersion} 版格式，这个 CLI 只认识第 ${SCHEMA_VERSION} 版，升级 @ruleo/create 后再运行。`,
+    throw new TemplateError(
+      `升级 ruleo 后再运行（pnpm ruleo self-update）：模板仓库的 ${MANIFEST_FILE} 是第 ${schemaVersion} 版格式，这个版本只认识第 ${SCHEMA_VERSION} 版。`,
     )
   }
   if (schemaVersion !== SCHEMA_VERSION) {
-    throw new CreateError(`${MANIFEST_FILE} 的 schemaVersion 要写成 ${SCHEMA_VERSION}。`)
+    throw new TemplateError(`${MANIFEST_FILE} 的 schemaVersion 要写成 ${SCHEMA_VERSION}。`)
   }
 
   const unknownKeys = Object.keys(raw).filter(
     (key) => key !== 'schemaVersion' && key !== 'templates',
   )
   if (unknownKeys.length > 0) {
-    throw new CreateError(
+    throw new TemplateError(
       `${MANIFEST_FILE} 只能写 schemaVersion 和 templates，去掉 ${unknownKeys.join('、')}。`,
     )
   }
   if (!isRecord(raw.templates) || Object.keys(raw.templates).length === 0) {
-    throw new CreateError(`${MANIFEST_FILE} 的 templates 要写成对象，至少有一个模板。`)
+    throw new TemplateError(`${MANIFEST_FILE} 的 templates 要写成对象，至少有一个模板。`)
   }
 
   const templates = Object.entries(raw.templates).map(([name, value]) =>
@@ -89,40 +89,46 @@ export function readManifest(root: string): Manifest {
 function readTemplate(root: string, name: string, value: unknown): Template {
   const where = `${MANIFEST_FILE} 的 templates.${name}`
   if (!NAME_PATTERN.test(name)) {
-    throw new CreateError(`模板名 ${name} 只能用小写字母、数字和 -，它也是 templates/ 下的目录名。`)
+    throw new TemplateError(
+      `模板名 ${name} 只能用小写字母、数字和 -，它也是 templates/ 下的目录名。`,
+    )
   }
   if (!isRecord(value)) {
-    throw new CreateError(`${where} 要写成对象：{ "description": "...", "layers": [...] }。`)
+    throw new TemplateError(`${where} 要写成对象：{ "description": "...", "layers": [...] }。`)
   }
   const unknownKeys = Object.keys(value).filter((key) => !TEMPLATE_KEYS.has(key))
   if (unknownKeys.length > 0) {
-    throw new CreateError(`${where} 只能写 description 和 layers，去掉 ${unknownKeys.join('、')}。`)
+    throw new TemplateError(
+      `${where} 只能写 description 和 layers，去掉 ${unknownKeys.join('、')}。`,
+    )
   }
   if (typeof value.description !== 'string' || value.description === '') {
-    throw new CreateError(`${where}.description 要写一句说明，创建时会显示给使用者。`)
+    throw new TemplateError(`${where}.description 要写一句说明，创建时会显示给使用者。`)
   }
   const { layers } = value
   if (!Array.isArray(layers) || layers.some((layer) => typeof layer !== 'string')) {
-    throw new CreateError(`${where}.layers 要写成层名的数组，如 ["base", "eslint"]。`)
+    throw new TemplateError(`${where}.layers 要写成层名的数组，如 ["base", "eslint"]。`)
   }
   const duplicated = layers.filter((layer, index) => layers.indexOf(layer) !== index)
   if (duplicated.length > 0) {
-    throw new CreateError(`${where}.layers 里 ${duplicated.join('、')} 写了不止一次，去掉重复的。`)
+    throw new TemplateError(
+      `${where}.layers 里 ${duplicated.join('、')} 写了不止一次，去掉重复的。`,
+    )
   }
   for (const layer of layers) {
     if (!NAME_PATTERN.test(layer)) {
-      throw new CreateError(
+      throw new TemplateError(
         `${where}.layers 里的 ${layer} 只能用小写字母、数字和 -，它是 layers/ 下的目录名。`,
       )
     }
     if (!isDirectory(path.join(root, 'layers', layer))) {
-      throw new CreateError(
+      throw new TemplateError(
         `${where}.layers 里的 ${layer} 在模板仓库里没有对应的 layers/${layer}/ 目录。`,
       )
     }
   }
   if (!isDirectory(path.join(root, 'templates', name))) {
-    throw new CreateError(`模板 ${name} 在模板仓库里没有对应的 templates/${name}/ 目录。`)
+    throw new TemplateError(`模板 ${name} 在模板仓库里没有对应的 templates/${name}/ 目录。`)
   }
   return { name, description: value.description, layers }
 }

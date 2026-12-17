@@ -27,6 +27,12 @@ interface CommandDeclaration {
   multiple?: true
   /** 每次只执行一条时，只写命令名执行哪一条；不写时要求写子命令 */
   default?: string
+  /**
+   * 不依赖项目配置：ruleo.config.ts 加载失败、或里面的插件注册不上时，这条命令不跟着失败，
+   * 警告一句、只用内置插件和空的设置照常执行。给在项目外也要能用的命令（create、self-update）。
+   * 只有内置插件能写：外部插件本身就来自 ruleo.config.ts，配置读不了时它们根本不在
+   */
+  standalone?: true
 }
 
 /**
@@ -82,9 +88,9 @@ export interface NameRule {
 
 /** `ruleo generate` 从哪个模板仓库拉生成器、项目自己的名字规则；命令行的 `--source` / `--ref` 临时覆盖来源 */
 export interface GenerateConfig {
-  /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `@ruleo/create` 默认的模板仓库 */
+  /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `@ruleo/templates` 默认的模板仓库 */
   source?: string
-  /** 分支、tag 或 commit。没写时 git 地址拉 `@ruleo/create` 默认的分支，本地目录读工作区 */
+  /** 分支、tag 或 commit。没写时 git 地址拉 `@ruleo/templates` 默认的分支，本地目录读工作区 */
   ref?: string
   /** 生成器名 → 名字规则；写了模板仓库里没有的生成器时 `ruleo generate` 报错 */
   names?: Record<string, NameRule>

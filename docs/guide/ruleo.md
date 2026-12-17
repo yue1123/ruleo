@@ -401,7 +401,7 @@ agent 用 `pnpm ruleo generate list --json` 拿到同一份内容：名字的写
 
 ### 配置模板仓库 {#generate-source}
 
-在项目根目录的 `ruleo.config.ts` 里写从哪个仓库、哪个版本拉取生成器：
+用 `pnpm create @ruleo`（或 `pnpm ruleo create`）从 git 地址创建的项目不用配置：创建时在根目录 `package.json` 的 `ruleo.template` 里记下了模板仓库和 ref，`ruleo generate` 没有别的配置时就从那里拉。要换一个仓库或固定版本，在项目根目录的 `ruleo.config.ts` 里写从哪个仓库、哪个版本拉取生成器：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'

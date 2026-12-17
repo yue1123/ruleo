@@ -32,8 +32,9 @@ configs/depcruise-config/ # 共享依赖检查（分层方向 + 禁止循环 + �
 configs/vite-config/ # 共享 Vite 约定：插件 conventions()（含 Vitest 默认值 testing），只补缺省值、违反约定直接报错
 packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility 定义，不构建），目前有热区 hit-x/y-*
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
-packages/create/     # create-ruleo：从独立的模板仓库拉取模板、按层组合出新项目（模板不在本仓库）
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`generate`、`ai` 和 `self-update`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
+packages/templates/  # @ruleo/templates：模板仓库的读取和组合（拉取、按层组合、写入、记下来源），ruleo 的 create 和 generate 共用（模板不在本仓库）
+packages/create/     # @ruleo/create：`pnpm create @ruleo`，只把参数转给 `ruleo create`
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`create`、`generate`、`ai` 和 `self-update`，后面的阶段见 `docs/contributing/ruleo-cli.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -204,7 +205,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 内核服务抛的 `CliError` 经插件的 `run` 原样往外传（`core/run/invoke.ts`），不算插件出错
 - 要把终端交给子进程时用上下文的 `foreground(命令, 参数, { cwd })`，不要自己 `spawn` 再 `stdio: 'inherit'`：子进程运行期间 bin.ts 不理 SIGINT（由子进程收尾）、把 SIGTERM 转给它；要按子进程的退出码退出就返回 `Result.exitCode`（`multiple` 的命令里的子命令不能设）。上下文的 `terminal` 只在接着终端、且不是 CI 和 agent 时才有
 - `run`（`src/plugins/run/`）在包目录里起 `pnpm run <脚本> [参数…]`，不用 `pnpm --filter`（会多出 `npm_config_recursive`，`INIT_CWD` 随起始目录变）；参数前**不能再加 `--`**：pnpm 10 会把 `--` 原样交给脚本。选择列表用 @clack/core 的 `AutocompletePrompt`（按键、搜索框、还原终端），画面由 `picker.ts` 的 `render` 自己画（按包分组），只在打开列表时动态加载（`test/process.test.ts` 的加载测试守着，`--help`、`--json` 不能加载它）；`options` 写成函数、返回手写打分排好的结果（core 在 `options` 是函数且没传 `filter` 时不再过滤），换了搜索词要排出新对象，光标才会回到最匹配的一个（理由见决策的修订 `#revision-run`）。脚本说明写在 `ruleo.config.ts` 的 `scriptInfo.common`（通用，脚本名 → 说明）和 `scriptInfo.packages.<包>`（覆盖通用的），由内核的 workspace 服务合并进 `WorkspacePackage.scriptInfo`（`src/core/services/workspace.ts`），`scriptInfo.packages` 里写了没有的包或脚本不报错，记进 `workspace.scriptInfoProblems()`，只由 `run` 打警告（别的命令都读 `packages()`，不能因为说明对不上就失败）；`foreground` 怎么起子进程、退出码怎么算由 `src/spawn.ts` 给出，`bin.ts` 和 `testing.ts` 共用：Windows 上照 cross-spawn 的做法经 `cmd.exe` 起 `.cmd`；搜索时说明排在名字的各种命中之后。搜索的期望在 `test/run/search.test.ts`，改打分时先跑它；伪终端的用例（`test/run/process.test.ts`）要 python3，没有时跳过
-- `generate`（`src/plugins/generate/`）是带子命令的命令（list / new，`default: 'list'`；每条的 `run` 在同名文件里，拉取模板仓库、合进名字规则的共用部分在 `repository.ts`），读模板仓库（和 `create-ruleo` 同一个）的 `generators.json`，**只新建文件**：有一个冲突就一个都不写，所以「看磁盘上有什么」和「写文件」分成两步，新增会让写入中途失败的情况时，在 `disk.ts` 的 `planFile` 里提前算成冲突。不执行模板仓库里的代码，占位符只做替换。名字规则分三层（安全规则写死、模板的 `pattern`、`ruleo.config.ts` 的 `generate.names` 只能收紧），都在 `nameProblem` 里查。大小写变换自己写（`case.ts`），不换成 es-toolkit：它会把 `i18n` 断成 `i-18-n`。拉取和列文件用 `@ruleo/create` 导出的函数。改了清单格式、变量、报错 code，同步 `docs/reference/ruleo.md#generators-json`
+- `generate`（`src/plugins/generate/`）是带子命令的命令（list / new，`default: 'list'`；每条的 `run` 在同名文件里，拉取模板仓库、合进名字规则的共用部分在 `repository.ts`），读模板仓库（和 `create` 同一个）的 `generators.json`，**只新建文件**：有一个冲突就一个都不写，所以「看磁盘上有什么」和「写文件」分成两步，新增会让写入中途失败的情况时，在 `disk.ts` 的 `planFile` 里提前算成冲突。不执行模板仓库里的代码，占位符只做替换。名字规则分三层（安全规则写死、模板的 `pattern`、`ruleo.config.ts` 的 `generate.names` 只能收紧），都在 `nameProblem` 里查。大小写变换自己写（`case.ts`），不换成 es-toolkit：它会把 `i18n` 断成 `i-18-n`。拉取和列文件用 `@ruleo/templates` 导出的函数。没写 `--source` 时来源依次是 `ruleo.config.ts` 的 `generate`、项目根目录 `package.json` 的 `ruleo.template`（create 记下的）、默认仓库，每处的 ref 只配自己的地址（`@ruleo/templates` 的 `chooseSource`，create 也用它）。改了清单格式、变量、报错 code，同步 `docs/reference/ruleo.md#generators-json`
 - `ai`（`src/plugins/ai/`）照 Tencent/teamai-cli 的模型，是带子命令的命令（声明在 `index.ts`，`default: 'status'`；每条的 `run` 在同名文件里，pull / status 共用 `synchronize.ts`，会写工具文件的都经过 `apply.ts`：`desired.ts` 算期望、`plan.ts` 和磁盘比较、`write-plan.ts` 写入，前两步不写文件）：团队仓库克隆到 `~/.ruleo/ai/`（按 `os.homedir()`，测试用 `vi.stubEnv('HOME', …)` 指到临时目录），`pull` 写进各工具的位置、`.git/info/exclude` 里 ruleo 的一段，`status` 不拉取只比较（有差别退出码 1）。`--json` 的字段在 `types.ts`，改了同步 `docs/reference/ruleo.md#ai`。和 teamai 不一样的地方、取舍写在决策的修订 `#revision-ai`、`#revision-ai-team`
   - **所有按工具区分的路径、格式、事件名只写在 `tools.ts` 的 `TOOLS`**，别处不按工具分支；新增工具在这里加一条，并在 `test/ai/ai.test.ts`、`hooks.test.ts` 加写到哪里的用例。hook 的位置和事件以官方文档为准，链接写在字段旁边
   - 归属靠账本（`state.json` 里每个文件、MCP 和 hook 条目的哈希）：磁盘上的和记下的一样才能覆盖或删除；账本里没有的同名文件和条目算别人的，内容相同也不认领。账本不记主人，由路径推出（`ledger.ts`）。改归属规则时先改 `test/ai/` 的用例；`config.json`、`state.json` 加字段时旧文件要照样能读。exclude 按项目分段（几个 worktree 共用一个文件），只动自己的那段
@@ -226,6 +227,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
 - `src/api/` 是插件 API，`src/index.ts` 只转发它（除了声明用的函数，还有内核和插件共用的 `displayWidth`、`suggestion`、`compareStrings`、`isRecord`，不要在插件里另写一份；往里加要慎重）；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
 - `info`（`src/plugins/info/`）只描述、不检查。`info layers` 的分层表不写在 CLI 里：加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`、调它的 `describeConfig`（`depcruise.ts`），所以 `@ruleo/depcruise-config` 只是本包的 devDependency（测试用），不能放进 `dependencies`。`--json` 里 `data` 的类型在 `types.ts`，改字段要同步 `docs/reference/ruleo.md`。包的框架来自内核的 `WorkspacePackage.framework`（`generate` 也用它）。配置不是 `defineConfig` 生成的（手写的、JSON）不算错：那个包记进 `unreadable`，其他包照常给；加载失败、共享包太旧或装坏了才报错。读不出含义的改动（整条替换或加了 `exclude` 的分层规则、`forbidden` 里另加的规则）不猜，只标出规则名（`customized`、`extraRules`）
+- 内核读 `ruleo.config.ts`、注册插件出错时，要执行的是声明了 `standalone: true` 的内置命令（`create`、`self-update`、`changelog`）就只警告、只用内置插件照常执行（`src/main.ts` 的 `loadProject`）；外部插件不能写 `standalone`（读配置之前它们还没加载）。新增在项目外也要能用的内置命令时声明它
 - 内核里只有两种命令：普通命令（写 `run`）和带子命令的命令（写 `subcommands`，自己不带 `run`）。子命令的全名写 `命令 子命令`（`--json` 的 `name`、状态行、`runCommand` 的名字、报错都用它）。带子命令的命令有两种声明，走同一套注册、解析、执行，不要为哪个命令在内核里加分支；为什么见决策的修订 `#revision-multiple`
   - 每次只执行一条（`ai`、`generate`）：每条子命令有自己的 `args`，命令上不能写；`default` 指定只写命令名时执行哪一条；子命令名要紧跟命令名（写反了报 `OPTION_BEFORE_SUBCOMMAND`，给出改好的命令）。几个动作各有参数的命令照这个写，不要用位置参数凑
   - 写了 `multiple: true`（`check`、`info`）：不写子命令时全部执行，可以写几个名字，并发执行、互不影响；`args` 写在命令上、几条共用，子命令上不能写；别的插件用顶层的 `subcommands: { 命令: { 子命令: … } }` 往里加。汇总各插件内容的命令照这个写
@@ -238,13 +240,16 @@ router → pages → components → hooks → api / stores → types / utils
 - 上下文（`src/api/context.ts`）只放内核本来就知道、或几条子命令要共用一份的东西，不提供运行工具和 git 的服务。插件要环境变量用上下文的 `env`，不读 `process.env`（测试里给的环境变量才管用）。要在别的时候再运行一次 ruleo（如写进工具的 hook）时用 `self`（Node 和入口脚本的路径，由 `bin.ts` 给出）。`workspace` 自己读 `pnpm-workspace.yaml`，认不出的写法改用 `pnpm ls`
 - 测试分层见实施方案的「测试的写法」：绝大多数用例用 `src/testing.ts` 的 `runCli` 在进程内跑（临时项目里写 `.ts` 插件），只有 `bin.ts` 管的事（退出码、管道、信号、懒加载、编译缓存）在 `test/process.test.ts` 里起进程。改了 `bin.ts` 在那里加用例。内核的用例在 `test/` 下，用测试插件自己的 `hello:all`（`multiple`）和 `hello:sub`，不依赖内置的子命令（`cli.test.ts` 里有两处写了内置命令的清单和数量，新增内置插件时要改）；内置插件的用例在 `test/<插件>/` 下
 
-## 创建项目（`packages/create/`）
+## 创建项目（`ruleo create`，`packages/templates/`、`packages/create/`）
 
-- CLI 只管流程（git 拉取 → 读 `templates.json` → 按层组合 → 写入 → `git init`），模板内容在独立的模板仓库里，不要把模板文件加进本仓库。原因见 `docs/design/decisions/create.md`
+- 实现只有一份：流程在 `@ruleo/cli` 的 `src/plugins/create/`（命令 `ruleo create`），拉取、读 `templates.json`、按层组合、写入、记下来源、`git init` 在库 `@ruleo/templates`；`@ruleo/create` 只在加载 `@ruleo/cli/bin` 之前把 `create` 插进 `process.argv`（`pnpm create @ruleo` 只认这个包名），**不要往里加逻辑**。所以 create 插件的报错和提示只写参数、不写命令名。为什么见 `docs/design/decisions/ruleo-cli.md#revision-create`，维护说明在 `docs/contributing/create.md`
+- 只管流程，模板内容在独立的模板仓库里，不要把模板文件加进本仓库。原因见 `docs/design/decisions/create.md`
 - 质量工具按模板固定，**不要加让使用者关闭 lint / 检查的开关**；将来的创建选项只放业务选择（路由、状态管理、CSS 方案）
-- 组合规则：`package.json` 深合并（同键不同值报错），其他文件重复报错；改规则时先在 `test/compose.test.ts` 加用例
-- 报错用 `CreateError`，第一行是一句完整的修改方法；端到端测试（`test/cli.test.ts`）在临时 git 仓库里真实运行 CLI
-- 模板仓库还没有确定地址，`src/source.ts` 的 `DEFAULT_SOURCE` 为空，运行时要写 `--source`
+- 组合规则：`package.json` 深合并（同键不同值报错），其他文件重复报错；改规则时先在 `packages/templates/test/compose.test.ts` 加用例
+- 生成的项目在根目录 `package.json` 的 `ruleo.template` 记下模板名、层，按 git 拉取时还有地址、ref、提交（`src/provenance.ts`）；只在本机有效的（本地目录、bundle 文件、`file://`、绝对路径）、带密码的地址不记地址和 ref。不写进 `ruleo.config.ts`：模板的 Knip 会报它没人用、tsconfig 也不包含它。改字段时同步 `docs/reference/create.md#provenance`，旧项目没有新字段也要能读
+- 库里报错用 `TemplateError`（第一行是一句完整的修改方法）；create 插件按出错的步骤换成 `CREATE_*` 的 `UsageError`（`errors.ts`），新 code 同步 `docs/reference/create.md#errors`。库里的路径按传进去的 `cwd` 解析，不用进程的 cwd；运行 git 读 `process.env`，ruleo 的测试里用 `vi.stubEnv`
+- 端到端测试在 `packages/cli/test/create/`（进程内 `runCli`，临时模板仓库，真实拉取和 git init）；`packages/create/test/` 只确认转发
+- 模板仓库还没有确定地址，`packages/templates/src/source.ts` 的 `DEFAULT_SOURCE` 为空，运行时要写 `--source` 或配 `ruleo.config.ts` 的 `generate.source`
 
 ## 代码约定
 
@@ -258,7 +263,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 - 所有配置和脚本都用 TS 写（`eslint.config.ts`、`vite.config.ts`、`configs/eslint-config/**/*.ts`）：
   - 每个包有两个 tsconfig：`tsconfig.json` 管 `src/`（浏览器，无 Node 类型）；`tsconfig.node.json` 管配置文件（Node）
-  - `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `cli`、`create`、`depcruise-config`、`stylelint-config`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
+  - `configs/eslint-config` 在仓库内不构建，由 Node 原生类型擦除直接运行：相对导入必须带 `.ts` 后缀（各包 `eslint.config.ts` 用 `requireImportExtensions` 让 `import/extensions` 检查；`GLOB_NODE` 的文件默认就查），只能用可擦除语法（不能用 `enum`、`namespace`、参数属性）。src 同样由 Node 直接运行的 `cli`、`create`、`templates`、`depcruise-config`、`stylelint-config`、`vite-config` 也开了 `requireImportExtensions: ['src/**']`；`frame` 由使用方打包，不开
   - 发布时才构建：`publishConfig.exports` 指向 tsdown 构建的 `dist/`，`prepack` 自动构建，**必须用 `pnpm publish`**（npm 不认 `publishConfig.exports`）。`test/package.test.ts` 会打包、装进临时项目，用 `.mjs` / `.ts` 配置真实跑一次（需要联网拿依赖元数据）。运行时要用的包放 `dependencies`，`eslint` / `oxlint` 是 peer；包内的文件路径一律相对包自身
   - ESLint 通过 jiti 加载 `eslint.config.ts`
 - TypeScript 固定为 `~6.0`：typescript-eslint 目前还不支持 TS 7

@@ -6,15 +6,17 @@
 pnpm create @ruleo [目录] [--template <模板>] --source <模板仓库地址> [--ref <版本>]
 ```
 
+已经装了 ruleo 的话，`pnpm ruleo create` 是同一条命令，参数、提问、报错和输出都一样：`pnpm create @ruleo` 只是把参数转给它，给还没有项目、也没装 ruleo 的时候用。
+
 ::: warning 共享包还没有发布
-`@ruleo/*` 和 `@ruleo/create` 还没有发布到包注册表，`pnpm create @ruleo` 现在用不了。在本机试用的办法见 [共享包发布之前怎么试用](#before-publish)。
+`@ruleo/*`（包括 `@ruleo/create` 和 `@ruleo/cli`）还没有发布到包注册表，`pnpm create @ruleo` 现在用不了。在本机试用的办法见 [共享包发布之前怎么试用](#before-publish)。
 :::
 
 ## 它做了什么 {#how}
 
 ```mermaid
 flowchart LR
-  check[检查目录名<br/>和目标目录] --> fetch[用 git 拉取<br/>模板仓库] --> compose[选模板<br/>组合出项目文件] --> write[写入目标目录] --> init[git init]
+  check[检查目录名<br/>和目标目录] --> fetch[用 git 拉取<br/>模板仓库] --> compose[选模板<br/>组合出项目文件] --> write[写入目标目录<br/>记下模板来源] --> init[git init]
   class fetch ghHit
 ```
 
@@ -26,21 +28,21 @@ CLI 里没有模板，每次运行时现拉。目录名和目标目录在拉取�
 
 ## 参数 {#usage}
 
-| 参数             | 说明                                | 不写时                 |
-| ---------------- | ----------------------------------- | ---------------------- |
-| `目录`           | 项目目录，见 [目标目录](#target)    | 在终端里询问           |
-| `-t, --template` | 模板名，见 [模板一览](#templates)   | 在终端里列出模板供选择 |
-| `--source`       | 模板仓库的 git 地址                 | 报错，现在还没有默认值 |
-| `--ref`          | 模板的版本，见 [模板从哪里来](#ref) | `main` 分支            |
+| 参数             | 说明                                | 不写时                                                                   |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| `目录`           | 项目目录，见 [目标目录](#target)    | 在终端里询问                                                             |
+| `-t, --template` | 模板名，见 [模板一览](#templates)   | 在终端里列出模板供选择                                                   |
+| `--source`       | 模板仓库的 git 地址                 | 用 `ruleo.config.ts` 的 `generate.source`；也没有时报错，现在还没有默认值 |
+| `--ref`          | 模板的版本，见 [模板从哪里来](#ref) | `main` 分支                                                              |
 
-只有在终端里运行时才会询问。CI 和 AI agent 这类非交互环境里，目录和 `--template` 都要写，否则直接报错：
+只有在终端里运行时才会询问。CI、AI agent 和管道里，目录和 `--template` 都要写，否则直接报错：
 
 ```
-非交互环境下要用 --template 指定模板，可选：
+加上 --template <模板>：没有终端（CI、agent、管道）时不能选择。可选的模板：
   vue-app  Vue 应用（Vite + Vue Router + Pinia + TanStack Query）
 ```
 
-`--help` 的原文和退出码见 [create-ruleo 参考](/reference/create)。
+`--help` 的原文、`--json` 的字段和退出码见 [创建项目的参考](/reference/create)。
 
 ## 模板从哪里来 {#ref}
 
@@ -65,6 +67,18 @@ git ls-remote <模板仓库地址>
 ### 模板更新以后 {#after-update}
 
 模板以后的改动只影响新建的项目，已有的项目不用重新生成：规则的更新靠升级 `@ruleo/*` 包的版本拿到，其他依赖由项目自己升级。
+
+### 项目记下了自己从哪来 {#provenance}
+
+生成的项目在根目录 `package.json` 的 `ruleo.template` 里记下模板名、用到的层，以及按 git 拉取时的地址、ref 和提交：
+
+```json
+"ruleo": {
+  "template": { "name": "vue-app", "layers": ["base", "eslint", "…"], "source": "git@git.example.com:web/templates.git", "ref": "main", "commit": "4fd5cfa…" }
+}
+```
+
+之后在项目里运行 [`pnpm ruleo generate`](/reference/ruleo#generate) 时，不用再写 `--source`：没有别的配置时，它从这里记下的模板仓库拉生成器。用本地目录创建的项目不记地址（换一台机器就不对了），地址里带着密码时也不记。这一段由工具维护，不要手改，字段见 [参考](/reference/create#provenance)。
 
 ## 目标目录 {#target}
 
@@ -101,7 +115,7 @@ CLI 不会再 `git init`，输出里多一行：
 
 ```sh
 W=<ruleo 仓库的路径>
-node $W/packages/create/src/cli.ts my-app -t vue-app --source <模板仓库地址或本地目录>
+node $W/packages/cli/src/bin.ts create my-app -t vue-app --source <模板仓库地址或本地目录>
 cd my-app
 ```
 
@@ -129,7 +143,7 @@ pnpm install && pnpm verify && pnpm dev
 
 ## 常见问题 {#faq}
 
-报错的第一行写明了怎么改，全部报错见 [create-ruleo 参考](/reference/create#errors)。比如目录的两种报错：
+报错的第一行写明了怎么改，全部报错见 [创建项目的参考](/reference/create#errors)。比如目录的两种报错：
 
 ```
 my-app 不是空目录，换一个目录名或先清空它。
@@ -139,12 +153,16 @@ my-app 不是空目录，换一个目录名或先清空它。
 项目名 My App 不能作为 npm 包名：目录名就是项目名，只能用小写字母、数字和 - . _ ~。
 ```
 
-只有选项写错时（比如 `--ref` 后面漏了值）看到的是 Node 的英文报错。
+参数写错时（比如 `--ref` 后面漏了值）也一样：
+
+```
+参数 --ref 后面要写值：pnpm ruleo create --ref <值>（模板仓库的分支、tag 或 commit，默认 main）；值以 - 开头时写成 --ref=值。
+```
 
 ### 报「拉取模板仓库 … 失败」 {#fetch-failed}
 
 ```
-拉取模板仓库 ../fe-templates 的 nope 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote ../fe-templates）。
+拉取模板仓库 /Users/me/fe-templates 的 nope 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /Users/me/fe-templates）。
 致命错误：无法找到远程引用 nope
 ```
 

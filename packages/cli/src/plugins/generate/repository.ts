@@ -3,12 +3,9 @@
  * 拉取到的是临时目录，用完要删，所以只能经 withGenerators 在回调里用。
  */
 
-import path from 'node:path'
-import { existsSync } from 'node:fs'
+import type { FetchedSource, TemplateProvenance } from '@ruleo/templates'
 
-import type { FetchedSource } from '@ruleo/create'
-
-import { CreateError, fetchSource, DEFAULT_SOURCE } from '@ruleo/create'
+import { fetchSource, chooseSource, TemplateError, readProvenance } from '@ruleo/templates'
 
 import type { Generator } from './types.ts'
 import type { Context } from '../../index.ts'
@@ -37,7 +34,10 @@ export async function withGenerators<Value>(
   }
 }
 
-/** 来源：--source / --ref，其次 ruleo.config.ts 的 generate，最后是 @ruleo/create 默认的模板仓库 */
+/**
+ * 来源：--source / --ref，其次 ruleo.config.ts 的 generate，再其次项目创建时记下的模板来源
+ * （根目录 package.json 的 ruleo.template），最后是 @ruleo/templates 默认的模板仓库
+ */
 async function fetchTemplates({
   args,
   config,
@@ -48,9 +48,12 @@ async function fetchTemplates({
 }: SourceContext): Promise<FetchedSource> {
   rejectEmpty('source', args.source)
   rejectEmpty('ref', args.ref)
-  // 配置里的 ref 是给配置里的仓库的：临时换了 --source 时两个都不用（本地目录没写 ref 时读工作区）
-  const configured = args.source === undefined ? config.generate : undefined
-  const source = args.source ?? configured?.source ?? DEFAULT_SOURCE
+  const { source, ref, base } = chooseSource(args, {
+    configured: config.generate,
+    recorded: () => recordedSource(root),
+    cwd,
+    root,
+  })
   if (source === undefined) {
     throw generateError(
       'NO_SOURCE',
@@ -58,21 +61,23 @@ async function fetchTemplates({
     )
   }
   try {
-    const base = args.source === undefined ? root : cwd
     // await 在 try 里：拉取失败要在这里换成带 code 的报错
-    return await progress('拉取模板仓库', () =>
-      fetchSource(localOrRemote(source, base), args.ref ?? configured?.ref, { signal }),
-    )
+    return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))
   } catch (error) {
-    if (error instanceof CreateError) throw generateError('FETCH_FAILED', error.message, error)
+    if (error instanceof TemplateError) throw generateError('FETCH_FAILED', error.message, error)
     throw error
   }
 }
 
-/** 本地目录按 base 解析成绝对路径（配置里的相对仓库根目录，--source 的相对 cwd），其余当作 git 地址原样交给 git */
-function localOrRemote(source: string, base: string): string {
-  const local = path.resolve(base, source)
-  return existsSync(local) ? local : source
+function recordedSource(root: string): TemplateProvenance | undefined {
+  try {
+    return readProvenance(root)
+  } catch (error) {
+    if (error instanceof TemplateError) {
+      throw generateError('PROVENANCE_INVALID', error.message, error)
+    }
+    throw error
+  }
 }
 
 /**

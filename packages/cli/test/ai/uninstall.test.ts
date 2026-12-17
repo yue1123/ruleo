@@ -7,6 +7,7 @@ import { it, expect, describe } from 'vitest'
 import type { Scope, ToolId } from '../../src/plugins/ai/tools.ts'
 
 import { git } from '../helpers.ts'
+import { KEYS } from '../terminal.ts'
 import { ownersOf } from '../../src/plugins/ai/ledger.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 import {
@@ -29,11 +30,7 @@ import {
 
 const home = useHome()
 
-const SPACE = ' '
-const ENTER = '\r'
-const DOWN = '\u{1B}[B'
-const ESCAPE = '\u{1B}'
-const CTRL_D = '\u{4}'
+const { down: DOWN, space: SPACE, enter: ENTER, ctrlD: CTRL_D, escape: ESCAPE } = KEYS
 
 /** 在假终端里等这句出现再按键 */
 const PICKER = 'esc 取消'
