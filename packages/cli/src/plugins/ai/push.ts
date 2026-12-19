@@ -28,7 +28,7 @@ import { commitOf, revisionOf } from './git.ts'
 import { readState, displayPath } from './state.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { sha, toPosix, writeJson, tryReadJson } from './files.ts'
-import { onlyScope, describeScope, requireTeamRepository } from './scopes.ts'
+import { onlyScope, rejectEmpty, describeScope, requireTeamRepository } from './scopes.ts'
 import {
   merge,
   stage,
@@ -49,6 +49,7 @@ interface Prepared {
 
 export const run = defineRun<typeof pushArguments>(async (context) => {
   const { args, cwd, root, progress } = context
+  for (const file of args.files) rejectEmpty('要推的文件或目录', file)
   const scope = await onlyScope(root, args.scope)
   const repository = requireTeamRepository(scope)
   const files = args.files.map((file) => path.resolve(cwd, file))

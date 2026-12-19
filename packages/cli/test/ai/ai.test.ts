@@ -170,6 +170,17 @@ describe('init', () => {
     expect(await errorCodeOf(cwd, 'status')).toBe('AI_NOT_INITIALIZED')
   })
 
+  it('仓库地址是空的（脚本里的变量没有值）：报错，不把当前项目当成团队仓库接入', async () => {
+    const cwd = workspaceProject()
+    for (const empty of ['', '  ']) {
+      const { exitCode, error } = await aiJson(cwd, 'init', empty)
+      expect(exitCode).toBe(2)
+      expect(error?.code).toBe('AI_EMPTY_OPTION')
+      expect(error?.message).toMatch(/^写上团队仓库的 git 地址或本地路径/u)
+    }
+    expect(await errorCodeOf(cwd, 'status')).toBe('AI_NOT_INITIALIZED')
+  })
+
   it.each([
     [['init'], 'MISSING_ARGUMENT', /^缺少位置参数 <repo>：pnpm ruleo ai init <repo>/u],
     [

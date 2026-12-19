@@ -11,10 +11,11 @@ import { defineRun } from '../../index.ts'
 import { settingsResult } from './report.ts'
 import { pinTeamRepository } from './git.ts'
 import { readState, writeConfig } from './state.ts'
-import { onlyScope, requireTeamRepository } from './scopes.ts'
+import { onlyScope, rejectEmpty, requireTeamRepository } from './scopes.ts'
 
-export const run = defineRun<typeof pinArguments>((context) =>
-  withLock(context, async () => {
+export const run = defineRun<typeof pinArguments>((context) => {
+  rejectEmpty('团队仓库的分支、tag 或提交号', context.args.ref)
+  return withLock(context, async () => {
     const { args, progress } = context
     const scope = await onlyScope(context.root, args.scope)
     const state = await readState(scope.location)
@@ -26,5 +27,5 @@ export const run = defineRun<typeof pinArguments>((context) =>
     const config = { ...scope.config, pin }
     await writeConfig(scope.location, config)
     return settingsResult('pin', { ...scope, config }, state, context)
-  }),
-)
+  })
+})

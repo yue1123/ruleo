@@ -13,13 +13,15 @@ import { withLock } from './lock.ts'
 import { readTeam } from './team.ts'
 import { redact } from './redact.ts'
 import { requireRoles } from './roles.ts'
+import { rejectEmpty } from './scopes.ts'
 import { settingsResult } from './report.ts'
 import { cloneTeamRepository } from './git.ts'
 import { defineRun, UsageError } from '../../index.ts'
 import { locate, readState, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
 
-export const run = defineRun<typeof initArguments>((context) =>
-  withLock(context, async () => {
+export const run = defineRun<typeof initArguments>((context) => {
+  rejectEmpty('团队仓库的 git 地址或本地路径', context.args.repo)
+  return withLock(context, async () => {
     const { args, root, cwd } = context
     const scope: Scope = args.scope ?? (path.resolve(root) === homedir() ? 'user' : 'workspace')
     const location = locate(scope, root)
@@ -63,5 +65,5 @@ export const run = defineRun<typeof initArguments>((context) =>
     }
     await writeConfig(location, config)
     return settingsResult('init', { location, config }, state, context)
-  }),
-)
+  })
+})

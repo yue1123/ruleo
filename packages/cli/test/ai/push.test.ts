@@ -148,6 +148,8 @@ describe('推哪些', () => {
     const other = await aiJson(cwd, 'push', '--yes', 'package.json')
     expect(other.item?.issues?.[0]?.message).toContain('先放进工具的规则目录')
     expect(await errorCodeOf(cwd, 'push', '--yes', 'nope.md')).toBe('AI_PUSH_FILE_NOT_FOUND')
+    // 空的文件名解析出来是当前目录：不能把项目里新建的规则和 skill 都算进要推的
+    expect(await errorCodeOf(cwd, 'push', '--yes', '')).toBe('AI_EMPTY_OPTION')
     const same = await aiJson(cwd, 'push', '--yes', CURSOR_STYLE)
     expect(same.item?.issues?.[0]?.message).toContain('没有改过')
   })

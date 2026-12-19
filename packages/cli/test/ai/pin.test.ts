@@ -146,6 +146,7 @@ describe('pin', () => {
     expect(await errorCodeOf(cwd, 'pull')).toBe('AI_REF_NOT_FOUND')
     expect(read(cwd, RULE)).toBe('v1\n')
     expect(await errorCodeOf(cwd, 'pin', 'v1.0.0')).toBe('AI_REF_NOT_FOUND')
+    expect(await errorCodeOf(cwd, 'pin', '')).toBe('AI_EMPTY_OPTION')
     expect(await exitCodeOf(cwd, 'unpin')).toBe(0)
   })
 

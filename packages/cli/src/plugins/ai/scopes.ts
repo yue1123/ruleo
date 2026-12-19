@@ -27,6 +27,16 @@ export interface ConnectedScope {
   config: AiConfig
 }
 
+/**
+ * 写了参数、值却是空的：多半是脚本里的变量没有值。空的路径解析出来就是当前目录，照着做会悄悄弄错
+ * （init 把当前项目当成团队仓库接入，push 把当前目录下新建的规则和 skill 都算进要推的），所以报错。
+ * `what` 是这个参数填什么，写进报错里
+ */
+export function rejectEmpty(what: string, value: string): void {
+  if (value.trim() !== '') return
+  throw new UsageError(`写上${what}，或去掉这个参数：现在是空的。`, { code: 'AI_EMPTY_OPTION' })
+}
+
 /** 机器上装了哪些工具：家目录里有它的目录 */
 export function installedTools(): ToolId[] {
   return TOOL_IDS.filter((tool) => existsSync(path.join(homedir(), TOOLS[tool].home)))
