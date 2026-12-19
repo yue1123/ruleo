@@ -706,6 +706,25 @@ describe('commit-msg', () => {
     const result = await repository.git('merge', '--no-ff', '--no-edit', 'topic')
     expect(result.status, result.output).toBe(0)
   })
+
+  it('有冲突的 git revert，解决后 --continue 生成的提交通过', async () => {
+    // 没有冲突的 git revert 不触发 commit-msg；有冲突时由 --continue 提交，信息是 git 写的 Revert "…"
+    const repository = await TemporaryRepository.create()
+    for (const content of ['one', 'two', 'three']) {
+      await repository.write('notes.txt', `${content}\n`)
+      await repository.stage('notes.txt')
+      await repository.git('commit', '-q', '-m', `feat: ${content}`)
+    }
+    const conflicted = await repository.git('revert', '--no-edit', 'HEAD~1')
+    expect(conflicted.status, conflicted.output).not.toBe(0)
+    await repository.write('notes.txt', 'one\nthree\n')
+    await repository.stage('notes.txt')
+    const result = await repository.git('revert', '--continue')
+    expect(result.status, result.output).toBe(0)
+    const log = await repository.git('log', '-1', '--format=%s%n%b')
+    expect(log.output).toContain('Revert "feat: two"')
+    expect(log.output).toContain('This reverts commit')
+  })
 })
 
 describe('commit-body', () => {

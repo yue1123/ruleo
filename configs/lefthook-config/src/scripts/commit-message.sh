@@ -25,3 +25,21 @@ is_autosquash() {
 autosquash_rest() {
   printf '%s\n' "$1" | sed -e 1d -e '/[^[:space:]]/,$!d'
 }
+
+# is_revert <提交信息>：git revert 生成的提交。标题是 git 写的 Revert "<目标提交的标题>"（还原一个 revert 时是 Reapply "…"），
+# 正文里有 git 写的 This reverts commit <哈希>；两样都有才算，只是自己把标题写成 Revert 开头的不算。
+# 没有冲突的 git revert 不触发 commit-msg；有冲突、解决后 git revert --continue（或 git commit）时才会走到这里
+is_revert() {
+  case $1 in
+    'Revert "'* | 'Reapply "'*) ;;
+    *) return 1 ;;
+  esac
+  printf '%s\n' "$1" | grep -qE '^This reverts commit [0-9a-f]{7,64}[.,]'
+}
+
+# without_revert_lines：从标准输入读正文，去掉 git revert 写的那几行，留下自己另加的说明。
+# 还原普通提交是一行「This reverts commit <哈希>.」，还原 merge 提交是两行
+# 「This reverts commit <哈希>, reversing」「changes made to <哈希>.」
+without_revert_lines() {
+  grep -vE '^(This reverts commit [0-9a-f]{7,64}(\.|, reversing)|changes made to [0-9a-f]{7,64}\.)$' || true
+}

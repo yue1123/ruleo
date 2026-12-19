@@ -7,6 +7,8 @@
 #     Conventional Commits 的 BREAKING CHANGE footer（BREAKING CHANGE: / BREAKING-CHANGE: 开头，只认大写，与规范一致）。不算列表的条数
 #   - git commit --fixup / --squash 生成的提交：去掉 git 照抄的标题，剩下的（amend! 的新信息、squash! 附加的说明）按一条提交信息检查
 #     （见 commit-message.sh 的 autosquash_rest）
+#   - git revert 生成的提交（见 commit-message.sh 的 is_revert）：git 写的「This reverts commit <哈希>.」不算正文
+#     （还原 merge 提交时是两行，第二行是「changes made to <哈希>.」），另加的说明照样按列表检查
 # 「简单改动只写标题」「每条一句话」需要判断，脚本查不了，写在 commit-msg/commit-body.yml 的 fail_text 里
 # 用法：commit-body.sh <提交信息文件>（lefthook 传入 {1}）
 set -eu
@@ -24,6 +26,9 @@ if printf '%s\n' "$second_line" | grep -q '[^[:space:]]'; then
 fi
 
 body=$(printf '%s\n' "$message" | sed '1,2d' | grep '[^[:space:]]' | grep -viE '^(Signed-off-by|Co-authored-by): ' | grep -vE '^BREAKING[ -]CHANGE: ' || true)
+if is_revert "$message"; then
+  body=$(printf '%s\n' "$body" | without_revert_lines)
+fi
 [ -z "$body" ] && exit 0
 
 not_items=$(printf '%s\n' "$body" | grep -vE '^[-*] [^[:space:]]' || true)

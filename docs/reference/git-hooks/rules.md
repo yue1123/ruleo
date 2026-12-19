@@ -165,6 +165,8 @@ secretlint 是 npm 包，随 `pnpm install` 安装；gitleaks 要单独装系统
 
 `git commit --fixup` / `--squash` 生成的提交（标题以 `fixup! `、`squash! `、`amend! ` 开头，`git rebase --autosquash` 时合进目标提交）：标题是 git 照抄的目标提交标题，不检查；`amend! ` 提交的正文是替换目标提交的新信息，检查它的第一行。
 
+`git revert` 生成的提交（标题是 git 写的 `Revert "<目标提交的标题>"`，正文有 `This reverts commit <哈希>.`）：标题不检查。没有冲突的 `git revert` 不触发 commit-msg，有冲突、解决后运行 `git revert --continue` 时才会检查到它；自己把标题写成 `Revert` 开头、正文里没有 git 写的那一行的，照常检查。
+
 ```
 feat(web): 新增用户列表页        ✓
 fix: 修复分页越界                ✓
@@ -188,6 +190,8 @@ refactor(lefthook-config): 规则按 hook 分目录
 ```
 
 `git commit --fixup` / `--squash` 生成的提交：去掉 git 照抄的标题，剩下的部分（`amend! ` 的新信息、`squash! ` 附加的说明）按上面的规则检查。
+
+`git revert` 生成的提交：git 写的 `This reverts commit <哈希>.` 不算正文，另加的说明按上面的规则检查。
 
 「简单改动只写标题」「每条一句话」「不罗列文件名」需要判断，脚本查不出来，只写在 `fail_text` 里，被拦下时能看到。
 

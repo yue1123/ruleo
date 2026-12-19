@@ -45,6 +45,8 @@ describe('静态检查', () => {
 })
 
 describe('commit-msg 脚本', () => {
+  /** git 写进 revert 提交正文的完整哈希 */
+  const REVERTED = '1a2b3c4d'.repeat(5)
   const scissors = '# ------------------------ >8 ------------------------'
   // expected：[conventional-commits, commit-no-co-author] 的退出码
   it.each([
@@ -65,6 +67,12 @@ describe('commit-msg 脚本', () => {
     { expected: [1, 0], message: 'amend! feat: a\n\n新标题不规范\n' },
     { expected: [1, 0], message: 'fixup!没有空格\n' },
     { expected: [1, 0], message: 'Fixup! 大写\n' },
+    // git revert 生成的提交（有冲突、解决后 --continue 时才触发 commit-msg）：标题是 git 写的，不检查
+    { expected: [0, 0], message: `Revert "feat: a"\n\nThis reverts commit ${REVERTED}.\n` },
+    { expected: [0, 0], message: `Reapply "feat: a"\n\nThis reverts commit ${REVERTED}.\n` },
+    // 只是标题写成 Revert 开头、没有 git 写的那一行：照常检查
+    { expected: [1, 0], message: 'Revert "feat: a"\n' },
+    { expected: [1, 0], message: `Revert 某个功能\n\nThis reverts commit ${REVERTED}.\n` },
     // git commit -v：剪刀线之后的 diff 不算提交信息
     {
       expected: [0, 0],
@@ -83,6 +91,8 @@ describe('commit-msg 脚本', () => {
 })
 
 describe('commit-body', () => {
+  /** git 写进 revert 提交正文的完整哈希 */
+  const SHA = '1a2b3c4d'.repeat(5)
   const items = (count: number): string =>
     Array.from({ length: count }, (_, index) => `- 改动 ${index + 1}`).join('\n')
   it.each([
@@ -109,6 +119,22 @@ describe('commit-body', () => {
     { message: 'amend! feat: a\n\nfeat: 新标题\n\n- 新增 A\n', status: 0 },
     { message: 'amend! feat: a\n\nfeat: 新标题\n\n这次改动的背景是……\n', status: 1 },
     { message: 'squash! feat: a\n\n- 补充 B\n', status: 0 },
+    // git revert 生成的提交：git 写的「This reverts commit …」不算正文（还原 merge 提交时是两行），另加的说明照样按列表检查
+    { message: `Revert "feat: a"\n\nThis reverts commit ${SHA}.\n`, status: 0 },
+    {
+      message: `Revert "Merge branch 'topic'"\n\nThis reverts commit ${SHA}, reversing\nchanges made to ${SHA}.\n`,
+      status: 0,
+    },
+    {
+      message: `Revert "feat: a"\n\nThis reverts commit ${SHA}.\n\n- 线上报错，先撤回\n`,
+      status: 0,
+    },
+    {
+      message: `Revert "feat: a"\n\nThis reverts commit ${SHA}.\n\n因为线上报错所以撤回。\n`,
+      status: 1,
+    },
+    // 不是 git revert 生成的提交里写这一行：算正文
+    { message: `feat: a\n\nThis reverts commit ${SHA}.\n`, status: 1 },
     // 署名行由 commit-no-co-author 负责，这里不重复报（否则 Git 客户端弹窗的第一行可能是 commit-body 的报错）
     { message: 'fix: 带署名\n\n- 改动\n\nCo-Authored-By: X <x@example.com>\n', status: 0 },
   ])('$message → $status', async ({ message, status }) => {
