@@ -10,7 +10,7 @@ import { statSync, readFileSync } from 'node:fs'
 
 import type { FetchedSource } from '@ruleo/templates'
 
-import { TemplateError, listTemplateFiles } from '@ruleo/templates'
+import { listTemplateFiles } from '@ruleo/templates'
 
 import type { PlannedFile } from './plan.ts'
 import type { newArguments } from './index.ts'
@@ -27,7 +27,7 @@ import { withGenerators } from './repository.ts'
 import { resolveVariables } from './variables.ts'
 import { planFile, writeNewFile } from './disk.ts'
 import { createStyle, formatFiles } from './report.ts'
-import { rejectEmpty, generateError } from './errors.ts'
+import { rethrowAs, rejectEmpty, generateError } from './errors.ts'
 
 type NewContext = Context<typeof newArguments>
 
@@ -127,12 +127,7 @@ function listTemplates(fetched: FetchedSource, generator: string, directory: str
   try {
     return listTemplateFiles(fetched.directory, directory, `生成器 ${generator}`, fetched.files)
   } catch (error) {
-    if (!(error instanceof TemplateError)) throw error
-    throw generateError(
-      'TEMPLATE_INVALID',
-      `在模板仓库里修正 ${directory}/：${error.message}`,
-      error,
-    )
+    rethrowAs('TEMPLATE_INVALID', error, `在模板仓库里修正 ${directory}/：`)
   }
 }
 

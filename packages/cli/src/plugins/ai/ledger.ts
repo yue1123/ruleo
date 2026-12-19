@@ -63,7 +63,7 @@ export function isWrite(action: string): boolean {
   return ['add', 'update', 'remove'].includes(action)
 }
 
-/** 账本里的文件（规则和 skill 的副本、MCP 配置、AGENTS.md）属于哪些工具 */
+/** 账本里的文件（hook 配置、规则和 skill 的副本、MCP 配置、AGENTS.md）属于哪些工具 */
 export function ownersOf(location: ScopeLocation, file: string): ToolId[] {
   const { scope, base } = location
   const hookOwner = hookToolOf(scope, file)

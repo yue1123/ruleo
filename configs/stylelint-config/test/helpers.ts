@@ -66,11 +66,10 @@ function toWarning(error: { line?: number; column?: number; text: string }): War
 }
 
 /** 某个文件实际生效的规则（`resolveConfig` 合并 extends / overrides 后的结果） */
-export async function resolvedRules(
-  filename: string,
-  config: Config = defineConfig(),
-): Promise<Record<string, unknown>> {
-  const resolved = await stylelint.resolveConfig(`${PKG_ROOT}${filename}`, { config })
+export async function resolvedRules(filename: string): Promise<Record<string, unknown>> {
+  const resolved = await stylelint.resolveConfig(`${PKG_ROOT}${filename}`, {
+    config: defineConfig(),
+  })
   if (!resolved) throw new Error(`没有解析出 ${filename} 的配置`)
   return resolved.rules ?? {}
 }

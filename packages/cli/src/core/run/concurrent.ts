@@ -7,17 +7,13 @@ import type { Runnable } from '../registry/create.ts'
 
 import { CliError, cliError, errorMessage } from '../errors.ts'
 
-/** 同时最多跑几条：多半是起子进程跑工具，按 CPU 核数来 */
-function concurrency(): number {
-  return Math.max(1, availableParallelism())
-}
-
 /** 结果按 runnables 的顺序给出，和谁先跑完无关 */
 export async function runConcurrently(
   runnables: Runnable[],
   runOne: (runnable: Runnable) => Promise<Outcome>,
-  limit = concurrency(),
 ): Promise<Outcome[]> {
+  // 同时最多跑几条：多半是起子进程跑工具，按 CPU 核数来
+  const limit = Math.max(1, availableParallelism())
   const outcomes = new Map<Runnable, Outcome>()
   const queue = [...runnables]
   const worker = async (): Promise<void> => {

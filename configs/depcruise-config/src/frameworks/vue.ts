@@ -17,16 +17,17 @@ import { queryRule } from '../rules/query.ts'
 import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
+import { logicFileRule, logicImportRule } from '../rules/logic.ts'
 import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 import { pageEntryRule, pageFilePattern, pageIsolationRule } from '../rules/pages.ts'
 import { queryConvention, sharedConventions, httpClientConvention } from '../conventions.ts'
 
 const LOGIC_LAYERS = ['composables', 'stores', 'api', 'types', 'utils']
 const PAGE_FILES = { pageLayer: 'views', extension: 'vue' }
+const LOGIC_FILES = { logicLayers: LOGIC_LAYERS, extension: 'vue' }
 
 function vueRules(context: RuleContext) {
-  const { root, layers } = context
-  const logic = layers(LOGIC_LAYERS)
+  const { root } = context
   return defineRules([
     pageEntryRule('views-only-in-router', context, {
       ...PAGE_FILES,
@@ -42,27 +43,17 @@ function vueRules(context: RuleContext) {
       comment:
         '页面之间不能互相引用：pages/user/ 下的文件（包括 pages/user/components/）只给 user 这一组页面用，按 views/、pages/ 下的第一级目录分组。多个页面都要用的组件挪到 src/components/，逻辑挪到 composables/ 或 utils/。只引用类型（import type）不受限制。',
     }),
-    {
-      name: 'logic-not-to-vue',
-      severity: 'error',
+    logicImportRule('logic-not-to-vue', context, {
+      ...LOGIC_FILES,
+      uiLayers: ['router', 'views', 'components'],
       comment:
         'composables / stores / api / types / utils 只放 TS 逻辑，不能引用 .vue 组件。渲染相关的部分留在 components/ 或 views/，逻辑层通过返回数据和函数与组件协作。',
-      from: { path: logic },
-      // 引用 views / components 下的组件已经由分层规则报错，这里只管其他位置的 .vue（如 App.vue、logic 目录里的 .vue）
-      to: {
-        path: String.raw`\.vue$`,
-        pathNot: layers(['router', 'views', 'components']),
-        dependencyTypesNot: ['type-only'],
-      },
-    },
-    {
-      name: 'no-vue-in-logic-layers',
-      severity: 'error',
+    }),
+    logicFileRule('no-vue-in-logic-layers', context, {
+      ...LOGIC_FILES,
       comment:
         '.vue 组件不能放在 composables / stores / api / types / utils 目录里：组件请移到 components/，页面移到 views/。',
-      from: { pathNot: logic },
-      to: { path: String.raw`${logic}.*\.vue$` },
-    },
+    }),
     httpClientRule(context, {
       allowedFiles: [String.raw`^${root}/utils/http(\.[cm]?[jt]s$|/)`],
       places: 'api/ 和 utils/http',

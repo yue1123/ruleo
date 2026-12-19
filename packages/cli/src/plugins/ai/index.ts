@@ -24,6 +24,9 @@ const SCOPE = {
   description: 'workspace：当前项目；user：家目录。不写时处理接入过的全部',
 } as const
 
+/** 一次只处理一个范围的子命令用 */
+const ONE_SCOPE = { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' } as const
+
 const DRY_RUN = { type: 'boolean', description: '只列出会改什么，不改任何文件' } as const
 
 export const initArguments = defineArguments({
@@ -116,7 +119,7 @@ export const pushArguments = defineArguments({
     },
   ],
   options: {
-    scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' },
+    scope: ONE_SCOPE,
     message: { type: 'string', short: 'm', description: '提交信息；不写时列出改了哪些文件' },
     yes: { type: 'boolean', short: 'y', description: '不提问，直接推；没有终端时必须写' },
     'dry-run': { type: 'boolean', description: '只列出会推什么，不推' },
@@ -127,11 +130,11 @@ export const pinArguments = defineArguments({
   positionals: [
     { name: 'ref', description: '团队仓库的分支、tag 或提交号（至少 7 位）', required: true },
   ],
-  options: { scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' } },
+  options: { scope: ONE_SCOPE },
 })
 
 export const unpinArguments = defineArguments({
-  options: { scope: { ...SCOPE, description: 'workspace 或 user；两个都接入了时必须写' } },
+  options: { scope: ONE_SCOPE },
 })
 
 export const uninstallArguments = defineArguments({

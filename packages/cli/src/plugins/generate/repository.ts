@@ -5,13 +5,13 @@
 
 import type { FetchedSource, TemplateProvenance } from '@ruleo/templates'
 
-import { fetchSource, chooseSource, TemplateError, readProvenance } from '@ruleo/templates'
+import { fetchSource, chooseSource, readProvenance } from '@ruleo/templates'
 
 import type { Generator } from './types.ts'
 import type { Context } from '../../index.ts'
 
 import { readGenerators } from './manifest.ts'
-import { rejectEmpty, generateError } from './errors.ts'
+import { rethrowAs, rejectEmpty, generateError } from './errors.ts'
 import { withProjectNames, unknownGenerators } from './project-names.ts'
 
 /** 两条子命令都有的上下文和参数 */
@@ -64,8 +64,7 @@ async function fetchTemplates({
     // await 在 try 里：拉取失败要在这里换成带 code 的报错
     return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))
   } catch (error) {
-    if (error instanceof TemplateError) throw generateError('FETCH_FAILED', error.message, error)
-    throw error
+    rethrowAs('FETCH_FAILED', error)
   }
 }
 
@@ -73,10 +72,7 @@ function recordedSource(root: string): TemplateProvenance | undefined {
   try {
     return readProvenance(root)
   } catch (error) {
-    if (error instanceof TemplateError) {
-      throw generateError('PROVENANCE_INVALID', error.message, error)
-    }
-    throw error
+    rethrowAs('PROVENANCE_INVALID', error)
   }
 }
 

@@ -52,7 +52,7 @@ interface MergeInput<Value> {
 function reconcile<Value>(
   input: MergeInput<Value>,
   hashes: (name: string) => Omit<Hashes, 'recorded'>,
-  apply: (change: McpChange) => void,
+  apply: (name: string) => void,
 ): { changes: McpChange[]; ledger: Record<string, string> } {
   const names = [...new Set([...input.desired.keys(), ...Object.keys(input.ledger)])].toSorted(
     compareStrings,
@@ -76,7 +76,7 @@ function reconcile<Value>(
         ? undefined
         : ledgerHash(action, { next: wanted, recorded, isForced: input.isForced })
     if (owned !== undefined) ledger[name] = owned
-    if (isWrite(action)) apply({ name, action })
+    if (isWrite(action)) apply(name)
   }
   return { changes, ledger }
 }
@@ -99,9 +99,9 @@ export function mergeJson(
         current: existing === undefined ? undefined : hashOf(JSON.stringify(existing)),
       }
     },
-    ({ name, action }) => {
-      const value = action === 'remove' ? undefined : input.desired.get(name)
-      next = editJson(next, ['mcpServers', name], value)
+    (name) => {
+      // 团队不再发的（要删的）在 desired 里没有，给 undefined 就是删掉
+      next = editJson(next, ['mcpServers', name], input.desired.get(name))
     },
   )
   return { text: isChanged(changes) ? next : text, changes, ledger }
@@ -144,7 +144,7 @@ export function mergeToml(text: string | undefined, input: MergeInput<string>): 
         current: ranges.length === 0 ? undefined : hashOf(current.join('\n')),
       }
     },
-    ({ name }) => {
+    (name) => {
       lines = replaceTable(lines, findTable(lines, [SERVERS, name]), input.desired.get(name))
     },
   )

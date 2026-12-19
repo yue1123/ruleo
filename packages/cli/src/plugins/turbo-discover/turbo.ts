@@ -41,15 +41,15 @@ function turboConfigName(directory: string): string | undefined {
  */
 function findTurboRoot(cwd: string): string | undefined {
   for (let directory = realpathSync(cwd); ; directory = path.dirname(directory)) {
-    const config = readTurboConfig(directory)
-    if (config !== undefined && config.extends === undefined) return directory
+    if (isTurboRoot(directory)) return directory
     if (path.dirname(directory) === directory) return undefined
   }
 }
 
-/** 这个目录本身就是 Turborepo 仓库的根目录 */
+/** 这个目录本身就是 Turborepo 仓库的根目录：有 turbo.json / turbo.jsonc，而且没写 `extends` */
 export function isTurboRoot(directory: string): boolean {
-  return findTurboRoot(directory) === realpathSync(directory)
+  const config = readTurboConfig(directory)
+  return config !== undefined && config.extends === undefined
 }
 
 /** 目录里 turbo 的配置，原样读出来；没有时是 undefined。写坏了的读到哪算哪：turbo 自己会报错 */

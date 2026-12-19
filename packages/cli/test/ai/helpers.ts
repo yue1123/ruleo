@@ -100,7 +100,7 @@ function runAi(cwd: string, parameters: string[], terminal?: Terminal) {
   return runCli(['ai', ...parameters], { cwd, env: environment, self: SELF, terminal })
 }
 
-/** 运行 `ruleo ai …`，返回退出码、文字输出和 --json 的那一项 */
+/** 运行 `ruleo ai …`，返回退出码和文字输出；要 --json 的那一项用 aiJson */
 export function ai(cwd: string, ...parameters: string[]) {
   return runAi(cwd, parameters)
 }

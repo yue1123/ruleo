@@ -17,42 +17,33 @@ import { mockRules } from '../rules/mocks.ts'
 import { defineRules } from '../rules/define.ts'
 import { hygieneRules } from '../rules/hygiene.ts'
 import { pageIsolationRule } from '../rules/pages.ts'
+import { logicFileRule, logicImportRule } from '../rules/logic.ts'
 import { httpClientRule, httpPackageRules } from '../rules/http-client.ts'
 import { queryConvention, sharedConventions, httpClientConvention } from '../conventions.ts'
 
 /** 只放纯 TS 逻辑的层；hooks 不在其中，见文件开头的说明 */
 const LOGIC_LAYERS = ['api', 'stores', 'types', 'utils']
+const LOGIC_FILES = { logicLayers: LOGIC_LAYERS, extension: '[jt]sx' }
 
 function reactRules(context: RuleContext) {
-  const { root, layers } = context
-  const logic = layers(LOGIC_LAYERS)
+  const { root } = context
   return defineRules([
     pageIsolationRule('pages-not-to-other-pages', context, {
       pageLayer: 'pages',
       comment:
         '页面之间不能互相引用，页面只应出现在路由表里。按情况选一种改法：同一业务的页面放进同一个目录（如 pages/order/List.tsx 和 pages/order/Detail.tsx）就可以互相引用；页面要当弹窗、抽屉复用时，把内容抽到 components/，页面和弹窗都引用它；多个业务共用的部分抽到 components/、hooks/ 或 utils/。只引用类型（import type）不受限制。',
     }),
-    {
-      name: 'logic-not-to-jsx',
-      severity: 'error',
+    logicImportRule('logic-not-to-jsx', context, {
+      ...LOGIC_FILES,
+      uiLayers: ['router', 'pages', 'components', 'hooks'],
       comment:
         'api / stores / types / utils 只放纯 TS 逻辑，不能引用 JSX 文件（.tsx / .jsx）。渲染相关的部分留在 components/ 或 pages/；需要和 React 打交道的逻辑（如 Context）放在 hooks/。',
-      from: { path: logic },
-      // 引用 pages / components / hooks 下的文件已经由分层规则报错，这里只管其他位置的 JSX 文件（如 App.tsx、logic 目录里的 .tsx）
-      to: {
-        path: String.raw`\.[jt]sx$`,
-        pathNot: layers(['router', 'pages', 'components', 'hooks']),
-        dependencyTypesNot: ['type-only'],
-      },
-    },
-    {
-      name: 'no-jsx-in-logic-layers',
-      severity: 'error',
+    }),
+    logicFileRule('no-jsx-in-logic-layers', context, {
+      ...LOGIC_FILES,
       comment:
         'api / stores / types / utils 目录里不能放 JSX 文件（.tsx / .jsx）：组件请移到 components/，页面移到 pages/，Context 和 Provider 放到 hooks/。',
-      from: { pathNot: logic },
-      to: { path: String.raw`${logic}.*\.[jt]sx$` },
-    },
+    }),
     httpClientRule(context, {
       // 封装请求客户端的地方：utils/http（本项目的约定）、lib/api-client（Bulletproof React 的写法）
       allowedFiles: [String.raw`^${root}/(utils|lib)/(http|api-client)(\.[cm]?[jt]s$|/)`],

@@ -37,12 +37,7 @@ export function generateI18nImages(
   const tsFile = path.resolve(root, ts)
   if (set === undefined) {
     // 图片删光了但旧的生成文件还在：它们引用着已删除的图片，构建会报一个看不出原因的「找不到文件」
-    const stale = [
-      { name: css, file: cssFile },
-      { name: ts, file: tsFile },
-    ]
-      .filter(({ file }) => isGenerated(file))
-      .map(({ name }) => name)
+    const stale = [css, ts].filter((name) => isGenerated(path.resolve(root, name)))
     if (stale.length > 0) {
       throw new ConventionsError(
         `${relativeDirectory} 下已经没有多语言图片，删掉旧的生成文件 ${stale.join('、')}，并去掉 CSS 入口里对它的 @import；还要用的话把图片放回 ${relativeDirectory}/<语言>/`,

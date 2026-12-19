@@ -3,6 +3,8 @@
  * 第一句是改法；模板仓库的问题以「在模板仓库里」开头，其余是调用方（命令行、ruleo.config.ts）的问题。
  */
 
+import { TemplateError } from '@ruleo/templates'
+
 import { UsageError } from '../../index.ts'
 
 export type GenerateErrorCode =
@@ -43,6 +45,12 @@ export function generateError(
   cause?: unknown,
 ): UsageError {
   return new UsageError(message, { code: `GENERATE_${code}`, cause })
+}
+
+/** TemplateError 换成带 `code` 的报错，`lead` 接在原文前面；其余的原样抛出 */
+export function rethrowAs(code: GenerateErrorCode, error: unknown, lead = ''): never {
+  if (error instanceof TemplateError) throw generateError(code, `${lead}${error.message}`, error)
+  throw error
 }
 
 /**

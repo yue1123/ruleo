@@ -4,14 +4,14 @@
 
 import path from 'node:path'
 
-import { PathRegistry, TemplateError } from '@ruleo/templates'
+import { PathRegistry } from '@ruleo/templates'
 
 import type { FileStatus } from './types.ts'
 import type { Variables, TemplateFile } from './template.ts'
 
 import { pathProblem } from './names.ts'
-import { generateError } from './errors.ts'
 import { renderTemplate } from './template.ts'
+import { rethrowAs, generateError } from './errors.ts'
 
 /** 渲染好的一个文件 */
 export interface RenderedFile {
@@ -67,11 +67,6 @@ function register(paths: PathRegistry, file: string, source: string): string | u
   try {
     return paths.add(file, source)
   } catch (error) {
-    if (!(error instanceof TemplateError)) throw error
-    throw generateError(
-      'INVALID_PATH',
-      `换一个名字或 --set 的值，或在模板仓库里改文件名：${error.message}`,
-      error,
-    )
+    rethrowAs('INVALID_PATH', error, '换一个名字或 --set 的值，或在模板仓库里改文件名：')
   }
 }

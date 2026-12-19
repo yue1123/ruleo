@@ -1,5 +1,5 @@
 /**
- * 算计划、执行计划：pull、status、install、uninstall 都走这里，只差「期望是什么」和「看账本的哪一部分」。
+ * 算计划、执行计划：pull、status、install、uninstall、auto-sync 都走这里，只差「期望是什么」和「看账本的哪一部分」。
  * 只看不改时（status、--dry-run）只算计划。
  */
 

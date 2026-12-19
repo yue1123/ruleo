@@ -56,9 +56,10 @@ export async function addHooks(
     if (syncing.has(tool)) target.entries.set(AUTO_SYNC, renderAutoSync(tool, location.scope))
     for (const hook of wanted) {
       const entry = renderHook(tool, hook)
-      const problem = problemOf(tool, hook, entry !== undefined)
-      if (problem !== undefined) warnings.push(problem)
-      if (entry === undefined || isMatcherMissing(tool, hook)) continue
+      if (entry === undefined || isMatcherMissing(tool, hook)) {
+        warnings.push(problemOf(tool, hook, entry !== undefined))
+        continue
+      }
       if (isApproved({ kind: 'hook', name: hook.name, version: hook.version })) {
         target.entries.set(hook.name, entry)
         used.add(hook)
@@ -77,17 +78,16 @@ export function isMatcherMissing(tool: ToolId, { matcher }: TeamHook): boolean {
   return matcher !== undefined && matcher[tool] === undefined
 }
 
-/** 这个工具用不了这个 hook 时怎么改；团队用 tools 写明了发给谁的，没写到的不提 */
-function problemOf(tool: ToolId, hook: TeamHook, isSupported: boolean): string | undefined {
+/**
+ * 这个工具用不了这个 hook 时怎么改：没有这个事件（`isSupported` 是 false），或写了 matcher 却没写这个工具的。
+ * 团队用 tools 写明了发给谁的，没写到的不提
+ */
+function problemOf(tool: ToolId, hook: TeamHook, isSupported: boolean): string {
   const { label } = TOOLS[tool]
   const file = `${hook.origin}/hook.json`
-  if (!isSupported) {
-    return `在团队仓库的 ${file} 里用 tools 不发给 ${label}：${label} 没有 ${hook.event} 这个事件，没有写 ${hook.name}。`
-  }
-  if (isMatcherMissing(tool, hook)) {
-    return `在团队仓库的 ${file} 的 matcher 里补上 ${tool}，或用 tools 不发给 ${label}：不知道 ${label} 里这个工具叫什么，没有写 ${hook.name}。`
-  }
-  return undefined
+  return isSupported
+    ? `在团队仓库的 ${file} 的 matcher 里补上 ${tool}，或用 tools 不发给 ${label}：不知道 ${label} 里这个工具叫什么，没有写 ${hook.name}。`
+    : `在团队仓库的 ${file} 里用 tools 不发给 ${label}：${label} 没有 ${hook.event} 这个事件，没有写 ${hook.name}。`
 }
 
 /** 给出「工具 → 它的 hook 配置文件」的函数 */
