@@ -17,7 +17,7 @@ function tsconfig(include: string[]): string {
 }
 
 /** main.ts 引用 App.vue，App.vue 再用 @/ 引用 util.ts */
-function createVueProject(files: Record<string, string | null> = {}): string {
+function createVueProject(files: Record<string, string> = {}): string {
   return createProject({
     'tsconfig.json': tsconfig(['src']),
     'src/App.vue': "export { answer } from '@/util'\n",

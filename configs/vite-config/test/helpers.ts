@@ -34,14 +34,13 @@ const BASE_FILES: Record<string, string> = {
   'src/main.ts': "import { answer } from '@/util'\n\nconsole.log(answer, __APP_METADATA__)\n",
 }
 
-/** 创建临时项目，`files` 覆盖或追加到默认文件上，值为 `null` 的文件不写 */
-export function createProject(files: Record<string, string | null> = {}): string {
+/** 创建临时项目，`files` 覆盖或追加到默认文件上 */
+export function createProject(files: Record<string, string> = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), 'vite-config-'))
   temporaryDirectories.push(root)
   symlinkSync(path.join(PKG_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir')
   const entries = Object.entries({ ...BASE_FILES, ...files })
   for (const [file, content] of entries) {
-    if (content === null) continue
     const target = path.join(root, file)
     mkdirSync(path.dirname(target), { recursive: true })
     writeFileSync(target, content)
@@ -108,7 +107,10 @@ export function runVitest(root: string): { status: number | null; output: string
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')),
   )
-  const result = spawnSync(path.join(root, 'node_modules/.bin/vitest'), ['run'], {
+  // 直接用 Node 运行 vitest 的入口，不经过 node_modules/.bin/vitest：那是 pnpm 生成的小脚本，
+  // 里面按相对路径找 .pnpm 目录，从软链过来的 node_modules 启动时相对路径会落到临时目录外面
+  const entry = path.join(root, 'node_modules/vitest/vitest.mjs')
+  const result = spawnSync(process.execPath, [entry, 'run'], {
     cwd: root,
     env: environment,
     encoding: 'utf8',
