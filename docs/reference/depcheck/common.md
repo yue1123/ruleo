@@ -155,7 +155,7 @@ if (import.meta.env.DEV) {
 
 ## 把配置读成数据：describeConfig {#describe}
 
-`defineConfig` 的返回值是 dependency-cruiser 的配置，里面只有一条条正则，看不出用的是哪个预设。要把分层表交给别的工具（`pnpm ruleo info` 就是这样拿到分层的，见 [ruleo 的命令](/reference/ruleo#info)），用 `describeConfig`：
+`defineConfig` 的返回值是 dependency-cruiser 的配置，里面只有一条条正则，看不出用的是哪个预设。要把分层表交给别的工具（`pnpm ruleo info` 就是这样拿到分层的，见 [ruleo 的命令](/cli/reference#info)），用 `describeConfig`：
 
 ```ts
 import { defineConfig, describeConfig } from '@ruleo/depcruise-config'

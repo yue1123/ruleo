@@ -1,6 +1,6 @@
 # @ruleo/cli
 
-`ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，用法见文档站的「指南 → ruleo」和「参考 → ruleo 的命令」（源文件 [`docs/guide/ruleo.md`](../../docs/guide/ruleo.md)、[`docs/reference/ruleo.md`](../../docs/reference/ruleo.md)），为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/contributing/ruleo-cli.md`](../../docs/contributing/ruleo-cli.md)。
+`ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
 
 > 现在有 `check`、`info`、`turbo-discover`、`run`、`create`、`generate`、`ai`、`self-update`、`changelog` 九个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
@@ -8,7 +8,7 @@
 
 ## 使用
 
-装成 devDependency，一律用 `pnpm ruleo <命令>` 调用：
+装在项目里（`pnpm add -D @ruleo/cli`）用 `pnpm ruleo <命令>` 调用，全局安装（`pnpm add -g @ruleo/cli`）的去掉 `pnpm`：
 
 ```sh
 pnpm ruleo --help              # 命令列表和每个命令来自哪个插件，加 --json 输出结构化的列表
@@ -134,7 +134,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 往 `info` 里加的子命令（`subcommands: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
 - `text` 要带颜色时看 `mode.color`：只在它是 true 时加（终端里才是），用 `node:util` 的 `styleText(…, { validateStream: false })`；管道、`--json` 和 agent 拿到的必须是纯文本
 
-插件能新增命令、往声明了 `multiple: true` 的命令里加子命令；任何重名都报错，不能替换或关闭别人的命令和子命令。插件 API 只从 `@ruleo/cli` 导出，1.0 之前是实验性的。
+插件能新增命令、往声明了 `multiple: true` 的命令里加子命令；任何重名都报错，不能替换或关闭别人的命令和子命令。插件 API 只从 `@ruleo/cli` 导出（测试入口在 `@ruleo/cli/testing`），1.0 之前是实验性的，见 [`docs/cli/plugin-api.md`](../../docs/cli/plugin-api.md)。
 
 ## 测试插件
 

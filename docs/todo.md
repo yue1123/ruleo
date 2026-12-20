@@ -49,7 +49,7 @@ kanban
 
 ### 模板仓库加生成器 {#generators}
 
-`ruleo generate` 已经能用，但模板仓库（不在本仓库）里还没有生成器。要在它的根目录加 [`generators.json`](/reference/ruleo#generators-json) 和 Vue 的 `page`、`component`、`composable`、`store`、`api` 几个生成器；CI 里把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`；模板的 `ruleo.config.ts` 写上 `generate`，`AGENTS.md` 写明新建页面、组件时先用 `pnpm ruleo generate list --json` 查有哪些生成器。
+`ruleo generate` 已经能用，但模板仓库（不在本仓库）里还没有生成器。要在它的根目录加 [`generators.json`](/cli/reference#generators-json) 和 Vue 的 `page`、`component`、`composable`、`store`、`api` 几个生成器；CI 里把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`；模板的 `ruleo.config.ts` 写上 `generate`，`AGENTS.md` 写明新建页面、组件时先用 `pnpm ruleo generate list --json` 查有哪些生成器。
 
 ## 待评估：agent 协作 {#agent}
 
@@ -59,7 +59,7 @@ kanban
 
 ### 落地 cli-skills 决策 {#cli-skills}
 
-[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/contributing/ruleo-cli) 分阶段实现：`check` 和 `turbo-discover` 已经收进去了，另外加了给人用的 `run`，`explain`、`info`、`sync` 和 skill 还没做。
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/cli/roadmap) 分阶段实现：`check` 和 `turbo-discover` 已经收进去了，另外加了给人用的 `run`，`explain`、`info`、`sync` 和 skill 还没做。
 
 ### 模板预置 modern-web-guidance {#modern-web-guidance}
 

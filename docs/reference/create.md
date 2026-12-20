@@ -41,7 +41,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 按顺序取第一个有的：
 
 1. `--source`（和 `--ref`）
-2. 往上找到的 `ruleo.config.ts` 里的 `generate.source`（和 `generate.ref`；只写了 `ref` 时它配的是默认的模板仓库，和 `ruleo generate` 一样），本地目录相对 `ruleo.config.ts` 所在的目录。和 [`ruleo generate`](./ruleo#generate-config) 用的是同一个模板仓库
+2. 往上找到的 `ruleo.config.ts` 里的 `generate.source`（和 `generate.ref`；只写了 `ref` 时它配的是默认的模板仓库，和 `ruleo generate` 一样），本地目录相对 `ruleo.config.ts` 所在的目录。和 [`ruleo generate`](/cli/reference#generate-config) 用的是同一个模板仓库
 3. 默认的模板仓库：还没有定，现在走到这一步就报 `CREATE_NO_SOURCE`
 
 `--source` 和 `--ref` 怎么决定读什么：
@@ -154,7 +154,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 
 ## 报错 {#errors}
 
-报错的第一行都是一句完整的说明，写明怎么改；`--json` 时 `error.code` 是下面的 code。参数写错（不认识的参数、`--ref` 后面没有值、位置参数多了）由 ruleo 统一报，code 见 [ruleo 的报错](./ruleo#errors)。
+报错的第一行都是一句完整的说明，写明怎么改；`--json` 时 `error.code` 是下面的 code。参数写错（不认识的参数、`--ref` 后面没有值、位置参数多了）由 ruleo 统一报，code 见 [ruleo 的报错](/cli/reference#errors)。
 
 | code                        | 报错（开头）                                                                     | 原因和改法                                                  |
 | --------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |

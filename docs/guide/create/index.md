@@ -78,7 +78,7 @@ git ls-remote <模板仓库地址>
 }
 ```
 
-之后在项目里运行 [`pnpm ruleo generate`](/reference/ruleo#generate) 时，不用再写 `--source`：没有别的配置时，它从这里记下的模板仓库拉生成器。用本地目录创建的项目不记地址（换一台机器就不对了），地址里带着密码时也不记。这一段由工具维护，不要手改，字段见 [参考](/reference/create#provenance)。
+之后在项目里运行 [`pnpm ruleo generate`](/cli/reference#generate) 时，不用再写 `--source`：没有别的配置时，它从这里记下的模板仓库拉生成器。用本地目录创建的项目不记地址（换一台机器就不对了），地址里带着密码时也不记。这一段由工具维护，不要手改，字段见 [参考](/reference/create#provenance)。
 
 ## 目标目录 {#target}
 

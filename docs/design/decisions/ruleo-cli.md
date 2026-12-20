@@ -106,7 +106,7 @@ export const deploy = definePlugin({
 })
 ```
 
-具体的写法（参数怎么声明、`run` 模块怎么拿到类型、上下文里有什么）见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
+具体的写法（参数怎么声明、`run` 模块怎么拿到类型、上下文里有什么）见 [实施方案的「插件 API」](/cli/plugin-api)。
 
 **外部插件不能改动内置插件的行为**：
 
@@ -220,7 +220,7 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 
 ### 落地前要定的
 
-分阶段的实施步骤和每一步的完成标准见 [ruleo CLI 实施方案](/contributing/ruleo-cli)。
+分阶段的实施步骤和每一步的完成标准见 [ruleo CLI 实施方案](/cli/roadmap)。
 
 - 参数解析用哪个库、配置文件用 Node 原生类型擦除还是 jiti 加载（两者耗时差不多，按兼容性和报错信息选）
 - `check` 的单项怎么划分、`--changed` 怎么算影响到的包（可以复用 lefthook typecheck 的做法）
@@ -292,11 +292,11 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 
 懒加载的守护也改了做法：`test/process.test.ts` 用 Node 的加载钩子记下一次运行实际加载了哪些文件，逐条命令对照（`--help` 一个 `run` 模块都不加载，`check lint` 只加载 `lint` 的）。
 
-具体文件和测试的分层见 [实施方案](/contributing/ruleo-cli#structure)。只在 Node 24.22 上跑过，Node 22 还没有验证。
+具体文件和测试的分层见 [实施方案](/cli/development#structure)。只在 Node 24.22 上跑过，Node 22 还没有验证。
 
 ## 修订：命令改名为 ruleo，check 和 turbo-discover 落地（2026-12-13） {#revision-ruleo}
 
-实施方案的阶段 0～2 做完了（具体文件见 [实施方案](/contributing/ruleo-cli#structure)）：`turbo-discover` 迁成内置插件、原来的包删除，`check` 有了六个单项和 `--changed`。过程中定下和改掉的几处（这里的「单项」现在是 `check` 的子命令，见 [修订](#revision-multiple)）：
+实施方案的阶段 0～2 做完了（具体文件见 [实施方案](/cli/development#structure)）：`turbo-discover` 迁成内置插件、原来的包删除，`check` 有了六个单项和 `--changed`。过程中定下和改掉的几处（这里的「单项」现在是 `check` 的子命令，见 [修订](#revision-multiple)）：
 
 **命令名从 `repo` 改成 `ruleo`**。原来的决策写「一律用 `pnpm repo <命令>` 调用」，落地时实测跑不到我们的 CLI：
 
@@ -333,7 +333,7 @@ pnpm（10.18）把一批命令原样转给 npm，`repo` 在里面。`pnpm exec r
 
 ## 修订：info 落地（2026-12-14） {#revision-info}
 
-阶段 3 里的 `info` 做完了（`explain` 还没有），具体文件见 [实施方案](/contributing/ruleo-cli#structure)。定下来的几处：
+阶段 3 里的 `info` 做完了（`explain` 还没有），具体文件见 [实施方案](/cli/development#structure)。定下来的几处：
 
 （下面的 `info.project`、`info.layers` 现在写成 `info project`、`info layers`，组命令并进了子命令，见 [修订](#revision-multiple)。）
 
@@ -373,10 +373,10 @@ flowchart LR
 
 `info` 的第一版文字输出是一张四列的宽表，一半的行超过 100 列，终端里折行后看不出结构。改版时定了两件和内核有关的事：
 
-**颜色由内核决定开不开，插件只读 `mode.color`**。上色的条件是「人对着终端看」：stdout 接着终端，不是 agent，没有被 `NO_COLOR` 关掉；`FORCE_COLOR` 可以强制。`--json`、`--patch`、管道和 agent 拿到的始终是纯文本，规则见 [参考](/reference/ruleo#color)。
+**颜色由内核决定开不开，插件只读 `mode.color`**。上色的条件是「人对着终端看」：stdout 接着终端，不是 agent，没有被 `NO_COLOR` 关掉；`FORCE_COLOR` 可以强制。`--json`、`--patch`、管道和 agent 拿到的始终是纯文本，规则见 [命令参考](/cli/reference#color)。
 
 - 放在内核是因为它符合上下文的标准：接没接着终端、是不是 agent，内核本来就知道；状态行（`✓` `✗`）和各单项的正文也要用同一个开关，不然同一次输出里有的带颜色、有的不带
-- 插件 API 只多了 `mode.color` 一个布尔值，没有提供上色的函数：Node 自带的 `styleText` 够用，内核不必再包一层。代价是插件要记得传 `validateStream: false`（不传的话 Node 会去看 `process.stdout`，和内核的判断可能不一致），写法在 [实施方案](/contributing/ruleo-cli#plugin-api) 里
+- 插件 API 只多了 `mode.color` 一个布尔值，没有提供上色的函数：Node 自带的 `styleText` 够用，内核不必再包一层。代价是插件要记得传 `validateStream: false`（不传的话 Node 会去看 `process.stdout`，和内核的判断可能不一致），写法在 [实施方案](/cli/plugin-api) 里
 - agent 运行时不上色，即使它给了一个终端：颜色码对模型是干扰，而 `info` 的主要读者之一就是 agent
 
 **正文分了段的单项，和下一项之间空一行**。规则由内核按正文里有没有空行判断，不是给 `info` 开的特例：`check` 里工具的原始输出分了段时也适用，只有一两行的正文（「跳过：……」）照旧紧挨着。
@@ -385,7 +385,7 @@ flowchart LR
 
 ## 修订：新增 run，内核能把终端交给子进程（2026-12-14） {#revision-run}
 
-新增内置命令 `pnpm ruleo run`：列出根目录和各包的脚本，搜索、选一个运行，从仓库里哪个目录运行效果都一样（用法见 [指南](/guide/ruleo#run)）。它是给人用的，不在第一版的命令表里。和上文两条约定的关系：
+新增内置命令 `pnpm ruleo run`：列出根目录和各包的脚本，搜索、选一个运行，从仓库里哪个目录运行效果都一样（用法见 [使用](/cli/usage#run)）。它是给人用的，不在第一版的命令表里。和上文两条约定的关系：
 
 - **默认不交互**不变：只有接着终端、而且不是 CI 和 agent 时才打开列表；否则缺参数直接报错，`--json` 列出全部脚本
 - **暂不做 TUI** 不变：列表只是一个问题、最多 12 行，选完就把终端交给脚本，不是常驻的全屏界面
@@ -443,7 +443,7 @@ flowchart LR
 
 ## 修订：命令可以带子命令（2026-12-15） {#revision-subcommands}
 
-内核原来只认「命令」和「组命令的单项」。新的内置命令 `ai`（把团队仓库里的 rules、skills、MCP 同步进各个 AI 工具）有 init、pull、status、uninstall 四个动作，最初用一个位置参数 `action` 凑出来：`pnpm ruleo --help` 里看不到这四个动作，每个动作能用哪些参数也只能在 `run` 里自己查。于是内核加上子命令：一条命令下面挂几条有名字的子命令，写成 `pnpm ruleo <命令> <子命令> [参数]`，每条子命令有自己的说明、参数声明和 `run`。写法见 [实施方案](/contributing/ruleo-cli#plugin-api)。
+内核原来只认「命令」和「组命令的单项」。新的内置命令 `ai`（把团队仓库里的 rules、skills、MCP 同步进各个 AI 工具）有 init、pull、status、uninstall 四个动作，最初用一个位置参数 `action` 凑出来：`pnpm ruleo --help` 里看不到这四个动作，每个动作能用哪些参数也只能在 `run` 里自己查。于是内核加上子命令：一条命令下面挂几条有名字的子命令，写成 `pnpm ruleo <命令> <子命令> [参数]`，每条子命令有自己的说明、参数声明和 `run`。写法见 [实施方案](/cli/plugin-api)。
 
 考虑过的其他写法：
 
@@ -466,7 +466,7 @@ flowchart LR
 
 ## 修订：新增 ai，取代计划中的 sync（2026-12-15） {#revision-ai}
 
-新增内置命令 `pnpm ruleo ai`：把一个团队仓库里的 rules、skills 和 MCP 按每个 AI 工具的格式写进它们读的位置（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），用法见 [指南](/guide/ruleo#ai)、[参考](/reference/ruleo#ai)。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli)：它没有叫 `ai` 的命令，对应的是 `teamai init` / `pull` / `uninstall`。
+新增内置命令 `pnpm ruleo ai`：把一个团队仓库里的 rules、skills 和 MCP 按每个 AI 工具的格式写进它们读的位置（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），用法见 [使用](/cli/usage#ai)、[命令参考](/cli/reference#ai)。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli)：它没有叫 `ai` 的命令，对应的是 `teamai init` / `pull` / `uninstall`。
 
 **取代实施方案阶段 4 的 `sync`**。`sync` 原来要做的是「把给 agent 的说明写进 `AGENTS.md` 的区域、把 skill 放进 `.claude/skills/`」，`ai` 做的是同一件事，范围更大（五个工具、MCP），内容来自团队仓库而不是 CLI 自己。CLI 和插件附带的 skill 以后作为 `ai` 的另一个来源加进来，不再单独做 `sync`。
 
@@ -501,7 +501,7 @@ flowchart LR
 
 ## 修订：新增 generate（2026-12-16） {#revision-generate}
 
-不在第一版的命令里，按需要加的：按模板仓库里声明的生成器新建页面、组件、接口模块等常用代码。最初的写法是 `ruleo generate <生成器> <名字>`，后来改成 `ruleo generate new <生成器> <名字>`，见 [下面的修订](#revision-generate-subcommands)。用法见 [指南](/guide/ruleo#generate)，格式见 [参考](/reference/ruleo#generate)。
+不在第一版的命令里，按需要加的：按模板仓库里声明的生成器新建页面、组件、接口模块等常用代码。最初的写法是 `ruleo generate <生成器> <名字>`，后来改成 `ruleo generate new <生成器> <名字>`，见 [下面的修订](#revision-generate-subcommands)。用法见 [使用](/cli/usage#generate)，格式见 [命令参考](/cli/reference#generate)。
 
 **满足「收进来」的第一、第二条**：代码放哪、叫什么、怎么写是 agent 不知道的项目知识；新建一个页面往往要同时写几个文件，容易漏。目标是让 agent 少猜，同样的输入每次得到同样的代码。
 
@@ -615,7 +615,7 @@ $ pnpm ruleo generate --source x new page a
 
 ## 修订：ai 加上按工具卸载、固定版本、角色、hooks、自动同步和推回（2026-12-16） {#revision-ai-team}
 
-[新增 ai](#revision-ai) 那次只做了「拉下来、写进去、撤回」。这次补上团队真正用起来要的六项，用法见 [参考](/reference/ruleo#ai)。teamai 都有对应的功能，对照的是它的 `3d83447`；下面只写取舍和不一样的地方。
+[新增 ai](#revision-ai) 那次只做了「拉下来、写进去、撤回」。这次补上团队真正用起来要的六项，用法见 [命令参考](/cli/reference#ai)。teamai 都有对应的功能，对照的是它的 `3d83447`；下面只写取舍和不一样的地方。
 
 **原则没有变**：只改 ruleo 自己写的；按工具区分的事实只在 `tools.ts` 的表里；看不懂的不猜，说清楚去哪里改。这次多了一条：**会在使用者机器上执行的东西（hook、本地 MCP 服务），没有使用者自己动手，不会写进工具**。
 
@@ -672,7 +672,7 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 
 ## 修订：会自动执行的 skill 也要先同意（2026-12-16） {#revision-ai-skills}
 
-[上一次修订](#revision-ai-team) 定了「会在使用者机器上执行的东西，没有使用者自己动手，不会写进工具」，但只管住了 `hooks/` 下的 hook 和本地 MCP 服务。skill 是原样复制的，而 Claude Code 的 `SKILL.md` 里可以声明 `hooks`、可以写 `` !`命令` ``：能改团队仓库的人把命令写进 skill，自动同步就带到每个人的机器上，绕过了同意。现在这样的 skill 和 hook 用同一套规则，用法和完整的清单见 [参考](/reference/ruleo#ai-skills)。
+[上一次修订](#revision-ai-team) 定了「会在使用者机器上执行的东西，没有使用者自己动手，不会写进工具」，但只管住了 `hooks/` 下的 hook 和本地 MCP 服务。skill 是原样复制的，而 Claude Code 的 `SKILL.md` 里可以声明 `hooks`、可以写 `` !`命令` ``：能改团队仓库的人把命令写进 skill，自动同步就带到每个人的机器上，绕过了同意。现在这样的 skill 和 hook 用同一套规则，用法和完整的清单见 [命令参考](/cli/reference#ai-skills)。
 
 **算哪些。** 标准是「不等使用者确认就会运行」。查了五个工具的文档和能看到的源码，除了上面两种，还有三处：
 
@@ -699,7 +699,7 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 
 ## 修订：检查新版本、更新自己、显示更新日志（2026-12-17） {#revision-update}
 
-发了新版本，使用者那边要能知道，更新以后要能看到改了什么。用法见 [参考](/reference/ruleo#self-update)。发版流程和日志的生成还没有定（[TODO](/todo#release)），这一部分先做完使用者这一侧，用本机的假 registry 模拟发版来验证。
+发了新版本，使用者那边要能知道，更新以后要能看到改了什么。用法见 [命令参考](/cli/reference#self-update)。发版流程和日志的生成还没有定（[TODO](/todo#release)），这一部分先做完使用者这一侧，用本机的假 registry 模拟发版来验证。
 
 照 pnpm 的做法（看的是 10.18.1 的源码）：每天查一次，有新版本就提示命令，不自动更新。不一样的地方：
 
@@ -730,7 +730,7 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 
 **提示由内核给，命令是插件。** 提示要跟在每条命令的结果后面，只有内核做得到；`self-update` 和 `changelog` 是普通的内置插件，要的版本和日志经上下文的 `updates` 提供。起后台进程的能力只有 `bin.ts` 有，测试里的 `runCli` 没有，跑测试不会联网，也不会写使用者的家目录。
 
-**命令叫 `self-update`，不叫 `upgrade`**：`upgrade` 留给「已生成的项目跟上新约定」，见 [之后的命令](/contributing/ruleo-cli#later)。
+**命令叫 `self-update`，不叫 `upgrade`**：`upgrade` 留给「已生成的项目跟上新约定」，见 [之后的命令](/cli/roadmap#later)。
 
 **代价**：有终端的时候，每条命令多读一次状态文件、比较一次版本，实测多 3～4 ms；多一个依赖 `semver`（没有自己写版本比较，预发布版本的顺序容易写错）。
 
@@ -738,7 +738,7 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 
 ## 修订：运行中显示状态（2026-12-17） {#revision-progress}
 
-`check` 要跑几十秒、`ai pull` 和 `generate` 要等网络，这段时间里终端一个字都没有，看起来像卡住了。现在超过 0.2 秒没有结果就显示正在做什么，用法和各个符号的意思见 [参考](/reference/ruleo#progress)。
+`check` 要跑几十秒、`ai pull` 和 `generate` 要等网络，这段时间里终端一个字都没有，看起来像卡住了。现在超过 0.2 秒没有结果就显示正在做什么，用法和各个符号的意思见 [命令参考](/cli/reference#progress)。
 
 **自己画，不引入库。** 要的是几行同时更新、日志能插在上面、结果出来之前清干净、不接管信号和键盘：
 

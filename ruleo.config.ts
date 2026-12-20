@@ -1,4 +1,4 @@
-/** ruleo 的配置：`pnpm ruleo run` 列表里的脚本说明（写法见 docs/reference/ruleo.md#script-descriptions） */
+/** ruleo 的配置：`pnpm ruleo run` 列表里的脚本说明（写法见 docs/cli/reference.md#script-descriptions） */
 
 import { defineConfig } from '@ruleo/cli'
 

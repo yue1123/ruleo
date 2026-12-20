@@ -163,7 +163,7 @@ const user = await fetchUser('1')
 - `--output-logs=errors-only`：只输出失败任务的日志
 - `knip` 要看所有包之间的引用，在根目录跑一次：根目录的 `package.json` 写 `"knip": "knip"`，`turbo.json` 加 `"//#knip": { "cache": false }`，原因见 [架构决策：Knip](/design/decisions/knip)
 
-turbo 的任务配置可以用 [turbo-discover](./turbo) 检查。装了 `@ruleo/cli` 的话，`pnpm ruleo check` 查的是和 `verify` 同一批，结果统一成一种格式，还能只查这次改动影响到的包，见 [ruleo](./ruleo)。
+turbo 的任务配置可以用 [turbo-discover](./turbo) 检查。装了 `@ruleo/cli` 的话，`pnpm ruleo check` 查的是和 `verify` 同一批，结果统一成一种格式，还能只查这次改动影响到的包，见 [ruleo](/cli/usage)。
 :::
 
 ## 下一步 {#next}

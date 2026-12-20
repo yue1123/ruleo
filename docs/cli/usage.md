@@ -1,4 +1,4 @@
-# ruleo：一个命令跑检查
+# 使用 ruleo
 
 `pnpm ruleo check` 一次跑完类型检查、lint、依赖检查、Knip 和测试，查的和 `pnpm verify` 是同一批，但结果是统一的一种格式，能输出 JSON，还能只查这次改动影响到的包。主要是给 agent 用的：改一次、跑一次、照着结果再改。
 
@@ -9,7 +9,7 @@
 另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。团队的 AI 规则、skill 和 MCP 用 `pnpm ruleo ai` 同步进各个 AI 工具，见 [同步团队的 AI 配置](#ai)。
 
 ::: tip 生成的项目里还没有带
-`create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`：单包项目 `pnpm add -D @ruleo/cli`，monorepo 装在根目录 `pnpm add -Dw @ruleo/cli`。
+`create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`，见 [安装](./install#install)。下面的例子都按装在项目里写（`pnpm ruleo`）；全局安装的去掉前面的 `pnpm`。
 :::
 
 ## 跑一次 {#check}
@@ -18,7 +18,7 @@
 pnpm ruleo check
 ```
 
-每项检查一行，`✓` 通过、`✗` 发现问题，还没跑完时在终端里看得到[跑到哪了](/reference/ruleo#progress)。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
+每项检查一行，`✓` 通过、`✗` 发现问题，还没跑完时在终端里看得到[跑到哪了](/cli/reference#progress)。下面是一个只有 `typecheck` 和 `test` 两个脚本的单包项目：
 
 ```
 ✓ check typecheck（check）
@@ -35,14 +35,14 @@ pnpm ruleo check
 
 每项检查是 `check` 的一条子命令，调用 `package.json` 里的**同名脚本**（`check lint` 跑 `lint` 脚本），项目里没有这个脚本就跳过。括号里是它来自哪个插件。
 
-| 子命令      | 跑什么                                                         |
-| ----------- | -------------------------------------------------------------- |
-| `typecheck` | 各包的 `typecheck` 脚本                                        |
-| `lint`      | 各包的 `lint` 脚本                                             |
-| `depcheck`  | 各包的 `depcheck` 脚本                                         |
-| `knip`      | 根目录的 `knip` 脚本（它要看所有包之间的引用，只跑一次）       |
-| `test`      | 各包的 `test` 脚本                                             |
-| `turbo`     | [turbo 配置](./turbo) 有没有配错；没有 `turbo.json` 的项目跳过 |
+| 子命令      | 跑什么                                                              |
+| ----------- | ------------------------------------------------------------------- |
+| `typecheck` | 各包的 `typecheck` 脚本                                             |
+| `lint`      | 各包的 `lint` 脚本                                                  |
+| `depcheck`  | 各包的 `depcheck` 脚本                                              |
+| `knip`      | 根目录的 `knip` 脚本（它要看所有包之间的引用，只跑一次）            |
+| `test`      | 各包的 `test` 脚本                                                  |
+| `turbo`     | [turbo 配置](/guide/turbo) 有没有配错；没有 `turbo.json` 的项目跳过 |
 
 有问题时，列出是哪个包，下面是工具自己的输出：
 
@@ -151,7 +151,7 @@ pnpm ruleo check typecheck --json
 }
 ```
 
-`data.packages` 里是每个包跑得怎么样，失败的带上工具的输出。每个字段的含义见 [参考：ruleo 的命令](/reference/ruleo#check-json)。
+`data.packages` 里是每个包跑得怎么样，失败的带上工具的输出。每个字段的含义见 [命令参考](/cli/reference#check-json)。
 
 ## 它怎么运行脚本 {#how}
 
@@ -243,7 +243,7 @@ pnpm ruleo info
 - **（还没建）** 的目录用到时再建。一层有两个目录名可选时（`composables/` 或 `hooks/`），项目里已经建了哪个就只列哪个，照着用
 - **其他约定** 是分层以外的规矩：哪个目录只能被谁引用、页面拆出来的组件放哪。每条都有依赖检查的规则守着，放错了 `pnpm ruleo check depcheck` 会报
 
-在终端里看是带颜色的：小标题加粗，层名和包的目录是青色，还没建的目录是黄色，说明文字暗一些。每行不超过 100 列，长的说明自己折行。接到管道、重定向到文件、由 agent 运行时是上面这样的纯文本，[什么时候上色](/reference/ruleo#color)见参考。
+在终端里看是带颜色的：小标题加粗，层名和包的目录是青色，还没建的目录是黄色，说明文字暗一些。每行不超过 100 列，长的说明自己折行。接到管道、重定向到文件、由 agent 运行时是上面这样的纯文本，[什么时候上色](/cli/reference#color)见参考。
 
 只看其中一块，把名字写在后面；加 `--json` 给程序读：
 
@@ -255,10 +255,10 @@ pnpm ruleo info project --json
 monorepo 里，`info project` 列出所有的包，`info layers` 给每个配了依赖检查的包各一张表。在哪个目录运行都一样，给的是整个仓库。
 
 ::: info 分层表是从哪来的
-不是 `ruleo` 里写死的一份。它加载项目里的 `.dependency-cruiser.ts`，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，所以给出的是**实际生效**的分层：改了源码目录、[关掉了某条分层规则](./depcheck/customize#rules)，表里跟着变，和 `pnpm depcheck` 实际拦的一致。项目没有配依赖检查时，这一块写「跳过」；配置是手写的（不是用 `defineConfig` 生成的）时，写明读不出分层、以那个文件为准。
+不是 `ruleo` 里写死的一份。它加载项目里的 `.dependency-cruiser.ts`，再向项目装的 `@ruleo/depcruise-config` 要这份配置的说明，所以给出的是**实际生效**的分层：改了源码目录、[关掉了某条分层规则](/guide/depcheck/customize#rules)，表里跟着变，和 `pnpm depcheck` 实际拦的一致。项目没有配依赖检查时，这一块写「跳过」；配置是手写的（不是用 `defineConfig` 生成的）时，写明读不出分层、以那个文件为准。
 :::
 
-每个字段的含义、框架是怎么认的，见 [参考：ruleo 的命令](/reference/ruleo#info)。
+每个字段的含义、框架是怎么认的，见 [命令参考](/cli/reference#info)。
 
 ## 运行某个包的脚本 {#run}
 
@@ -287,7 +287,7 @@ pnpm ruleo run
 ↑↓ select  ·  ⏎ run  ·  esc exit
 ```
 
-- 搜索看包名、脚本名和 [脚本说明](/reference/ruleo#script-descriptions)，不看命令，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
+- 搜索看包名、脚本名和 [脚本说明](/cli/reference#script-descriptions)，不看命令，空格隔开的每个词都要命中：`cli t` 找到 `@ruleo/cli` 的 `typecheck` 和 `test`
 - 同一个包的脚本排在一起，包名只写在第一行（去掉 `@scope/`），每个包一种颜色（由包名算出，包不超过 16 个时互不相同；终端要支持 256 色），光标的竖线也是这个颜色；当前目录所在的包排在最前，标着 `◉` 和 `cwd`，其余的组按组里最匹配的一个排
 - 命中的字母加下划线，光标所在的那一行在后面显示命令
 - `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消，取消后屏幕上什么都不留
@@ -337,7 +337,7 @@ export default defineConfig({
 })
 ```
 
-写了说明的脚本，每行在脚本名后面显示说明，搜索时也能按说明里的字找（`启动`），只命中说明的排在命中名字的后面。写法见 [参考：脚本说明](/reference/ruleo#script-descriptions)。
+写了说明的脚本，每行在脚本名后面显示说明，搜索时也能按说明里的字找（`启动`），只命中说明的排在命中名字的后面。写法见 [参考：脚本说明](/cli/reference#script-descriptions)。
 
 `<包>` 可以写包名（`@ruleo/cli`）、去掉 scope 的短名（`cli`，只有一个包叫这个名字时）、相对仓库根目录的目录（`packages/cli`）或 `.`（根目录）。
 
@@ -411,9 +411,9 @@ export default defineConfig({
 })
 ```
 
-`ref` 写成 tag 或 commit，同一个项目每次生成的结果才一样。项目有自己的命名习惯时，在 `generate.names` 里按生成器加规则（只能比模板仓库更严），写法见 [参考：来源和名字规则](/reference/ruleo#generate-config)。
+`ref` 写成 tag 或 commit，同一个项目每次生成的结果才一样。项目有自己的命名习惯时，在 `generate.names` 里按生成器加规则（只能比模板仓库更严），写法见 [参考：来源和名字规则](/cli/reference#generate-config)。
 
-要写自己的生成器，在模板仓库根目录加 `generators.json` 和模板文件，格式见 [参考：generators.json](/reference/ruleo#generators-json)。调试时用 `--source ../templates` 读本地目录，不用先提交。
+要写自己的生成器，在模板仓库根目录加 `generators.json` 和模板文件，格式见 [参考：generators.json](/cli/reference#generators-json)。调试时用 `--source ../templates` 读本地目录，不用先提交。
 
 ::: info 为什么只新建文件，不改已有的
 修改已有文件要先找到插入的位置，文件被改过以后就可能找不到或插错，而且不容易发现。只新建文件，结果只有「写好了」和「一个都没写」两种，agent 重试也不会出错。Vue 项目用约定式路由，新建页面不用再去改路由表。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-generate)。
@@ -493,7 +493,7 @@ pnpm ruleo ai pull
 | `pnpm ruleo ai uninstall --tool cursor`                 | 只撤 Cursor 的；`install --tool cursor` 加回来      |
 | `pnpm ruleo ai pin v1.2.0`                              | 固定在团队仓库的某个版本，`unpin` 解除              |
 
-MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处。Codex 和 Antigravity 不支持 SSE，`"transport": "sse"` 的服务不写给它们，也会警告。见 [团队仓库的布局](/reference/ruleo#ai-team)。
+MCP 服务要用密钥时写 `${变量}`，`env` 里用同一个名字：`"env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }`。Codex 不展开变量，只能按原名传过去；名字不一样时 `pull` 会警告是哪一处。Codex 和 Antigravity 不支持 SSE，`"transport": "sse"` 的服务不写给它们，也会警告。见 [团队仓库的布局](/cli/reference#ai-team)。
 
 ### 只拿自己角色的内容 {#ai-role}
 
@@ -513,9 +513,9 @@ hook 会在你的机器上执行命令，所以第一次 `pull` 不写它，只�
   - .cursor/hooks.json  运行 pnpm ruleo ai approve guard 看过内容再同意：团队的 hook guard 你还没有同意。
 ```
 
-在终端里运行 `pnpm ruleo ai approve`，看它什么时候运行、执行什么，同意以后再 `pull`。团队改了 hook 的命令或脚本，要重新同意，在那之前用的还是你同意过的版本。hook 怎么写见 [参考：hooks](/reference/ruleo#ai-hooks)。
+在终端里运行 `pnpm ruleo ai approve`，看它什么时候运行、执行什么，同意以后再 `pull`。团队改了 hook 的命令或脚本，要重新同意，在那之前用的还是你同意过的版本。hook 怎么写见 [参考：hooks](/cli/reference#ai-hooks)。
 
-skill 里也可以写会自动执行的东西，比如 Claude Code 的 `SKILL.md` 正文里的 `` !`命令` ``。这样的 skill 一样要先 `approve`（名字写成 `skill:deploy`），别的 skill 照常同步。哪些写法算，见 [参考：会自动执行的 skill](/reference/ruleo#ai-skills)。
+skill 里也可以写会自动执行的东西，比如 Claude Code 的 `SKILL.md` 正文里的 `` !`命令` ``。这样的 skill 一样要先 `approve`（名字写成 `skill:deploy`），别的 skill 照常同步。哪些写法算，见 [参考：会自动执行的 skill](/cli/reference#ai-skills)。
 
 ### 会话开始时自动同步 {#ai-auto}
 
@@ -561,47 +561,10 @@ pnpm ruleo ai push .claude/skills/review      # 新建的要写出来
 
 推之前会找密钥，找到就拒绝。`AGENTS.md` 里的规则、MCP 和 hook 是转换过的，推不回去，到团队仓库里改。
 
-每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/reference/ruleo#ai)。
+每个工具写到哪、规则怎么转换、冲突怎么处理，见 [参考：ai](/cli/reference#ai)。
 
 ::: info 为什么团队仓库和项目分开、生成的文件不提交
 照 [teamai-cli](https://github.com/Tencent/teamai-cli) 的做法：团队的约定跨很多项目，放在一个仓库里由团队评审；每个人机器上的工具不一样，生成的文件按人、按机器变，提交进项目只会互相覆盖。所以 ruleo 只改自己写过的东西，用账本认归属，写进项目的文件放进 `.git/info/exclude`。见架构决策：[新增 ai](/design/decisions/ruleo-cli#revision-ai)、[hook、自动同步和推回](/design/decisions/ruleo-cli#revision-ai-team)。
-:::
-
-## 更新 ruleo {#update}
-
-有新版本时，命令的结果后面会多一段提示，一天最多一次：
-
-```
-   ╭──────────────────────────────────╮
-   │                                  │
-   │   ruleo 有新版本！1.2.0 → 1.3.0   │
-   │   更新请运行：ruleo self-update   │
-   │                                  │
-   ╰──────────────────────────────────╯
-```
-
-用 pnpm 全局安装的，运行 `ruleo self-update`。更新完会显示从旧版本到新版本之间的更新日志：
-
-```
-ruleo 已更新：1.2.0 → 1.3.0
-
-1.3.0
-  - 新增 ruleo self-update
-
-1.2.1
-  - check --changed 不再漏掉未跟踪的文件
-```
-
-自己运行 `pnpm add -g` 更新也可以，日志会在下一条 ruleo 命令后面显示。以后想再看，用 `ruleo changelog`。
-
-用 npm、yarn、bun、Volta 或 Homebrew 全局安装的，提示里给出的是那个包管理器自己的命令，如 `npm install --global @ruleo/cli@1.3.0`，照着运行就行，日志同样在下一条命令后面显示。ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](/reference/ruleo#self-update)。用 `npx` 这类临时运行的不会提示。
-
-装在项目里的，提示里给出的是 `pnpm update` 命令：它会改 `package.json` 和 lockfile，和其他依赖升级一样提交、评审。
-
-agent 和 CI 里不会出现这些提示。不想看到它们，设环境变量 `NO_UPDATE_NOTIFIER=1`。什么时候检查、记在哪里见 [参考：新版本的提示](/reference/ruleo#update-notice)。
-
-::: info 为什么不是一发版就提示
-检查放在后台，结果下一次运行才用得上。ruleo 的命令大多几十毫秒就结束，等网络的话，每天总有一条命令会突然慢一秒。见 [决策](/design/decisions/ruleo-cli#revision-update)。
 :::
 
 ## 加自己的检查 {#plugins}
@@ -611,17 +574,17 @@ agent 和 CI 里不会出现这些提示。不想看到它们，设环境变量 
 ```ts
 import { defineConfig } from '@ruleo/cli'
 
-import { i18n } from './scripts/repo/i18n/index.ts'
+import { team } from './scripts/ruleo/team/index.ts'
 
-export default defineConfig({ plugins: [i18n()] })
+export default defineConfig({ plugins: [team()] })
 ```
 
-`info` 也一样：团队有自己的约定要告诉 agent（多语言文案放哪、接口文档在哪），插件往 `info` 里加一块，输出里标着它来自哪个插件。
+`info` 也一样：团队有自己的约定要告诉 agent（多语言文案放哪、接口文档在哪），插件往 `info` 里加一块，输出里标着它来自哪个插件。插件还可以加全新的命令。
 
-插件只能新增命令、往 `check` 和 `info` 里加子命令，不能替换、关掉内置的。插件 API 在 1.0 之前是实验性的，写法见 [实施方案的「插件 API」](/contributing/ruleo-cli#plugin-api)。
+插件只能新增，不能替换、关掉内置的命令和检查。从头写一个见 [写一个插件](./plugins)。
 
 ## 下一步 {#next}
 
-- 每个命令的参数、输出和报错：[参考：ruleo 的命令](/reference/ruleo)
-- 检查 monorepo 的 turbo 配置：[turbo-discover](./turbo)
-- 每项检查在什么时候运行：[日常开发流程](./workflow)
+- 每个命令的参数、输出和报错：[命令参考](./reference)
+- 更新 ruleo、卸载它：[安装、卸载和更新](./install)
+- 每项检查在什么时候运行：[日常开发流程](/guide/workflow)

@@ -1,6 +1,6 @@
 /**
  * `pnpm ruleo info --json` 里每条子命令的 `data`。字段改名、删除对读这份 JSON 的脚本和 agent 是破坏性改动；
- * 改了同步 docs/reference/ruleo.md 的字段表。
+ * 改了同步 docs/cli/reference.md 的字段表。
  */
 
 import type { Framework } from '../../index.ts'

@@ -1,6 +1,6 @@
 # ruleo 的命令
 
-`ruleo` 来自 `@ruleo/cli`，装成 devDependency，用 `pnpm ruleo <命令>` 调用；`package.json` 的脚本里直接写 `ruleo <命令>`。怎么用见 [指南：ruleo](/guide/ruleo)，这一页按条目查。
+`ruleo` 来自 `@ruleo/cli`。装在项目里的用 `pnpm ruleo <命令>` 调用，全局安装的去掉 `pnpm`；`package.json` 的脚本里直接写 `ruleo <命令>`。怎么装见 [安装、卸载和更新](./install)，怎么用见 [使用](./usage)，这一页按条目查。
 
 ```
 用法：pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
@@ -73,7 +73,7 @@ $ pnpm ruleo ai --scope user pull
 把子命令名 pull 挪到 ai 后面、参数前面：pnpm ruleo ai pull --scope user。
 ```
 
-只写命令名时，后面直接写的参数归默认的那一条：`pnpm ruleo ai --scope user` 等于 `pnpm ruleo ai status --scope user`。下面的 `release` 是 [实施方案](/contributing/ruleo-cli#plugin-api) 里的示例插件，看得到默认的是哪一条：
+只写命令名时，后面直接写的参数归默认的那一条：`pnpm ruleo ai --scope user` 等于 `pnpm ruleo ai status --scope user`。下面的 `release` 是 [插件 API](/cli/plugin-api#subcommands) 里的示例插件，看得到默认的是哪一条：
 
 ```
 $ pnpm ruleo release --help
@@ -276,7 +276,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 插件可以往 `info` 里加自己的子命令，输出里排在内置的后面，括号里是插件名。
 
-文字输出每条子命令一块，例子见 [指南](/guide/ruleo#info)。每行不超过 100 列（汉字占两列），放不下的自己折行、续行对齐，所以窄一点的终端里表格也不会散；这个宽度是固定的，不随终端变，管道那头读到的和终端里看到的是同一份。
+文字输出每条子命令一块，例子见 [使用](/cli/usage#info)。每行不超过 100 列（汉字占两列），放不下的自己折行、续行对齐，所以窄一点的终端里表格也不会散；这个宽度是固定的，不随终端变，管道那头读到的和终端里看到的是同一份。
 
 ### info project {#info-project}
 
@@ -518,7 +518,7 @@ export default defineConfig({
 用法：pnpm ruleo create [<directory>] [--template <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
 ```
 
-从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并在根目录 `package.json` 的 `ruleo.template` 记下模板和来源。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](./create)。
+从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并在根目录 `package.json` 的 `ruleo.template` 记下模板和来源。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](/reference/create)。
 
 ## generate {#generate}
 
@@ -596,7 +596,7 @@ export default defineConfig({
 | `names.<生成器>.description` | 必填。名字不符合时写在报错里，也显示在生成器列表里                                                      |
 | `names.<生成器>.example`     | 代替模板仓库给的例子。模板的例子不符合项目规则时必须写，因为 agent 会照着例子写                         |
 
-没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 项目创建时记下的来源（根目录 `package.json` 的 [`ruleo.template`](./create#provenance) 里的 `source`，连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 从 git 地址创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里和记下的 `ref` 都不用；`ruleo.template` 写坏了时报 `GENERATE_PROVENANCE_INVALID`。
+没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 项目创建时记下的来源（根目录 `package.json` 的 [`ruleo.template`](/reference/create#provenance) 里的 `source`，连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 从 git 地址创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里和记下的 `ref` 都不用；`ruleo.template` 写坏了时报 `GENERATE_PROVENANCE_INVALID`。
 
 私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`，`ruleo create` 也不会把这样的地址记进 `ruleo.template`。
 
@@ -611,7 +611,7 @@ export default defineConfig({
 
 ### generators.json {#generators-json}
 
-生成器和 `create-ruleo` 的项目模板在同一个仓库里，根目录的 `generators.json` 放在 [`templates.json`](./create#manifest) 旁边：
+生成器和 `create-ruleo` 的项目模板在同一个仓库里，根目录的 `generators.json` 放在 [`templates.json`](/reference/create#manifest) 旁边：
 
 ```json
 {
@@ -1156,7 +1156,7 @@ lock                           正在运行的子命令
 
 ## self-update {#self-update}
 
-更新 ruleo 自己。怎么用见 [指南：更新 ruleo](/guide/ruleo#update)。
+更新 ruleo 自己。怎么用见 [更新 ruleo](/cli/install#update)。
 
 ```sh
 ruleo self-update            # 更新到最新版本，再显示更新日志
@@ -1295,7 +1295,7 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `AI_PUSH_CONFIRM_REQUIRED`                                               | `ai push`：没有终端又没写 `--yes`                                                                                                                                                                          |
 | `AI_PUSH_DENIED`、`AI_PUSH_FAILED`                                       | `ai push`：没有写权限；提交或推送失败                                                                                                                                                                      |
 | `AI_GIT_NOT_FOUND`                                                       | `ai`：没装 git                                                                                                                                                                                             |
-| `CREATE_*`                                                               | `create`：见 [创建项目的参考](./create#errors)                                                                                                                                                             |
+| `CREATE_*`                                                               | `create`：见 [创建项目的参考](/reference/create#errors)                                                                                                                                                    |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
 | `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                                |

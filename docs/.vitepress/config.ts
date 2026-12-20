@@ -121,6 +121,7 @@ const FIGURE_STYLE = `
 /**
  * 导航按读者的任务分成四类，具体的包放在各类的侧边栏分组里：
  * 指南（入门和日常使用）、参考（规则、预设、选项）、设计（原理和架构决策）、贡献（维护者）。
+ * 例外是 CLI：命令行 ruleo 的使用、参考、写插件和开发都收在自己的栏目里（docs/cli/），不拆进四类。
  * 一页该放哪一类的判断标准见 docs/contributing/docs.md
  */
 const NAV: DefaultTheme.NavItem[] = [
@@ -140,10 +141,12 @@ const NAV: DefaultTheme.NavItem[] = [
           { text: 'tsconfig 预设', link: '/reference/typescript' },
           { text: 'Git hooks 规则', link: '/reference/git-hooks/rules' },
           { text: '创建项目的参数', link: '/reference/create' },
+          { text: 'ruleo 的命令', link: '/cli/reference' },
         ],
       },
     ],
   },
+  { text: 'CLI', link: '/cli/', activeMatch: '^/cli/' },
   { text: '设计', link: '/design/', activeMatch: '^/design/' },
   { text: '贡献', link: '/contributing/', activeMatch: '^/contributing/' },
   { text: 'TODO', link: '/todo', activeMatch: '^/todo' },
@@ -225,7 +228,6 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
         { text: '常见问题', link: 'faq', footer: 'Git hooks 常见问题' },
       ]),
       { text: 'Tailwind 工具类', link: '/guide/tailwind' },
-      { text: 'ruleo：一个命令跑检查', link: '/guide/ruleo' },
     ],
   },
   {
@@ -283,7 +285,6 @@ const REFERENCE_SIDEBAR: DefaultTheme.SidebarItem[] = [
   },
   { text: 'Git hooks', items: [{ text: 'Git hooks 规则', link: '/reference/git-hooks/rules' }] },
   { text: '创建项目', items: [{ text: 'create-ruleo / ruleo create', link: '/reference/create' }] },
-  { text: '命令行', items: [{ text: 'ruleo 的命令', link: '/reference/ruleo' }] },
 ]
 
 const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
@@ -366,7 +367,42 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '@ruleo/frame', link: '/contributing/frame' },
       { text: 'Git hooks', link: '/contributing/git-hooks' },
       { text: '创建项目', link: '/contributing/create' },
-      { text: 'ruleo CLI（实施方案）', link: '/contributing/ruleo-cli' },
+    ],
+  },
+]
+
+/**
+ * CLI（ruleo）自己一个栏目，按读者分三组：用它的人（装上、每个命令怎么用、按条目查）、
+ * 给团队加命令的人（写插件）、改 ruleo 本身的人（开发）。
+ * create 和 turbo-discover 的指南留在「指南」里（创建项目是指南的主线），从命令一览链接过去
+ */
+const CLI_SIDEBAR: DefaultTheme.SidebarItem[] = [
+  {
+    text: '开始',
+    items: [
+      { text: '概览和命令一览', link: '/cli/' },
+      { text: '安装、卸载和更新', link: '/cli/install' },
+    ],
+  },
+  {
+    text: '使用',
+    items: [
+      { text: '每个命令怎么用', link: '/cli/usage', docFooterText: '使用 ruleo' },
+      { text: '命令参考', link: '/cli/reference', docFooterText: 'ruleo 的命令参考' },
+    ],
+  },
+  {
+    text: '插件',
+    items: [
+      { text: '写一个插件', link: '/cli/plugins' },
+      { text: '插件 API', link: '/cli/plugin-api' },
+    ],
+  },
+  {
+    text: '开发',
+    items: [
+      { text: '开发 ruleo', link: '/cli/development' },
+      { text: '实施方案', link: '/cli/roadmap', docFooterText: 'ruleo CLI 实施方案' },
     ],
   },
 ]
@@ -422,6 +458,7 @@ export default defineConfig({
     sidebar: {
       '/guide/': GUIDE_SIDEBAR,
       '/reference/': REFERENCE_SIDEBAR,
+      '/cli/': CLI_SIDEBAR,
       '/design/': DESIGN_SIDEBAR,
       '/contributing/': CONTRIBUTING_SIDEBAR,
     },

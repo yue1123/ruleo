@@ -3,7 +3,7 @@
  *
  * `${变量}` 不展开（teamai 会解析成明文写进文件）：Claude Code、Copilot 自己展开 `${变量}`，Cursor 换成它的 `${env:变量}`，
  * Codex 换成按变量名取值的字段（见 codexFields）。Antigravity 的文档没写会不会展开（https://antigravity.google/docs/mcp），
- * 也没有按变量名取值的字段，照原样写，限制写在 docs/reference/ruleo.md#ai-team。
+ * 也没有按变量名取值的字段，照原样写，限制写在 docs/cli/reference.md#ai-team。
  */
 
 import type { ToolId, McpFormat, Transport } from './tools.ts'

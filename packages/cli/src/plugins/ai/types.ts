@@ -1,4 +1,4 @@
-/** `pnpm ruleo ai --json` 里 `data` 的形状：改字段要同步 docs/reference/ruleo.md 的 ai 一节 */
+/** `pnpm ruleo ai --json` 里 `data` 的形状：改字段要同步 docs/cli/reference.md 的 ai 一节 */
 
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'

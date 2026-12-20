@@ -1,6 +1,6 @@
 # Monorepo：turbo-discover
 
-项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`pnpm ruleo turbo-discover`（[ruleo](./ruleo) 的一个命令，来自 `@ruleo/cli`）检查手写的对不对，并给出改法和可以直接应用的补丁。
+项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`pnpm ruleo turbo-discover`（[ruleo](/cli/usage) 的一个命令，来自 `@ruleo/cli`）检查手写的对不对，并给出改法和可以直接应用的补丁。
 
 ::: tip 单包项目用不到这一页
 `create-ruleo` 生成的是单包项目，没有 turbo，`pnpm verify` 是一串 `&&`（见 [日常开发流程](./workflow#after-change)）。仓库里有了多个包、用上 Turborepo 之后再读。
@@ -245,7 +245,7 @@ turbo 的任务配置按名字对所有包生效，某个包和别的包不一�
 
 命令本身跑不起来时以 2 退出，第一行说明原因和怎么改：没找到 `turbo.json`（`turbo.jsonc` 也认）、没装 turbo、turbo 自己报错（如 `turbo.json` 写错）、参数或 `turboDiscover` 字段写错。
 
-同一套检查也在 `pnpm ruleo check` 里（`pnpm ruleo check turbo`），和 `--check` 一样只有「配置可疑」算失败，见 [ruleo](./ruleo)。
+同一套检查也在 `pnpm ruleo check` 里（`pnpm ruleo check turbo`），和 `--check` 一样只有「配置可疑」算失败，见 [ruleo](/cli/usage)。
 
 ## 写下人工判断 {#manual}
 
