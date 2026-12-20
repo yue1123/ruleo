@@ -67,6 +67,7 @@ pnpm --filter @ruleo/vite-config test
 
 - 生成的声明必须能直接通过 lint（比如不能有 `any`）和依赖检查（比如不能有 `/// <reference>`）
 - 声明前有 `// prettier-ignore`，所以不需要模仿 Prettier 的格式，但要保证人读起来清楚
+- 第二行的 `/* eslint 规则: "off" */` 关掉查属性名格式和注释里多余星号的两条规则：属性名和注释是照 `.env` 抄的。不要换成 `eslint-disable`：文件里没有可拦的报错时，禁用注释自己会被报成多余的。第一行必须还是原来那句说明，旧的生成文件靠它认
 
 改完后，除了跑测试，还要在 `playground/react` 里放几个 `.env` 文件（包括 JSON 对象、混合数组、`.env.local`），运行 `pnpm build` 生成一次，再跑 `pnpm verify` 确认生成的文件能通过检查。检查完删掉这些文件。
 

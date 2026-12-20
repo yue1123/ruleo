@@ -74,6 +74,7 @@ VITE_APP_TITLE=订单后台
 
 ```ts [src/environment.d.ts（自动生成）]
 // 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新
+/* eslint @typescript-eslint/naming-convention: "off", jsdoc/no-multi-asterisks: "off" -- 属性名和注释照 .env 里的原样写 */
 
 // prettier-ignore
 interface ImportMetaEnv {

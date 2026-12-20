@@ -1,7 +1,57 @@
-import type { Config } from '../types.ts'
+import type { Rules, Config } from '../types.ts'
 
 import { tseslint } from '../modules.ts'
 import { GLOB_TS, GLOB_CJS, GLOB_TSX, GLOB_VUE } from '../globs.ts'
+
+type NamingConvention = Extract<
+  NonNullable<Rules['@typescript-eslint/naming-convention']>,
+  unknown[]
+>
+/** 命名规范里的一项：哪类名字（selector）用什么格式 */
+type NamingSelector = Exclude<NamingConvention[number], number | string | undefined>
+
+/**
+ * 命名规范（来自 aa）。写成函数是因为 ESLint 的覆盖是整条规则替换：
+ * 对某类文件只放宽其中几类名字时（`relaxed`，见 disables.ts），其余几项要原样带上
+ */
+export function namingConvention(...relaxed: NamingSelector[]): NamingConvention {
+  return [
+    'error',
+    ...relaxed,
+    {
+      selector: [
+        'accessor',
+        'classMethod',
+        'classProperty',
+        'typeMethod',
+        'typeProperty',
+        'objectLiteralMethod',
+        'objectLiteralProperty',
+      ],
+      // eslint-disable-next-line unicorn/no-null -- naming-convention 规定用 null 表示「不检查格式」
+      format: null,
+      modifiers: ['requiresQuotes'],
+    },
+    {
+      selector: 'default',
+      format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
+      leadingUnderscore: 'forbid',
+      trailingUnderscore: 'forbid',
+    },
+    { selector: 'import', format: ['camelCase', 'PascalCase'], leadingUnderscore: 'allow' },
+    {
+      selector: 'variable',
+      format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
+      leadingUnderscore: 'allow',
+    },
+    { selector: 'function', format: ['camelCase', 'PascalCase'] },
+    { selector: 'parameter', format: ['camelCase'], leadingUnderscore: 'allow' },
+    { selector: 'enum', format: ['PascalCase'] },
+    { selector: 'enumMember', format: ['PascalCase', 'UPPER_CASE'] },
+    { selector: 'class', format: ['PascalCase'] },
+    { selector: 'typeLike', format: ['PascalCase'] },
+  ]
+}
 
 /**
  * TypeScript 规则：typescript-eslint strict + 本包的覆盖项。
@@ -64,41 +114,7 @@ export function typescript(): Config[] {
       name: 'ruleo/typescript/naming-convention',
       files: [GLOB_TS, GLOB_TSX],
       rules: {
-        '@typescript-eslint/naming-convention': [
-          'error',
-          {
-            selector: [
-              'accessor',
-              'classMethod',
-              'classProperty',
-              'typeMethod',
-              'typeProperty',
-              'objectLiteralMethod',
-              'objectLiteralProperty',
-            ],
-            // eslint-disable-next-line unicorn/no-null -- naming-convention 规定用 null 表示「不检查格式」
-            format: null,
-            modifiers: ['requiresQuotes'],
-          },
-          {
-            selector: 'default',
-            format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
-            leadingUnderscore: 'forbid',
-            trailingUnderscore: 'forbid',
-          },
-          { selector: 'import', format: ['camelCase', 'PascalCase'], leadingUnderscore: 'allow' },
-          {
-            selector: 'variable',
-            format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
-            leadingUnderscore: 'allow',
-          },
-          { selector: 'function', format: ['camelCase', 'PascalCase'] },
-          { selector: 'parameter', format: ['camelCase'], leadingUnderscore: 'allow' },
-          { selector: 'enum', format: ['PascalCase'] },
-          { selector: 'enumMember', format: ['PascalCase', 'UPPER_CASE'] },
-          { selector: 'class', format: ['PascalCase'] },
-          { selector: 'typeLike', format: ['PascalCase'] },
-        ],
+        '@typescript-eslint/naming-convention': namingConvention(),
       },
     },
     {

@@ -1,5 +1,6 @@
 import type { Config } from '../types.ts'
 
+import { namingConvention } from './typescript.ts'
 import { GLOB_DTS, GLOB_TESTS, GLOB_SCRIPTS_DIR } from '../globs.ts'
 
 /** 按文件类型放宽规则，放在最后以覆盖前面的配置 */
@@ -12,6 +13,13 @@ export function disables(): Config[] {
         'no-restricted-syntax': 'off',
         'import/no-duplicates': 'off',
         'unused-imports/no-unused-vars': 'off',
+        // .d.ts 描述的是别处已经定好的东西（第三方模块、全局对象、.env 里的环境变量），属性名不由写的人决定，
+        // 不查格式（如 base_url、VITE_apiUrl）；接口名、类型名是自己起的，照常检查
+        '@typescript-eslint/naming-convention': namingConvention({
+          selector: 'typeProperty',
+          // eslint-disable-next-line unicorn/no-null -- naming-convention 规定用 null 表示「不检查格式」
+          format: null,
+        }),
       },
     },
     {

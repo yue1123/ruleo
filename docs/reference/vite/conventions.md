@@ -141,6 +141,7 @@ Vitest 不按 `define` 替换 `import.meta.env.*`，而是把这些 `define` 挪
 
 ```ts
 // 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新
+/* eslint @typescript-eslint/naming-convention: "off", jsdoc/no-multi-asterisks: "off" -- 属性名和注释照 .env 里的原样写 */
 
 // prettier-ignore
 interface ImportMetaEnv {
@@ -166,7 +167,7 @@ interface ImportMetaEnv {
 - 变量全部删掉后，旧的类型文件还在时报错，不自动删除：它声明的变量运行时已经是 `undefined`，类型检查却照样通过（见 [处理报错](/guide/vite/fixing#environment-stale)）。不是本插件生成的同名文件不管
 - **`${VAR}` 引用展开后再推断类型**，和 Vite 的 `loadEnv` 一样：每个模式先合并 `.env` 和 `.env.<mode>`（后者覆盖前者），再展开。`.env` 里写 `PORT=3000` 和 `VITE_PORT=${PORT}`，`VITE_PORT` 的类型是 `number`。不同之处是只用要提交的文件、不读 shell 里的环境变量：引用了只在 shell 或 `*.local` 里的变量时，按展开成空字符串推断（类型是 `string`），这样生成的文件在每台机器上都一样
 
-**这个文件要提交。** 类型检查和 AI agent 都靠它知道项目有哪些环境变量、是什么类型。CI 里 build 时会重新生成，`.env` 没改就和提交的内容一样。文件带 `// prettier-ignore`，不论项目的 Prettier 怎么配置都不会改写它，也能直接通过 lint 和依赖检查。
+**这个文件要提交。** 类型检查和 AI agent 都靠它知道项目有哪些环境变量、是什么类型。CI 里 build 时会重新生成，`.env` 没改就和提交的内容一样。文件带 `// prettier-ignore`，不论项目的 Prettier 怎么配置都不会改写它，也能直接通过 lint 和依赖检查。变量名和 JSON 值里的键名照 `.env` 里的原样写成属性名（如 `VITE_apiUrl`、`base_url`），注释也照抄，不用为了 lint 改写法：文件第二行的 `/* eslint … */` 关掉了查属性名格式（`@typescript-eslint/naming-convention`）和注释里多余星号（`jsdoc/no-multi-asterisks`）的两条规则，只对这个文件生效，文件换名字、换位置都管用。
 
 ### 怎么调整
 

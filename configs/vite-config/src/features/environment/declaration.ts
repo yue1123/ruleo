@@ -18,6 +18,16 @@ import { IDENTIFIER, parseValue, assertVariableName } from './parse.ts'
 const HEADER =
   '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新'
 
+/**
+ * 属性名是 .env 里的变量名和 JSON 值的键名（如 `VITE_apiUrl`、`base_url`），注释也是照抄的（`# * 一项` 会成为 ` * * 一项`），
+ * 都不由这个文件决定，所以在文件里关掉查它们的两条规则，文件叫什么名字、放在哪里都管用。
+ * 前提是项目的 ESLint 加载了 typescript-eslint 和 jsdoc 两个插件（`@ruleo/eslint-config` 都带着）：行内设置点名一条
+ * 没加载的规则时 ESLint 会报「找不到规则定义」，所以 `@ruleo/eslint-config` 给这两条规则改名、换插件时这里要跟着改。
+ * 写成规则设置（`eslint 规则: "off"`）而不是 `eslint-disable`：没有可拦的报错时，禁用注释自己会被报成多余的
+ */
+const LINT_SETTINGS =
+  '/* eslint @typescript-eslint/naming-convention: "off", jsdoc/no-multi-asterisks: "off" -- 属性名和注释照 .env 里的原样写 */'
+
 function unionOf(types: string[]): string {
   return [...new Set(types)].toSorted(compareStrings).join(' | ')
 }
@@ -42,6 +52,12 @@ function typeOf(value: EnvironmentValue, indent: string): string {
   return typeof value
 }
 
+// 注释要写进文档注释里：里面的 `*/`（glob、路径里很常见，如 `src/**/*.ts`）会让文档注释提前结束，后面的字变成代码。
+// 按 JSDoc 的惯例写成 `*\/`，编辑器的悬浮提示里照样显示成 `*/`
+function escapeComment(text: string): string {
+  return text.replaceAll('*/', String.raw`*\/`)
+}
+
 /** `.env` 文件中每个变量上方紧挨着的 `#` 注释 */
 function commentsOf(content: string): Map<string, string[]> {
   const comments = new Map<string, string[]>()
@@ -49,7 +65,7 @@ function commentsOf(content: string): Map<string, string[]> {
   for (const line of content.split(/\r?\n/)) {
     const comment = /^\s*#\s?(.*)$/.exec(line)
     if (comment) {
-      pending.push((comment[1] ?? '').trim())
+      pending.push(escapeComment((comment[1] ?? '').trim()))
       continue
     }
     const key = /^\s*(?:export\s+)?([\w.-]+)\s*=/.exec(line)?.[1]
@@ -57,11 +73,6 @@ function commentsOf(content: string): Map<string, string[]> {
     pending = []
   }
   return comments
-}
-
-interface Variable {
-  types: string[]
-  comment?: string[]
 }
 
 /** envDir 下要提交的 `.env`、`.env.<mode>` 文件（不含 `*.local`） */
@@ -117,23 +128,21 @@ function modeEnvironments(files: EnvironmentFile[]): Record<string, string>[] {
 /** 生成类型文件的内容；没有带前缀的变量时返回 `undefined` */
 export function renderDeclaration(files: string[], prefixes: string[]): string | undefined {
   const loaded = files.map((file) => readEnvironmentFile(file, prefixes))
-  const variables = new Map<string, Variable>()
+  const variables = new Map<string, string[]>()
   for (const environment of modeEnvironments(loaded)) {
     for (const [key, value] of Object.entries(environment)) {
       if (prefixes.every((prefix) => !key.startsWith(prefix))) continue
-      const variable = variables.get(key) ?? { types: [] }
-      variables.set(key, variable)
-      variable.types.push(typeOf(parseValue(value), '  '))
+      const types = variables.get(key) ?? []
+      variables.set(key, types)
+      types.push(typeOf(parseValue(value), '  '))
     }
-  }
-  // 注释取第一个写了这个变量的文件里的
-  for (const [key, variable] of variables) {
-    variable.comment = loaded.find(({ comments }) => comments.has(key))?.comments.get(key)
   }
   if (variables.size === 0) return undefined
   const members = [...variables]
     .toSorted(([a], [b]) => compareStrings(a, b))
-    .map(([key, { types, comment }]) => {
+    .map(([key, types]) => {
+      // 注释取第一个写了这个变量的文件里的
+      const comment = loaded.find(({ comments }) => comments.has(key))?.comments.get(key)
       const documentation = comment
         ? comment.length === 1
           ? `  /** ${comment[0]} */\n`
@@ -141,9 +150,16 @@ export function renderDeclaration(files: string[], prefixes: string[]): string |
         : ''
       return `${documentation}  readonly ${key}: ${unionOf(types)}`
     })
-  return [HEADER, '', '// prettier-ignore', 'interface ImportMetaEnv {', ...members, '}', ''].join(
-    '\n',
-  )
+  return [
+    HEADER,
+    LINT_SETTINGS,
+    '',
+    '// prettier-ignore',
+    'interface ImportMetaEnv {',
+    ...members,
+    '}',
+    '',
+  ].join('\n')
 }
 
 /**

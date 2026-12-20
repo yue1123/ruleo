@@ -141,6 +141,7 @@ describe('env', () => {
     expect(readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')).toBe(
       [
         '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新',
+        '/* eslint @typescript-eslint/naming-convention: "off", jsdoc/no-multi-asterisks: "off" -- 属性名和注释照 .env 里的原样写 */',
         '',
         '// prettier-ignore',
         'interface ImportMetaEnv {',
@@ -160,6 +161,25 @@ describe('env', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('注释里的 */ 加上转义：不会让生成的文档注释提前结束', async () => {
+    const root = createProject({
+      '.env': [
+        '# 匹配 src/**/*.ts 的文件',
+        'VITE_GLOB=x',
+        '# 接口',
+        '# 路径 /api/*/users',
+        'VITE_API=/api',
+        '',
+      ].join('\n'),
+    })
+    await resolveIn(root, conventions(), 'build')
+    const dts = readFileSync(path.join(root, 'src/environment.d.ts'), 'utf8')
+    expect(dts).toContain(String.raw`  /** 匹配 src/**\/*.ts 的文件 */`)
+    expect(dts).toContain(String.raw`   * 路径 /api/*\/users`)
+    // 每个文档注释只在自己的结尾处结束：开头的 lint 设置一处，两个变量各一处
+    expect(dts.match(/\*\//g)).toHaveLength(3)
   })
 
   it('同一个变量在不同 .env 文件里类型不同时，生成联合类型', async () => {
