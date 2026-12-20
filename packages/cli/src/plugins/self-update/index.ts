@@ -26,6 +26,7 @@ export const selfUpdate = definePlugin({
   apiVersion: 1,
   commands: {
     'self-update': {
+      aliases: ['up'],
       description: '更新 ruleo 自己',
       // 项目配置用了新版 ruleo 的写法、这个 ruleo 读不懂时，正要靠它升级
       standalone: true,

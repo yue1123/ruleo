@@ -59,6 +59,7 @@ export const generate = definePlugin({
   apiVersion: 1,
   commands: {
     generate: {
+      aliases: ['g'],
       description: '按模板仓库里的生成器生成页面、组件等常用代码',
       default: 'list',
       subcommands: {

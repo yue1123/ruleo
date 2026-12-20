@@ -20,6 +20,7 @@ export const turboDiscover = definePlugin({
   apiVersion: 1,
   commands: {
     'turbo-discover': {
+      aliases: ['td'],
       description: '扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了',
       args: discoverArguments,
       run: () => import('./run.ts'),

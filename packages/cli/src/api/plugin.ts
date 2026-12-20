@@ -15,6 +15,11 @@ import type { NoArguments, ArgumentsSpec, InferArguments } from './arguments.ts'
  */
 interface CommandDeclaration {
   description: string
+  /**
+   * 别名：命令行上写它和写命令名一样，如 `aliases: ['g']` 让 `ruleo g` 等于 `ruleo generate`。
+   * 规则和命令名一样，和所有命令名、别名一起查重；输出（状态行、`--json`、报错）里一律用命令名
+   */
+  aliases?: readonly string[]
   /** 普通命令的参数；`multiple` 时由几条子命令共用，不能有位置参数（位置参数是子命令的名字） */
   args?: ArgumentsSpec
   run?: () => Promise<unknown>
@@ -41,6 +46,8 @@ interface CommandDeclaration {
  */
 export interface SubcommandDeclaration {
   description: string
+  /** 别名：写在命令名后面和写子命令名一样，和同一条命令的子命令名、别名一起查重 */
+  aliases?: readonly string[]
   args?: ArgumentsSpec
   run?: () => Promise<unknown>
 }

@@ -450,7 +450,9 @@ describe('ruleo create', () => {
     const result = await create(cwd, 'app', '-t', 'app', '--source', templateRepository())
     expect(result.exitCode, result.stderr).toBe(0)
     expect(result.stderr).toContain('create 不依赖项目配置，这次跳过它照常执行')
-    expect(result.stderr).toContain('都注册了命令 create')
+    expect(result.stderr).toContain(
+      '给插件「team」的命令 create 换个名字：ruleo 的内置命令已经叫这个名字。',
+    )
     expect(existsSync(path.join(cwd, 'app/package.json'))).toBe(true)
 
     const other = await runCli(['--json', 'info', 'project'], { cwd })

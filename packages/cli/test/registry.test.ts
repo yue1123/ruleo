@@ -5,7 +5,7 @@ import { it, expect, describe } from 'vitest'
 import type { Plugin } from '../src/index.ts'
 
 import { CliError } from '../src/core/errors.ts'
-import { createRegistry } from '../src/core/registry/create.ts'
+import { lookupCommand, createRegistry } from '../src/core/registry/create.ts'
 
 const run = (): Promise<unknown> => Promise.resolve({ run: () => ({ ok: true }) })
 
@@ -170,6 +170,31 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       '插件上有不认识的字段：不能悄悄忽略，里面声明的东西会少掉',
       plugin({ items: { check: { a: { description: 'x', run } } } }),
       '的 items 不认识：插件只能写 name、apiVersion、commands、subcommands',
+    ],
+    [
+      'aliases 不是数组',
+      plugin({ commands: { go: { description: 'x', aliases: 'g', run } } }),
+      "aliases 写成字符串数组，如 aliases: ['g']",
+    ],
+    [
+      '别名的写法不对',
+      plugin({ commands: { go: { description: 'x', aliases: ['G'], run } } }),
+      '别名 G 的写法和名字一样',
+    ],
+    [
+      '别名就是名字本身',
+      plugin({ commands: { go: { description: 'x', aliases: ['go'], run } } }),
+      '去掉别名 go：它就是名字本身',
+    ],
+    [
+      '别名写了两次',
+      plugin({ commands: { go: { description: 'x', aliases: ['g', 'g'], run } } }),
+      '别名 g 写了两次',
+    ],
+    [
+      '子命令的别名也查',
+      withSubcommands({}, { aliases: ['p q'] }),
+      '的子命令 ai pull：别名 p q 的写法和名字一样',
     ],
     ['args 不是对象', command('--x'), 'args 写成 defineArguments'],
     ['options 不是对象', command({ options: [] }), 'args.options 写成对象'],
@@ -389,6 +414,70 @@ describe('插件之间', () => {
     ],
   ])('%s → %s', (_, plugins, code) => {
     expect(failure(...plugins).code).toBe(code)
+  })
+
+  it.each([
+    [
+      '别名和后注册的命令名重名',
+      [
+        plugin({ commands: { generate: { description: 'x', aliases: ['g'], run } } }, 'gen'),
+        plugin({ commands: { g: { description: 'x', run } } }, 'other'),
+      ],
+      '插件「other」的命令 g 和「gen」的命令 generate（别名 g）重名：给其中一个换个名字或别名。',
+    ],
+    [
+      '别名和先注册的命令名重名',
+      [
+        plugin({ commands: { g: { description: 'x', run } } }, 'other'),
+        plugin({ commands: { generate: { description: 'x', aliases: ['g'], run } } }, 'gen'),
+      ],
+      '插件「gen」的命令 generate（别名 g）和「other」的命令 g 重名：给其中一个换个名字或别名。',
+    ],
+    [
+      '两个别名重名',
+      [
+        plugin({ commands: { go: { description: 'x', aliases: ['g'], run } } }, 'a'),
+        plugin({ commands: { get: { description: 'x', aliases: ['g'], run } } }, 'b'),
+      ],
+      '插件「b」的命令 get（别名 g）和「a」的命令 go（别名 g）重名：给其中一个换个名字或别名。',
+    ],
+  ])('%s → COMMAND_CONFLICT，说清楚哪个是别名', (_, plugins, message) => {
+    expect(failure(...plugins)).toEqual({ code: 'COMMAND_CONFLICT', message })
+  })
+
+  it('子命令的别名和别的插件加的子命令重名 → SUBCOMMAND_CONFLICT', () => {
+    const scan = plugin(
+      {
+        commands: {
+          scan: {
+            description: '扫描',
+            multiple: true,
+            subcommands: { links: { description: '链接', aliases: ['files'], run } },
+          },
+        },
+      },
+      'owner',
+    )
+    expect(failure(scan, adder('a'))).toEqual({
+      code: 'SUBCOMMAND_CONFLICT',
+      message:
+        '插件「a」的子命令 scan files 和「owner」的子命令 scan links（别名 files）重名：给其中一个换个名字或别名。',
+    })
+  })
+
+  it('别名记在注册表里，按别名往命令里加子命令不认', () => {
+    const owner2 = plugin(
+      {
+        commands: {
+          scan: { description: '扫描', aliases: ['s'], multiple: true, subcommands: {} },
+        },
+      },
+      'owner',
+    )
+    const registry = createRegistry([owner2])
+    expect(lookupCommand(registry, 's')?.name).toBe('scan')
+    expect(registry.commands.get('scan')).toMatchObject({ aliases: ['s'] })
+    expect(failure(owner2, adder('a', 's')).code).toBe('SUBCOMMAND_TARGET_INVALID')
   })
 
   it('和内置插件重名：让使用者给自己的插件换名字，不去说配置里有两个', () => {

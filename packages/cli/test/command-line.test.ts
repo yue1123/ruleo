@@ -527,6 +527,92 @@ describe('每次只执行一条的子命令', () => {
   })
 })
 
+describe('别名', () => {
+  const aliased = createRegistry([
+    {
+      name: 'a',
+      apiVersion: 1,
+      commands: {
+        generate: {
+          description: '生成',
+          aliases: ['g', 'gen'],
+          default: 'list',
+          subcommands: {
+            list: { description: '列出', aliases: ['ls'], run: load },
+            new: {
+              description: '新建',
+              aliases: ['n'],
+              args: { options: { force: { type: 'boolean', description: '强制' } } },
+              run: load,
+            },
+          },
+        },
+        lint: {
+          description: '检查',
+          aliases: ['l'],
+          multiple: true,
+          subcommands: {
+            css: { description: 'CSS', aliases: ['c'], run: load },
+            js: { description: 'JS', run: load },
+          },
+        },
+        'turbo-discover': { description: '发现', aliases: ['td'], run: load },
+      },
+    },
+  ])
+  const pick = (...argv: string[]): unknown => {
+    const invocation = parseCommandLine(argv, aliased)
+    return invocation.kind === 'run'
+      ? invocation.selected.map((runnable) => runnable.name)
+      : invocation.kind
+  }
+  const failed = (...argv: string[]): { code: string; message: string } => {
+    try {
+      parseCommandLine(argv, aliased)
+    } catch (error) {
+      if (error instanceof CliError) return { code: error.code, message: error.message }
+      throw error
+    }
+    return { code: '没有报错', message: '' }
+  }
+
+  it('命令和子命令的别名和名字一样用，选中的一律是全名', () => {
+    expect(pick('td')).toEqual(['turbo-discover'])
+    expect(pick('g')).toEqual(['generate list'])
+    expect(pick('gen', 'n', '--force')).toEqual(['generate new'])
+    expect(pick('g', 'ls')).toEqual(['generate list'])
+    expect(pick('generate', 'n')).toEqual(['generate new'])
+  })
+
+  it('一次执行几条的：别名和名字写的是同一条时只算一次', () => {
+    expect(pick('l', 'c')).toEqual(['lint css'])
+    expect(pick('lint', 'c', 'css', 'js')).toEqual(['lint css', 'lint js'])
+  })
+
+  it('--help 用别名也行，看的是那条命令', () => {
+    expect(parseCommandLine(['g', 'n', '--help'], aliased)).toMatchObject({
+      kind: 'help',
+      command: { name: 'generate' },
+      subcommand: { name: 'generate new' },
+    })
+    expect(parseCommandLine(['l', 'c', '-h'], aliased)).toMatchObject({
+      subcommand: { name: 'lint css' },
+    })
+  })
+
+  it('子命令的别名写在参数后面：一样给出改好的命令', () => {
+    expect(failed('g', '--force', 'n')).toEqual({
+      code: 'OPTION_BEFORE_SUBCOMMAND',
+      message: '把子命令名 n 挪到 generate 后面、参数前面：pnpm ruleo generate n --force。',
+    })
+  })
+
+  it('写错时建议的是名字', () => {
+    expect(failed('generat').message).toContain('你是不是想写 generate')
+    expect(failed('g', 'nwe').message).toContain('你是不是想写 new')
+  })
+})
+
 describe('closest：名字写错时找最像的', () => {
   const names = ['check', 'explain', 'info', 'sync', 'turbo-discover']
 

@@ -110,6 +110,13 @@ describe('ruleo __complete', () => {
     expect(await values('hello:all pass ')).toEqual(['issue'])
   })
 
+  it('命令名写的是别名时照样往下补；候选只给名字，不列别名', async () => {
+    expect(await values('g ')).toEqual(['list', 'new'])
+    expect(await values('td --')).toEqual(expect.arrayContaining(['--check', '--verbose']))
+    expect(await modeOf('r ')).toBe('files')
+    expect(await values('t')).not.toContain('td')
+  })
+
   it('认不出的命令、子命令什么都不给，也不报错', async () => {
     expect(await complete('nope ')).toEqual({ mode: 'words', values: [] })
     expect(await complete('hello:sub nope --')).toEqual({ mode: 'words', values: [] })

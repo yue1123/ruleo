@@ -158,6 +158,19 @@ describe('帮助', () => {
     })
   })
 
+  it.each([
+    ['td', 'turbo-discover'],
+    ['g', 'generate'],
+    ['up', 'self-update'],
+    ['r', 'run'],
+  ])('内置命令的别名 %s 等于 %s', async (alias, name) => {
+    const { exitCode, stdout } = await runCli([alias, '--help'], { cwd: project({}) })
+    expect(exitCode).toBe(0)
+    expect(stdout).toMatch(
+      new RegExp(String.raw`^用法：pnpm ruleo ${name} .*\n\n.+\n别名：${alias}\n`, 'u'),
+    )
+  })
+
   it('没有配置文件时只有内置命令', async () => {
     const { exitCode, stdout } = await runCli(['--help'], { cwd: project({}) })
     expect(exitCode).toBe(0)
@@ -1018,7 +1031,21 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         PLUGIN(`commands: { check: { description: 'x', run } }`),
         ['--help'],
         'COMMAND_CONFLICT',
-        '插件「p」和「check」都注册了命令 check：给其中一个换个名字。',
+        '给插件「p」的命令 check 换个名字：ruleo 的内置命令已经叫这个名字。',
+      ],
+      [
+        '和内置命令的别名重名',
+        PLUGIN(`commands: { r: { description: 'x', run } }`),
+        ['--help'],
+        'COMMAND_CONFLICT',
+        '给插件「p」的命令 r 换个名字：ruleo 的内置命令 run 用了 r 作别名。',
+      ],
+      [
+        '别名和内置命令重名',
+        PLUGIN(`commands: { go: { description: 'x', aliases: ['check'], run } }`),
+        ['--help'],
+        'COMMAND_CONFLICT',
+        '给插件「p」的命令 go 的别名 check 换一个：ruleo 的内置命令已经叫这个名字。',
       ],
       [
         '往不存在的命令里加子命令',
@@ -1043,7 +1070,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ),
         ['--help'],
         'SUBCOMMAND_CONFLICT',
-        '插件「p」和「check」都注册了子命令 check lint：给其中一个换个名字。',
+        '给插件「p」的子命令 check lint 换个名字：ruleo 的内置子命令已经叫这个名字。',
       ],
       [
         'run 抛出 UsageError 时原样输出，code 由插件定',

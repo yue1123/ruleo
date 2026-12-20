@@ -650,7 +650,7 @@ export default defineConfig({ plugins: [team()] })
     const { exitCode, stderr } = await runCli(['check'], { cwd: root })
     expect(exitCode).toBe(2)
     expect(stderr.trim()).toBe(
-      '插件「team」和「check」都注册了子命令 check lint：给其中一个换个名字。',
+      '给插件「team」的子命令 check lint 换个名字：ruleo 的内置子命令已经叫这个名字。',
     )
   })
 })

@@ -29,6 +29,8 @@ export const run = definePlugin({
   apiVersion: 1,
   commands: {
     run: {
+      // 最常敲的命令之一，和 npm run 的别名 r 一样
+      aliases: ['r'],
       description: '列出各包的脚本，搜索、选一个运行',
       args: runArguments,
       run: () => import('./run.ts'),

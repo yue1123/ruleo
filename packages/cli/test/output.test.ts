@@ -16,10 +16,12 @@ import { createRegistry } from '../src/core/registry/create.ts'
 
 const COMMAND: RegisteredCommand = {
   name: 'check',
+  aliases: [],
   plugin: 'check',
   description: '检查',
   args: {},
   subcommands: new Map(),
+  isBuiltin: true,
   multiple: true,
   defaultSubcommand: undefined,
 }
@@ -358,6 +360,55 @@ describe('帮助里的子命令', () => {
     }
     const { stdout } = renderOutcomes(COMMAND, [outcome], { ...FLAGS, json: true })
     expect(JSON.parse(stdout)).toMatchObject({ items: [{ name: 'ai pull', plugin: 'ai' }] })
+  })
+})
+
+describe('帮助里的别名', () => {
+  const load = (): Promise<unknown> => Promise.resolve({ run: () => ({ ok: true }) })
+  const registry = createRegistry([
+    {
+      name: 'gen',
+      apiVersion: 1,
+      commands: {
+        generate: {
+          description: '生成',
+          aliases: ['g'],
+          default: 'list',
+          subcommands: {
+            list: { description: '列出', aliases: ['ls'], run: load },
+            new: { description: '新建', run: load },
+          },
+        },
+      },
+    },
+  ])
+  const command = registry.commands.get('generate')
+
+  it('概览和子命令列表里跟在名字后面，命令的帮助里单独一行', () => {
+    expect(renderHelp(registry, { command: undefined, json: false })).toContain(
+      [
+        '  generate, g         生成（gen）',
+        '    generate list, ls  列出（gen）',
+        '    generate new      新建（gen）',
+      ].join('\n'),
+    )
+    const text = renderHelp(registry, { command, json: false })
+    expect(text).toContain('生成（gen）\n别名：g\n')
+    expect(text).toContain('  list, ls            列出\n  new                 新建\n')
+  })
+
+  it('--json：有别名时才有 aliases', () => {
+    const { commands } = JSON.parse(renderHelp(registry, { command, json: true })) as {
+      commands: Record<string, unknown>[]
+    }
+    expect(commands[0]).toMatchObject({
+      name: 'generate',
+      aliases: ['g'],
+      subcommands: [{ name: 'generate list', aliases: ['ls'] }, { name: 'generate new' }],
+    })
+    expect(commands[0]?.subcommands).not.toContainEqual(
+      expect.objectContaining({ name: 'generate new', aliases: expect.anything() as unknown }),
+    )
   })
 })
 

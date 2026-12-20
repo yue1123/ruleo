@@ -16,10 +16,10 @@
   info                项目结构：仓库和各包的类型、分层表、目录约定（info）
     info project      仓库形态，每个包的目录、框架和脚本（info）
     info layers       分层表和目录约定：每层的目录、放什么、可以引用哪些层（info）
-  turbo-discover      扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
-  run                 列出各包的脚本，搜索、选一个运行（run）
+  turbo-discover, td  扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
+  run, r              列出各包的脚本，搜索、选一个运行（run）
   create              从模板仓库创建项目，lint、检查、hooks、测试都已配好（create）
-  generate            按模板仓库里的生成器生成页面、组件等常用代码（generate）
+  generate, g         按模板仓库里的生成器生成页面、组件等常用代码（generate）
     generate list     列出生成器，每个带一条能直接运行的用法（generate）
     generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
   ai                  把团队仓库里的 rules、skills、MCP 和 hooks 同步进各个 AI 工具（ai）
@@ -34,7 +34,7 @@
     ai unpin          解除固定，跟着团队仓库的默认分支（ai）
     ai install        把单独卸载过的工具加回来（ai）
     ai uninstall      撤回 ruleo 写过的内容，可以只撤某几个工具的（ai）
-  self-update         更新 ruleo 自己（self-update）
+  self-update, up     更新 ruleo 自己（self-update）
   changelog           看 ruleo 的更新日志（self-update）
   completion          装上 shell 的命令补全，支持 zsh、bash、fish（completion）
 
@@ -47,7 +47,7 @@
 运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。
 ```
 
-命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令和子命令的参数、来自哪个插件；带子命令的命令用 `multiple` 写明一次能不能执行几条，默认的那一条在 `defaultSubcommand`）。
+命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令和子命令的参数、来自哪个插件；带子命令的命令用 `multiple` 写明一次能不能执行几条，默认的那一条在 `defaultSubcommand`；有别名的命令和子命令带 `aliases`）。
 
 ## 所有命令共用的约定 {#conventions}
 
@@ -66,6 +66,8 @@
 | 别的插件能不能往里加 | 能，帮助里标出来自哪个插件                           | 不能                                                              |
 
 `--json` 里每一条的 `name` 是全名，如 `"check lint"`、`"ai pull"`。
+
+命令和子命令可以有别名（插件在声明里写 `aliases`），命令行上写别名和写名字一样：`pnpm ruleo g new` 就是 `pnpm ruleo generate new`。内置的别名是 `td`（`turbo-discover`）、`g`（`generate`）、`up`（`self-update`）、`r`（`run`）。输出里一律用名字，别名只出现在帮助里。
 
 每次只执行一条的，参数写在了子命令名前面时，报错里给出改好的命令：
 
@@ -1287,8 +1289,8 @@ ruleo completion --shell bash     # 指明给哪个装
 | `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                        |
 | `WORKSPACE_INVALID`                                                      | 某个包的 `package.json` 写错；`pnpm-workspace.yaml` 的 `packages` 认不出来，用 `pnpm ls` 也列不出包                                                                                                        |
 | `CWD_NOT_FOUND`                                                          | 当前目录已经被删除或改名                                                                                                                                                                                   |
-| `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`                       | 插件往命令里加的子命令重名；要加进去的命令不存在，或者不收别的插件加的                                                                                                                                     |
-| `COMMAND_CONFLICT`                                                       | 两个插件注册了同名的命令                                                                                                                                                                                   |
+| `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`                       | 插件往命令里加的子命令重名（别名算在一起）；要加进去的命令不存在，或者不收别的插件加的                                                                                                                     |
+| `COMMAND_CONFLICT`                                                       | 两个插件注册了同名的命令（别名算在一起）                                                                                                                                                                   |
 | `AFFECTED_NOT_GIT`                                                       | 用了 `--changed`，但不在 git 仓库里、还没有提交、没装 git，或 git 不让访问这个仓库（报错里带着 git 的原话）                                                                                                |
 | `AFFECTED_NO_BASE`                                                       | 用了 `--changed`，但找不到主分支，或当前分支和它没有共同的提交                                                                                                                                             |
 | `CHECK_TURBO_NOT_FOUND`                                                  | 有 `turbo.json` 却没装 turbo                                                                                                                                                                               |

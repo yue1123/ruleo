@@ -20,6 +20,7 @@ import { tokenize } from './arguments.ts'
 import { GLOBAL_FLAGS } from '../reserved.ts'
 import { defaultSubcommands } from './parse.ts'
 import { takeGlobalFlags, splitSubcommand } from './split.ts'
+import { lookupCommand, lookupSubcommand } from '../registry/create.ts'
 
 interface Candidate {
   value: string
@@ -50,7 +51,8 @@ export function complete(words: string[], registry: Registry): Completion {
     }))
     return filter(current.startsWith('-') ? GLOBAL_CANDIDATES : commands, current)
   }
-  const command = registry.commands.get(name)
+  // 已经写了的命令名、子命令名可以是别名；候选只给名字，列表不会因为别名变长
+  const command = lookupCommand(registry, name)
   if (command === undefined) return NOTHING
   try {
     if (command.subcommands === undefined) return completeArguments(command, rest, current)
@@ -67,7 +69,7 @@ export function complete(words: string[], registry: Registry): Completion {
 function completeSubcommand(command: ParentCommand, rest: string[], current: string): Completion {
   const { subcommand: name, rest: after } = splitSubcommand(rest)
   if (name !== undefined) {
-    const subcommand = command.subcommands.get(name)
+    const subcommand = lookupSubcommand(command, name)
     return subcommand === undefined ? NOTHING : completeArguments(subcommand, after, current)
   }
   // 正在写的就是子命令名
@@ -167,12 +169,15 @@ function completeOptions(declared: Declared, { used, flags }: Walked, current: s
   return filter([...candidates, ...globals], current)
 }
 
-/** `written`：已经写了的不再给 */
+/** `written`：已经写了的不再给，写的是别名也算 */
 function subcommandCandidates(command: ParentCommand, written: string[]): Candidate[] {
+  const writtenNames = new Set(
+    written.map((word) => lookupSubcommand(command, word)?.shortName ?? word),
+  )
   return Array.from(command.subcommands.values(), (subcommand) => ({
     value: subcommand.shortName,
     description: subcommand.description,
-  })).filter(({ value }) => !written.includes(value))
+  })).filter(({ value }) => !writtenNames.has(value))
 }
 
 function filter(candidates: Candidate[], current: string): Completion {

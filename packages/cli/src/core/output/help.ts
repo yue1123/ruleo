@@ -15,6 +15,8 @@ interface HelpArguments {
 /** 一条命令或子命令；子命令的名字是全名 `命令 子命令` */
 interface HelpEntry {
   name: string
+  /** 命令行上也可以写的名字（子命令是短名）；没有时不写这个字段 */
+  aliases?: readonly string[]
   description: string
   plugin: string
   /** 命令行上按它解析；`multiple` 的命令和它的子命令是同一份 */
@@ -62,9 +64,10 @@ function describeCommand(command: RegisteredCommand): HelpEntry {
 }
 
 function describe(target: RegisteredCommand | RegisteredSubcommand): HelpEntry {
-  const { name, description, plugin, args } = target
+  const { name, aliases, description, plugin, args } = target
   return {
     name,
+    ...(aliases.length > 0 && { aliases }),
     description,
     plugin,
     args: { options: args.options ?? {}, positionals: args.positionals ?? [] },
@@ -79,10 +82,13 @@ const GLOBAL_USAGE = Object.keys(GLOBAL_FLAGS)
 function formatOverview(entries: HelpEntry[]): string {
   const lines = [`用法：pnpm ruleo <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
   for (const entry of entries) {
-    lines.push(row(entry.name, `${entry.description}（${entry.plugin}）`))
+    lines.push(
+      row(withAliases(entry.name, entry.aliases), `${entry.description}（${entry.plugin}）`),
+    )
     const subcommands = entry.subcommands ?? []
     for (const subcommand of subcommands) {
-      lines.push(row(subcommand.name, `${subcommand.description}（${subcommand.plugin}）`, 4))
+      const name = withAliases(subcommand.name, subcommand.aliases)
+      lines.push(row(name, `${subcommand.description}（${subcommand.plugin}）`, 4))
     }
   }
   lines.push('', '全局参数：')
@@ -112,6 +118,7 @@ function formatCommand(entry: HelpEntry): string {
     GLOBAL_USAGE,
   ]
   const lines = [`用法：${usage.join(' ')}`, '', `${entry.description}（${entry.plugin}）`]
+  if (entry.aliases !== undefined) lines.push(`别名：${entry.aliases.join('、')}`)
 
   if (positionals.length > 0) {
     lines.push('', '位置参数：')
@@ -153,9 +160,9 @@ function formatSubcommands(entry: HelpEntry, subcommands: HelpEntry[]): string[]
   return [
     '',
     `子命令${note}：`,
-    ...subcommands.map(({ name, description, plugin }) =>
+    ...subcommands.map(({ name, aliases, description, plugin }) =>
       row(
-        name.slice(entry.name.length + 1),
+        withAliases(name.slice(entry.name.length + 1), aliases),
         // 别的插件加进来的标出来源
         plugin === entry.plugin ? description : `${description}（${plugin}）`,
       ),
@@ -174,6 +181,11 @@ function notes(option: OptionSpec): string {
     ...(option.multiple === true ? ['可以写多次'] : []),
   ]
   return parts.length === 0 ? '' : `（${parts.join('；')}）`
+}
+
+/** 名字后面跟着别名：`generate, g` */
+function withAliases(name: string, aliases: readonly string[] = []): string {
+  return [name, ...aliases].join(', ')
 }
 
 function row(name: string, description: string, indent = 2): string {

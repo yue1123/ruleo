@@ -69,6 +69,7 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
   }
   if (!isRecord(command)) throw fail(where, '写成对象 { description, run }。')
   requireDescription(command, where, fail)
+  validateAliases(name, command.aliases, where, fail)
   if (command.subcommands !== undefined) {
     validateParent(name, command, fail)
     return
@@ -155,11 +156,38 @@ function validateSubcommands(
       }
     }
     requireDescription(subcommand, where, fail)
+    validateAliases(shortName, subcommand.aliases, where, fail)
     requireRun(subcommand, where, fail)
     if (isMultiple && subcommand.args !== undefined) {
       throw fail(where, `参数由几条子命令共用，写在命令 ${command} 的 args 里：去掉这里的 args。`)
     }
     validateArguments(subcommand.args, where, fail)
+  }
+}
+
+/** 别名的写法和名字一样；和别的命令、子命令重不重名要等注册时才知道，见 registry/create.ts */
+function validateAliases(name: string, aliases: unknown, where: string, fail: Fail): void {
+  if (aliases === undefined) return
+  if (!Array.isArray(aliases) || aliases.some((alias) => typeof alias !== 'string')) {
+    throw fail(where, "aliases 写成字符串数组，如 aliases: ['g']。")
+  }
+  const seen = new Set<string>([name])
+  for (const alias of aliases as string[]) {
+    if (!COMMAND_NAME.test(alias)) {
+      throw fail(
+        where,
+        `别名 ${alias} 的写法和名字一样：小写字母、数字和 -，以字母开头，可以用 : 分段。`,
+      )
+    }
+    if (seen.has(alias)) {
+      throw fail(
+        where,
+        alias === name
+          ? `去掉别名 ${alias}：它就是名字本身。`
+          : `别名 ${alias} 写了两次，去掉一个。`,
+      )
+    }
+    seen.add(alias)
   }
 }
 

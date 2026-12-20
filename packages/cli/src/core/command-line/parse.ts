@@ -19,6 +19,7 @@ import type {
 import { cliError } from '../errors.ts'
 import { suggestion } from '../../api/suggest.ts'
 import { split, splitSubcommand } from './split.ts'
+import { lookupCommand, lookupSubcommand } from '../registry/create.ts'
 import { tokenize, hasOption, readOptions, unknownOption, readPositionals } from './arguments.ts'
 
 export type Invocation =
@@ -50,7 +51,7 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
     return { kind: 'help', command: undefined, subcommand: undefined, flags: leading }
   }
 
-  const command = registry.commands.get(name)
+  const command = lookupCommand(registry, name)
   if (command === undefined) {
     throw cliError(
       'UNKNOWN_COMMAND',
@@ -89,7 +90,7 @@ function parseSubcommands(command: ParentCommand, leading: Leading, rest: string
       (token) => declared !== undefined && hasOption(declared, token),
     )
     const [first, ...others] = names
-      .filter((name) => isReliable || command.subcommands.has(name))
+      .filter((name) => isReliable || lookupSubcommand(command, name) !== undefined)
       .map((name) => findSubcommand(command, name))
     return { kind: 'help', command, subcommand: others.length === 0 ? first : undefined, flags }
   }
@@ -177,7 +178,9 @@ function rejectMisplaced(command: ParentCommand, leading: Leading, rest: string[
     }
   }
   const { words, options: written } = tokenize({ name: command.name, args: { options } }, rest)
-  const misplaced = words.find((word) => !word.isEscaped && command.subcommands.has(word.value))
+  const misplaced = words.find(
+    (word) => !word.isEscaped && lookupSubcommand(command, word.value) !== undefined,
+  )
   if (misplaced === undefined) return
   const unknown = written.find((token) => siblings.every((sibling) => !hasOption(sibling, token)))
   if (unknown !== undefined) {
@@ -199,7 +202,7 @@ function quote(word: string): string {
 }
 
 function findSubcommand(command: ParentCommand, name: string): RegisteredSubcommand {
-  const subcommand = command.subcommands.get(name)
+  const subcommand = lookupSubcommand(command, name)
   if (subcommand !== undefined) return subcommand
   const names = subcommandsOf(command).map((each) => each.shortName)
   const available = names.length === 0 ? '' : `可以写 ${names.join('、')}，`

@@ -36,6 +36,8 @@ pnpm ruleo --help             # 全部命令
 | `generate` | `list`、`new`                                                                                            | 执行 `list`   |
 | `ai`       | `init`、`pull`、`status`、`push`、`approve`、`auto-sync`、`role`、`pin`、`unpin`、`install`、`uninstall` | 执行 `status` |
 
+长名字和最常敲的命令有别名：`turbo-discover` 可以写成 `td`，`generate` 写成 `g`，`self-update` 写成 `up`，`run` 写成 `r`，如 `pnpm ruleo g new page Foo`、`pnpm ruleo r cli test`。`pnpm ruleo --help` 里别名跟在名字后面。
+
 团队还可以用插件加自己的命令，或者往 `check`、`info` 里加子命令，见 [写一个插件](./plugins)。命令列表以 `pnpm ruleo --help` 为准：插件加的也列在里面，每条后面的括号是它来自哪个插件。
 
 ## 怎么调用 {#invoke}

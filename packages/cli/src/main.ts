@@ -28,13 +28,13 @@ import { COMPLETE_COMMAND } from './core/reserved.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createUpdates } from './core/updates/service.ts'
-import { createRegistry } from './core/registry/create.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
 import { CliError, cliError, errorMessage } from './core/errors.ts'
 import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { split, peekGlobalFlags } from './core/command-line/split.ts'
+import { lookupCommand, createRegistry } from './core/registry/create.ts'
 import { complete, formatCompletion } from './core/command-line/complete.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
@@ -201,14 +201,16 @@ async function loadProject(argv: string[], cwd: string, io: Io, trace: Trace): P
       isConfigSkipped: false,
     }
   } catch (error) {
-    const command = standaloneCommand(argv)
-    if (command === undefined || !(error instanceof CliError)) throw error
+    if (!(error instanceof CliError)) throw error
+    const registry = createRegistry([], BUILTIN_PLUGINS)
+    const command = standaloneCommand(argv, registry)
+    if (command === undefined) throw error
     createLogger(io, { isDebug: trace.enabled }).warn(
       `${command} 不依赖项目配置，这次跳过它照常执行；别的命令要先处理好：${error.message}`,
     )
     trace.step('项目配置出错，只用内置插件')
     return {
-      registry: createRegistry([], BUILTIN_PLUGINS),
+      registry,
       settings: {},
       file: undefined,
       isConfigSkipped: true,
@@ -216,8 +218,8 @@ async function loadProject(argv: string[], cwd: string, io: Io, trace: Trace): P
   }
 }
 
-/** 要执行的命令是声明了 standalone 的内置命令时，返回它的名字。命令行写错了不算：交给后面照常报错 */
-function standaloneCommand(argv: string[]): string | undefined {
+/** 要执行的命令是声明了 standalone 的内置命令时，返回它的命令名。命令行写错了不算：交给后面照常报错 */
+function standaloneCommand(argv: string[], builtins: Registry): string | undefined {
   let command: string | undefined
   try {
     command = split(argv).command
@@ -225,10 +227,13 @@ function standaloneCommand(argv: string[]): string | undefined {
     return undefined
   }
   if (command === undefined) return undefined
+  // 写的可能是别名（ruleo up）：按注册表认出命令名，再看它的声明
+  const name = lookupCommand(builtins, command)?.name
+  if (name === undefined) return undefined
   const isStandalone = BUILTIN_PLUGINS.some(
-    (plugin) => plugin.commands?.[command]?.standalone === true,
+    (plugin) => plugin.commands?.[name]?.standalone === true,
   )
-  return isStandalone ? command : undefined
+  return isStandalone ? name : undefined
 }
 
 /** 只提示给终端前的人看；出什么错都不影响这条命令 */

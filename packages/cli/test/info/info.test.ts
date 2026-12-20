@@ -763,7 +763,7 @@ export default defineConfig({ plugins: [team()] })
     expect(exitCode).toBe(2)
     expect(stdout).toBe('')
     expect(stderr.trim()).toBe(
-      '插件「team」和「info」都注册了子命令 info layers：给其中一个换个名字。',
+      '给插件「team」的子命令 info layers 换个名字：ruleo 的内置子命令已经叫这个名字。',
     )
   })
 })
