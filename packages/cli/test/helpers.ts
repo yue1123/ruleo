@@ -7,7 +7,7 @@
  */
 
 import path from 'node:path'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
 import { createRequire } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { vi, afterAll, afterEach, beforeEach } from 'vitest'
@@ -45,14 +45,26 @@ export function project(files: Record<string, FileContent>): string {
   return root
 }
 
-/** 每个用例一个新的家目录：os.homedir() 和 git 都用它 */
+/**
+ * pnpm 是 corepack 装的时候，它的缓存默认在家目录里：换了家目录就会重新下载 pnpm。
+ * 在加载这个文件时取，那时家目录还是真的（test/ai/ 的除外，那里本来就是临时的）
+ */
+const COREPACK_HOME = process.env.COREPACK_HOME ?? path.join(homedir(), '.cache/node/corepack')
+
+/** 一个新的家目录，给起子进程用：写到 ~/.ruleo/ 下的东西不会落到这台机器真的家目录里 */
+export function scratchHome(): { HOME: string; USERPROFILE: string; COREPACK_HOME: string } {
+  const home = project({})
+  // Windows 上 os.homedir() 看的是 USERPROFILE
+  return { HOME: home, USERPROFILE: home, COREPACK_HOME }
+}
+
+/** 每个用例一个新的家目录：os.homedir() 和 git 都用它，进程内运行时起的子进程（如 pnpm）也用它 */
 export function useHome(): { readonly current: string } {
   const holder = { current: '' }
   beforeEach(() => {
-    holder.current = project({})
-    vi.stubEnv('HOME', holder.current)
-    // Windows 上 os.homedir() 看的是它
-    vi.stubEnv('USERPROFILE', holder.current)
+    const environment = scratchHome()
+    holder.current = environment.HOME
+    for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value)
   })
   afterEach(() => {
     vi.unstubAllEnvs()

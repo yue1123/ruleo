@@ -1,5 +1,6 @@
 /**
- * `pnpm ruleo run`：`--json` 时列出脚本；写了包和脚本时直接运行；没写全又有终端时打开选择列表，没有终端时报错。
+ * `pnpm ruleo run`：`--json` 时列出脚本；写了包和脚本时直接运行；只写 `-` 或 `_` 时再运行一次上一次的；
+ * 没写全又有终端时打开选择列表，没有终端时报错。运行之前记下这次运行的是什么（`history.ts`）。
  *
  * 运行脚本时在包目录里起 `pnpm run <脚本> [参数…]`，stdio 继承。实测这样从任何目录起，cwd、env 和
  * pre / post 钩子都和 `cd 包目录 && pnpm run` 一样；`pnpm --filter` 会多出 npm_config_recursive，
@@ -12,6 +13,7 @@ import type { Result, Context, Terminal } from '../../index.ts'
 
 import { pickScript } from './picker.ts'
 import { defineRun, UsageError } from '../../index.ts'
+import { readLastRun, recordLastRun } from './history.ts'
 import { toEntries, findPackage, resolveEntry, resolvePackage } from './entries.ts'
 
 type RunContext = Context<typeof runArguments>
@@ -21,13 +23,16 @@ export const run = defineRun<typeof runArguments>(async (context) => {
   // 对不上的说明只是不显示，不挡着运行脚本
   const problems = await workspace.scriptInfoProblems()
   for (const problem of problems) log.warn(problem)
+  // 写 - 或 _ 时再运行一次上一次的：`-` 照 `cd -`，`_` 给不方便打 `-` 的时候用
+  const isRerun = args.package === '-' || args.package === '_'
   if (mode.json) {
-    if (args.script === undefined) return list(context)
+    if (!isRerun && args.script === undefined) return list(context)
     throw new UsageError('--json 只用来列出脚本；要运行就去掉 --json。', {
       code: 'RUN_JSON_WITH_SCRIPT',
     })
   }
-  // 写了包和脚本：直接运行，不提问
+  // 写了包和脚本、或者要再运行一次：直接运行，不提问
+  if (isRerun) return rerun(context)
   if (args.script !== undefined) return runNamed(context, args.script)
   // 没有终端（CI、agent、管道）又没写全包和脚本
   if (terminal === undefined) return refuseWithoutTerminal(context)
@@ -53,7 +58,27 @@ async function runNamed(context: RunContext, script: string): Promise<Result> {
   const packages = await workspace.packages()
   // 位置参数按顺序取：写了脚本就一定写了包
   const owner = resolvePackage(packages, args.package ?? '.')
-  return execute(context, resolveEntry(owner, script), packages.length > 1)
+  return execute(context, resolveEntry(owner, script), args.args, packages.length > 1)
+}
+
+/**
+ * 再运行一次这个仓库上一次运行的脚本：后面写了参数就换成这次的，没写就用上次的。
+ * `-` 后面的词都是给脚本的参数：位置参数按顺序填，`-- x` 的 x 会填进 `<script>`
+ */
+async function rerun(context: RunContext): Promise<Result> {
+  const { args, root, workspace } = context
+  const last = await readLastRun(root)
+  if (last === undefined) {
+    throw new UsageError(
+      '先运行一次脚本：pnpm ruleo run 打开列表，或 pnpm ruleo run <包> <脚本>。这个仓库里还没有用 ruleo run 运行过，没有可以再运行的。',
+      { code: 'RUN_NO_HISTORY' },
+    )
+  }
+  const packages = await workspace.packages()
+  const entry = resolveEntry(resolvePackage(packages, last.dir), last.script)
+  const given = args.script === undefined ? args.args : [args.script, ...args.args]
+  const scriptArguments = given.length > 0 ? given : last.args
+  return execute(context, entry, scriptArguments, packages.length > 1)
 }
 
 /** 打开选择列表，写了的词预先填进搜索框 */
@@ -70,7 +95,7 @@ async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
   })
   // 取消（Esc、Ctrl+C）：和在 shell 里按 Ctrl+C 一样以 130 退出，什么都不输出
   if (chosen === undefined) return { ok: false, exitCode: 130 }
-  return execute(context, chosen, packages.length > 1)
+  return execute(context, chosen, args.args, packages.length > 1)
 }
 
 async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<never> {
@@ -90,8 +115,9 @@ async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<n
  * `isWorkspace`：不是 monorepo 时根目录不能写 `pnpm -w`
  */
 async function execute(
-  { args, log, foreground }: RunContext,
+  { log, root, foreground }: RunContext,
   { package: owner, script }: ScriptEntry,
+  scriptArguments: string[],
   isWorkspace: boolean,
 ): Promise<Result> {
   // pnpm 10 把脚本名后面的词原样交给脚本，`--` 也不例外：这里再加 `--`，脚本就会收到它
@@ -102,11 +128,17 @@ async function execute(
     : owner.isUnnamed === true
       ? ['-C', owner.path]
       : ['--filter', owner.name]
-  const line = `$ ${['pnpm', ...target, 'run', script, ...args.args].map((word) => quote(word)).join(' ')}`
+  const line = `$ ${['pnpm', ...target, 'run', script, ...scriptArguments].map((word) => quote(word)).join(' ')}`
   // 不上色：这行写到 stderr，接着终端的是 stdout，stderr 可能被重定向到文件
   log.info(line)
+  // 运行之前记：失败了、按 Ctrl+C 停下的，正是最常要再运行的。记不下来不挡着运行
   try {
-    const code = await foreground('pnpm', ['run', script, ...args.args], { cwd: owner.path })
+    await recordLastRun(root, { dir: owner.dir, script, args: scriptArguments })
+  } catch (error) {
+    log.debug(`没记下这次运行，pnpm ruleo run - 用不了：${String(error)}`)
+  }
+  try {
+    const code = await foreground('pnpm', ['run', script, ...scriptArguments], { cwd: owner.path })
     return { ok: code === 0, exitCode: code }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error

@@ -378,6 +378,7 @@ registerHooks({
     expect(loadedFiles(['run', '--json'], plugin)).toEqual([
       'color.ts',
       'entries.ts',
+      'history.ts',
       'index.ts',
       'picker.ts',
       'run.ts',

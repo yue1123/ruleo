@@ -19,7 +19,14 @@ import {
 } from 'node:fs'
 
 import { EMPTY, depcruiseConfig, sharedPackageDirectory } from './info/helpers.ts'
-import { project, workspace, packageJson, buildPackage, PACKAGE_ROOT } from './helpers.ts'
+import {
+  project,
+  workspace,
+  packageJson,
+  scratchHome,
+  buildPackage,
+  PACKAGE_ROOT,
+} from './helpers.ts'
 
 /** 构建到哪个临时目录，beforeAll 里填 */
 const build = { directory: '' }
@@ -31,6 +38,8 @@ function run(
   const result = spawnSync(process.execPath, [path.join(build.directory, 'bin.mjs'), ...argv], {
     cwd,
     encoding: 'utf8',
+    // run 会往家目录里记上一次运行的脚本
+    env: { ...process.env, ...scratchHome() },
   })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }

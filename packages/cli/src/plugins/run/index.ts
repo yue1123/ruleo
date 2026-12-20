@@ -4,6 +4,7 @@
  *   pnpm ruleo run                         有终端时打开选择列表
  *   pnpm ruleo run <包或查询>              有终端时打开列表，搜索框里预先填好这个词
  *   pnpm ruleo run <包> <脚本> [-- 参数…]  直接运行，不提问
+ *   pnpm ruleo run - [-- 参数…]            再运行一次这个仓库上一次运行的脚本（`_` 也行）
  *   pnpm ruleo run --json                  列出全部脚本
  *
  * 入口只放声明：搜索和选择列表执行到时才加载。
@@ -15,7 +16,8 @@ export const runArguments = defineArguments({
   positionals: [
     {
       name: 'package',
-      description: '包名、相对仓库根目录的目录或 .（根目录）；只写这一个时当作搜索词',
+      description:
+        '包名、相对仓库根目录的目录或 .（根目录）；只写这一个时当作搜索词，写 - 或 _ 时再运行一次上一次的脚本',
     },
     { name: 'script', description: '脚本名' },
     { name: 'args', description: '传给脚本的参数，写在 -- 后面', variadic: true },

@@ -5,10 +5,14 @@
 
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
+import { statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { run } from '../../src/plugins/run/index.ts'
 import { runCli, runCommand } from '../../src/testing.ts'
-import { project, workspace, failureOf, packageJson } from '../helpers.ts'
+import { project, useHome, workspace, failureOf, packageJson } from '../helpers.ts'
+
+/** 直接运行时在 ~/.ruleo/run/ 下记下这次运行的脚本：每个用例一个临时的家目录 */
+const home = useHome()
 
 /** 打印收到的参数和所在目录。写成文件：`node -e` 会把后面的 `--json` 当成 node 自己的参数，`--` 也会被它吃掉 */
 const SHOW_SCRIPT =
@@ -193,6 +197,83 @@ describe('写了包和脚本：直接运行', () => {
   })
 })
 
+describe('- 或 _：再运行一次上一次的', () => {
+  it('从仓库里哪个目录都能再运行：同一个脚本、同样的参数，等价命令也一样', async () => {
+    const root = workspace(FILES)
+    const first = await runCli(['run', 'web', 'show', '--', 'a b'], { cwd: root })
+    expect(first.exitCode).toBe(0)
+    for (const [rerun, start] of [
+      ['-', 'packages/tools'],
+      ['_', 'packages/web/src/deep'],
+    ] as const) {
+      const again = await runCli(['run', rerun], { cwd: path.join(root, start) })
+      expect(again.exitCode).toBe(0)
+      expect(again.stderr).toBe(first.stderr)
+      expect(shown(again.stdout)).toEqual(shown(first.stdout))
+    }
+  })
+
+  it('-- 后面写了参数就换成这次的，下一次 - 用新的', async () => {
+    const root = workspace(FILES)
+    await runCli(['run', '.', 'show', '--', 'old'], { cwd: root })
+    const replaced = await runCli(['run', '-', '--', 'new', '--json'], { cwd: root })
+    expect(replaced.stderr).toBe('$ pnpm -w run show new --json\n')
+    expect(shown(replaced.stdout).argv).toEqual(['new', '--json'])
+    const again = await runCli(['run', '-'], { cwd: root })
+    expect(shown(again.stdout).argv).toEqual(['new', '--json'])
+  })
+
+  it('失败了的也记下：再运行一次，退出码照样传出', async () => {
+    const root = workspace(FILES)
+    const failed = await runCli(['run', 'web', 'fail'], { cwd: root })
+    expect(failed.exitCode).toBe(3)
+    const again = await runCli(['run', '-'], { cwd: root })
+    expect(again.exitCode).toBe(3)
+    expect(again.stderr).toBe('$ pnpm --filter @demo/web run fail\n')
+  })
+
+  it('每个仓库记各自的：家目录的 ~/.ruleo/run/last.json 里按仓库根目录分', async () => {
+    const first = workspace(FILES)
+    const second = workspace(FILES)
+    await runCli(['run', 'web', 'show'], { cwd: first })
+    await runCli(['run', '.', 'hello'], { cwd: second })
+    const file = path.join(home.current, '.ruleo/run/last.json')
+    const recorded = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    // 参数里可能有令牌：只有自己能读写（Windows 上没有这套权限位）
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(recorded).toEqual({
+      [first]: { dir: 'packages/web', script: 'show', args: [], at: expect.any(String) },
+      [second]: { dir: '.', script: 'hello', args: [], at: expect.any(String) },
+    })
+    const again = await runCli(['run', '-'], { cwd: first })
+    expect(again.stderr).toBe('$ pnpm --filter @demo/web run show\n')
+  })
+
+  it('记录坏了当成没运行过；--json 又写了 - 时报错', async () => {
+    const root = workspace(FILES)
+    mkdirSync(path.join(home.current, '.ruleo/run'), { recursive: true })
+    writeFileSync(path.join(home.current, '.ruleo/run/last.json'), '{ 坏了')
+    const broken = await runCli(['run', '-'], { cwd: root })
+    expect(broken.exitCode).toBe(2)
+    expect(broken.stderr).toMatch(/^先运行一次脚本/u)
+
+    const json = await runCli(['run', '--json', '-'], { cwd: root })
+    expect(JSON.parse(json.stdout)).toMatchObject({ error: { code: 'RUN_JSON_WITH_SCRIPT' } })
+  })
+
+  it('上次运行的脚本删掉了：照常报没有这个脚本', async () => {
+    const root = workspace(FILES)
+    await runCli(['run', 'tools', 'test'], { cwd: root })
+    writeFileSync(
+      path.join(root, 'packages/tools/package.json'),
+      JSON.stringify(packageJson('tools', { build: 'tsc' })),
+    )
+    const { exitCode, stderr } = await runCli(['run', '-'], { cwd: root })
+    expect(exitCode).toBe(2)
+    expect(stderr.split('\n', 1)[0]).toBe('tools 没有 test 这个脚本：可以运行的有 build。')
+  })
+})
+
 describe('报错：第一行是改法', () => {
   it.each([
     {
@@ -240,6 +321,13 @@ describe('报错：第一行是改法', () => {
       argv: ['web'],
       code: 'RUN_NO_TERMINAL',
       message: '写上脚本名：pnpm ruleo run web <脚本>，@demo/web 的脚本有 dev、show、fail。',
+    },
+    {
+      name: '还没运行过就写 -',
+      argv: ['-'],
+      code: 'RUN_NO_HISTORY',
+      message:
+        '先运行一次脚本：pnpm ruleo run 打开列表，或 pnpm ruleo run <包> <脚本>。这个仓库里还没有用 ruleo run 运行过，没有可以再运行的。',
     },
     {
       name: '没有终端，只写了一个认不出的词',

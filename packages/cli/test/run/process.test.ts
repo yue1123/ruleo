@@ -13,7 +13,7 @@ import type { Step, Driven, DriveOptions } from '../pseudo-terminal.ts'
 
 import { driveTerminal } from '../pseudo-terminal.ts'
 import { hasPython, humanEnvironment } from '../terminal.ts'
-import { BIN, runBin, workspace, packageJson } from '../helpers.ts'
+import { BIN, runBin, workspace, packageJson, scratchHome } from '../helpers.ts'
 
 /** 打印 cwd、npm_* / INIT_CWD 和去重后的 PATH（pnpm 会重复加同一个目录，只看第一次出现的顺序） */
 const PROBE = `
@@ -28,10 +28,11 @@ console.log('PROBE ' + JSON.stringify({ cwd: process.cwd(), env, PATH }))
 
 /**
  * 外面的环境：去掉跑测试时 pnpm 设的变量，PATH 里 pnpm exec 加的相对路径也去掉，
- * 两边从同样干净的环境起
+ * 两边从同样干净的环境起；家目录换成临时的，ruleo run 记下的上一次运行不落到真的 ~/.ruleo/
  */
 const BASE_ENV = {
   ...humanEnvironment(),
+  ...scratchHome(),
   PATH: (process.env.PATH ?? '')
     .split(path.delimiter)
     .filter((entry) => path.isAbsolute(entry))
@@ -107,7 +108,7 @@ describe('从哪个目录运行都一样', () => {
 it('没装 pnpm 时报错，第一句是改法', () => {
   const cwd = workspace({ 'packages/a/package.json': packageJson('a', { show: 'echo a' }) })
   const { status, stdout, stderr } = runBin(cwd, ['run', 'a', 'show'], {
-    env: { PATH: path.join(cwd, 'no-such-directory') },
+    env: { ...scratchHome(), PATH: path.join(cwd, 'no-such-directory') },
   })
   expect({ status, stdout }).toEqual({ status: 2, stdout: '' })
   expect(stderr).toBe('$ pnpm --filter a run show\n先安装 pnpm：ruleo run 用它运行脚本。\n')

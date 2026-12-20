@@ -322,7 +322,10 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 | `pnpm ruleo run`                        | 打开列表                           |
 | `pnpm ruleo run vue`                    | 打开列表，搜索框里预先填好 `vue`   |
 | `pnpm ruleo run <包> <脚本> [-- 参数…]` | 直接运行                           |
+| `pnpm ruleo run -`（或 `_`）            | 再运行一次上一次运行的脚本         |
 | `pnpm ruleo run --json`                 | 列出全部脚本，写了包就只列这个包的 |
+
+每次运行脚本（直接写的、从列表里选的都算）都记下来，`pnpm ruleo run -` 再运行一次，参数也和上次一样；后面写了参数（`pnpm ruleo run - -- --watch`）就换成这次的。每个仓库记各自的上一次，失败了、按 `Ctrl+C` 停下的也记。
 
 想让列表里显示每个脚本是做什么的，在 `ruleo.config.ts` 的 `scriptInfo` 里写说明。通用的写在 `common`，针对某个包的写在 `packages`：
 
