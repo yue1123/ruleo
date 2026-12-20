@@ -50,7 +50,7 @@
 - **默认不交互**：没有 TTY 时不提问，缺参数直接报错
 - **每个命令都有 `--json`**；退出码区分三种情况：`0` 通过、`1` 发现问题、`2` 命令本身出错
 - **报错第一行是一句完整的修改方法**，与 `ConventionsError`、`CreateError`、lefthook `fail_text` 的约定一致
-- **只给建议，不直接改文件**（`generate` 只新建文件，例外见 [修订](#revision-generate)）：能确定的改法用 `--patch` 输出成 git diff，由人或 agent `git apply`（做法见 [CLI 与 skill](./cli-skills#提议-建议和改法用-git-diff-格式输出)）
+- **只给建议，不直接改文件**（`generate` 只新建文件，例外见 [修订](#revision-generate)；`completion` 改家目录里的启动文件，见 [修订](#revision-completion)）：能确定的改法用 `--patch` 输出成 git diff，由人或 agent `git apply`（做法见 [CLI 与 skill](./cli-skills#提议-建议和改法用-git-diff-格式输出)）
 - **快**：agent 每改一次就可能跑一次，`check --changed` 应当在几秒内返回
 
 ### 插件机制
@@ -794,3 +794,17 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 **命令可以声明不依赖项目配置（`standalone: true`）。** ruleo 每条命令执行前都要读 `ruleo.config.ts`、注册里面的插件，读不了就失败。`create-ruleo` 以前从不读它，并进 ruleo 以后，在还没 `pnpm install` 的团队仓库里建项目会被这一步挡住。声明了 `standalone` 的内置命令，这一步出错时只警告，只用内置插件、空的设置照常执行。`create`、`self-update`、`changelog` 声明了它：项目配置用了新版 ruleo 的写法、全局的 ruleo 读不懂时，`self-update` 正是用来升级的，不能也被挡住。内核要在读配置之前就知道要执行的命令声明了没有，这时外部插件还没加载，所以只有内置插件能写，外部插件写了报 `PLUGIN_INVALID`。没有选「只让 `@ruleo/create` 跳过配置」：直接运行 `ruleo create` 的人还会被挡，`self-update` 的问题也没解决。
 
 `--patch` 会报错（`CREATE_PATCH_UNSUPPORTED`）：别的命令不支持 `--patch` 时只是不给补丁，`create` 照常执行就会真的建出项目，和「只看改法」的意思相反。
+
+## 修订：新增 completion（2026-12-21） {#revision-completion}
+
+ruleo 原来没有 shell 补全。加了一条内置命令 `completion` 和内核里的 `__complete`，用法见 [安装：命令补全](/cli/install#completion)。几处取舍：
+
+**候选按 Tab 时现查，不写死在脚本里。** 补全脚本只是个壳：按 Tab 时运行 `ruleo __complete <词…>`，内核读 `ruleo.config.ts`、按注册表算出候选（`src/core/command-line/complete.ts`）。ruleo 的命令有一部分来自各项目的插件，写死的脚本只反映生成那一刻、那个项目的命令。代价是每按一次 Tab 起一次 Node；内核这段只读声明、不加载 `run` 模块，只要几毫秒，大头是 Node 启动，开着编译缓存。同样的做法见 cobra（`__complete`）、`npm completion`。另一个代价是按 Tab 就会执行项目的 `ruleo.config.ts`，在不信任的仓库里也一样：和运行任何一条 ruleo 命令相同，写进了文档，没有另加开关。
+
+**`__complete` 放在内核，不做成插件。** 它要读注册表，插件 API 不给注册表，也不该给；它不在帮助里、不受 `--json` 这些约定管，和 `--help` 一样是内核自己的事。`completion` 命令只写文件，用不到注册表，照常是内置插件，声明了 `standalone`：在项目外、项目配置读不了时也能装。
+
+**值只补声明里已有的。** 补命令名、子命令名、参数名和 `choices`，位置参数交给 shell 补文件路径；`ruleo run` 的包名、脚本名这类要现查的值暂时不补。要补的话得给 `PositionalSpec` 加一个懒加载的 `complete`，是插件 API 的新增，等有了具体需要再定。
+
+**直接写使用者家目录里的启动文件**，是「只给建议，不直接改文件」的又一个例外：命令就是使用者为了装补全运行的，只输出脚本让人自己贴进 `~/.zshrc`，每个人都要多做一步。只写 ruleo 自己的东西：脚本整个放在 `~/.ruleorc`（bash 和 zsh 共用一份，按正在运行的 shell 选一段），启动文件里只在末尾追加两行引用它（不整个重写，写到一半失败时原来的内容还在），已经有 `.ruleorc` 这个名字时不动，写不了时报错给出这两行让人自己加；macOS 的 bash 加在已有的登录启动文件里，不新建 `~/.bash_profile` 盖住 `~/.profile`；`--patch` 报错，同 `create`；fish 有自己的补全目录，写进去就行，不改配置。
+
+**只补直接敲的 `ruleo`。** 装在项目里、写成 `pnpm ruleo` 时，Tab 交给的是 pnpm 自己的补全，它不会转给 ruleo。PATH 里找不到 `ruleo` 时照样装，警告一句。

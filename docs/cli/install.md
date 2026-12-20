@@ -69,7 +69,7 @@ ruleo --help
 修正 /…/my-app/ruleo.config.ts 里的错误后重试：Cannot find package '@ruleo/cli' imported from /…/my-app/ruleo.config.ts
 ```
 
-`create`、`self-update`、`changelog` 不依赖项目配置，这时只警告、照常执行。
+`create`、`self-update`、`changelog`、`completion` 不依赖项目配置，这时只警告、照常执行。
 :::
 
 ### 不安装，临时运行 {#temporary}
@@ -173,6 +173,28 @@ ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](./ref
 ::: warning 发版流程还没定
 现在发布的包里还没有更新日志，更新以后只会显示版本号。见 [TODO：发版流程收进 CLI](/todo#release)。
 :::
+
+## 命令补全 {#completion}
+
+全局安装以后，装一次补全，敲 `ruleo` 再按 Tab 就能补命令、子命令和参数：
+
+```sh
+ruleo completion
+```
+
+按 `SHELL` 环境变量认是 zsh、bash 还是 fish，认不出时加 `--shell zsh`。zsh 和 bash 的脚本写进 `~/.ruleorc`，再在 `~/.zshrc`（bash 是 `~/.bashrc`，macOS 上是 `~/.bash_profile`）末尾加一行引用它；新开一个终端生效。fish 写进它自己的补全目录，不改配置。各写到哪见 [参考](./reference#completion)。
+
+候选是按 Tab 时现查的：在哪个项目里补，就补得出那个项目 `ruleo.config.ts` 里插件的命令；升级 ruleo 以后也不用重装。
+
+::: tip 只装在项目里时
+补全只对直接敲的 `ruleo` 生效，`pnpm ruleo` 补不了（Tab 交给的是 pnpm 自己的补全）。PATH 里没有 `ruleo` 时，`ruleo completion` 照样装好，另外提醒一句。
+:::
+
+::: warning 按 Tab 也会加载项目配置
+候选是现查的，所以按 Tab 和运行一条 ruleo 命令一样，会加载当前目录的 `ruleo.config.ts` 和它引入的插件。在不信任的仓库里，按 Tab 也会执行它的代码。
+:::
+
+卸载：删掉 `~/.ruleorc` 和启动文件里引用它的两行；fish 删掉 `~/.config/fish/completions/ruleo.fish`。
 
 ## 下一步 {#next}
 

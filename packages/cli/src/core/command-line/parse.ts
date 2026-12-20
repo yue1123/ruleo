@@ -147,7 +147,7 @@ function subcommandsOf(command: ParentCommand): RegisteredSubcommand[] {
 }
 
 /** 不写子命令名时执行哪几条；空的是要求写（或者还没有子命令） */
-function defaultSubcommands(command: ParentCommand): RegisteredSubcommand[] {
+export function defaultSubcommands(command: ParentCommand): RegisteredSubcommand[] {
   if (command.multiple) return subcommandsOf(command)
   const fallback =
     command.defaultSubcommand === undefined

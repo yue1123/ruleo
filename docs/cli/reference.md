@@ -36,6 +36,7 @@
     ai uninstall      撤回 ruleo 写过的内容，可以只撤某几个工具的（ai）
   self-update         更新 ruleo 自己（self-update）
   changelog           看 ruleo 的更新日志（self-update）
+  completion          装上 shell 的命令补全，支持 zsh、bash、fish（completion）
 
 全局参数：
   -h, --help          查看用法
@@ -1245,6 +1246,31 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 现在发布的包里还没有 `CHANGELOG.md`，更新以后只会显示版本号。日志怎么生成见 [TODO：发版流程收进 CLI](/todo#release)。
 :::
 
+## completion {#completion}
+
+装上 shell 的命令补全。怎么装、装完怎么用见 [安装：命令补全](./install#completion)。
+
+```sh
+ruleo completion                  # 按 SHELL 环境变量认是哪个 shell
+ruleo completion --shell bash     # 指明给哪个装
+```
+
+| shell | 写哪些文件                                                                                                                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| zsh   | 脚本写进 `~/.ruleorc`；`$ZDOTDIR/.zshrc`（没有 `ZDOTDIR` 时是 `~/.zshrc`）末尾加两行引用它                                                                                                                                                                                             |
+| bash  | 脚本写进 `~/.ruleorc`（和 zsh 共用一份，按正在运行的 shell 选一段）；`~/.bashrc` 末尾加两行引用它。macOS 的终端开的是登录 shell，加在 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 里第一个存在的那个，都没有才新建 `~/.bash_profile`（新建它会让 bash 不再读原来的 `~/.profile`） |
+| fish  | 脚本写进 `$XDG_CONFIG_HOME/fish/completions/ruleo.fish`（默认 `~/.config/fish/completions/`），fish 自己加载，不改配置                                                                                                                                                                 |
+
+- 重复运行只更新脚本：启动文件里已经有 `.ruleorc` 这个名字时不再加（自己挪了引用的位置、改了写法也认得出）
+- 脚本里没有命令列表：按 Tab 时运行 `ruleo __complete <已经写的词…>`，由 ruleo 按注册表算出候选，项目 `ruleo.config.ts` 里插件的命令也补得出来，升级 ruleo 不用重装。`__complete` 不在帮助里，项目配置读不了时只补内置命令，不报错
+- 补的是命令名、子命令名、参数名（写了 `--no-` 时补开关的 `--no-x`）、全局参数，以及声明了 `choices` 的参数值（`--scope ` 和 `--scope=` 两种写法都行）；位置参数和不限取值的参数值交给 shell 补文件路径
+- PATH 里找不到 `ruleo` 时照样写，另外警告一句：补全只对直接敲的 `ruleo` 生效
+- 启动文件只追加、不重写；写不了（如 home-manager 把它链接到只读目录）时报 `COMPLETION_STARTUP_READONLY`，报错里给出要自己加的两行，`~/.ruleorc` 已经写好
+- `--patch` 报错（`COMPLETION_PATCH_UNSUPPORTED`）：照常执行就会真的改启动文件，和「只看改法」的意思相反
+- 按 Tab 和运行任何一条 ruleo 命令一样，会加载当前目录的 `ruleo.config.ts` 和它引入的插件：在不信任的仓库里，别指望「只按 Tab、不运行命令」就不会执行它的代码
+
+`--json` 的 `data` 是 `{ shell: 'zsh' | 'bash' | 'fish'; files: { role: 'script' | 'startup'; path: string; change: 'created' | 'updated' | 'unchanged' }[] }`：`script` 是整个文件都由 ruleo 写的补全脚本，`startup` 是加了引用的启动文件。
+
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
@@ -1257,7 +1283,7 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `OPTION_BEFORE_SUBCOMMAND`                                               | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
 | `OPTION_BEFORE_COMMAND`                                                  | 命令名前面写了全局参数以外的参数                                                                                                                                                                           |
 | `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                                                 |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                                   |
 | `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                        |
 | `WORKSPACE_INVALID`                                                      | 某个包的 `package.json` 写错；`pnpm-workspace.yaml` 的 `packages` 认不出来，用 `pnpm ls` 也列不出包                                                                                                        |
 | `CWD_NOT_FOUND`                                                          | 当前目录已经被删除或改名                                                                                                                                                                                   |
@@ -1332,6 +1358,8 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 | `SELF_UPDATE_TEMPORARY`                                                  | `self-update`：`npx` 这类临时运行的，下次运行时写上新版本号                                                                                                                                                |
 | `SELF_UPDATE_JSON`                                                       | `self-update`：`--json` 没有和 `--check` 一起用                                                                                                                                                            |
 | `CHANGELOG_INVALID_VERSION`                                              | `changelog`：`--since` 写的不是完整的版本号                                                                                                                                                                |
+| `COMPLETION_PATCH_UNSUPPORTED`                                           | `completion`：装补全要写家目录里的文件，不能只输出补丁，去掉 `--patch`                                                                                                                                     |
+| `COMPLETION_STARTUP_READONLY`                                            | `completion`：启动文件没有写权限，把报错里给出的两行加进去（或加进生成它的配置）                                                                                                                           |
 | `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`                                                                                                                       |
 | `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈                                                                                                              |
 

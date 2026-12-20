@@ -27,6 +27,8 @@ import { GLOBAL_FLAGS, isGlobalFlag } from '../reserved.ts'
 
 /** parseArgs 给出的一个参数词 */
 interface OptionToken {
+  /** 是传给 tokenize 的第几个词（几个简写连着写时同一个词里的都一样） */
+  index: number
   /** 声明里的名字；`--no-x` 和简写都已经换成 `x` */
   name: string
   /** 命令行上的原样写法，如 `--no-x`、`-v` */

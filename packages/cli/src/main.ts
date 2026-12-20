@@ -24,6 +24,7 @@ import { renderHelp } from './core/output/help.ts'
 import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { renderError } from './core/output/error.ts'
 import { createLogger } from './core/run/context.ts'
+import { COMPLETE_COMMAND } from './core/reserved.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createUpdates } from './core/updates/service.ts'
@@ -34,6 +35,7 @@ import { parseCommandLine } from './core/command-line/parse.ts'
 import { CliError, cliError, errorMessage } from './core/errors.ts'
 import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { split, peekGlobalFlags } from './core/command-line/split.ts'
+import { complete, formatCompletion } from './core/command-line/complete.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
 const CHECK_COMMAND = ['self-update', '--check']
@@ -49,6 +51,7 @@ const displays = new WeakMap<Io, Display>()
 
 /** `argv` 不含 node 和脚本路径 */
 export async function run(argv: string[], io: Io): Promise<number> {
+  if (argv[0] === COMPLETE_COMMAND) return completeCommandLine(argv.slice(1), io)
   // 报错和调试输出的格式要在解析之前就知道：配置文件写错时还没到解析参数
   const format = errorFormat(argv, io)
   const display = createDisplay(io)
@@ -75,6 +78,23 @@ export async function run(argv: string[], io: Io): Promise<number> {
   const text = await notice?.()
   if (text !== undefined) io.stderr(`\n${text}\n`)
   return rendered.exitCode
+}
+
+/**
+ * 补全脚本在按下 Tab 时调用（`ruleo __complete <词…>`），见 core/command-line/complete.ts。
+ * 不显示运行状态、不提示新版本；项目配置读不了时只补内置命令，不报错：补全脚本不显示 stderr
+ */
+async function completeCommandLine(words: string[], io: Io): Promise<number> {
+  const registry = await withConsoleOnStderr(io.stderr, async () => {
+    try {
+      const { config } = await loadConfig(resolveCwd(io.cwd))
+      return createRegistry(config.plugins ?? [], BUILTIN_PLUGINS)
+    } catch {
+      return createRegistry([], BUILTIN_PLUGINS)
+    }
+  })
+  io.stdout(formatCompletion(complete(words, registry)))
+  return 0
 }
 
 interface ErrorFormat {

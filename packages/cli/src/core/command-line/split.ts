@@ -67,7 +67,7 @@ export function splitSubcommand(words: string[]): SubcommandSplit {
 }
 
 /** 取下开头连着的全局参数 */
-function takeGlobalFlags(words: string[]): { flags: GlobalFlags; rest: string[] } {
+export function takeGlobalFlags(words: string[]): { flags: GlobalFlags; rest: string[] } {
   const flags = noFlags()
   for (const [index, word] of words.entries()) {
     const flag = SPELLINGS.get(word)

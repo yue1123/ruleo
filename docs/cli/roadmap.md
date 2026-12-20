@@ -34,7 +34,7 @@ flowchart LR
 原来定的命令名是 `repo`，写成 `pnpm repo <命令>`。实测跑不到我们的 CLI：pnpm 把 `repo` 当成自己的命令转给 `npm repo`（打开某个 npm 包的仓库主页），`package.json` 里写同名脚本也盖不掉。所以 bin 改成了 `ruleo`；包名 `@ruleo/cli`、配置文件 `ruleo.config.ts`、环境变量 `RULEO_DEBUG` 没有跟着改。见决策的 [修订](/design/decisions/ruleo-cli#revision-ruleo)。
 :::
 
-**这次做的**：内核、插件机制、`check`、`explain`、`info`、`ai`（取代原计划的 `sync`）、`turbo-discover`，以及给 agent 的 skill。不在阶段里、另外加了的：`run`（搜索、运行各包的脚本）、`generate`（按模板仓库里的生成器新建代码），见 [之后的命令](#later)。
+**这次做的**：内核、插件机制、`check`、`explain`、`info`、`ai`（取代原计划的 `sync`）、`turbo-discover`，以及给 agent 的 skill。不在阶段里、另外加了的：`run`（搜索、运行各包的脚本）、`generate`（按模板仓库里的生成器新建代码）、`completion`（shell 补全），见 [之后的命令](#later)。
 
 **这次不做的**：
 
@@ -54,7 +54,7 @@ flowchart LR
 | 调用         | 装成 devDependency，一律写 `pnpm ruleo <命令>`（文档、skill、`AGENTS.md`、报错提示里都是）；`package.json` 的脚本里直接写 `ruleo <命令>`                                                                            |
 | 交互         | 没有 TTY 时不提问，缺参数直接报错                                                                                                                                                                                 |
 | 输出         | 每个命令都有 `--json`；退出码 `0` 通过、`1` 发现问题、`2` 命令本身出错；报错第一行是一句完整的改法                                                                                                                |
-| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff；例外是 `generate`，它只新建文件、从不改已有的                                                                                                           |
+| 改文件       | 只给建议不直接改，能确定的改法用 `--patch` 输出 git diff；例外是 `generate`，它只新建文件、从不改已有的；`completion` 往家目录的启动文件末尾加一行引用补全脚本                                                    |
 | 插件能做的   | 新增命令；往声明了 `multiple: true` 的命令里加子命令。任何重名都报错                                                                                                                                              |
 | 插件不能做的 | 替换、删除、关闭内置命令和子命令；拿到内置检查的结果去改；碰内核（输出、参数解析、加载）                                                                                                                          |
 | 内置插件     | 放在 `src/plugins/<名字>/`，只能引用插件 API 的公开入口，彼此不互相 import；要用另一个插件的功能时，由那个插件往命令里加子命令（`check turbo`）                                                                   |

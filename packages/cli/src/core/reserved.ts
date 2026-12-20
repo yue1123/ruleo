@@ -8,6 +8,9 @@ export const GLOBAL_FLAGS = {
   debug: { short: undefined, description: '在 stderr 打印每一步做了什么、花了多久，报错带堆栈' },
 } as const
 
+/** 补全脚本按下 Tab 时调用的命令名（`ruleo __complete <词…>`），不在帮助里。插件的命令名以字母开头，不会和它重名 */
+export const COMPLETE_COMMAND = '__complete'
+
 export type GlobalFlag = keyof typeof GLOBAL_FLAGS
 export type GlobalFlags = Record<GlobalFlag, boolean>
 
