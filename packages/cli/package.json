@@ -49,6 +49,7 @@
   },
   "ruleoCommands": [
     "ai",
+    "bug",
     "changelog",
     "check",
     "completion",
@@ -57,6 +58,7 @@
     "generate",
     "i18n",
     "info",
+    "issue",
     "r",
     "run",
     "self-update",
