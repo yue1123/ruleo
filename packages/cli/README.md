@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai`、`self-update`、`changelog`、`completion` 十一个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十二个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -33,6 +33,7 @@ pnpm ruleo ai push             # 把改过的规则和 skill 推到团队仓库�
 pnpm ruleo ai auto-sync on     # 会话开始时自动在后台 pull
 ruleo self-update              # 更新全局安装的 ruleo，再显示更新日志；--check 只查有没有新版本
 ruleo changelog --since 1.2.0  # 某个版本以后的更新日志，不写 --since 只看当前版本
+ruleo bug                      # 把 ruleo 最近出的错整理成 issue：复制内容，打开新建 issue 的页面
 ```
 
 `package.json` 的脚本里直接写 `ruleo <命令>`。`check` 的子命令调用各包的同名脚本（有 turbo.json 时经 turbo），`--changed` 的范围是当前分支从主分支分叉后的全部改动。

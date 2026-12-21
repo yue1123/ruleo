@@ -53,7 +53,7 @@ packages/cli/
 │   │   ├── command.ts      # Result、Issue、run 模块的形状
 │   │   ├── plugin.ts       # 插件和配置的形状，definePlugin 检查声明用的类型
 │   │   ├── errors.ts       # UsageError
-│   │   ├── guards.ts、compare.ts、suggest.ts、display-width.ts  # 内核和插件都要用的小工具，见「插件 API」
+│   │   ├── guards.ts、compare.ts、suggest.ts、display-width.ts、secrets.ts  # 内核和插件都要用的小工具，见「插件 API」
 │   │   └── define.ts       # defineConfig、definePlugin、defineArguments、defineRun
 │   ├── core/               # 内核：按执行顺序 config → registry → command-line → run → output
 │   │   ├── errors.ts       # CliError，所有报错的 code、归类和默认链到的文档
@@ -98,7 +98,9 @@ packages/cli/
 │   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
 │   │   └── services/       # 经上下文交给插件的服务
 │   │       ├── workspace.ts    # 仓库里的包
-│   │       └── affected.ts     # 这次改动影响到哪些包（check --changed 用）
+│   │       ├── affected.ts     # 这次改动影响到哪些包（check --changed 用）
+│   │       ├── bugs.ts         # 上下文的 bugs：建的时候什么都不读，用到时才加载下面这个
+│   │       └── bug-records.ts  # ~/.ruleo/bugs/：记下 ruleo 自己的报错（脱敏、只留 10 条），ruleo bug 读
 │   └── plugins/            # 内置插件，注册方式和外部插件完全一样
 │       ├── index.ts        # 内置插件列表，顺序就是帮助里命令的顺序
 │       ├── check/          # 命令 check（multiple）和内置的子命令
@@ -158,6 +160,11 @@ packages/cli/
 │       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；按账本判断归属、按工具拆开合上；团队仓库的克隆和 exclude
 │       │   └── report.ts、types.ts、prompt.ts、paint.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；上色；转义控制字符
 │       ├── self-update/    # 命令 self-update 和 changelog；提示不在这里，由内核给
+│       ├── bug/            # 命令 bug（别名 issue）：把记下的报错整理成 issue
+│       │   ├── index.ts        # 声明；选项 copy / open 换掉剪贴板和浏览器（测试用）
+│       │   ├── run.ts          # 选一次报错 → 整理 → 终端前的人复制、开浏览器，其余只输出
+│       │   ├── issue.ts        # 标题和 Markdown 正文、GitHub / GitLab 预填的新建 issue 地址
+│       │   └── system.ts       # 复制到剪贴板（pbcopy、clip、wl-copy、xclip、OSC 52）、打开浏览器
 │       └── explain/        # 还没有
 ├── skills/                 # （以后）随包发布的 skill 源文件，作为 ai 的另一个来源放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
@@ -227,18 +234,18 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 
 和仓库里其他包一样，按 [在仓库里开发：测试的写法](/contributing/#testing) 真实运行。大多数用例在进程内跑（可以打断点），只有进程外壳管的事才起进程：
 
-| 层       | 文件                                                                                                               | 测什么                                                                                                                                                     | 怎么测                                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`、`display-width.test.ts`                              | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                                                                                     | 直接调用，表格式用例，按 `code` 断言                                                                                                                                                                |
-| 服务     | `workspace.test.ts`、`affected.test.ts`                                                                            | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                                                                                | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                                                                                                                                     |
-| 边界     | `boundaries.test.ts`                                                                                               | 依赖方向的 lint 规则真的会报                                                                                                                               | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
-| 进程内   | `cli.test.ts`                                                                                                      | 读配置、加载 `.ts` 插件、帮助、执行、上下文、两种子命令、每种报错的第一行和 `code`                                                                         | `runCli(argv, { cwd })`，临时项目里真实 import                                                                                                                                                      |
-| 进程     | `process.test.ts`                                                                                                  | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存                                                                                      | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                                                                                                                               |
-| 类型     | `types.test.ts`                                                                                                    | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                                                                                     | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                                                                                                                                      |
-| 构建     | `build.test.ts`                                                                                                    | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                                                                                                | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                                                                                                                         |
-| 插件     | `testing.test.ts`                                                                                                  | 一条命令或子命令（全名 `命令 子命令`）的 `run`                                                                                                             | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程                                                                                                                |
-| 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`、`test/run/`、`test/generate/`、`test/ai/`、`test/completion/` | 每项检查在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构；`run` 的搜索、列表的按键；`ai` 每个工具写到哪、归属和冲突、区域和 MCP 的合并 | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git；`ai` 的用例把 HOME 指到临时目录（`test/ai/helpers.ts` 的 `useHome`），团队仓库和项目都是真实的 git 仓库 |
-| 伪终端   | `test/run/process.test.ts`                                                                                         | 选择列表、把终端交给子进程、Ctrl+C、stty 前后一致；和 `cd 包目录 && pnpm run` 对照                                                                         | python3 的 `pty` 模块起会话首进程（没有 python3 时跳过）                                                                                                                                            |
+| 层       | 文件                                                                                                                            | 测什么                                                                                                                                                                                                                    | 怎么测                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`、`display-width.test.ts`                                           | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                                                                                                                                                    | 直接调用，表格式用例，按 `code` 断言                                                                                                                                                                |
+| 服务     | `workspace.test.ts`、`affected.test.ts`                                                                                         | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                                                                                                                                               | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                                                                                                                                     |
+| 边界     | `boundaries.test.ts`                                                                                                            | 依赖方向的 lint 规则真的会报                                                                                                                                                                                              | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
+| 进程内   | `cli.test.ts`                                                                                                                   | 读配置、加载 `.ts` 插件、帮助、执行、上下文、两种子命令、每种报错的第一行和 `code`                                                                                                                                        | `runCli(argv, { cwd })`，临时项目里真实 import                                                                                                                                                      |
+| 进程     | `process.test.ts`                                                                                                               | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存                                                                                                                                                     | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                                                                                                                               |
+| 类型     | `types.test.ts`                                                                                                                 | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                                                                                                                                                    | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                                                                                                                                      |
+| 构建     | `build.test.ts`                                                                                                                 | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                                                                                                                                                               | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                                                                                                                         |
+| 插件     | `testing.test.ts`                                                                                                               | 一条命令或子命令（全名 `命令 子命令`）的 `run`                                                                                                                                                                            | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程                                                                                                                |
+| 内置插件 | `test/check/`、`test/turbo-discover/`、`test/info/`、`test/run/`、`test/generate/`、`test/ai/`、`test/completion/`、`test/bug/` | 每项检查在各种仓库里的结果、`--changed`、`--patch`、发现程序的判断、项目结构；`run` 的搜索、列表的按键；`ai` 每个工具写到哪、归属和冲突、区域和 MCP 的合并；`bug` 的 issue 内容和地址（剪贴板、浏览器用插件选项换成假的） | `helpers.ts` 的 `workspace` 建临时的 pnpm + turbo 仓库，`runCli` 真实运行 turbo、pnpm、git；`ai` 的用例把 HOME 指到临时目录（`test/ai/helpers.ts` 的 `useHome`），团队仓库和项目都是真实的 git 仓库 |
+| 伪终端   | `test/run/process.test.ts`                                                                                                      | 选择列表、把终端交给子进程、Ctrl+C、stty 前后一致；和 `cd 包目录 && pnpm run` 对照                                                                                                                                        | python3 的 `pty` 模块起会话首进程（没有 python3 时跳过）                                                                                                                                            |
 
 - 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
 - 内核的用例用测试插件自己的命令（`HELLO_PROJECT` 的 `hello:all` 和 `hello:sub`），不用内置的 `check`：内置的子命令增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
@@ -248,6 +255,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
 - `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell
 - 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
+- 会让 ruleo 出 `INTERNAL`、内置命令 `PLUGIN_*` 的用例会往 `~/.ruleo/bugs/` 记报错：用 `useHome()` 把家目录指到临时目录（`test/bugs.test.ts`），起进程的给 `scratchHome()`
 - 还没有的：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查。见 [实施方案：阶段 5](./roadmap#phase-5)
 
 ## 构建和发布 {#publish}
@@ -261,15 +269,15 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 
 ### 文档站和仓库的地址 {#links}
 
-报错最后一行的文档链接，地址只写在本包 `package.json` 的标准字段里，运行时从包自己的 `package.json` 读（`src/core/updates/package.ts`，源码和 `dist/` 都是往上找到的第一个）。不用环境变量，也不进 `ruleo.config.ts`：地址是 ruleo 的，不随项目变。
+报错最后一行的文档链接、`ruleo bug` 打开的新建 issue 页面，地址只写在本包 `package.json` 的标准字段里，运行时从包自己的 `package.json` 读（`src/core/updates/package.ts`，源码和 `dist/` 都是往上找到的第一个）。不用环境变量，也不进 `ruleo.config.ts`：地址是 ruleo 的，不随项目变。
 
 | 字段         | 写什么                                                               | 没写时                                         |
 | ------------ | -------------------------------------------------------------------- | ---------------------------------------------- |
 | `homepage`   | 文档站的根地址，如 `https://fe.example.com/`；站内路径直接接在它后面 | 内置命令的报错不带链接（不会退回到本机的地址） |
-| `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/<组>/ruleo/issues`       | —                                              |
+| `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/<组>/ruleo/issues`       | `ruleo bug` 只输出、复制内容，提示发给维护者    |
 | `repository` | 仓库地址（npm 的标准字段，ruleo 自己不读）                            | —                                              |
 
-现在文档站还没部署、仓库也还没定，三个字段都没写。部署了文档站、定了仓库以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。
+现在文档站还没部署、仓库也还没定，三个字段都没写。部署了文档站、定了仓库以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。`bugs.url` 按域名区分 GitHub 和 GitLab（域名里有 `gitlab` 就是 GitLab），自建的托管域名里两个词都没有时，在 `src/plugins/bug/issue.ts` 的 `hostOf` 里加一条。
 
 用例里用 `runCli` 的 `links` 给假的地址，和包里写没写无关。
 

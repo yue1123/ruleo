@@ -3,6 +3,7 @@
  * 只做转发，内容在 `src/api/`。
  */
 
+export type { Secret } from './api/secrets.ts'
 export type { Issue, Result } from './api/command.ts'
 export type { OptionSpec, ArgumentsSpec, InferArguments, PositionalSpec } from './api/arguments.ts'
 export type {
@@ -14,6 +15,7 @@ export type {
   GenerateConfig,
 } from './api/plugin.ts'
 export type {
+  Bugs,
   Mode,
   Self,
   Logger,
@@ -22,17 +24,22 @@ export type {
   Progress,
   Affected,
   Terminal,
+  BugRecord,
+  RuleoLinks,
   Workspace,
   Framework,
   Foreground,
+  InstallKind,
   ReleaseNotes,
   InstalledRuleo,
   GlobalManager,
+  BugEnvironment,
   WorkspacePackage,
 } from './api/context.ts'
 export { isRecord } from './api/guards.ts'
 export { UsageError } from './api/errors.ts'
 export { suggestion } from './api/suggest.ts'
+export { findSecrets } from './api/secrets.ts'
 export { compareStrings } from './api/compare.ts'
 export { unreachableHint } from './api/network.ts'
 export { displayWidth } from './api/display-width.ts'

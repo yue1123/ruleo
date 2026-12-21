@@ -7,38 +7,41 @@
  */
 
 import { realpathSync } from 'node:fs'
+import { arch, release, platform } from 'node:os'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
-import type { Links } from './core/errors.ts'
 import type { Config } from './api/plugin.ts'
 import type { Display } from './core/display.ts'
+import type { InstallKind } from './api/context.ts'
 import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
 import type { ErrorFormat } from './core/output/error.ts'
-import type { Registry } from './core/registry/create.ts'
+import type { Links, ErrorSource } from './core/errors.ts'
 import type { UpdatesService } from './core/updates/service.ts'
+import type { Runnable, Registry } from './core/registry/create.ts'
 
 import { createTrace } from './core/trace.ts'
 import { execute } from './core/run/execute.ts'
 import { createDisplay } from './core/display.ts'
 import { renderHelp } from './core/output/help.ts'
+import { createBugs } from './core/services/bugs.ts'
 import { BUILTIN_PLUGINS } from './plugins/index.ts'
-import { renderError } from './core/output/error.ts'
 import { createLogger } from './core/run/context.ts'
 import { COMPLETE_COMMAND } from './core/reserved.ts'
 import { ownPackage } from './core/updates/package.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
-import { createUpdates } from './core/updates/service.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
-import { CliError, cliError, errorMessage } from './core/errors.ts'
+import { renderError, debugDetail } from './core/output/error.ts'
 import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { split, peekGlobalFlags } from './core/command-line/split.ts'
+import { createUpdates, detectInstall } from './core/updates/service.ts'
 import { lookupCommand, createRegistry } from './core/registry/create.ts'
 import { complete, formatCompletion } from './core/command-line/complete.ts'
+import { CliError, cliError, reportTarget, errorMessage } from './core/errors.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
 const CHECK_COMMAND = ['self-update', '--check']
@@ -47,10 +50,34 @@ interface Dispatched {
   rendered: Rendered
   /** 结果写出去以后才调用：要在它后面补的一段，没有时是 undefined */
   notice?: () => Promise<string | undefined>
+  /** 出的错：几条一起跑时是出错的那几条。是 ruleo 自己的问题的要记下来（ruleo bug） */
+  failures: unknown[]
 }
 
 /** 正在显示的运行状态：`run()` 之外发现错误时（没接住的异常）也要先清掉，再写报错 */
 const displays = new WeakMap<Io, Display>()
+
+/** 正在执行的命令和子命令：`run()` 之外发现错误时（没接住的异常），按它认出多半是谁的问题 */
+const running = new WeakMap<Io, Runnable[]>()
+
+type BugRecords = typeof import('./core/services/bug-records.ts')
+
+/** 读写 ~/.ruleo/bugs/ 的模块，加载过以后放在这里：没接住的异常要同步报告，那时来不及再加载 */
+const bugRecords: { loaded?: BugRecords } = {}
+
+/** 加载失败就算了：没接住的异常这次不记 */
+async function preloadBugRecords(): Promise<void> {
+  try {
+    await loadBugRecords()
+  } catch {
+    // 同上
+  }
+}
+
+async function loadBugRecords(): Promise<BugRecords> {
+  bugRecords.loaded ??= await import('./core/services/bug-records.ts')
+  return bugRecords.loaded
+}
 
 /** `argv` 不含 node 和脚本路径 */
 export async function run(argv: string[], io: Io): Promise<number> {
@@ -66,18 +93,42 @@ export async function run(argv: string[], io: Io): Promise<number> {
   try {
     // 从加载配置开始就接管：ruleo.config.ts 和插件入口打的日志也不能混进 stdout
     dispatched = await withConsoleOnStderr(stderr, () =>
-      dispatch(argv, { ...io, stderr }, { trace, display }),
+      dispatch(
+        argv,
+        { ...io, stderr },
+        {
+          trace,
+          display,
+          onSelected: (selected) => {
+            running.set(io, selected)
+            // 内置命令里没接住的异常要记下来，那时只能同步写：先在后台加载好，不等它、不读写文件
+            if (selected.some((runnable) => runnable.isBuiltin === true)) {
+              void preloadBugRecords()
+            }
+          },
+        },
+      ),
     )
   } catch (error) {
-    dispatched = { rendered: renderError(error, { ...format, links: linksOf(io) }) }
+    dispatched = {
+      rendered: renderError(error, { ...format, links: linksOf(io) }),
+      failures: [error],
+    }
   }
-  const { rendered, notice } = dispatched
+  const { rendered, notice, failures } = dispatched
   // 被中断时不输出：结果不完整，退出码由 bin.ts 按信号给
   if (io.signal.aborted) {
     display.stop()
     return rendered.exitCode
   }
   write(rendered, io)
+  if (failures.some((error) => reportTarget(error)?.to === 'ruleo')) {
+    try {
+      recordFailures(await loadBugRecords(), failures, argv, io)
+    } catch {
+      // 加载不了也不影响这次的结果
+    }
+  }
   const text = await notice?.()
   if (text !== undefined) io.stderr(`\n${text}\n`)
   return rendered.exitCode
@@ -118,7 +169,11 @@ function write({ stdout, stderr }: Rendered, io: Io): void {
 async function dispatch(
   argv: string[],
   io: Io,
-  { trace, display }: { trace: Trace; display: Display },
+  {
+    trace,
+    display,
+    onSelected,
+  }: { trace: Trace; display: Display; onSelected: (selected: Runnable[]) => void },
 ): Promise<Dispatched> {
   // 用真实路径：找到的包路径、pnpm 给出的路径都是解析过软链接的，cwd 不解析就对不上
   const cwd = resolveCwd(io.cwd)
@@ -136,9 +191,10 @@ async function dispatch(
       subcommand: invocation.subcommand,
       json: invocation.flags.json,
     })
-    return { rendered: { stdout: help, stderr: '', exitCode: 0 } }
+    return { rendered: { stdout: help, stderr: '', exitCode: 0 }, failures: [] }
   }
   const { command, selected, flags } = invocation
+  onSelected(selected)
   const root = findRoot(cwd, file)
   // 写全名：看得出执行的是哪几条子命令（包括默认的）
   const names = selected.map((runnable) => runnable.name).join('、')
@@ -146,6 +202,7 @@ async function dispatch(
 
   const isColored = shouldColor(io.env, io.stdoutIsTTY)
   const updates = createUpdates(io, cwd)
+  const bugs = createBugs({ updates, links: () => linksOf(io), system: systemInfo })
   const environment = {
     io,
     cwd,
@@ -156,6 +213,7 @@ async function dispatch(
     display,
     workspace: createWorkspace(root, settings),
     updates,
+    bugs,
     isColored,
   }
   const executed = await execute(invocation, environment)
@@ -173,6 +231,7 @@ async function dispatch(
       links: hasErrors ? linksOf(io) : undefined,
     }),
     notice: () => noticeUpdate(io, flags, updates, { trace, isColored }),
+    failures: outcomes.flatMap((outcome) => (outcome.status === 'error' ? [outcome.error] : [])),
   }
 }
 
@@ -280,16 +339,72 @@ function resolveCwd(directory: string): string {
   }
 }
 
-/** 只在出错时读：每条命令都读一遍 package.json 不值得 */
+/** 用到时才读（出错、ruleo bug）；和 updates.current() 共用一次读取 */
 function linksOf(io: Io): Links {
-  return io.links ?? ownPackage().links
+  return io.links ?? ownPackage(io.self.script).links
 }
 
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */
 function report(error: unknown, argv: string[], io: Io): number {
   const rendered = renderError(error, { ...errorFormat(argv, io), links: linksOf(io) })
   write(rendered, io)
+  // 进程马上要退出，等不了加载：内置命令开始执行时已经在后台加载好了，还没加载完的这次不记
+  if (bugRecords.loaded !== undefined) recordFailures(bugRecords.loaded, [error], argv, io)
   return rendered.exitCode
+}
+
+/**
+ * 多半是 ruleo 自己的问题的，记进 ~/.ruleo/bugs/（services/bug-records.ts），`ruleo bug` 用。
+ * 同步写：没接住的异常报完进程马上退出。记不下来不影响输出和退出码
+ */
+function recordFailures(
+  { recordBug }: BugRecords,
+  failures: unknown[],
+  argv: string[],
+  io: Io,
+): void {
+  for (const error of failures) {
+    if (reportTarget(error)?.to !== 'ruleo') continue
+    const known = error instanceof CliError ? error : undefined
+    recordBug({
+      version: ownPackage(io.self.script).version,
+      ...systemInfo(),
+      ...installOf(io),
+      argv,
+      code: known?.code ?? 'INTERNAL',
+      kind: known?.kind ?? 'internal',
+      message: errorMessage(error),
+      stack: debugDetail(error).trim(),
+      ...(known?.source !== undefined && { plugin: known.source.plugin }),
+    })
+  }
+}
+
+/** 记进报错、`ruleo bug` 的环境信息里的同一份 */
+function systemInfo(): { node: string; os: string } {
+  return { node: process.version, os: `${platform()} ${release()} ${arch()}` }
+}
+
+function installOf(io: Io): { install?: InstallKind } {
+  try {
+    return {
+      install: detectInstall(io.self.script, realpathSync(io.cwd), ownPackage(io.self.script).name),
+    }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * 没接住的异常、没结束的 Promise 发生在哪个插件里：正在跑的有外部插件就算它的（几条一起跑时分不清是哪条，
+ * 外部的更可能出这种错），都是内置的算 ruleo 的。还没开始执行时不知道
+ */
+function runningSource(io: Io): ErrorSource | undefined {
+  const runnables = running.get(io) ?? []
+  const chosen = runnables.find((runnable) => runnable.isBuiltin !== true) ?? runnables[0]
+  return chosen === undefined
+    ? undefined
+    : { plugin: chosen.plugin, isBuiltin: chosen.isBuiltin === true }
 }
 
 /**
@@ -303,7 +418,7 @@ export function reportUncaught(error: unknown, argv: string[], io: Io): number {
       : cliError(
           'UNCAUGHT',
           `有一个没被接住的异常，多半来自插件里没有 await 的 Promise 或定时器，加 --debug 再运行一次看堆栈：${errorMessage(error)}`,
-          { cause: error },
+          { cause: error, source: runningSource(io) },
         )
   return report(wrapped, argv, io)
 }
@@ -313,6 +428,7 @@ export function reportUnfinished(argv: string[], io: Io): number {
   const error = cliError(
     'PLUGIN_UNFINISHED',
     '命令还没执行完进程就没有事情可做了：检查插件的 run 是不是返回了一个不会结束的 Promise。',
+    { source: runningSource(io) },
   )
   return report(error, argv, io)
 }

@@ -37,6 +37,7 @@
   self-update, up     更新 ruleo 自己（self-update）
   changelog           看 ruleo 的更新日志（self-update）
   completion          装上 shell 的命令补全，支持 zsh、bash、fish（completion）
+  bug, issue          把 ruleo 最近出的错整理成 issue：复制内容，打开新建 issue 的页面（bug）
 
 全局参数：
   -h, --help          查看用法
@@ -67,7 +68,7 @@
 
 `--json` 里每一条的 `name` 是全名，如 `"check lint"`、`"ai pull"`。
 
-命令和子命令可以有别名（插件在声明里写 `aliases`），命令行上写别名和写名字一样：`pnpm ruleo g new` 就是 `pnpm ruleo generate new`。内置的别名是 `td`（`turbo-discover`）、`g`（`generate`）、`up`（`self-update`）、`r`（`run`）。输出里一律用名字，别名只出现在帮助里。
+命令和子命令可以有别名（插件在声明里写 `aliases`），命令行上写别名和写名字一样：`pnpm ruleo g new` 就是 `pnpm ruleo generate new`。内置的别名是 `td`（`turbo-discover`）、`g`（`generate`）、`up`（`self-update`）、`r`（`run`）、`issue`（`bug`）。输出里一律用名字，别名只出现在帮助里。
 
 每次只执行一条的，参数写在了子命令名前面时，报错里给出改好的命令：
 
@@ -111,6 +112,7 @@ $ pnpm ruleo release --help
 - 按 Ctrl+C 或被终止时不输出结果，退出码是 `130` / `143`
 - 例外是 `run` 运行脚本时：stdout 和 stdin 交给脚本，退出码是脚本的退出码，不输出状态行
 - 报错的第一行是一句完整的改法；`--json` 时报错是 `{ "ok": false, "error": { "code", "kind", "message" } }`，`code` 是稳定的；加了 `--debug` 时多一个 `detail`，里面是原因和堆栈
+- 多半是 ruleo 自己的问题时（`INTERNAL`、`UNCAUGHT`，内置命令的 `PLUGIN_CRASHED` 等），报错后面多一行「这多半是 ruleo 自己的问题：运行 pnpm ruleo bug 把它整理成 issue。」，`--json` 里是 `error.report: { "to": "ruleo", "command": "pnpm ruleo bug" }`，这次的报错同时记进 `~/.ruleo/bugs/`（见 [bug](#bug)）。外部插件出的错（包括它里面没接住的异常）提示「这是插件「名字」出的错，请联系它的维护者。」，`--json` 里是 `error.report: { "to": "plugin", "plugin": "名字" }`，不记。参数、配置写错不提示
 - 有讲怎么改的文档时，报错的最后一行是 `文档：<地址>`，`--json` 里是 `error.docs`（完整的地址）。内置命令的报错链到这一页里这个命令的那一节，参数写错链到 [这一节](#conventions)；外部插件的链到它自己写的地址。ruleo 的文档站还没部署，现在内置命令的报错不带链接
 
 ### 运行中的状态 {#progress}
@@ -1297,6 +1299,34 @@ ruleo completion --shell bash     # 指明给哪个装
 
 `--json` 的 `data` 是 `{ shell: 'zsh' | 'bash' | 'fish'; files: { role: 'script' | 'startup'; path: string; change: 'created' | 'updated' | 'unchanged' }[] }`：`script` 是整个文件都由 ruleo 写的补全脚本，`startup` 是加了引用的启动文件。
 
+## bug {#bug}
+
+把 ruleo 出的错整理成 issue：标题、环境、命令、报错、折叠起来的堆栈和复现步骤的占位，Markdown 格式。不调用任何 API 自动创建 issue，内容由你看过再提交。别名 `issue`。
+
+```sh
+ruleo bug          # 有记下的报错时选一条（默认最近的），没有时只整理环境信息
+ruleo bug --last   # 直接用最近的一条
+```
+
+报错从哪来：多半是 ruleo 自己的问题时（报错后面写着「运行 pnpm ruleo bug」的那些），ruleo 把这次报错记进 `~/.ruleo/bugs/`，一次一个 JSON 文件，只留最近 10 条。记的是时间、ruleo 和 Node 的版本、系统、ruleo 是怎么装的、运行的命令、`code`、报错和沿 `cause` 的完整堆栈（不加 `--debug` 也记全）、出错的内置命令。写之前脱敏：
+
+- 家目录换成 `~`
+- 网址里的用户名和密码去掉（`https://user:token@host` → `https://host`）
+- 格式明确的密钥（GitHub、GitLab、npm 的 token，私钥，JWT 等，和 [`ai push`](#ai-push) 查的是同一份）换成 `[去掉的密钥：种类]`
+
+脱敏只认格式明确的，报错里自己写出的公司内部地址、项目名不会去掉：提交之前看一遍。记不下来（家目录只读）不影响报错和退出码。
+
+| 谁在运行        | 做什么                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| 终端前的人      | 先在终端里显示要提交的内容，再复制到剪贴板、在浏览器里打开预填好标题和正文的新建 issue 页面         |
+| agent、CI、管道 | 不开浏览器、不动剪贴板，输出内容和新建 issue 的地址                                                 |
+| `--json`        | 同上，`data` 是 `{ title: string; body: string; url?: string; hasBody?: boolean; record?: string }` |
+
+- 剪贴板：macOS 用 `pbcopy`，Windows 用 `clip`，Linux 依次试 `wl-copy`（Wayland）、`xclip`、`xsel`；都没有时（如 ssh 登录的服务器上）用 OSC 52 让终端复制，终端不支持的话从屏幕上手动复制
+- 新建 issue 的页面按 ruleo 的仓库地址认：域名里有 `github` 是 GitHub（`/issues/new?title=&body=`），有 `gitlab` 是 GitLab（`/-/issues/new?issue[title]=&issue[description]=`），都不是时只打开 issues 页面。地址超过 8000 个字符（堆栈很长）时只预填标题，`hasBody` 是 `false`，正文从剪贴板粘贴
+- ruleo 还没有配置仓库地址时没有 `url`，只输出、复制内容，提示把它发给 ruleo 的维护者
+- `record` 是用的那条记录的 id；只整理环境信息时没有。在选择列表里按 Esc 取消，退出码 `130`
+
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
@@ -1312,7 +1342,7 @@ ruleo completion --shell bash     # 指明给哪个装
 | `PASSTHROUGH_GLOBAL_FLAG`                                                | 原样转发的命令（如 `i18n`），`--json` 或 `--patch` 写在了命令名前面；`--json` 的报错里给出改好的命令                                                                                                       |
 | `OPTION_BEFORE_COMMAND`                                                  | 命令名前面写了全局参数以外的参数                                                                                                                                                                           |
 | `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                                   |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion`、`bug` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                            |
 | `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                        |
 | `WORKSPACE_INVALID`                                                      | 某个包的 `package.json` 写错；`pnpm-workspace.yaml` 的 `packages` 认不出来，用 `pnpm ls` 也列不出包                                                                                                        |
 | `CWD_NOT_FOUND`                                                          | 当前目录已经被删除或改名                                                                                                                                                                                   |
@@ -1391,7 +1421,7 @@ ruleo completion --shell bash     # 指明给哪个装
 | `CHANGELOG_INVALID_VERSION`                                              | `changelog`：`--since` 写的不是完整的版本号                                                                                                                                                                |
 | `COMPLETION_PATCH_UNSUPPORTED`                                           | `completion`：装补全要写家目录里的文件，不能只输出补丁，去掉 `--patch`                                                                                                                                     |
 | `COMPLETION_STARTUP_READONLY`                                            | `completion`：启动文件没有写权限，把报错里给出的两行加进去（或加进生成它的配置）                                                                                                                           |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`                                                                                                                       |
-| `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈                                                                                                              |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`，还不行就运行 `pnpm ruleo bug` 提 issue                                                                                |
+| `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了，运行 `pnpm ruleo bug` 提 issue；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈（正在跑的是外部插件时算它的）                                                 |
 
 内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`CREATE_*`、`GENERATE_*`、`AI_*`、`SELF_UPDATE_*`、`CHANGELOG_*`）在各插件里。

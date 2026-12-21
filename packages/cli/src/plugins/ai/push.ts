@@ -22,12 +22,11 @@ import { readTeam } from './team.ts'
 import { redact } from './redact.ts'
 import { confirm } from './prompt.ts'
 import { visible } from './visible.ts'
-import { findSecrets } from './secrets.ts'
 import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
 import { readState, displayPath } from './state.ts'
-import { defineRun, UsageError } from '../../index.ts'
 import { sha, toPosix, writeJson, tryReadJson } from './files.ts'
+import { defineRun, UsageError, findSecrets } from '../../index.ts'
 import { onlyScope, rejectEmpty, describeScope, requireTeamRepository } from './scopes.ts'
 import {
   merge,

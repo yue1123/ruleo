@@ -242,6 +242,7 @@ export default { plugins: [p] }
     expect(framesOf(stderr)).toContain('⠋ 第一步\n')
     expect(screenOf(stderr)).toEqual([
       expect.stringMatching(/^! 插件「p」的 fails 出错了.*炸了$/u),
+      '这是插件「p」出的错，请联系它的维护者。',
       '',
     ])
     expect(exitCode).toBe(2)

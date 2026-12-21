@@ -12,12 +12,13 @@ import type { Io } from './core/io.ts'
 import type { Result } from './api/command.ts'
 import type { ArgumentValues } from './api/arguments.ts'
 import type { Plugin, ProjectConfig } from './api/plugin.ts'
-import type { Mode, Self, Updates, Terminal, WorkspacePackage } from './api/context.ts'
+import type { Bugs, Mode, Self, Updates, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
 import { invoke } from './core/run/invoke.ts'
 import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
+import { createBugs } from './core/services/bugs.ts'
 import { spawnTarget, childExitCode } from './spawn.ts'
 import { affectedBy } from './core/services/affected.ts'
 import { createUpdates } from './core/updates/service.ts'
@@ -96,6 +97,10 @@ export interface RunCommandOptions {
   changedFiles?: string[]
   /** 假的 `context.updates`，只写用到的几个 */
   updates?: Partial<Updates>
+  /** 假的 `context.bugs`，只写用到的几个；不写的读真实的（家目录下的 ~/.ruleo/bugs/） */
+  bugs?: Partial<Bugs>
+  /** 假的终端（一对流），测提问用；`mode.interactive` 是 true 时才交给 `run`，和真实运行时一样 */
+  terminal?: Terminal
 }
 
 export interface CommandRun {
@@ -122,7 +127,8 @@ export async function runCommand(
   }
   // 单个命令没有 stdout：结果就是返回值，子进程的输出也记进日志
   const io = testIo(options, log, log)
-  const { cwd, env, self, signal, terminal, foreground } = io
+  const { cwd, env, self, signal, foreground } = io
+  const terminal = options.mode?.interactive === true ? options.terminal : undefined
   const root = options.root ?? cwd
   const packages = options.packages?.map((item) => ({
     path: path.join(root, item.dir),
@@ -145,6 +151,7 @@ export async function runCommand(
           },
           scriptInfoProblems: () => Promise.resolve([]),
         }
+  const updates = { ...createUpdates(io, cwd), ...options.updates }
   const context = {
     // 测试里给的是解析好的值，不再按声明校验
     args: (options.args ?? {}) as ArgumentValues,
@@ -168,7 +175,15 @@ export async function runCommand(
     progress: async <Value>(_: string, task: () => Promise<Value> | Value) => await task(),
     signal,
     workspace,
-    updates: { ...createUpdates(io, cwd), ...options.updates },
+    updates,
+    bugs: {
+      ...createBugs({
+        updates,
+        links: () => ({ homepage: undefined, issues: undefined }),
+        system: () => ({ node: process.version, os: process.platform }),
+      }),
+      ...options.bugs,
+    },
     terminal,
     foreground,
   }

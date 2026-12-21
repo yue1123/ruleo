@@ -103,6 +103,62 @@ export interface Updates {
   markSeen: (since: string) => Promise<void>
 }
 
+/** 怎么装的：`InstalledRuleo` 去掉包名和版本 */
+export type InstallKind = InstalledRuleo extends infer Each
+  ? Each extends unknown
+    ? Omit<Each, 'name' | 'version'>
+    : never
+  : never
+
+/** 整理 issue 用的环境信息，已经脱敏（家目录换成 `~`） */
+export interface BugEnvironment {
+  /** ruleo 的版本 */
+  version: string
+  /** Node 的版本，如 `v24.15.0` */
+  node: string
+  /** 系统、版本和架构，如 `darwin 24.6.0 arm64` */
+  os: string
+  /** 认不出来时没有 */
+  install?: InstallKind
+}
+
+/**
+ * 内核记下的一次报错：多半是 ruleo 自己的问题时（`internal`、内置插件运行时出的错）才记。
+ * 每个字段都脱敏过（家目录换成 `~`、网址里的用户名和密码、格式明确的密钥），可以直接贴进 issue
+ */
+export interface BugRecord extends BugEnvironment {
+  /** 按时间排序的标识 */
+  id: string
+  /** 出错的时间（ISO） */
+  time: string
+  /** 运行的命令，不含 node 和脚本路径 */
+  argv: string[]
+  code: string
+  kind: string
+  message: string
+  /** 从报错开始沿着 cause 往下，每一层的堆栈；不加 `--debug` 也记全 */
+  stack: string
+  /** 出错的内置插件 */
+  plugin?: string
+}
+
+/** ruleo 自己的地址，来自包的 package.json；没配的是 undefined */
+export interface RuleoLinks {
+  /** 文档站的根地址（`homepage`），末尾没有 `/` */
+  homepage: string | undefined
+  /** 仓库地址（`bugs.url` 去掉 `/issues`），末尾没有 `/` */
+  issues: string | undefined
+}
+
+/** 给 `ruleo bug` 整理 issue 用。都是调用时才读文件，不调用不花时间 */
+export interface Bugs {
+  /** 内核记下的报错（`~/.ruleo/bugs/`，最多 10 条），新的在前；没有时是空数组 */
+  records: () => Promise<BugRecord[]>
+  /** 现在的环境：没有记录、只整理环境信息时用 */
+  environment: () => Promise<BugEnvironment>
+  links: () => Promise<RuleoLinks>
+}
+
 /** 写到 stderr，不影响 stdout 里的结果 */
 export interface Logger {
   info: (message: string) => void
@@ -200,6 +256,8 @@ export interface ContextOf<Values, Options> {
   signal: AbortSignal
   workspace: Workspace
   updates: Updates
+  /** 内核记下的报错和 ruleo 自己的地址，`ruleo bug` 用 */
+  bugs: Bugs
   /**
    * 可以提问的终端：只在 `mode.interactive` 时有，否则是 undefined。
    * 用完要还原（关掉 raw mode、移除监听、pause），之后才能 `foreground`

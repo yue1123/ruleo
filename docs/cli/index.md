@@ -27,6 +27,7 @@ pnpm ruleo --help             # 全部命令
 | `self-update`    | 更新 ruleo 自己（pnpm 全局安装的直接更新，别的安装方式给出命令）                              | 提示有新版本时                         | [更新](./install#update)、[参考](./reference#self-update)    |
 | `changelog`      | 看 ruleo 的更新日志，不联网                                                                   | 想知道某个版本改了什么                 | [参考](./reference#changelog)                                |
 | `completion`     | 装上 shell 的命令补全（zsh、bash、fish），之后按 Tab 补命令、子命令和参数                    | 全局装了 ruleo 以后，装一次             | [安装](./install#completion)、[参考](./reference#completion) |
+| `bug`            | 把 ruleo 最近出的错整理成 issue：复制内容，打开预填好的新建 issue 页面                        | 报错里写着「运行 pnpm ruleo bug」时     | [参考](./reference#bug)                                      |
 
 有的命令下面还有子命令，写成 `命令 子命令`：
 
@@ -37,7 +38,7 @@ pnpm ruleo --help             # 全部命令
 | `generate` | `list`、`new`                                                                                            | 执行 `list`   |
 | `ai`       | `init`、`pull`、`status`、`push`、`approve`、`auto-sync`、`role`、`pin`、`unpin`、`install`、`uninstall` | 执行 `status` |
 
-长名字和最常敲的命令有别名：`turbo-discover` 可以写成 `td`，`generate` 写成 `g`，`self-update` 写成 `up`，`run` 写成 `r`，如 `pnpm ruleo g new page Foo`、`pnpm ruleo r cli test`。`pnpm ruleo --help` 里别名跟在名字后面。
+长名字和最常敲的命令有别名：`turbo-discover` 可以写成 `td`，`generate` 写成 `g`，`self-update` 写成 `up`，`run` 写成 `r`，`bug` 写成 `issue`，如 `pnpm ruleo g new page Foo`、`pnpm ruleo r cli test`。`pnpm ruleo --help` 里别名跟在名字后面。
 
 团队还可以用插件加自己的命令，或者往 `check`、`info` 里加子命令，见 [写一个插件](./plugins)。命令列表以 `pnpm ruleo --help` 为准：插件加的也列在里面，每条后面的括号是它来自哪个插件。
 

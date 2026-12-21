@@ -11,6 +11,7 @@
 - `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / depcheck / knip / test / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的子命令。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
 - `pnpm ruleo ai [init <团队仓库> | pull | status | push | approve | auto-sync | role | pin | unpin | install | uninstall]`：把团队仓库里的 rules、skills、MCP、hooks 按各 AI 工具的格式同步进 Claude Code、Cursor、Copilot、Codex、Antigravity（参考 teamai-cli，数据在 `~/.ruleo/ai/`）
 - `pnpm ruleo i18n <x18n 的命令和参数>`：原样转给项目里装的 x18n（i18n 文案的查询、改名、补齐、翻译），`--help`、`--json` 也是它的；检查进 `pnpm ruleo check i18n`（各包的 `i18n` 脚本）
+- `pnpm ruleo bug`：ruleo 自己出错时（报错里会提示）把最近的报错整理成 issue：终端里复制内容、打开预填好的新建 issue 页面，agent 里只输出
 - `pnpm ruleo run <包> <脚本> [-- 参数]`：从任何目录运行某个包的脚本（等同于 `cd 包目录 && pnpm run`）；`pnpm ruleo run --json` 列出全部脚本。不写全包和脚本时打开给人用的选择列表，agent 里会直接报错
 - `pnpm ruleo generate [list | new <生成器> <名字>]`：列出模板仓库里的生成器，按它新建页面、组件等代码（给使用方项目用，本仓库没有配置 `generate.source`）
 - `pnpm dev`：启动开发服务器（playground/react，Vite）
@@ -35,7 +36,7 @@ packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility �
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/templates/  # @ruleo/templates：模板仓库的读取和组合（拉取、按层组合、写入、记下来源），ruleo 的 create 和 generate 共用（模板不在本仓库）
 packages/create/     # @ruleo/create：`pnpm create @ruleo`，只把参数转给 `ruleo create`
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai` 和 `self-update`，后面的阶段见 `docs/cli/roadmap.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai`、`self-update`、`completion` 和 `bug`，后面的阶段见 `docs/cli/roadmap.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -219,7 +220,7 @@ router → pages → components → hooks → api / stores → types / utils
   - 会写文件、会动团队仓库克隆的子命令用 `withLock` 包起来（`pull --dry-run` 要 reset 克隆，也拿锁）；`status`、`install` / `uninstall` 的 `--dry-run` 不拿锁、不改文件
   - 运行 git 只经过 `git.ts` 的 `git` / `gitBytes`：它去掉继承来的 `GIT_DIR` 等变量（在 git hook 里运行时指向使用者的项目，`reset --hard` 会打过去），并把报错里的密码去掉。被中断以后 git 的结果都不可信，写文件之前要 `signal.throwIfAborted()`。输出团队仓库地址时用 `redact`
   - 写文件用 `files.ts` 的 `writeFileSafely`（先写旁边再改名），不直接 `writeFile`：`~/.claude.json` 写坏一半就丢了使用者的全部设置
-  - `push` 不碰 `team-repo/` 的工作区（pull 会 `reset --hard`），在临时 worktree 里做。改了 `renderRule` 的格式要同步 `restore.ts`；密钥只认格式明确的（`secrets.ts`），没有跳过的参数，所以宁可漏也不要误报。测试里的假密钥要拼接着写，否则过不了提交前的密钥检查
+  - `push` 不碰 `team-repo/` 的工作区（pull 会 `reset --hard`），在临时 worktree 里做。改了 `renderRule` 的格式要同步 `restore.ts`；密钥只认格式明确的（`src/api/secrets.ts`，经 `src/index.ts` 导出的 `findSecrets`，内核记报错前脱敏也用它），没有跳过的参数，所以宁可漏也不要误报。测试里的假密钥要拼接着写，否则过不了提交前的密钥检查
 - ruleo 自己的更新：提示跟在每条命令的结果后面，由内核给（`src/core/updates/notice.ts`，`main.ts` 在结果写出去以后调用）；`self-update`、`changelog` 是内置插件（`src/plugins/self-update/`），要的东西经上下文的 `updates` 拿。为什么这样做见决策的修订 `#revision-update`
   - 查版本只在后台进程里做，不能让命令等网络；起后台进程的 `Io.background` 只有 `bin.ts` 给，测试里没有它就不查、不写 `~/.ruleo/update/`
   - 提示只给终端前的人看，agent、CI、`--json`、`--patch`、管道里都没有；出什么错都不影响命令的结果和退出码
@@ -228,17 +229,19 @@ router → pages → components → hooks → api / stores → types / utils
   - 发版流程和 `CHANGELOG.md` 的生成还没定（`docs/todo.md`），现在用假的 registry 和日志模拟：`test/updates/release.ts`，手动试用 `pnpm --filter @ruleo/cli simulate-update`
 - `ruleo.config.*` 在 lefthook 的 `risky-paths` 里（它决定项目跑哪些团队的检查）：agent 改它要用户确认
 - 只有 `src/bin.ts` 碰 process（编译缓存、写完再退出、信号、没接住的异常、拦下 Node 对 `ruleo.config.ts` 的 `MODULE_TYPELESS_PACKAGE_JSON` 提示）；内核入口是 `src/main.ts` 的 `run(argv, io)`，要读写的都经 `Io`，返回退出码。`bin.ts` 里不能静态 import 内核：编译缓存要在加载内核之前打开
-- `src/api/` 是插件 API，`src/index.ts` 只转发它（除了声明用的函数，还有内核和插件共用的 `displayWidth`、`suggestion`、`compareStrings`、`isRecord`、`unreachableHint`（联网失败时认出连不上、给出检查网络和 VPN 的第一行，`src/api/network.ts`），不要在插件里另写一份；往里加要慎重）；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
+- `src/api/` 是插件 API，`src/index.ts` 只转发它（除了声明用的函数，还有内核和插件共用的 `displayWidth`、`suggestion`、`compareStrings`、`isRecord`、`findSecrets`（找格式明确的密钥，`src/api/secrets.ts`）、`unreachableHint`（联网失败时认出连不上、给出检查网络和 VPN 的第一行，`src/api/network.ts`），不要在插件里另写一份；往里加要慎重）；`src/core/` 按执行顺序分阶段：config → registry → command-line → run → output。各模块能引用谁写在本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES`，由 `import/no-restricted-paths` 检查；新增内核模块时在表里加一行。`plugins/` 只能引用 `src/index.ts`
 - `info`（`src/plugins/info/`）只描述、不检查。`info layers` 的分层表不写在 CLI 里：加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`、调它的 `describeConfig`（`depcruise.ts`），所以 `@ruleo/depcruise-config` 只是本包的 devDependency（测试用），不能放进 `dependencies`。`--json` 里 `data` 的类型在 `types.ts`，改字段要同步 `docs/cli/reference.md`。包的框架来自内核的 `WorkspacePackage.framework`（`generate` 也用它）。配置不是 `defineConfig` 生成的（手写的、JSON）不算错：那个包记进 `unreadable`，其他包照常给；加载失败、共享包太旧或装坏了才报错。读不出含义的改动（整条替换或加了 `exclude` 的分层规则、`forbidden` 里另加的规则）不猜，只标出规则名（`customized`、`extraRules`）
-- 内核读 `ruleo.config.ts`、注册插件出错时，要执行的是声明了 `standalone: true` 的内置命令（`create`、`self-update`、`changelog`）就只警告、只用内置插件照常执行（`src/main.ts` 的 `loadProject`）；外部插件不能写 `standalone`（读配置之前它们还没加载）。新增在项目外也要能用的内置命令时声明它
+- 内核读 `ruleo.config.ts`、注册插件出错时，要执行的是声明了 `standalone: true` 的内置命令（`create`、`self-update`、`changelog`、`completion`、`bug`）就只警告、只用内置插件照常执行（`src/main.ts` 的 `loadProject`）；外部插件不能写 `standalone`（读配置之前它们还没加载）。新增在项目外也要能用的内置命令时声明它
 - 内核里只有两种命令：普通命令（写 `run`）和带子命令的命令（写 `subcommands`，自己不带 `run`）。子命令的全名写 `命令 子命令`（`--json` 的 `name`、状态行、`runCommand` 的名字、报错都用它）。带子命令的命令有两种声明，走同一套注册、解析、执行，不要为哪个命令在内核里加分支；为什么见决策的修订 `#revision-multiple`
   - 每次只执行一条（`ai`、`generate`）：每条子命令有自己的 `args`，命令上不能写；`default` 指定只写命令名时执行哪一条；子命令名要紧跟命令名（写反了报 `OPTION_BEFORE_SUBCOMMAND`，给出改好的命令）。几个动作各有参数的命令照这个写，不要用位置参数凑
   - 写了 `multiple: true`（`check`、`info`）：不写子命令时全部执行，可以写几个名字，并发执行、互不影响；`args` 写在命令上、几条共用，子命令上不能写；别的插件用顶层的 `subcommands: { 命令: { 子命令: … } }` 往里加。汇总各插件内容的命令照这个写
-- 别名：命令和子命令的声明里写 `aliases`（内置的 `td`、`g`、`up`、`r`），只由插件声明、不进 `ruleo.config.ts`。别名和名字一起查重（`registry/create.ts` 的 `lookupCommand` / `lookupSubcommand`，按名字找命令都经过它们），解析时换成名字，输出里一律是名字；按名字匹配声明的地方（`main.ts` 的 `standaloneCommand`）也要认别名。为什么见决策的修订 `#revision-aliases`
+- 别名：命令和子命令的声明里写 `aliases`（内置的 `td`、`g`、`up`、`r`、`issue`），只由插件声明、不进 `ruleo.config.ts`。别名和名字一起查重（`registry/create.ts` 的 `lookupCommand` / `lookupSubcommand`，按名字找命令都经过它们），解析时换成名字，输出里一律是名字；按名字匹配声明的地方（`main.ts` 的 `standaloneCommand`）也要认别名。为什么见决策的修订 `#revision-aliases`
 - 文字输出的颜色由内核决定开不开（`src/core/io.ts` 的 `shouldColor`：stdout 接着终端、不是 agent、没被 `NO_COLOR` 关掉，`FORCE_COLOR` 强制），插件只读 `mode.color`：是 false 时 `text` 里不能有颜色码，上色用 `node:util` 的 `styleText(…, { validateStream: false })`。状态行内核自己上色；正文分了段（中间有空行）的，内核在它和下一条之间也空一行。`info` 的正文每行不超过 100 列（`src/plugins/info/layout.ts`：按显示宽度对齐、中文按词折行，颜色在对齐之后加），改版式后 `docs/cli/usage.md` 的例子要重新跑一次
 - 运行中的状态（`src/core/display.ts`，画在 stderr，只在人对着终端看时有）：要联网、起子进程的步骤用上下文的 `progress(说明, 任务)` 包上，不然看起来像卡住了；`multiple` 的命令每条子命令内核自动给一行。`progress` 的任务里不能提问，也不能用 `spawnSync` / `execFileSync`（事件循环卡住就画不出来）。内核里执行期间写 stderr 只经 `io.stderr`（已经换成 `display.write`）；转圈时只改行首一个字符、不重画整行，不要改：git 经 ssh 问密码时会被擦掉（`test/display.test.ts` 守着）。状态的符号和颜色只写在 `src/core/status.ts`。打过 `log.warn` 又通过的状态行是 `⚠`，退出码和 `--json` 不变。画面的用例用 `test/terminal.ts` 的 `screenOf` 还原成屏幕再断言。为什么自己画见决策的修订 `#revision-progress`
 - 参数只在 `src/core/command-line/` 里解析：`split.ts` 找命令名（命令名前面只认全局参数），`arguments.ts` 用 `node:util` 的 `parseArgs` 分词（非 strict、要 tokens，lint 拦着别处引用）后自己按声明校验。不要依赖 Node 报错的文字
 - 报错用 `cliError(code, message)`：`code` 登记在 `src/core/errors.ts` 的 `ERROR_KINDS`（同时决定归类），第一行是一句完整的修改方法。新增一种报错时在 `test/cli.test.ts` 的报错表里加一行，测试按 `code` 断言。插件的声明写错在注册时报（`registry/validate.ts`），算到插件头上
+- 报错的最后一行是文档链接（`--json` 的 `error.docs`）：内核的 code 默认链到哪在 `src/core/errors.ts` 的 `ERROR_DOCS`，内置命令的 `UsageError` 默认链到 `docs/cli/reference.md` 里这个命令的那一节（`invoke.ts`），写了 `docs` 的用它；外部插件只认完整地址。文档站（`homepage`）和仓库（`bugs.url`）只写在本包 `package.json`，从入口脚本往上两级的 `package.json` 读（`src/core/updates/package.ts`，和 `updates.current()` 共用一次读取），没配时不输出链接。为什么见决策的修订 `#revision-docs-links`
+- 多半是 ruleo 自己的问题时（`errors.ts` 的 `reportTarget`：`internal`、内置插件运行时出的错；外部插件的归插件）报错后面提示 `pnpm ruleo bug`，同时记进 `~/.ruleo/bugs/`（`src/core/services/bug-records.ts`，脱敏、只留 10 条，同步写：没接住的异常报完进程就退出）。记录的模块只在出错和 `ruleo bug` 时加载（内置命令开始执行时在后台预先加载，给没接住的异常用），上下文的 `bugs` 建的时候不读文件（`test/process.test.ts` 守着）。会触发这类错的用例要用 `useHome()`，不然会写进真实的家目录
 - 插件 API 的类型：参数用 `defineArguments` 单独声明，`run` 模块用 `defineRun<typeof 声明, 选项>`，`definePlugin` 检查两边对不对得上。`src/api/command.ts` 里的函数类型按「args 的类型」参数化，不要改成按声明参数化（TypeScript 会判断不出它随声明怎么变，对不上的 `run` 不再报错）；`test/types.test.ts` 守着，由 `pnpm typecheck` 检查
 - 仓库的 lint 不允许标识符里出现 `args`、`dir` 这样的缩写（`lint:fix` 会自动改名，改出 `arguments_` 这种名字时要手动换成有意义的）：类型和函数用全称（`defineArguments`、`ArgumentsSpec`），属性名 `args`、`dir` 不受影响
 - 上下文（`src/api/context.ts`）只放内核本来就知道、或几条子命令要共用一份的东西，不提供运行工具和 git 的服务。插件要环境变量用上下文的 `env`，不读 `process.env`（测试里给的环境变量才管用）。要在别的时候再运行一次 ruleo（如写进工具的 hook）时用 `self`（Node 和入口脚本的路径，由 `bin.ts` 给出）。`workspace` 自己读 `pnpm-workspace.yaml`，认不出的写法改用 `pnpm ls`

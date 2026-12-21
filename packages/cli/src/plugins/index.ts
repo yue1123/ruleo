@@ -9,6 +9,7 @@
 import type { Plugin } from '../index.ts'
 
 import { ai } from './ai/index.ts'
+import { bug } from './bug/index.ts'
 import { run } from './run/index.ts'
 import { info } from './info/index.ts'
 import { i18n } from './i18n/index.ts'
@@ -30,4 +31,5 @@ export const BUILTIN_PLUGINS: Plugin[] = [
   ai(),
   selfUpdate(),
   completion(),
+  bug(),
 ]

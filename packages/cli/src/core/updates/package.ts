@@ -18,15 +18,17 @@ export interface OwnPackage {
   links: Links
 }
 
-const cache: { own?: OwnPackage } = {}
+const cache = new Map<string, OwnPackage>()
 
 /**
- * 从这个文件往上找到的第一个 package.json 就是包自己的：源码在 `src/core/`，构建产物在 `dist/`，
- * 两种都往上找得到，不按层数写死。只在报错和 `ruleo bug` 时用到，同步读一次就记住
+ * 包目录是入口脚本（`self.script`：src/bin.ts 或 dist/bin.mjs）往上两级，和 updates 认版本用的是同一个。
+ * 往上找到的第一个 package.json 就是包自己的。一次运行只读一次：版本、报错的文档链接、ruleo bug 共用
  */
-export function ownPackage(): OwnPackage {
-  cache.own ??= readOwnPackage(import.meta.dirname)
-  return cache.own
+export function ownPackage(script: string): OwnPackage {
+  const directory = path.dirname(path.dirname(script))
+  const cached = cache.get(directory) ?? readOwnPackage(directory)
+  cache.set(directory, cached)
+  return cached
 }
 
 /** `start` 起往上找；测试里从临时目录开始 */

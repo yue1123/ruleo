@@ -6,7 +6,15 @@ import type { Display } from '../display.ts'
 import type { GlobalFlags } from '../reserved.ts'
 import type { ProjectConfig } from '../../api/plugin.ts'
 import type { ArgumentValues } from '../../api/arguments.ts'
-import type { Mode, Logger, Updates, Progress, ContextOf, Workspace } from '../../api/context.ts'
+import type {
+  Bugs,
+  Mode,
+  Logger,
+  Updates,
+  Progress,
+  ContextOf,
+  Workspace,
+} from '../../api/context.ts'
 
 import { statusMark, createPaint } from '../status.ts'
 import { isAgent, shouldColor, isInteractive } from '../io.ts'
@@ -23,6 +31,7 @@ export interface Environment {
   display: Display
   workspace: Workspace
   updates: Updates
+  bugs: Bugs
   /** 文字输出上不上色：一次运行只判断一次，状态行和各条的正文用同一个结果 */
   isColored: boolean
 }
@@ -76,7 +85,7 @@ export function createContext(
     onWarn: () => void
   },
 ): ContextOf<ArgumentValues, unknown> {
-  const { io, cwd, root, config, trace, display, workspace, updates } = environment
+  const { io, cwd, root, config, trace, display, workspace, updates, bugs } = environment
   const { label, progress, onWarn } = target
   const mode = createMode(environment)
   return {
@@ -93,6 +102,7 @@ export function createContext(
     signal: io.signal,
     workspace,
     updates,
+    bugs,
     // CI 和 agent 里接着终端也不给：插件只看有没有终端，和 mode.interactive 不会对不上
     terminal: mode.interactive ? io.terminal : undefined,
     foreground: (...parameters) => display.pauseWhile(() => io.foreground(...parameters)),

@@ -247,6 +247,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 | `workspace`  | 仓库里的包，见 [下面](#workspace)                                                                                                                                                                                                                                                                         |
 | `self`       | `{ node, script }`：正在运行的这个 ruleo 和 Node 的绝对路径。要在别的时候再运行一次自己（如写进 AI 工具的 hook）时用，不能假定 `PATH` 里找得到                                                                                                                                                             |
 | `updates`    | ruleo 自己的版本：`current()` 是正在运行的版本和装在哪（全局、项目、源码），`latest()` 去查最新发布的版本（联网），`updateCommand(version)` 是别的包管理器装的时使用者要运行的更新命令，`changelog(since?)` 读随包发布的更新日志，`markSeen(since)` 记下使用者看过了。检查和提示由内核做，一般的插件用不到 |
+| `bugs`       | 给 `ruleo bug` 用：`records()` 是内核记下的报错（`~/.ruleo/bugs/`，已脱敏，新的在前），`environment()` 是现在的 ruleo、Node、系统和安装方式（已脱敏），`links()` 是 ruleo 自己的文档站和仓库地址（`{ homepage, issues }`，没配的是 `undefined`）。建上下文时不读任何文件，调用时才读；一般的插件用不到        |
 | `terminal`   | `{ input, output }`：stdin 和 stdout 都是终端、且不是 CI 和 agent 时才有，否则是 `undefined`。自己读按键（raw mode）时用，调 `foreground` 之前要还原                                                                                                                                                      |
 | `foreground` | `foreground(命令, 参数, { cwd })`：把终端交给子进程（stdio 继承），返回它的退出码，被信号结束时是 128 + 信号编号                                                                                                                                                                                          |
 
@@ -358,7 +359,7 @@ throw new UsageError('写一个 packages/ 下的目录：web 不在仓库里。'
 | `run` 里发生了什么   | ruleo 怎么处理                                                                                         | 退出码 |
 | -------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
 | 抛出 `UsageError`    | 原样输出 `message`（使用者能修的错）；`--json` 的 `error.code` 是写的 `code`，不写时是 `PLUGIN_USAGE` | `2`    |
-| 抛出别的异常         | 算插件出错，报 `PLUGIN_CRASHED`，写明是哪个插件的哪一条；`--debug` 带堆栈                             | `2`    |
+| 抛出别的异常         | 算插件出错，报 `PLUGIN_CRASHED`，写明是哪个插件的哪一条，提示联系插件的维护者；`--debug` 带堆栈       | `2`    |
 | 返回 `{ ok: false }` | 发现了问题，不是报错                                                                                  | `1`    |
 
 `message` 的第一行写改法。第二个参数可以带：
@@ -465,13 +466,14 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 内核和内置插件都在用的几个函数，行为要和内核一致的地方用它们，不要另写一份：
 
-| 导出                           | 做什么                                                                                | 例子                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `suggestion(写的, 可选的名字)` | 名字写错时拼进报错的那半句，没有相近的是空字符串                                      | `suggestion('typechek', ['typecheck', 'lint'])` → `'，你是不是想写 typecheck'` |
-| `displayWidth(text)`           | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列。不能带颜色码                 | `displayWidth('中文ab')` → `6`                                                 |
-| `compareStrings(left, right)`  | 按码点比较字符串，排序结果不随机器的语言环境变                                        | `['b', 'a', 'B'].sort(compareStrings)` → `['B', 'a', 'b']`                     |
-| `isRecord(value)`              | 是不是能按键取值的普通对象（数组和 `null` 不算），读 `manifest`、解析出来的 JSON 时用 | `isRecord([])` → `false`                                                       |
-| `unreachableHint(原文, 选项?)` | 联网失败是连不上时，给出报错的第一行（检查网络和 VPN）；别的失败是 `undefined`        | 见下                                                                           |
+| 导出                           | 做什么                                                                                                  | 例子                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `suggestion(写的, 可选的名字)` | 名字写错时拼进报错的那半句，没有相近的是空字符串                                                        | `suggestion('typechek', ['typecheck', 'lint'])` → `'，你是不是想写 typecheck'` |
+| `displayWidth(text)`           | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列。不能带颜色码                                   | `displayWidth('中文ab')` → `6`                                                 |
+| `compareStrings(left, right)`  | 按码点比较字符串，排序结果不随机器的语言环境变                                                          | `['b', 'a', 'B'].sort(compareStrings)` → `['B', 'a', 'b']`                     |
+| `isRecord(value)`              | 是不是能按键取值的普通对象（数组和 `null` 不算），读 `manifest`、解析出来的 JSON 时用                   | `isRecord([])` → `false`                                                       |
+| `findSecrets(text)`            | 找格式明确的密钥（厂商的 token、私钥、JWT、带密码的连接串），给出种类和行号；内容只能拿来比较，不能输出 | `findSecrets('t=ghp_…')` → `[{ kind: 'GitHub token', line: 1, text }]`         |
+| `unreachableHint(原文, 选项?)` | 联网失败是连不上时，给出报错的第一行（检查网络和 VPN）；别的失败是 `undefined`                          | 见下                                                                           |
 
 `unreachableHint` 认 git（curl、ssh）、包管理器和 Node 报错的英文原文：域名解析不了、连接被拒、超时、网络不可达、握手时连接断了；鉴权失败、地址写错、源里没有这个包都不算。插件要联网（git、包管理器）时，把它们的输出交给它，返回不是 `undefined` 就当报错的第一行，原来的说明和原文接在后面：
 
@@ -511,6 +513,8 @@ unreachableHint('Command failed: …', { isTimedOut: true, target: '团队仓库
 | `packages`       | 从 `root` 读真实的          | 假的包列表，每个至少写 `name` 和 `dir`                                           |
 | `changedFiles`   | 当作什么都没改              | 假的「这次改动的文件」（相对 `root`），和 `packages` 一起用，`affected()` 按它算 |
 | `updates`        | 真实的                      | 假的 `context.updates`，只写用到的几个                                           |
+| `bugs`           | 真实的（读家目录）          | 假的 `context.bugs`，只写用到的几个                                              |
+| `terminal`       | 没有                        | 假的终端（一对流）；`mode.interactive` 是 `true` 时才交给 `run`，和真实运行一样  |
 | `signal`、`self` | 不会触发的信号；当前的 Node | 同上下文                                                                         |
 
 上下文里没有终端（`terminal` 是 `undefined`）；`progress` 只执行任务；`foreground` 用管道起子进程，输出记进 `logs`。

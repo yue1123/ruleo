@@ -3,6 +3,8 @@
  * kind 说明该谁来修：usage 改命令行，config 改项目的配置文件，plugin 修插件，internal 是 CLI 自己的问题。
  */
 
+import type { RuleoLinks } from '../api/context.ts'
+
 const ERROR_KINDS = {
   /** 当前目录已经被删除 */
   CWD_NOT_FOUND: 'usage',
@@ -143,12 +145,7 @@ export function cliError(
 }
 
 /** ruleo 自己的地址，来自包自己的 package.json（core/updates/package.ts） */
-export interface Links {
-  /** 文档站的根地址，末尾没有 `/`；站内路径直接接在后面 */
-  homepage: string | undefined
-  /** 仓库地址（来自 `bugs.url`），末尾没有 `/` */
-  issues: string | undefined
-}
+export type Links = RuleoLinks
 
 export const NO_LINKS: Links = { homepage: undefined, issues: undefined }
 
@@ -167,6 +164,27 @@ export function documentationUrl(error: CliError | undefined, links: Links): str
   const isOurs = error?.source === undefined || error.source.isBuiltin
   if (!isOurs || !written.startsWith('/') || links.homepage === undefined) return undefined
   return `${links.homepage}${written}`
+}
+
+/** 出这个错该找谁：`ruleo` 是 ruleo 自己的问题（提示 `ruleo bug`），`plugin` 是外部插件的 */
+export type ReportTarget = { to: 'ruleo' } | { to: 'plugin'; plugin: string }
+
+/** 提示里给的命令：和文档、帮助一样写 pnpm ruleo */
+export const BUG_COMMAND = 'pnpm ruleo bug'
+
+/**
+ * 只在多半是 ruleo 自己的问题时提示去提 issue：`internal`、内置插件运行时出的错，以及 CliError 以外的异常。
+ * 外部插件出的错（包括它运行时没接住的异常）归插件的维护者；`usage`、`config` 归使用者自己改，都不提示。
+ * 注册插件时报的 plugin 类错（声明写错、重名）不知道是谁的运行时问题，也不提示：报错里已经写了是哪个插件
+ */
+export function reportTarget(error: unknown): ReportTarget | undefined {
+  if (!(error instanceof CliError)) return { to: 'ruleo' }
+  if (error.kind === 'usage' || error.kind === 'config') return undefined
+  const { source } = error
+  if (source !== undefined) {
+    return source.isBuiltin ? { to: 'ruleo' } : { to: 'plugin', plugin: source.plugin }
+  }
+  return error.kind === 'internal' ? { to: 'ruleo' } : undefined
 }
 
 /** 拼进报错的原因：异常只取 message，其他值转成字符串 */

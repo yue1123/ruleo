@@ -116,6 +116,7 @@ describe('帮助', () => {
       ['self-update', 'self-update', undefined],
       ['changelog', 'self-update', undefined],
       ['completion', 'completion', undefined],
+      ['bug', 'bug', undefined],
       ['hello:greet', 'hello', undefined],
       ['hello:context', 'hello', undefined],
       ['hello:broken', 'hello', undefined],
@@ -164,6 +165,7 @@ describe('帮助', () => {
     ['g', 'generate'],
     ['up', 'self-update'],
     ['r', 'run'],
+    ['issue', 'bug'],
   ])('内置命令的别名 %s 等于 %s', async (alias, name) => {
     const { exitCode, stdout } = await runCli([alias, '--help'], { cwd: project({}) })
     expect(exitCode).toBe(0)
@@ -433,7 +435,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, commands: { go: { descrip
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 11 个插件、16 条命令')
+    expect(stderr).toContain('注册了 12 个插件、17 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
@@ -1265,7 +1267,11 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
       PLUGIN(`commands: { go: { description: 'x', run: run(() => { throw new Error('炸了') }) } }`),
     )
     const quiet = await runCli(['go'], { cwd })
-    expect(quiet.stderr.trimEnd().split('\n')).toHaveLength(1)
+    // 第二行是该找谁，没有堆栈
+    expect(quiet.stderr.trimEnd().split('\n')).toEqual([
+      expect.stringContaining('炸了'),
+      '这是插件「p」出的错，请联系它的维护者。',
+    ])
     const debug = await runCli(['go', '--debug'], { cwd })
     expect(debug.stderr).toContain('原因：\nError: 炸了\n    at ')
   })

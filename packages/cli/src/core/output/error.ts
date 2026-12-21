@@ -9,7 +9,7 @@ import type { Rendered } from './render.ts'
 
 import { EXIT_CODE } from './exit-code.ts'
 import { statusMark, createPaint } from '../status.ts'
-import { CliError, NO_LINKS, documentationUrl } from '../errors.ts'
+import { CliError, NO_LINKS, BUG_COMMAND, reportTarget, documentationUrl } from '../errors.ts'
 
 export interface ErrorFormat {
   json: boolean
@@ -25,7 +25,7 @@ export function renderError(error: unknown, options: ErrorFormat): Rendered {
   const message =
     known?.message ?? (error instanceof Error ? (error.stack ?? error.message) : String(error))
   const detail = options.debug ? debugDetail(known === undefined ? causeOf(error) : error) : ''
-  const extras = errorExtras(known, options.links ?? NO_LINKS)
+  const extras = errorExtras(error, options.links ?? NO_LINKS)
   const exitCode = EXIT_CODE.error
   if (!options.json) {
     const paint = createPaint(options.isColored === true)
@@ -47,22 +47,38 @@ export function renderError(error: unknown, options: ErrorFormat): Rendered {
   return { stdout: `${JSON.stringify(body, undefined, 2)}\n`, stderr: '', exitCode }
 }
 
+/** `--json` 的 `error.report`：该找谁。ruleo 的带上整理 issue 的命令 */
+type ReportField = { to: 'ruleo'; command: string } | { to: 'plugin'; plugin: string }
+
 /** 接在报错后面的：文字输出里的几行（文档链接在最后一行），`--json` 的 `error` 里多的字段 */
 export interface ErrorExtras {
   lines: (paint: Paint) => string[]
-  fields: { docs?: string }
+  fields: { docs?: string; report?: ReportField }
 }
 
 /**
- * 第一行仍然是改法（Git 的弹窗只显示第一行），这些都写在后面。
- * `error` 是 undefined 时是 CliError 以外的异常
+ * 第一行仍然是改法（Git 的弹窗只显示第一行），这些都写在后面：先是该找谁，最后一行是文档。
+ * `error` 是 CliError 以外的异常时，只有提示没有文档
  */
-export function errorExtras(error: CliError | undefined, links: Links): ErrorExtras {
-  const url = documentationUrl(error, links)
+export function errorExtras(error: unknown, links: Links): ErrorExtras {
+  const known = error instanceof CliError ? error : undefined
+  const url = documentationUrl(known, links)
+  const target = reportTarget(error)
+  const report: ReportField | undefined =
+    target?.to === 'ruleo' ? { to: 'ruleo', command: BUG_COMMAND } : target
   return {
-    lines: (paint) => (url === undefined ? [] : [`${paint('dim', '文档：')}${url}`]),
-    fields: url === undefined ? {} : { docs: url },
+    lines: (paint) => [
+      ...(report === undefined ? [] : [reportLine(report)]),
+      ...(url === undefined ? [] : [`${paint('dim', '文档：')}${url}`]),
+    ],
+    fields: { ...(url !== undefined && { docs: url }), ...(report !== undefined && { report }) },
   }
+}
+
+function reportLine(report: ReportField): string {
+  return report.to === 'ruleo'
+    ? `这多半是 ruleo 自己的问题：运行 ${report.command} 把它整理成 issue。`
+    : `这是插件「${report.plugin}」出的错，请联系它的维护者。`
 }
 
 function causeOf(error: unknown): unknown {

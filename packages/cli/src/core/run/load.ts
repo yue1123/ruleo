@@ -32,7 +32,7 @@ export async function loadHandler(runnable: Runnable): Promise<Handler> {
 /** 插件出错时的报错。内置插件不在 ruleo.config.ts 里，去不掉、也不归使用者修 */
 export function crashMessage({ name, plugin, isBuiltin }: Runnable, error: unknown): string {
   return isBuiltin === true
-    ? `升级 @ruleo/cli 后重试，还不行就把加上 --debug 的输出反馈给维护者：内置的 ${name} 出错了：${errorMessage(error)}`
+    ? `升级 @ruleo/cli 后重试：内置的 ${name} 出错了：${errorMessage(error)}`
     : `插件「${plugin}」的 ${name} 出错了，修复插件或从 ruleo.config.ts 里去掉它：${errorMessage(error)}`
 }
 

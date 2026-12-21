@@ -4,7 +4,7 @@
 
 import { it, expect, describe } from 'vitest'
 
-import { findSecrets } from '../../src/plugins/ai/secrets.ts'
+import { findSecrets } from '../../src/index.ts'
 import { restoreRule } from '../../src/plugins/ai/restore.ts'
 import { parseRule, renderRule } from '../../src/plugins/ai/rules.ts'
 

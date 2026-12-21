@@ -1,6 +1,7 @@
 /**
- * 推回团队之前找密钥。只认格式明确的（厂商的 token、私钥、JWT、带密码的连接串），不按「看起来像随机字符」猜：
- * 命中就拒绝、没有跳过的参数，误报会让人推不了。只说在哪一行、是什么，不把内容打印出来。
+ * 找文字里的密钥：`ruleo ai push` 推回团队之前，内核记下报错（`ruleo bug` 用）之前。
+ * 只认格式明确的（厂商的 token、私钥、JWT、带密码的连接串），不按「看起来像随机字符」猜：
+ * ai push 命中就拒绝、没有跳过的参数，误报会让人推不了。只说在哪一行、是什么，不把内容打印出来。
  */
 
 export interface Secret {
@@ -35,6 +36,7 @@ const PATTERNS: [kind: string, pattern: RegExp][] = [
 const EXAMPLE_CONNECTION =
   /:(?:\$.*|<.*|\{.*|\*+|x+|pass|password|passwd|secret|changeme)@|@(?:localhost|127\.0\.0\.1|(?:[\w-]+\.)*example\.(?:com|org|net))(?:[:/]|$)/iu
 
+/** 每个密钥在第几行、是什么；`text` 只用来比较，不能输出 */
 export function findSecrets(text: string): Secret[] {
   const secrets: Secret[] = []
   for (const [kind, pattern] of PATTERNS) {
@@ -46,4 +48,16 @@ export function findSecrets(text: string): Secret[] {
     }
   }
   return secrets.toSorted((a, b) => a.line - b.line)
+}
+
+/** 把找到的密钥换成 `[去掉的密钥：种类]`，其余原样 */
+export function redactSecrets(text: string): string {
+  let redacted = text
+  // 长的先换：私钥块里可能还套着别的格式
+  const found = findSecrets(text).toSorted((a, b) => b.text.length - a.text.length)
+  for (const { kind, text: secret } of found) {
+    // 用函数：密钥里的 $ 不能被当成替换的特殊写法
+    redacted = redacted.replaceAll(secret, () => `[去掉的密钥：${kind}]`)
+  }
+  return redacted
 }

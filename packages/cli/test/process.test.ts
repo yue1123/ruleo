@@ -17,6 +17,7 @@ import {
   write,
   runBin,
   project,
+  scratchHome,
   buildPackage,
   PACKAGE_ROOT,
   HELLO_PROJECT,
@@ -386,6 +387,23 @@ registerHooks({
     ])
   })
 
+  it('记报错的模块（~/.ruleo/bugs/ 的读写）用到时才加载；正常的命令不碰 ~/.ruleo/bugs/', () => {
+    const services = path.join(PACKAGE_ROOT, 'src/core/services/')
+    expect(loadedFiles(['--help'], services)).not.toContain('bug-records.ts')
+    expect(loadedFiles(['hello:greet', 'a', '--from', 'me'], services)).not.toContain(
+      'bug-records.ts',
+    )
+
+    const home = scratchHome()
+    const cwd = project(HELLO_PROJECT)
+    // 外部插件的命令、发现问题的、内置的命令（会在后台加载记录的模块，但不读写文件）
+    for (const argv of [['hello:greet', 'a', '--from', 'me'], ['hello:all'], ['changelog']]) {
+      const { status } = runBin(cwd, argv, { env: home })
+      expect(status).not.toBe(2)
+    }
+    expect(existsSync(path.join(home.HOME, '.ruleo/bugs'))).toBe(false)
+  })
+
   it('开了编译缓存：内核、配置和插件的编译结果都写进缓存目录', () => {
     const cwd = project(HELLO_PROJECT)
     const cache = path.join(cwd, 'compile-cache')
@@ -472,6 +490,7 @@ describe.skipIf(!hasPython)('伪终端里的运行状态（需要 python3）', (
     expect(exitCode, output).toBe(2)
     expect(screenOf(output)).toEqual([
       expect.stringMatching(/^! 有一个没被接住的异常.*定时器里抛错$/u),
+      '这是插件「p」出的错，请联系它的维护者。',
       '',
     ])
   })

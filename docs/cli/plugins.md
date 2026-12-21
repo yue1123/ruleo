@@ -217,11 +217,14 @@ throw new UsageError('写一个仓库里的文件：…', {
 
 它出现在报错的最后一行（`文档：https://wiki.example.com/owners`）和 `--json` 的 `error.docs` 里，第一行还是改法。
 
-抛出别的异常算插件自己出错：
+抛出别的异常算插件自己出错，第二行告诉使用者该找插件的维护者（不会让人去给 ruleo 提 issue）：
 
 ```
 插件「team」的 owner 出错了，修复插件或从 ruleo.config.ts 里去掉它：boom
+这是插件「team」出的错，请联系它的维护者。
 ```
+
+`--json` 里是 `error.report: { "to": "plugin", "plugin": "team" }`。插件里没 `await` 的 Promise 出错、`run` 一直不结束，也算到插件头上。
 
 「发现了问题」不是报错：检查没通过时返回 `{ ok: false, issues }`，不要抛异常。
 
