@@ -36,6 +36,6 @@ export function crashMessage({ name, plugin, isBuiltin }: Runnable, error: unkno
     : `插件「${plugin}」的 ${name} 出错了，修复插件或从 ruleo.config.ts 里去掉它：${errorMessage(error)}`
 }
 
-export function sourceOf({ plugin, isBuiltin }: Runnable): ErrorSource {
-  return { plugin, isBuiltin: isBuiltin === true }
+export function sourceOf({ plugin, isBuiltin, name }: Runnable): ErrorSource {
+  return { plugin, isBuiltin: isBuiltin === true, command: name }
 }

@@ -100,6 +100,8 @@ const ERROR_DOCS: Partial<Record<ErrorCode, string>> = {
 export interface ErrorSource {
   plugin: string
   isBuiltin: boolean
+  /** 出错的命令或子命令的全名，如 `info project` */
+  command?: string
 }
 
 export interface CliErrorOptions {

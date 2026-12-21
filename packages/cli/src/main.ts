@@ -378,6 +378,7 @@ function recordFailures(
       message: errorMessage(error),
       stack: debugDetail(error).trim(),
       ...(known?.source !== undefined && { plugin: known.source.plugin }),
+      ...(known?.source?.command !== undefined && { command: known.source.command }),
     })
   }
 }

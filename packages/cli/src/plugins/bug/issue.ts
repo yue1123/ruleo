@@ -6,7 +6,10 @@
 import type { BugRecord, BugEnvironment } from '../../index.ts'
 
 /** 记下的一次报错里用到的部分，内核已经脱敏 */
-type ReportedError = Pick<BugRecord, 'time' | 'argv' | 'code' | 'message' | 'stack' | 'plugin'>
+type ReportedError = Pick<
+  BugRecord,
+  'time' | 'argv' | 'code' | 'message' | 'stack' | 'plugin' | 'command'
+>
 
 export interface Issue {
   title: string
@@ -28,7 +31,8 @@ function titleOf(error: ReportedError | undefined): string {
     [...firstLine].length > TITLE_LENGTH
       ? `${[...firstLine].slice(0, TITLE_LENGTH - 1).join('')}…`
       : firstLine
-  const command = error.argv.find((word) => !word.startsWith('-'))
+  // 旧的记录没有命令的全名：取第一个不是参数的词，子命令就看不出来了
+  const command = error.command ?? error.argv.find((word) => !word.startsWith('-'))
   return `[${error.code}] ruleo${command === undefined ? '' : ` ${command}`}：${message}`
 }
 

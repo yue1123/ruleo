@@ -76,6 +76,19 @@ describe('整理成 issue', () => {
     expect(body).toContain('## 复现步骤')
   })
 
+  it('标题写出错的子命令的全名，旧的记录没有时取第一个词', () => {
+    const record: BugRecord = {
+      ...RECORD,
+      argv: ['info', 'project', '--json'],
+      command: 'info project',
+    }
+    expect(composeIssue(record, record).title).toBe(
+      '[UNCAUGHT] ruleo info project：有一个没被接住的异常：boom',
+    )
+    const old: BugRecord = { ...RECORD, argv: ['info', 'project'] }
+    expect(composeIssue(old, old).title).toBe('[UNCAUGHT] ruleo info：有一个没被接住的异常：boom')
+  })
+
   it('没有报错时只有环境信息，标题留给人改', () => {
     const { title, body } = composeIssue(ENVIRONMENT, undefined)
     expect(title).toBe('ruleo：（一句话说明遇到的问题）')

@@ -140,6 +140,8 @@ export interface BugRecord extends BugEnvironment {
   stack: string
   /** 出错的内置插件 */
   plugin?: string
+  /** 出错的命令或子命令的全名（`info project`），旧的记录里没有 */
+  command?: string
 }
 
 /** ruleo 自己的地址，来自包的 package.json；没配的是 undefined */
