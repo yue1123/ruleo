@@ -26,7 +26,7 @@ Node 22.22.2+、24.15+ 或 26+（不支持 23、25），pnpm。装法见 [快速
 | 在项目外能不能用 | 不能                                                   | 能：`ruleo create`、`ruleo ai --scope user` |
 | 适合             | 检查要进 CI、项目有 `ruleo.config.ts` 和插件            | 创建项目、给自己所有项目同步 AI 配置      |
 
-两种可以同时装：`pnpm ruleo` 跑的是项目里的那份，`ruleo` 跑的是全局的。
+两种可以同时装：在装了 ruleo 的项目里，`pnpm ruleo` 和全局的 `ruleo` 跑的都是项目里的那份，见 [两种都装了](#both)。
 
 ### 装在项目里 {#project}
 
@@ -71,6 +71,22 @@ ruleo --help
 
 `create`、`self-update`、`changelog`、`completion` 不依赖项目配置，这时只警告、照常执行。
 :::
+
+### 两种都装了 {#both}
+
+在装了 ruleo 的项目里（当前目录往上哪一级的 `node_modules` 里有 `@ruleo/cli` 就算），全局的 `ruleo` 把命令交给项目里的那一份执行，和敲 `pnpm ruleo` 一样：
+
+```
+$ ruleo check --debug
+[ruleo] 用项目里装的 ruleo 1.2.0（/…/my-app/node_modules/@ruleo/cli），不用正在运行的 1.3.0（/…/pnpm/global/5/.pnpm/@ruleo+cli@1.3.0/node_modules/@ruleo/cli）
+…
+```
+
+- 项目里的比全局的旧也照样交：版本由项目锁定，团队和 CI 用的是它，项目的 `ruleo.config.ts` 和插件也是照它写的。新版本的提示也按项目里的那份给，让你在项目里运行 `pnpm update`
+- `self-update`、`changelog`（和别名 `up`）不交：它们管的是全局安装本身
+- 交是在同一个进程里，不多起一个 Node，几乎不多花时间
+- 想用全局的那份，设 `RULEO_USE_GLOBAL=1`：`RULEO_USE_GLOBAL=1 ruleo check`
+- 加 `--debug` 时第一行写明用的是哪一份、什么版本，没交的话写明为什么
 
 ### 不安装，临时运行 {#temporary}
 

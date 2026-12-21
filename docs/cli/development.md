@@ -27,6 +27,7 @@ pnpm verify                                        # 改完必跑
 
 ```
 $ pnpm ruleo info project --debug
+[ruleo] 用正在运行的 ruleo 0.0.0（/…/ruleo/packages/cli）：项目里装的就是这一份
 [ruleo     0.2ms] 进到内核，进程已经运行 43.7ms；cwd /…/ruleo
 [ruleo     1.3ms] 配置 /…/ruleo/ruleo.config.ts
 [ruleo     1.9ms] 注册了 8 个插件、9 条命令
@@ -43,7 +44,9 @@ $ pnpm ruleo info project --debug
 ```
 packages/cli/
 ├── src/
-│   ├── bin.ts              # 进程外壳：只有这里碰 process（编译缓存、写完再退出、信号、没接住的异常）
+│   ├── bin.ts              # 入口：决定这次由哪一份 ruleo 执行，交给项目里的那一份或加载进程外壳
+│   ├── launch.ts           # bin.ts 用的判断：项目里装没装、是不是同一份、哪些命令不交；只用 node: 模块
+│   ├── shell.ts            # 进程外壳：除了 bin.ts 只有这里碰 process（编译缓存、写完再退出、信号、没接住的异常、留下的子进程）
 │   ├── main.ts             # 内核入口 run(argv, io)：按顺序串起各阶段，返回退出码
 │   ├── index.ts            # 公开入口：只转发 api/
 │   ├── testing.ts          # 测试入口 @ruleo/cli/testing：runCli、runCommand，不起进程
@@ -176,7 +179,7 @@ packages/cli/
 argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation → execute → Outcome[] → render → { stdout, stderr, 退出码 }
 ```
 
-- **只有 `bin.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程
+- **只有 `bin.ts` 和进程外壳 `shell.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程
 - **失败是数据**。几条子命令一起执行时，一条出错只记在它自己的 `Outcome` 上，其他的照常给出结果；每种报错有稳定的 `code`（`core/errors.ts` 的 `ERROR_KINDS`），测试按 `code` 断言
 - **stdout 只放内核输出的那一份结果**，整个运行只写一次；日志、调试信息走 stderr
 - **执行期间写 stderr 都经过 `display.write`**：运行中的状态画在最下面，直接写会和它叠在一起。`Io` 进 `dispatch` 之前 `stderr` 已经换成它，之后的代码照常写 `io.stderr`
@@ -191,7 +194,18 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - `node:util` 的 `parseArgs` 只能在 `core/command-line/` 里用（`@typescript-eslint/no-restricted-imports`；不用 `no-restricted-imports`，免得覆盖共享配置里的同名规则）
 - 新增内核模块时在 `CORE_DEPENDENCIES` 里加一行
 
-`bin.ts` 里不能静态引用内核：编译缓存要在加载内核之前打开，静态 import 会先于它执行，所以内核用 `await import('./main.ts')` 加载。
+### 入口和进程外壳 {#bin}
+
+`bin.ts` 先用 `launch.ts` 决定这次由哪一份 ruleo 执行，再分两路：
+
+- **交给项目里的那一份**：从当前目录往上找 `node_modules/@ruleo/cli`（按目录和真实路径找，`exports` 里没有 `./package.json`），和正在运行的不是同一个包目录时，在同一个进程里 `import` 它 `package.json` 里 `bin.ruleo` 指向的文件，`bin.ts` 后面的都不再执行。被交过去的那一份有自己的进程外壳，所以 `bin.ts` 在这之前什么都不注册（信号、警告的处理、编译缓存）。`self-update`、`changelog`（含别名 `up`）不交，名字写死在 `launch.ts` 的 `OWN_INSTALL_COMMANDS`：这时内核还没加载，认不了注册表，`test/launch.test.ts` 确认它和 self-update 插件的声明对得上
+- **不交**：动态加载 `shell.ts`，调用 `start(入口)`。入口的路径交给内核当 `self.script`，不能用 `shell.ts` 自己的路径：构建以后它是带哈希的分块，写进别的工具的命令（hook、补全）要指向 `bin.mjs`
+
+`bin.ts` 里不能静态引用内核和进程外壳：编译缓存要在加载内核之前打开，静态 import 会先于它执行；交出去的时候进程外壳一样都不能注册。`launch.ts` 只用 `node:` 的模块、同步读几个 `package.json`，不读 `process`，要用的由 `bin.ts` 传进去。
+
+交过去时设 `REPO_DELEGATED_FROM`（值是交出去的那一份的包目录），被交过去的那一份看到它就不再往下交，读完从环境变量里删掉。
+
+进程外壳在执行命令之前记下 `process.getActiveResourcesInfo()`，退出前再取一次，多出来的 `ProcessWrap` 就是插件起了没等的子进程，交给内核的 `reportLeftovers` 提醒；其余的（定时器、连接）只在 `--debug` 时列出。unref 过的（后台检查新版本的进程）不在列表里，`foreground` 起的已经等它结束了，都不会被算进去。
 
 ## 加一个内置命令 {#new-command}
 
@@ -222,7 +236,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | 新增内核模块（`src/core/` 下）                      | 本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES` 加一行，写明它能引用谁                                               |
 | 新增一种报错                                        | `src/core/errors.ts` 的 `ERROR_KINDS` 登记 `code`；`test/cli.test.ts` 的报错表加一行；[报错表](./reference#errors)  |
-| 改 `src/bin.ts`                                     | `test/process.test.ts` 加用例：退出码、信号、管道、懒加载、编译缓存，进程内测不到                                   |
+| 改 `src/bin.ts`、`launch.ts`、`shell.ts`            | `test/process.test.ts` 加用例：退出码、信号、管道、懒加载、编译缓存、交给项目里的 ruleo，进程内测不到                |
 | 改插件 API（`src/api/`）                            | `test/types.test.ts`；同步 [插件 API](./plugin-api)。往 `src/index.ts` 加导出要慎重：对外是 API                     |
 | 改文字输出、运行中的状态                            | `test/output.test.ts`、`test/display.test.ts`；[使用](./usage) 里的例子重新跑一次                                   |
 | 改参数解析                                          | 只在 `src/core/command-line/` 里改；不要依赖 Node 报错的文字                                                        |
@@ -240,7 +254,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | 服务     | `workspace.test.ts`、`affected.test.ts`                                                                                         | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                                                                                                                                               | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                                                                                                                                     |
 | 边界     | `boundaries.test.ts`                                                                                                            | 依赖方向的 lint 规则真的会报                                                                                                                                                                                              | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
 | 进程内   | `cli.test.ts`                                                                                                                   | 读配置、加载 `.ts` 插件、帮助、执行、上下文、两种子命令、每种报错的第一行和 `code`                                                                                                                                        | `runCli(argv, { cwd })`，临时项目里真实 import                                                                                                                                                      |
-| 进程     | `process.test.ts`                                                                                                               | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存                                                                                                                                                     | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件                                                                                                                               |
+| 进程     | `process.test.ts`                                                                                                               | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存、交给项目里的 ruleo、留下的子进程                                                                                                                    | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件；项目里的 ruleo 是临时项目 `node_modules` 里的假包，或复制一份 `src/`                                                          |
 | 类型     | `types.test.ts`                                                                                                                 | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                                                                                                                                                    | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                                                                                                                                      |
 | 构建     | `build.test.ts`                                                                                                                 | 打包后的入口、分块、source map、`UsageError` 跨文件也认得出                                                                                                                                                               | tsdown 构建到临时目录后真实运行（没有运行时依赖，不用安装）                                                                                                                                         |
 | 插件     | `testing.test.ts`                                                                                                               | 一条命令或子命令（全名 `命令 子命令`）的 `run`                                                                                                                                                                            | `runCommand(plugin, 名字, { args, packages, changedFiles })`，上下文是假的，不起进程                                                                                                                |
@@ -254,7 +268,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - `test/generate/`、`test/create/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/templates` 真实拉取，不 mock。`@ruleo/templates` 运行 git 时读 `process.env`，和环境变量有关的用例用 `vi.stubEnv`
 - 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
 - `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell
-- 改了 `bin.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到
+- 改了 `bin.ts`、`launch.ts`、`shell.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到。要「人在终端前」的用例（提醒只给人看）用 `--import` 把 `isTTY` 装成 true，环境变量用 `test/terminal.ts` 的 `humanEnvironment()`：测试本身可能是 agent 跑的
 - 会让 ruleo 出 `INTERNAL`、内置命令 `PLUGIN_*` 的用例会往 `~/.ruleo/bugs/` 记报错：用 `useHome()` 把家目录指到临时目录（`test/bugs.test.ts`），起进程的给 `scratchHome()`
 - 还没有的：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查。见 [实施方案：阶段 5](./roadmap#phase-5)
 

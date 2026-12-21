@@ -1,5 +1,5 @@
 /**
- * 起子进程时 bin.ts（把终端交给子进程）和 testing.ts（测试里用管道）共用的两件事：
+ * 起子进程时进程外壳 shell.ts（把终端交给子进程）和 testing.ts（测试里用管道）共用的两件事：
  *
  * - Windows 上起 `pnpm` 这类命令。pnpm 在 Windows 上是 `pnpm.cmd`：Node 不经 shell 起不了 .cmd（报 EINVAL），
  *   写成 `spawn('pnpm')` 又找不到（报 ENOENT）。照 cross-spawn 的做法：先按 PATH 和 PATHEXT 找到命令，

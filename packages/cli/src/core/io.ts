@@ -1,6 +1,6 @@
 /**
  * 内核和进程之间的接口：内核不直接读 process，要用的都从这里拿。
- * 真实运行时由 src/bin.ts 接到进程上，测试里由 src/testing.ts 接到内存里的字符串上。
+ * 真实运行时由进程外壳 src/shell.ts 接到进程上，测试里由 src/testing.ts 接到内存里的字符串上。
  */
 
 import type { Self, Terminal, RuleoLinks, Foreground } from '../api/context.ts'

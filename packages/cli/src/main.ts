@@ -3,7 +3,7 @@
  *
  *   读配置（config）→ 注册插件（registry）→ 解析参数（command-line）→ 执行（run）→ 输出（output）
  *
- * 不碰 process：要读的、要写的都经 Io，返回退出码。真实运行时由 bin.ts 调用，测试里由 testing.ts 调用。
+ * 不碰 process：要读的、要写的都经 Io，返回退出码。真实运行时由进程外壳 shell.ts 调用，测试里由 testing.ts 调用。
  */
 
 import { realpathSync } from 'node:fs'
@@ -36,11 +36,11 @@ import { withConsoleOnStderr } from './core/run/console.ts'
 import { createWorkspace } from './core/services/workspace.ts'
 import { parseCommandLine } from './core/command-line/parse.ts'
 import { renderError, debugDetail } from './core/output/error.ts'
-import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { split, peekGlobalFlags } from './core/command-line/split.ts'
 import { createUpdates, bugEnvironment } from './core/updates/service.ts'
 import { lookupCommand, createRegistry } from './core/registry/create.ts'
 import { complete, formatCompletion } from './core/command-line/complete.ts'
+import { isAgent, isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { CliError, cliError, reportTarget, errorMessage } from './core/errors.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
@@ -56,7 +56,6 @@ interface Dispatched {
 
 /** 正在显示的运行状态：`run()` 之外发现错误时（没接住的异常）也要先清掉，再写报错 */
 const displays = new WeakMap<Io, Display>()
-
 /** 正在执行的命令和子命令：`run()` 之外发现错误时（没接住的异常），按它认出多半是谁的问题 */
 const running = new WeakMap<Io, Runnable[]>()
 
@@ -116,7 +115,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
   }
   const { rendered, notice, failures } = dispatched
-  // 被中断时不输出：结果不完整，退出码由 bin.ts 按信号给
+  // 被中断时不输出：结果不完整，退出码由 shell.ts 按信号给
   if (io.signal.aborted) {
     display.stop()
     return rendered.exitCode
@@ -395,7 +394,7 @@ function runningSource(io: Io): ErrorSource | undefined {
 
 /**
  * 没被任何 try 接住的异常和 Promise rejection（多半来自插件里没有 await 的 Promise 或定时器）：
- * 和其他报错走同一套输出，退出码 2。由 bin.ts 在进程级别的事件里调用。
+ * 和其他报错走同一套输出，退出码 2。由 shell.ts 在进程级别的事件里调用。
  */
 export function reportUncaught(error: unknown, argv: string[], io: Io): number {
   const wrapped =
@@ -409,7 +408,7 @@ export function reportUncaught(error: unknown, argv: string[], io: Io): number {
   return report(wrapped, argv, io)
 }
 
-/** 命令还没执行完，事件循环就空了：不能当成成功悄悄退出。由 bin.ts 在进程快退出时调用 */
+/** 命令还没执行完，事件循环就空了：不能当成成功悄悄退出。由 shell.ts 在进程快退出时调用 */
 export function reportUnfinished(argv: string[], io: Io): number {
   const error = cliError(
     'PLUGIN_UNFINISHED',
@@ -417,4 +416,43 @@ export function reportUnfinished(argv: string[], io: Io): number {
     { source: runningSource(io) },
   )
   return report(error, argv, io)
+}
+
+/** 命令执行完、进程退出前还拖着进程的资源（unref 过的不算），由进程外壳比对出来 */
+export interface Leftovers {
+  /** 插件起了、没等它结束的子进程个数 */
+  children: number
+  /** 其余资源的类型（Timeout、TCPWrap 等），只在 --debug 时列出 */
+  others: string[]
+}
+
+/**
+ * 插件起的子进程还没结束：ruleo 一退出它就没人管了，在后台接着运行。只提醒终端前的人（agent、CI 里不提醒），
+ * 定时器、连接这类 ruleo 退出时一起结束的，只在 --debug 时列出来。不影响退出码和 stdout。由 shell.ts 在退出前调用
+ */
+export function reportLeftovers(argv: string[], io: Io, { children, others }: Leftovers): void {
+  const { debug } = errorFormat(argv, io)
+  // io.stderr 在 run() 里换成过 display.write，这里用的是原来的：运行状态已经清掉了
+  const logger = createLogger(io, { isDebug: debug })
+  const isWatched = io.stderrTerminal !== undefined && !isAgent(io.env) && !isEnabled(io.env.CI)
+  if (children > 0 && (isWatched || debug)) {
+    const owner =
+      running
+        .get(io)
+        ?.map((runnable) => `${runnable.name}（${runnable.plugin}）`)
+        .join('、') || '这次运行'
+    logger.warn(
+      `${owner}起的 ${String(children)} 个子进程还没结束，ruleo 退出以后它会留在后台接着运行：插件要等它结束再返回，或者在 context.signal 触发时结束它。`,
+    )
+  }
+  if (others.length > 0) logger.debug(`[ruleo] 退出时还有这些资源没有释放：${tally(others)}`)
+}
+
+/** `['Timeout', 'Timeout', 'TCPWrap']` → `Timeout ×2、TCPWrap` */
+function tally(names: string[]): string {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return [...counts]
+    .map(([name, count]) => (count === 1 ? name : `${name} ×${String(count)}`))
+    .join('、')
 }

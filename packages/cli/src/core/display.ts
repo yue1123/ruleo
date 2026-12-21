@@ -114,7 +114,7 @@ export function createDisplay(io: Io): Display {
     } else if (state.isVisible) {
       redraw()
     } else {
-      // 定时器都不拦着进程退出：插件的 run 永远不结束时，bin.ts 要靠事件循环空了来发现
+      // 定时器都不拦着进程退出：插件的 run 永远不结束时，进程外壳要靠事件循环空了来发现
       state.timer ??= setTimeout(() => {
         state.isVisible = true
         redraw()
