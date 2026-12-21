@@ -13,8 +13,8 @@ import type { Context } from '../../index.ts'
 import { aiHome } from './state.ts'
 import { redact } from './redact.ts'
 import { editBlock } from './blocks.ts'
-import { UsageError } from '../../index.ts'
 import { tryReadText, writeFileSafely } from './files.ts'
+import { UsageError, unreachableHint } from '../../index.ts'
 
 const execute = promisify(execFile)
 
@@ -127,12 +127,13 @@ export async function cloneTeamRepository(
     await git(path.dirname(target), ['clone', '--quiet', '--', repository, target], context)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw gitMissing(error)
+    const detail = failure(error)
+    const failed = `git clone ${redact(repository)} 失败了（${detail}）。`
+    // 连不上时查地址和权限没有用：先把网络、VPN 连上
+    const hint = unreachableHint(detail, { target: '团队仓库' })
     throw new UsageError(
-      `检查团队仓库的地址和访问权限后重试：git clone ${redact(repository)} 失败了（${failure(error)}）。`,
-      {
-        code: 'AI_CLONE_FAILED',
-        cause: error,
-      },
+      hint === undefined ? `检查团队仓库的地址和访问权限后重试：${failed}` : `${hint}\n${failed}`,
+      { code: 'AI_CLONE_FAILED', cause: error },
     )
   }
 }
@@ -318,13 +319,19 @@ async function refreshDefault(directory: string, context: GitContext): Promise<R
 }
 
 export function fetchFailed(problem: string): UsageError {
-  return new UsageError(`检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`, {
-    code: 'AI_FETCH_FAILED',
-  })
+  const hint = unreachableHint(problem, { target: '团队仓库' })
+  const message =
+    hint === undefined
+      ? `检查网络和团队仓库的地址后重试：拉取失败了（${problem}）。`
+      : `${hint}\n拉取团队仓库失败了（${problem}）。`
+  return new UsageError(message, { code: 'AI_FETCH_FAILED' })
 }
 
+/** 拉不下来时照样往下做，只提醒；连不上的，下一行说怎么办 */
 function fetchWarning(problem: string): string {
-  return `拉取团队仓库失败，用的是上次拉下来的版本：${problem}`
+  const hint = unreachableHint(problem, { target: '团队仓库' })
+  const warning = `拉取团队仓库失败，用的是上次拉下来的版本：${problem}`
+  return hint === undefined ? warning : `${warning}\n${hint}`
 }
 
 /** 解除固定：克隆回到远端的默认分支；拉不下来时用本地记着的那个位置 */

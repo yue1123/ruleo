@@ -15,7 +15,7 @@
 |                     | `defineArguments`                                                                                 | [声明一条命令的参数](#arguments)                                 |
 |                     | `defineRun`                                                                                       | 写 [`run`](#run)，带上 `args` 和选项的类型                       |
 |                     | `UsageError`                                                                                      | [使用者能修的错](#usage-error)                                   |
-|                     | `suggestion`、`displayWidth`、`compareStrings`、`isRecord`                                        | [几个小工具](#helpers)，行为和内核一致                           |
+|                     | `suggestion`、`displayWidth`、`compareStrings`、`isRecord`、`unreachableHint`                     | [几个小工具](#helpers)，行为和内核一致                           |
 |                     | 类型：`Context`、`Result`、`Issue`、`Plugin`、`Config`、`WorkspacePackage`、`Affected`、`Mode` 等 | 上面这些用到的类型                                               |
 | `@ruleo/cli/testing` | `runCommand`、`runCli`                                                                            | [测试入口](#testing)：在当前进程里跑，不起 ruleo 的进程           |
 
@@ -453,7 +453,7 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 ## 小工具 {#helpers}
 
-内核和内置插件都在用的四个函数，行为要和内核一致的地方用它们，不要另写一份：
+内核和内置插件都在用的几个函数，行为要和内核一致的地方用它们，不要另写一份：
 
 | 导出                           | 做什么                                                                                | 例子                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -461,6 +461,20 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 | `displayWidth(text)`           | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列。不能带颜色码                 | `displayWidth('中文ab')` → `6`                                                 |
 | `compareStrings(left, right)`  | 按码点比较字符串，排序结果不随机器的语言环境变                                        | `['b', 'a', 'B'].sort(compareStrings)` → `['B', 'a', 'b']`                     |
 | `isRecord(value)`              | 是不是能按键取值的普通对象（数组和 `null` 不算），读 `manifest`、解析出来的 JSON 时用 | `isRecord([])` → `false`                                                       |
+| `unreachableHint(原文, 选项?)` | 联网失败是连不上时，给出报错的第一行（检查网络和 VPN）；别的失败是 `undefined`        | 见下                                                                           |
+
+`unreachableHint` 认 git（curl、ssh）、包管理器和 Node 报错的英文原文：域名解析不了、连接被拒、超时、网络不可达、握手时连接断了；鉴权失败、地址写错、源里没有这个包都不算。插件要联网（git、包管理器）时，把它们的输出交给它，返回不是 `undefined` 就当报错的第一行，原来的说明和原文接在后面：
+
+```ts
+unreachableHint(
+  "fatal: unable to access 'https://git.corp.example/x.git/': Could not resolve host: git.corp.example",
+)
+// → '检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 git.corp.example。'
+unreachableHint('Command failed: …', { isTimedOut: true, target: '团队仓库' })
+// 等太久被结束的也算；原文里没有 host 时说连不上 target：'…再重试：连不上团队仓库，等了太久没有结果。'
+```
+
+返回的文字里只有 host，不带地址里的用户名和密码。
 
 往里加要慎重：对外是 API，改了就影响外部插件。只放几个插件和内核都要用、行为又必须一致的。
 

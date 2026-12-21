@@ -312,7 +312,11 @@ describe('ruleo create', () => {
       emptyDirectory(),
       ['app', '-t', 'app', '--source', 'http://ghp_token@127.0.0.1:9/templates.git'],
       'FETCH_FAILED',
-      /^拉取模板仓库 http:\/\/\*\*\*@127\.0\.0\.1:9\/templates\.git 的 main 失败/u,
+      // 端口没人听：连不上，先说检查网络
+      '检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 127.0.0.1。',
+    )
+    expect(stderr).toMatch(
+      /^拉取模板仓库 http:\/\/\*\*\*@127\.0\.0\.1:9\/templates\.git 的 main 失败/mu,
     )
     expect(stderr).not.toContain('ghp_token')
   })

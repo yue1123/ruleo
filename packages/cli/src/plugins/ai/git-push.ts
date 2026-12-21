@@ -9,7 +9,7 @@ import { rm, mkdtemp, writeFile } from 'node:fs/promises'
 
 import type { Pin, GitContext } from './git.ts'
 
-import { UsageError } from '../../index.ts'
+import { UsageError, unreachableHint } from '../../index.ts'
 import {
   git,
   attempt,
@@ -158,17 +158,21 @@ export async function commitAndPush(
     await git(worktree, ['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], inEnglish)
   } catch (error) {
     const detail = failure(error)
-    throw DENIED.test(detail)
+    // 连不上时 ssh 也会说「检查访问权限」：先认连不上
+    const hint = unreachableHint(detail, { target: '团队仓库' })
+    throw hint === undefined && DENIED.test(detail)
       ? new UsageError(
           `让管理员给你团队仓库的写权限，或者把改动发给有权限的人：没有权限推分支，你本地的内容没有动（${detail}）。`,
           { code: 'AI_PUSH_DENIED', cause: error },
         )
-      : new UsageError(`检查网络后重试：推送失败了，你本地的内容没有动（${detail}）。`, {
-          code: 'AI_PUSH_FAILED',
-          cause: error,
-        })
+      : new UsageError(pushFailed(detail, hint), { code: 'AI_PUSH_FAILED', cause: error })
   }
   return git(worktree, ['rev-parse', 'HEAD'], context)
+}
+
+function pushFailed(detail: string, hint: string | undefined): string {
+  const failed = `推送失败了，你本地的内容没有动（${detail}）。`
+  return hint === undefined ? `检查网络后重试：${failed}` : `${hint}\n${failed}`
 }
 
 /** 新建合并请求的网页；认不出是哪个平台时 undefined（不猜，免得给一个打不开的链接） */

@@ -11,8 +11,8 @@ import type { Generator } from './types.ts'
 import type { Context } from '../../index.ts'
 
 import { readGenerators } from './manifest.ts'
-import { rethrowAs, rejectEmpty, generateError } from './errors.ts'
 import { withProjectNames, unknownGenerators } from './project-names.ts'
+import { rethrowAs, rejectEmpty, generateError, unreachableLead } from './errors.ts'
 
 /** 两条子命令都有的上下文和参数 */
 type SourceContext = Pick<Context, 'config' | 'cwd' | 'log' | 'progress' | 'root' | 'signal'> & {
@@ -64,7 +64,7 @@ async function fetchTemplates({
     // await 在 try 里：拉取失败要在这里换成带 code 的报错
     return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))
   } catch (error) {
-    rethrowAs('FETCH_FAILED', error)
+    rethrowAs('FETCH_FAILED', error, unreachableLead(error))
   }
 }
 

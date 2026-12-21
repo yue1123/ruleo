@@ -221,6 +221,16 @@ describe('init', () => {
     expect(error?.code).toBe('AI_CLONE_FAILED')
     expect(error?.message).toMatch(/^检查团队仓库的地址和访问权限后重试/u)
   })
+
+  it('连不上（端口没人听）：第一句是检查网络和 VPN，说出连不上的 host', async () => {
+    const { exitCode, error } = await aiJson(workspaceProject(), 'init', 'http://127.0.0.1:1/x.git')
+    expect(exitCode).toBe(2)
+    expect(error?.code).toBe('AI_CLONE_FAILED')
+    expect(error?.message.split('\n')).toEqual([
+      '检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 127.0.0.1。',
+      expect.stringMatching(/^git clone http:\/\/127\.0\.0\.1:1\/x\.git 失败了/u),
+    ])
+  })
 })
 
 describe('pull：写进各工具的项目目录', () => {
@@ -530,6 +540,18 @@ describe('pull：团队仓库变了', () => {
     const { exitCode, stderr } = await ai(cwd, 'pull')
     expect(exitCode).toBe(0)
     expect(stderr).toContain('拉取团队仓库失败，用的是上次拉下来的版本')
+    expect(stderr).not.toContain('VPN')
+  })
+
+  it('团队仓库连不上：警告里说检查网络和 VPN', async () => {
+    install(home.current, ['claude'])
+    const { cwd } = await pulled()
+    const clone = path.join(home.current, projectData(home.current), 'team-repo')
+    git(clone, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/x.git')
+    const { exitCode, stderr } = await ai(cwd, 'pull')
+    expect(exitCode).toBe(0)
+    expect(stderr).toContain('拉取团队仓库失败，用的是上次拉下来的版本')
+    expect(stderr).toContain('检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 127.0.0.1。')
   })
 })
 

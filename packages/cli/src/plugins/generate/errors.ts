@@ -5,7 +5,7 @@
 
 import { TemplateError } from '@ruleo/templates'
 
-import { UsageError } from '../../index.ts'
+import { UsageError, unreachableHint } from '../../index.ts'
 
 export type GenerateErrorCode =
   // 调用方：来源
@@ -51,6 +51,13 @@ export function generateError(
 export function rethrowAs(code: GenerateErrorCode, error: unknown, lead = ''): never {
   if (error instanceof TemplateError) throw generateError(code, `${lead}${error.message}`, error)
   throw error
+}
+
+/** 拉取模板仓库是因为连不上而失败时，接在原文前面的一行改法（查地址、--ref 没有用）；别的失败是空的 */
+export function unreachableLead(error: unknown): string {
+  if (!(error instanceof TemplateError)) return ''
+  const hint = unreachableHint(error.message, { target: '模板仓库' })
+  return hint === undefined ? '' : `${hint}\n`
 }
 
 /**

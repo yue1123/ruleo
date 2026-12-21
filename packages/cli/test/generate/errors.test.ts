@@ -54,11 +54,10 @@ const CASES: Case[] = [
       '拉取模板仓库 /nonexistent/templates 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /nonexistent/templates）。',
   },
   {
-    name: '拉取失败：地址里的密码不写出来',
+    name: '拉取时连不上：先说检查网络和 VPN，地址里的密码不写出来',
     argv: ['list', '--source', `http://bob:${['s3', 'cr3t'].join('')}@127.0.0.1:9/templates.git`],
     code: 'GENERATE_FETCH_FAILED',
-    message:
-      '拉取模板仓库 http://***@127.0.0.1:9/templates.git 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote http://***@127.0.0.1:9/templates.git）。',
+    message: '检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 127.0.0.1。',
   },
   {
     name: '--source 是空的',

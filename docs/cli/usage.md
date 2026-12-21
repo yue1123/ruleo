@@ -451,7 +451,7 @@ pnpm ruleo ai init git@example.com:team/ai.git
 接入了。运行 pnpm ruleo ai pull 把团队的内容写进上面这些工具。
 ```
 
-「工具」一行是机器上装了的（家目录里有 `~/.claude`、`~/.cursor` 这些目录），没装的不写。然后同步：
+「工具」一行是机器上装了的（家目录里有 `~/.claude`、`~/.cursor` 这些目录），没装的不写。团队仓库要连 VPN 才能访问的，没连上时会怎样、分流时名单里放什么，见 [私有源和仓库要连 VPN 时](./install#vpn)。然后同步：
 
 ```sh
 pnpm ruleo ai pull

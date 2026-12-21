@@ -1224,7 +1224,7 @@ ruleo self-update --check    # 只查有没有新版本，加 --json 给程序�
 
 刚发布的版本，pnpm 可能不肯装：你设了 [`minimumReleaseAge`](https://pnpm.io/settings#minimumreleaseage) 时，pnpm 10 会直接拒绝（11 以后要再打开 `minimumReleaseAgeStrict`）。ruleo 不绕过这个设置，过了设定的时间再更新，或把 `@ruleo/cli` 加进 `minimumReleaseAgeExclude`。
 
-最新版本用 `pnpm view` 查，没装 pnpm 时用 `npm view`，源、token 和代理都按你的 `.npmrc`。Homebrew 装的用 `brew info` 查 formula 的版本：brew 只能升到 formula 里写的版本，tap 还没跟上时不提示装不上的新版本。`--json` 只能和 `--check` 一起用，`data` 是：
+最新版本用 `pnpm view` 查，没装 pnpm 时用 `npm view`，源、token 和代理都按你的 `.npmrc`；查询时显示「向包的源查询 ruleo 的最新版本」，连不上源时最多等 30 秒，报错第一行是检查网络和 VPN（见 [报错](#errors)）。Homebrew 装的用 `brew info` 查 formula 的版本：brew 只能升到 formula 里写的版本，tap 还没跟上时不提示装不上的新版本。`--json` 只能和 `--check` 一起用，`data` 是：
 
 ```ts
 interface UpdateCheck {
@@ -1248,7 +1248,7 @@ interface UpdateCheck {
 
 有新版本的提示画成圆角框，样子照 pnpm；终端太窄、放不下时只有文字。
 
-每 24 小时在后台查一次，不等结果，查到的下一次运行时才显示；所以发版以后，最多要过一天再加一次运行才看得到。查询失败时什么都不说，第二天再查。
+每 24 小时在后台查一次，不等结果，查到的下一次运行时才显示；所以发版以后，最多要过一天再加一次运行才看得到。查询失败时什么都不说，第二天再查：检查的时间在开始查之前就记下，连不上源（如没连 VPN）时，后台进程最多等 30 秒，不会拖慢当前的命令，也不会每条命令都再起一次。
 
 下面这些情况不查也不提示：由 [agent](#agent) 运行、CI（`CI` 有值）、没有接着终端（stdin、stdout、stderr 有一个不是）、`--json`、`--patch`、`--help`、命令出错。完全关掉设 `NO_UPDATE_NOTIFIER=1`。
 
@@ -1299,6 +1299,8 @@ ruleo completion --shell bash     # 指明给哪个装
 ## 报错 {#errors}
 
 退出码都是 `2`。`--json` 时在 `error.code` 里；`check`、`info` 里某条子命令自己出错时，在那一条的 `error.code` 里，其他的照常给出结果。
+
+要联网的几条（下表里的 `AI_CLONE_FAILED`、`AI_FETCH_FAILED`、`AI_PUSH_FAILED`、`CREATE_FETCH_FAILED`、`GENERATE_FETCH_FAILED`、`UPDATE_QUERY_FAILED`）失败时，ruleo 先看是不是连不上：域名解析不了、连接被拒、超时、网络不可达、握手时连接断了。是的话 code 不变，第一行换成检查网络、需要 VPN 的先连上，并说出连不上哪个 host（从 git、包管理器的输出里认，只写 host，不带地址里的用户名和密码），原来的说明和原文接在后面。鉴权失败、地址写错、源里没有这个包不算，第一行照旧。见 [私有源和仓库要连 VPN 时](./install#vpn)。
 
 | code                                                                     | 什么时候                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

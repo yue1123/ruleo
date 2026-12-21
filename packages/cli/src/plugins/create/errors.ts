@@ -1,12 +1,12 @@
 /**
  * create 的报错：都是 UsageError（使用者能修），code 带 `CREATE_` 前缀，`--json` 和测试按它区分。
  * 第一句是改法，只写参数不写命令名：`pnpm create @ruleo` 和 `pnpm ruleo create` 看到的是同一句。
- * @ruleo/templates 的报错（TemplateError）按出错的步骤归类，原文不改。
+ * @ruleo/templates 的报错（TemplateError）按出错的步骤归类，原文不改；拉取时连不上的，前面加一行改法。
  */
 
 import { TemplateError } from '@ruleo/templates'
 
-import { UsageError } from '../../index.ts'
+import { UsageError, unreachableHint } from '../../index.ts'
 
 export type CreateErrorCode =
   // 命令行
@@ -33,8 +33,12 @@ export function createError(code: CreateErrorCode, message: string, cause?: unkn
 
 /** TemplateError 换成带 `code` 的报错，其余的原样抛出 */
 export function rethrowAs(code: CreateErrorCode, error: unknown): never {
-  if (error instanceof TemplateError) throw createError(code, error.message, error)
-  throw error
+  if (!(error instanceof TemplateError)) throw error
+  // 连不上时查地址、--ref 没有用：第一行换成先把网络、VPN 连上
+  const hint =
+    code === 'FETCH_FAILED' ? unreachableHint(error.message, { target: '模板仓库' }) : undefined
+  const message = hint === undefined ? error.message : `${hint}\n${error.message}`
+  throw createError(code, message, error)
 }
 
 /** 执行 `step`，它抛出的 TemplateError 换成带 `code` 的报错 */

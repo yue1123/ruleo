@@ -179,6 +179,8 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 | `CREATE_MANIFEST_INVALID`   | `模板仓库根目录没有 templates.json`、`templates.json 的 …`、`升级 ruleo 后再运行` | `--source` 指向的不是模板仓库、清单写错、清单格式比 ruleo 新 |
 | `CREATE_WRITE_FAILED`       | 见下                                                                             | 组合模板或写入时出错                                        |
 
+连不上模板仓库（域名解析不了、超时等）时，`CREATE_FETCH_FAILED` 的第一行换成检查网络、需要 VPN 的先连上，并说出连不上的 host，原来的那句接在后面，见 [私有源和仓库要连 VPN 时](/cli/install#vpn)。
+
 `CREATE_WRITE_FAILED` 的几种报错：
 
 | 报错（开头）                           | 原因和改法                                                     |

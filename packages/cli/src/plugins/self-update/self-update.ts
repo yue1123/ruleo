@@ -15,7 +15,7 @@ import { defineRun, UsageError } from '../../index.ts'
 type UpdateContext = Context<typeof selfUpdateArguments>
 
 export const run = defineRun<typeof selfUpdateArguments>(async (context) => {
-  const { args, mode, self, updates } = context
+  const { args, mode, self, updates, progress } = context
   const installed = await updates.current()
   const { name, version, install } = installed
   if (args.check !== true && mode.json) {
@@ -29,7 +29,8 @@ export const run = defineRun<typeof selfUpdateArguments>(async (context) => {
     })
   }
 
-  const latest = await updates.latest()
+  // 要等包管理器联网，连不上源时最多等半分钟：说清楚在等什么
+  const latest = await progress('向包的源查询 ruleo 的最新版本', () => updates.latest())
   const manager = installed.install === 'global' ? installed.manager : undefined
   const data = { current: version, latest, install, ...(manager !== undefined && { manager }) }
   if (!gt(latest, version)) return { ok: true, data, text: `${version} 已经是最新版本。` }
@@ -80,7 +81,7 @@ async function updateGlobal(
   if (code !== 0) {
     // 发布时间的限制是使用者自己设的安全设置，不代替他绕过
     log.warn(
-      `没有更新，原因见上面 pnpm 的输出。如果是因为刚发布不久（minimumReleaseAge），过了你设的时间再运行，或把 ${name} 加进 minimumReleaseAgeExclude。`,
+      `没有更新，原因见上面 pnpm 的输出。连不上源（ENOTFOUND、ECONNREFUSED、ETIMEDOUT）时检查网络，需要连 VPN 才能访问的先连上。如果是因为刚发布不久（minimumReleaseAge），过了你设的时间再运行，或把 ${name} 加进 minimumReleaseAgeExclude。`,
     )
     return { ok: false, exitCode: code }
   }

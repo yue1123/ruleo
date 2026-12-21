@@ -129,7 +129,8 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
       env: registry.withPath(path.join(cwd, 'node_modules/.bin')),
     })
     expect(refused.exitCode, refused.output).toBe(2)
-    const command = /^在 (?<directory>.+) 里运行 (?<line>pnpm update \S+)：/mu.exec(refused.output)
+    // 不从行首匹配：前面可能是查最新版本时转圈留下的控制字符
+    const command = /在 (?<directory>\/\S+) 里运行 (?<line>pnpm update \S+)：/u.exec(refused.output)
     expect(command?.groups).toEqual({
       directory: cwd,
       line: 'pnpm update @ruleo/cli@1.4.0',
@@ -147,8 +148,9 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
     )
     const checked = await ruleo(['self-update', '--check'])
     expect(checked.exitCode).toBe(2)
+    // 端口没人听：连不上，先说检查网络和 VPN
     expect(checked.output).toContain(
-      '运行 pnpm view @ruleo/cli dist-tags.latest 看看网络和源对不对：查不到最新版本。\n',
+      '检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 127.0.0.1。\n查不到最新版本，问的是 pnpm view @ruleo/cli dist-tags.latest。\n',
     )
     const before = await ruleo(['info', 'layers'])
     expect(before.exitCode).toBe(0)
@@ -204,7 +206,7 @@ describe.skipIf(!hasPython)('发版 → 提示 → 更新 → 更新日志', () 
     const refused = await ruleo(['self-update'], { env: environment })
     expect(refused.exitCode, refused.output).toBe(2)
     expect(refused.output).not.toContain('$ pnpm add')
-    const matched = /^运行 (?<line>.+?)：ruleo 是用这个包管理器全局安装的/mu.exec(refused.output)
+    const matched = /运行 (?<line>[^\n]+?)：ruleo 是用这个包管理器全局安装的/u.exec(refused.output)
     const command = matched?.groups?.line
     expect(command, refused.output).toBeDefined()
     const updated = await execute((command ?? '').split(' '), { cwd, env: environment })

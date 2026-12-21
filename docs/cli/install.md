@@ -174,6 +174,32 @@ ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](./ref
 现在发布的包里还没有更新日志，更新以后只会显示版本号。见 [TODO：发版流程收进 CLI](/todo#release)。
 :::
 
+## 私有源和仓库要连 VPN 时 {#vpn}
+
+ruleo 自己不发网络请求，要联网的都交给 pnpm 和 git，代理按它们自己的配置（`.npmrc`、git 的 `http.proxy`）。会联网的只有这几处：
+
+| 什么时候                                                            | 连哪里                                          | 用什么     |
+| ------------------------------------------------------------------- | ----------------------------------------------- | ---------- |
+| 安装、`self-update`、后台查新版本                                   | `.npmrc` 里的源（`registry`、`@ruleo:registry`） | pnpm / npm |
+| `ai init`、`pull`、`pin`、`unpin`、`push`，以及会话开始时的自动同步 | 团队仓库（`ruleo ai status` 的「团队仓库」一行） | git        |
+| `create`、`generate`                                                | 模板仓库（`--source` 或 `generate.source`）     | git        |
+
+私有源、公司的 GitLab 只能在 VPN 里访问时，没连 VPN 就连不上：域名解析不了，或者一直等到超时。ruleo 认出是连不上时，报错的第一行会这样说（git 的原文接在后面）：
+
+```
+检查网络，需要连 VPN 才能访问的先连上，再重试：连不上 gitlab.corp.example。
+git clone https://gitlab.corp.example/team/ai.git 失败了（fatal: unable to access 'https://gitlab.corp.example/team/ai.git/': Could not resolve host: gitlab.corp.example）。
+```
+
+鉴权失败、地址写错这些不是网络的问题，报错照旧让你检查地址和权限。没连上时各处的表现：
+
+- `self-update`：显示「向包的源查询 ruleo 的最新版本」，最多等 30 秒，然后报错
+- 后台查新版本：什么都不说，第二天再查，不拖慢正在运行的命令
+- `ai pull` 和自动同步：用上次拉下来的版本照常同步，多一条警告；`ai init`、`pin`、`push` 报错，什么都不改
+- `create`、`generate`：报错，一个文件都不写
+
+VPN 设了分流（只让名单里的地址走 VPN）时，把上表里用到的域名放进名单：私有源的域名（`pnpm config get registry`、`pnpm config get @ruleo:registry` 看是哪个），团队仓库和模板仓库所在的域名（通常是公司的 GitLab）。名单按 IP 段写的，要包括这些域名解析出来的地址；这些域名只有公司的 DNS 解析得了时，DNS 查询也要走 VPN。git 用 SSH 地址（`git@host:…`）时，连的是 SSH 端口，名单限制端口的话也要放行。
+
 ## 命令补全 {#completion}
 
 全局安装以后，装一次补全，敲 `ruleo` 再按 Tab 就能补命令、子命令和参数：
