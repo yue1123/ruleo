@@ -97,7 +97,7 @@ describe('新建 issue 的页面', () => {
   it('GitHub：/issues/new?title=&body=', () => {
     expect(newIssuePage('https://github.com/fe/cli', issue)).toEqual({
       url: 'https://github.com/fe/cli/issues/new?title=%E6%A0%87%E9%A2%98%20%26%20%E9%97%AE%E9%A2%98&body=%E6%AD%A3%E6%96%87%20%231',
-      hasBody: true,
+      prefilled: 'all',
     })
   })
 
@@ -111,9 +111,12 @@ describe('新建 issue 的页面', () => {
 
   it('正文太长时只预填标题', () => {
     const page = newIssuePage('https://github.com/fe/cli', { title: 't', body: 'x'.repeat(9000) })
-    expect(page).toEqual({ url: 'https://github.com/fe/cli/issues/new?title=t', hasBody: false })
+    expect(page).toEqual({
+      url: 'https://github.com/fe/cli/issues/new?title=t',
+      prefilled: 'title',
+    })
     const fits = newIssuePage('https://github.com/fe/cli', { title: 't', body: 'x'.repeat(7900) })
-    expect(fits.hasBody).toBe(true)
+    expect(fits.prefilled).toBe('all')
     expect(fits.url.length).toBeLessThanOrEqual(MAX_URL_LENGTH)
   })
 
@@ -121,7 +124,7 @@ describe('新建 issue 的页面', () => {
     expect(hostOf('https://code.example.com/fe/cli')).toBeUndefined()
     expect(newIssuePage('https://code.example.com/fe/cli', issue)).toEqual({
       url: 'https://code.example.com/fe/cli/issues',
-      hasBody: false,
+      prefilled: 'none',
     })
   })
 })
@@ -136,7 +139,7 @@ describe('ruleo bug', () => {
     expect(result.data).toMatchObject({
       title: '[UNCAUGHT] ruleo check：有一个没被接住的异常：boom',
       url: expect.stringMatching(/^https:\/\/github\.com\/fe\/cli\/issues\/new\?title=/u),
-      hasBody: true,
+      prefilled: 'all',
       record: RECORD.id,
     })
     expect(calls).toEqual({ copied: [], opened: [] })
@@ -207,6 +210,28 @@ describe('ruleo bug', () => {
     )
     expect(calls.copied).toEqual([expect.stringMatching(/^## 发生了什么/u)])
     expect(result.text).toContain('从剪贴板粘贴正文')
+  })
+
+  it('认不出的托管：剪贴板里有标题和正文，不说预填了标题', async () => {
+    const { calls, plugin } = system()
+    const { result } = await inFakeTerminal(
+      (terminal) =>
+        runBug(plugin, {
+          mode: { interactive: true },
+          terminal,
+          args: { last: true },
+          bugs: fakeBugs([RECORD], {
+            homepage: undefined,
+            issues: 'https://code.example.com/fe/cli',
+          }),
+        }),
+      [],
+    )
+    expect(calls.opened).toEqual(['https://code.example.com/fe/cli/issues'])
+    expect(calls.copied).toEqual([expect.stringMatching(/^\[UNCAUGHT\] ruleo check：/u)])
+    expect(result.text).toContain('上面的内容已经复制到剪贴板')
+    expect(result.text).toContain('没有预填')
+    expect(result.text).not.toContain('只填了标题')
   })
 
   it('打不开浏览器时给出地址', async () => {

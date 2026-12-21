@@ -5,8 +5,8 @@
 
 import path from 'node:path'
 import { homedir } from 'node:os'
-import { it, expect, describe } from 'vitest'
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { it, vi, expect, describe } from 'vitest'
+import { mkdirSync, symlinkSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 
 import type { Io } from '../src/core/io.ts'
 import type { NewBug } from '../src/core/services/bug-records.ts'
@@ -181,6 +181,15 @@ describe('脱敏', () => {
     expect(redact(`at ${directory}/project/x.ts:1:2`)).toBe('at ~/project/x.ts:1:2')
     expect(redact(`cwd ${directory}`)).toBe('cwd ~')
     expect(redact(`${directory}x/y`)).toBe(`${directory}x/y`)
+  })
+
+  it('家目录是符号链接时，真实路径也换成 ~', () => {
+    const real = path.join(realpathSync(home.current), 'real-home')
+    const link = path.join(home.current, 'link-home')
+    mkdirSync(real)
+    symlinkSync(real, link)
+    vi.stubEnv('HOME', link)
+    expect(redact(`at ${real}/x.ts:1:2 cwd ${link}/y`)).toBe('at ~/x.ts:1:2 cwd ~/y')
   })
 
   it('网址里的用户名和密码去掉', () => {

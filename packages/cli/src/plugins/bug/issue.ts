@@ -93,10 +93,12 @@ function fence(text: string, language = ''): string {
 /** 浏览器和服务端对地址长度有限制（常见的约 8000 字符）：超过时只预填标题，正文让人去剪贴板粘贴 */
 export const MAX_URL_LENGTH = 8000
 
+/** 预填了什么：`all` 标题和正文，`title` 只有标题（正文太长），`none` 什么都没填（认不出是哪种托管） */
+export type Prefilled = 'all' | 'title' | 'none'
+
 export interface NewIssuePage {
   url: string
-  /** 地址里带着正文；false 时只预填了标题（或什么都没填），正文要粘贴 */
-  hasBody: boolean
+  prefilled: Prefilled
 }
 
 /**
@@ -125,7 +127,7 @@ export function newIssuePage(repository: string, { title, body }: Issue): NewIss
       { title, body },
     )
   }
-  return { url: `${repository}/issues`, hasBody: false }
+  return { url: `${repository}/issues`, prefilled: 'none' }
 }
 
 /** 带上正文太长时只带标题 */
@@ -135,8 +137,8 @@ function fit(
   { title, body }: Issue,
 ): NewIssuePage {
   const full = `${base}?${query(parameters({ title, body }))}`
-  if (full.length <= MAX_URL_LENGTH) return { url: full, hasBody: true }
-  return { url: `${base}?${query(parameters({ title }))}`, hasBody: false }
+  if (full.length <= MAX_URL_LENGTH) return { url: full, prefilled: 'all' }
+  return { url: `${base}?${query(parameters({ title }))}`, prefilled: 'title' }
 }
 
 /** 空格写成 %20 而不是 +：两边都认，复制出来也好读 */

@@ -9,7 +9,15 @@
 
 import path from 'node:path'
 import { homedir } from 'node:os'
-import { rmSync, mkdirSync, renameSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  rmSync,
+  mkdirSync,
+  renameSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 
 import type { BugRecord } from '../../api/context.ts'
 
@@ -109,22 +117,29 @@ export function redactRecord<Value>(value: Value): Value {
  * 记录会贴进公开的 issue：
  * - 格式明确的密钥换成种类（和 `ruleo ai push` 推回之前找的是同一份规则）
  * - 网址里的用户名和密码去掉（`https://user:token@host`、`https://token@host`）
- * - 家目录换成 `~`：路径里常有用户名
+ * - 家目录换成 `~`：路径里常有用户名。家目录是符号链接时，解析过的真实路径（堆栈、realpath 过的项目路径）也换
  */
 export function redact(text: string): string {
   const home = homedir()
   // 先去掉网址里的：用户名的位置上是 token 时，整段去掉比换成种类干净
   let redacted = redactSecrets(text.replaceAll(/\b([a-z][a-z\d+.-]*:\/\/)[^\s/@'"]+@/giu, '$1'))
   // 家目录是 / 或空的（容器里）时换了反而把路径弄乱
-  if (home.length > 1) {
-    const prefixes = new Set([home, home.replaceAll('\\', '/')])
-    for (const prefix of prefixes) {
-      // 后面要是路径的分隔或者到头了：/Users/dh 不能把 /Users/dhx 换掉一半
-      const pattern = new RegExp(`${escapeRegExp(prefix)}(?=[\\\\/\\s"'\`:)]|$)`, 'gmu')
-      redacted = redacted.replace(pattern, '~')
-    }
+  const homes = home.length > 1 ? [home, realPath(home)] : []
+  const prefixes = new Set(homes.flatMap((each) => [each, each.replaceAll('\\', '/')]))
+  for (const prefix of prefixes) {
+    // 后面要是路径的分隔或者到头了：/Users/dh 不能把 /Users/dhx 换掉一半
+    const pattern = new RegExp(`${escapeRegExp(prefix)}(?=[\\\\/\\s"'\`:)]|$)`, 'gmu')
+    redacted = redacted.replace(pattern, '~')
   }
   return redacted
+}
+
+function realPath(file: string): string {
+  try {
+    return realpathSync(file)
+  } catch {
+    return file
+  }
 }
 
 /** Node 22 还没有 RegExp.escape */

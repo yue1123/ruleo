@@ -1310,20 +1310,21 @@ ruleo bug --last   # 直接用最近的一条
 
 报错从哪来：多半是 ruleo 自己的问题时（报错后面写着「运行 pnpm ruleo bug」的那些），ruleo 把这次报错记进 `~/.ruleo/bugs/`，一次一个 JSON 文件，只留最近 10 条。记的是时间、ruleo 和 Node 的版本、系统、ruleo 是怎么装的、运行的命令、`code`、报错和沿 `cause` 的完整堆栈（不加 `--debug` 也记全）、出错的内置命令。写之前脱敏：
 
-- 家目录换成 `~`
+- 家目录换成 `~`（家目录是符号链接时，它指向的真实路径也换）
 - 网址里的用户名和密码去掉（`https://user:token@host` → `https://host`）
 - 格式明确的密钥（GitHub、GitLab、npm 的 token，私钥，JWT 等，和 [`ai push`](#ai-push) 查的是同一份）换成 `[去掉的密钥：种类]`
 
 脱敏只认格式明确的，报错里自己写出的公司内部地址、项目名不会去掉：提交之前看一遍。记不下来（家目录只读）不影响报错和退出码。
 
-| 谁在运行        | 做什么                                                                                              |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| 终端前的人      | 先在终端里显示要提交的内容，再复制到剪贴板、在浏览器里打开预填好标题和正文的新建 issue 页面         |
-| agent、CI、管道 | 不开浏览器、不动剪贴板，输出内容和新建 issue 的地址                                                 |
-| `--json`        | 同上，`data` 是 `{ title: string; body: string; url?: string; hasBody?: boolean; record?: string }` |
+| 谁在运行        | 做什么                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 终端前的人      | 先在终端里显示要提交的内容，再复制到剪贴板、在浏览器里打开预填好标题和正文的新建 issue 页面                              |
+| agent、CI、管道 | 不开浏览器、不动剪贴板，输出内容和新建 issue 的地址                                                                      |
+| `--json`        | 同上，`data` 是 `{ title: string; body: string; url?: string; prefilled?: 'all' \| 'title' \| 'none'; record?: string }` |
 
 - 剪贴板：macOS 用 `pbcopy`，Windows 用 `clip`，Linux 依次试 `wl-copy`（Wayland）、`xclip`、`xsel`；都没有时（如 ssh 登录的服务器上）用 OSC 52 让终端复制，终端不支持的话从屏幕上手动复制
-- 新建 issue 的页面按 ruleo 的仓库地址认：域名里有 `github` 是 GitHub（`/issues/new?title=&body=`），有 `gitlab` 是 GitLab（`/-/issues/new?issue[title]=&issue[description]=`），都不是时只打开 issues 页面。地址超过 8000 个字符（堆栈很长）时只预填标题，`hasBody` 是 `false`，正文从剪贴板粘贴
+- 浏览器：macOS 用 `open`，Windows 用 `rundll32`，Linux 用 `xdg-open`；命令在 1.5 秒内以非 0 退出（如没有图形界面）时算打不开，输出地址让人自己打开
+- 新建 issue 的页面按 ruleo 的仓库地址认：域名里有 `github` 是 GitHub（`/issues/new?title=&body=`），有 `gitlab` 是 GitLab（`/-/issues/new?issue[title]=&issue[description]=`），都不是时只打开 issues 页面、什么都不填（`prefilled` 是 `'none'`，剪贴板里是标题和正文）。地址超过 8000 个字符（堆栈很长）时只预填标题，`prefilled` 是 `'title'`，剪贴板里只有正文
 - ruleo 还没有配置仓库地址时没有 `url`，只输出、复制内容，提示把它发给 ruleo 的维护者
 - `record` 是用的那条记录的 id；只整理环境信息时没有。在选择列表里按 Esc 取消，退出码 `130`
 
