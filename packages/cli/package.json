@@ -47,6 +47,23 @@
     "simulate-update": "node test/updates/simulate.ts",
     "simulate-update:tour": "node test/updates/tour.ts"
   },
+  "ruleoCommands": [
+    "ai",
+    "changelog",
+    "check",
+    "completion",
+    "create",
+    "g",
+    "generate",
+    "i18n",
+    "info",
+    "r",
+    "run",
+    "self-update",
+    "td",
+    "turbo-discover",
+    "up"
+  ],
   "turboDiscover": {
     "scripts": {
       "simulate-update": {

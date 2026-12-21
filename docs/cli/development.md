@@ -198,7 +198,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 
 `bin.ts` 先用 `launch.ts` 决定这次由哪一份 ruleo 执行，再分两路：
 
-- **交给项目里的那一份**：从当前目录往上找 `node_modules/@ruleo/cli`（按目录和真实路径找，`exports` 里没有 `./package.json`），和正在运行的不是同一个包目录时，在同一个进程里 `import` 它 `package.json` 里 `bin.ruleo` 指向的文件，`bin.ts` 后面的都不再执行。被交过去的那一份有自己的进程外壳，所以 `bin.ts` 在这之前什么都不注册（信号、警告的处理、编译缓存）。`self-update`、`changelog`（含别名 `up`）不交，名字写死在 `launch.ts` 的 `OWN_INSTALL_COMMANDS`：这时内核还没加载，认不了注册表，`test/launch.test.ts` 确认它和 self-update 插件的声明对得上
+- **交给项目里的那一份**：从当前目录往上找 `node_modules/@ruleo/cli`（按目录和真实路径找，`exports` 里没有 `./package.json`），和正在运行的不是同一个包目录时，在同一个进程里 `import` 它 `package.json` 里 `bin.ruleo` 指向的文件，`bin.ts` 后面的都不再执行。被交过去的那一份有自己的进程外壳，所以 `bin.ts` 在这之前什么都不注册（信号、警告的处理、编译缓存）。`self-update`、`changelog`（含别名 `up`）不交，名字写死在 `launch.ts` 的 `OWN_INSTALL_COMMANDS`：这时内核还没加载，认不了注册表，`test/launch.test.ts` 确认它和 self-update 插件的声明对得上。项目里的那份没有这条内置命令时也不交：两边都读 `package.json` 的 `ruleoCommands`（内置命令的名字和别名，同一个测试对照 `BUILTIN_PLUGINS`）
 - **不交**：动态加载 `shell.ts`，调用 `start(入口)`。入口的路径交给内核当 `self.script`，不能用 `shell.ts` 自己的路径：构建以后它是带哈希的分块，写进别的工具的命令（hook、补全）要指向 `bin.mjs`
 
 `bin.ts` 里不能静态引用内核和进程外壳：编译缓存要在加载内核之前打开，静态 import 会先于它执行；交出去的时候进程外壳一样都不能注册。`launch.ts` 只用 `node:` 的模块、同步读几个 `package.json`，不读 `process`，要用的由 `bin.ts` 传进去。
@@ -212,7 +212,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 内置命令也是插件，用的是和外部插件 [同一套 API](./plugin-api)，区别只是放在包里、默认注册。照着做：
 
 1. **建目录** `src/plugins/<名字>/`：`index.ts` 只放声明（`definePlugin`、`defineArguments` 从 `../../index.ts` 引入），每条命令或子命令的 `run` 放在旁边的同名文件里
-2. **注册**：在 `src/plugins/index.ts` 的 `BUILTIN_PLUGINS` 里加一项。顺序就是帮助里命令的顺序
+2. **注册**：在 `src/plugins/index.ts` 的 `BUILTIN_PLUGINS` 里加一项。顺序就是帮助里命令的顺序。命令名和别名按字母顺序加进本包 `package.json` 的 `ruleoCommands`：全局的 ruleo 靠它知道项目里的版本有没有这条命令（`test/launch.test.ts` 守着）
 3. **报错**：使用者能修的抛 `UsageError`，带上插件自己的 `code`（`名字_*`），第一行写改法
 4. **测试**放在 `test/<名字>/`，用 `runCli` 在临时项目里真实运行；`test/cli.test.ts` 里有两处写了内置命令的清单和数量（`--help --json`、`--debug`），要跟着改
 5. **文档**：[命令一览](./#commands)、[使用](./usage)、[命令参考](./reference)（参数、`--json` 的字段、报错表里的 code）、包里的 README、仓库根目录的 `CLAUDE.md`

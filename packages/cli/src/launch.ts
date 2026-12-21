@@ -1,7 +1,7 @@
 /**
  * 这次该由哪一份 ruleo 执行：全局安装的 ruleo 在装了 ruleo 的项目里，把命令交给项目里的那一份
  * （nuxi 的做法），项目锁定的版本才是团队和 CI 用的版本，也读得懂项目的 ruleo.config.ts 和插件。
- * 项目里的比全局的旧也照样交。
+ * 项目里的比全局的旧也照样交；只有项目里的那份还没有这条内置命令时用全局的（nuxi 的 supportsCommand）。
  *
  * bin.ts 在加载进程外壳和内核之前调用，所以这里只用 node: 的模块、只做同步的文件读取，
  * 不读 process：要用的由 bin.ts 传进来。不交时说明原因，`--debug` 时打出来。
@@ -41,6 +41,12 @@ interface Package {
   version: string
   /** ruleo 的入口 */
   entry: string | undefined
+  /**
+   * 内置命令的名字和别名，来自 package.json 的 `ruleoCommands`（和注册的内置插件对得上，test/launch.test.ts 守着）。
+   * 放在 package.json 里：这里本来就要读它，不多读文件，也不用加载内核；发布的包里一定有它。
+   * 没有这个字段的旧版本是 undefined：认不出它有哪些命令
+   */
+  commands: readonly string[] | undefined
 }
 
 export type Launch =
@@ -74,6 +80,16 @@ export function decideLaunch({ argv, env, cwd, entry }: LaunchInput): Launch {
   const target = readPackage(installed)
   if (target?.entry === undefined) {
     return keep(`项目里的 ${installed} 装得不完整，找不到 ruleo 的入口`)
+  }
+  // 全局这份的内置命令、项目那份太旧还没有：交过去只会报找不到命令。团队插件的命令、__complete 照旧交：
+  // 它们不在清单里，由项目那份按 ruleo.config.ts 认；没有清单的旧版本判断不了，也照旧交
+  if (
+    command !== undefined &&
+    current.commands?.includes(command) === true &&
+    target.commands !== undefined &&
+    !target.commands.includes(command)
+  ) {
+    return keep(`项目里的 ruleo ${target.version}（${installed}）没有 ${command} 这条命令`)
   }
   return { delegate: true, target: { ...target, entry: target.entry }, current }
 }
@@ -113,11 +129,15 @@ function findInstalled(name: string, cwd: string): string | undefined {
 
 function readPackage(directory: string): Package | undefined {
   try {
-    const { name, version, bin } = JSON.parse(
+    const { name, version, bin, ruleoCommands } = JSON.parse(
       readFileSync(path.join(directory, 'package.json'), 'utf8'),
-    ) as { name?: unknown; version?: unknown; bin?: unknown }
+    ) as { name?: unknown; version?: unknown; bin?: unknown; ruleoCommands?: unknown }
     if (typeof name !== 'string' || typeof version !== 'string') return undefined
-    return { directory, name, version, entry: binEntry(directory, bin) }
+    const commands =
+      Array.isArray(ruleoCommands) && ruleoCommands.every((each) => typeof each === 'string')
+        ? (ruleoCommands as string[])
+        : undefined
+    return { directory, name, version, entry: binEntry(directory, bin), commands }
   } catch {
     return undefined
   }

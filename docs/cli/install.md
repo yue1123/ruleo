@@ -83,6 +83,7 @@ $ ruleo check --debug
 ```
 
 - 项目里的比全局的旧也照样交：版本由项目锁定，团队和 CI 用的是它，项目的 `ruleo.config.ts` 和插件也是照它写的。新版本的提示也按项目里的那份给，让你在项目里运行 `pnpm update`
+- 例外是项目里的那份太旧、还没有这条内置命令（比如全局的新加了 `completion`）：这条命令用全局的执行，不然交过去只会报找不到命令。团队插件的命令照样交给项目里的那份
 - `self-update`、`changelog`（和别名 `up`）不交：它们管的是全局安装本身
 - 交是在同一个进程里，不多起一个 Node，几乎不多花时间
 - 想用全局的那份，设 `RULEO_USE_GLOBAL=1`：`RULEO_USE_GLOBAL=1 ruleo check`

@@ -541,6 +541,42 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ delegated（p）\nundefined\n' })
   })
 
+  describe('项目里的那份有没有这条内置命令（package.json 的 ruleoCommands）', () => {
+    /** 项目里的假 ruleo，`commands` 是它 package.json 里的 ruleoCommands；不写就是没有这份数据的旧版本 */
+    const withCommands = (commands?: string[]) =>
+      project({
+        ...PROCESS_PROJECT,
+        ...FAKE_RULEO,
+        'node_modules/@ruleo/cli/package.json': {
+          name: '@ruleo/cli',
+          version: '9.9.9',
+          bin: { ruleo: './bin.mjs' },
+          ...(commands !== undefined && { ruleoCommands: commands }),
+        },
+      })
+
+    it('没有：用全局的执行，--debug 时说明', () => {
+      const cwd = withCommands(['check'])
+      const { status, stdout, stderr } = runBin(cwd, ['info', '--help', '--debug'])
+      expect(status).toBe(0)
+      expect(stdout).toContain('用法：pnpm ruleo info')
+      expect(stderr.split('\n', 1)[0]).toBe(
+        `[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}）没有 info 这条命令`,
+      )
+    })
+
+    it.each([
+      ['有：交', ['check', 'info'], ['info', '--help']],
+      ['团队插件的命令不在清单里：交，由项目里的那份认', ['check'], ['ok']],
+      ['补全：交', ['check'], ['__complete', 'in']],
+      ['没有这份数据的旧版本：判断不了，交', undefined, ['info', '--help']],
+    ])('%s', (_, commands, argv) => {
+      const { status, stdout } = runBin(withCommands(commands), argv)
+      expect(status).toBe(7)
+      expect(JSON.parse(stdout)).toMatchObject({ argv })
+    })
+  })
+
   it('项目里的装得不完整（找不到入口）：用正在运行的这一份', () => {
     const cwd = project({
       ...PROCESS_PROJECT,

@@ -173,6 +173,9 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 命令是 `self-update`、`up`、`changelog`                                 | 正在运行的             |
 | 设了 `RULEO_USE_GLOBAL`（非空，不是 `0`、`false`）                       | 正在运行的             |
 | 项目里的装得不完整：读不到 `package.json`，或 `bin.ruleo` 指向的文件不在 | 正在运行的             |
+| 命令是正在运行的这份的内置命令，项目里的那份的清单里没有它              | 正在运行的             |
+
+内置命令的清单是 `@ruleo/cli` 的 `package.json` 里的 `ruleoCommands`（命令名和别名）。只按命令名比，子命令不比；不在清单里的命令（团队插件的命令、补全用的 `__complete`）照样交，由项目里的那份按 `ruleo.config.ts` 认；项目里的太旧、`package.json` 里还没有这个字段时判断不了，也照样交。
 
 `--debug` 时 stderr 的第一行写明用的是哪一份、什么版本（包目录），没交的写明原因。
 
