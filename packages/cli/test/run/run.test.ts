@@ -8,6 +8,7 @@ import { it, expect, describe } from 'vitest'
 import { statSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { run } from '../../src/plugins/run/index.ts'
+import { KEYS, inFakeTerminal } from '../terminal.ts'
 import { runCli, runCommand } from '../../src/testing.ts'
 import { project, useHome, workspace, failureOf, packageJson } from '../helpers.ts'
 
@@ -194,6 +195,33 @@ describe('写了包和脚本：直接运行', () => {
     expect(shown(stdout).argv).toEqual(['--json', '--help', 'a b', "it's"])
     // 等价命令照着敲也对：带空格和引号的词加了引号
     expect(stderr).toBe(`$ pnpm --filter @demo/web run show --json --help 'a b' 'it'\\''s'\n`)
+  })
+})
+
+describe('从选择列表里选出来的：先补一行不用选的 ruleo 命令', () => {
+  /** 在假终端里打开列表，搜索框预先填好 `query`，等第一帧画好后回车 */
+  function pickInTerminal(cwd: string, query: string) {
+    return inFakeTerminal(
+      (terminal) => runCli(['run', query], { cwd, terminal }),
+      [{ until: 'esc exit', keys: [KEYS.enter] }],
+    )
+  }
+
+  it('子包写包名，接着照常打等价的 pnpm 命令', async () => {
+    const root = workspace(FILES)
+    const { exitCode, stdout, stderr } = await pickInTerminal(root, 'web show')
+    expect(exitCode, stderr).toBe(0)
+    expect(shown(stdout).cwd).toBe(path.join(root, 'packages/web'))
+    expect(stderr).toBe(
+      '下次直接运行：pnpm ruleo run @demo/web show\n$ pnpm --filter @demo/web run show\n',
+    )
+  })
+
+  it('根目录的脚本写 .', async () => {
+    const root = workspace(FILES)
+    const { exitCode, stderr } = await pickInTerminal(path.join(root, 'packages/web'), 'root hello')
+    expect(exitCode, stderr).toBe(0)
+    expect(stderr).toBe('下次直接运行：pnpm ruleo run . hello\n$ pnpm -w run hello\n')
   })
 })
 

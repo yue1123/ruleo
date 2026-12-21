@@ -3,11 +3,12 @@
  */
 
 import path from 'node:path'
-import { it, expect } from 'vitest'
+import { it, expect, describe } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
 import { KEYS, inFakeTerminal } from '../terminal.ts'
+import { shellQuote } from '../../src/plugins/create/shell.ts'
 import { BASIC_REPO, emptyDirectory, templateRepository } from './helpers.ts'
 
 const { down: DOWN, enter: ENTER, escape: ESCAPE } = KEYS
@@ -48,6 +49,64 @@ it('没写目录和模板时依次询问，按选中的模板生成', async () =
   }
   expect(packageJson.name).toBe('my-lib')
   expect(packageJson.ruleo.template.name).toBe('lib')
+})
+
+describe('问过以后给出等价的参数，下次照着写就不用回答', () => {
+  const HINT = '下次不用回答问题，加上参数'
+
+  it('目录和模板都问过：给出目录、--template 和这次写了的 --source', async () => {
+    const cwd = emptyDirectory()
+    const source = templateRepository(TWO_TEMPLATES)
+    const { exitCode, stdout, stderr } = await createInTerminal(
+      cwd,
+      ['--source', source],
+      [
+        { until: '项目目录', keys: [...'my-lib', ENTER] },
+        { until: '选择模板', keys: [DOWN, ENTER] },
+      ],
+    )
+    expect(exitCode, stderr).toBe(0)
+    expect(stdout).toContain(`  ${HINT}  my-lib --template lib --source ${shellQuote(source)}\n`)
+  })
+
+  it('只问了模板：目录照写的带上', async () => {
+    const cwd = emptyDirectory()
+    const source = templateRepository(TWO_TEMPLATES)
+    const { exitCode, stdout, stderr } = await createInTerminal(
+      cwd,
+      ['app', '--source', source],
+      [{ until: '选择模板', keys: [ENTER] }],
+    )
+    expect(exitCode, stderr).toBe(0)
+    expect(stdout).toContain(`  ${HINT}  app --template app --source ${shellQuote(source)}\n`)
+  })
+
+  it('目录和模板都写了：没有这一行', async () => {
+    const cwd = emptyDirectory()
+    const { exitCode, stdout, stderr } = await createInTerminal(
+      cwd,
+      ['app', '--template', 'lib', '--source', templateRepository(TWO_TEMPLATES)],
+      [],
+    )
+    expect(exitCode, stderr).toBe(0)
+    expect(stdout).toContain('已创建 app')
+    expect(stdout + stderr).not.toContain(HINT)
+  })
+
+  it('--json：问过也没有这一行，data 里也没有', async () => {
+    const cwd = emptyDirectory()
+    const { exitCode, stdout, stderr } = await createInTerminal(
+      cwd,
+      ['--json', '--source', templateRepository(TWO_TEMPLATES)],
+      [
+        { until: '项目目录', keys: [...'my-app', ENTER] },
+        { until: '选择模板', keys: [ENTER] },
+      ],
+    )
+    expect(exitCode, stderr).toBe(0)
+    expect(stdout + stderr).not.toContain(HINT)
+    expect(stdout).not.toContain('--template')
+  })
 })
 
 it('目录不合法时在提问里提示，不往下走；取消时以 130 退出，什么都不写', async () => {

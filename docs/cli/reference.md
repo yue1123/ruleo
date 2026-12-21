@@ -464,6 +464,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 - 在包目录里起 `pnpm run <脚本> [参数…]`，stdin、stdout、stderr 都交给它；从仓库里哪个目录起都和 `cd 包目录 && pnpm run <脚本>` 一样，pre / post 钩子照跑
 - Windows 上 pnpm 是 `pnpm.cmd`，经 `cmd.exe` 起，参数照原样交给脚本
+- 从列表里选出来的，先在 stderr 打一行不用再选的命令 `下次直接运行：pnpm ruleo run <包> <脚本>`（子包写包名，根目录写 `.`，没写 `name` 的写目录）；直接写了包和脚本、再运行一次的没有这一行
 - 先在 stderr 打一行等价的命令（不上色）：子包是 `$ pnpm --filter <包名> run <脚本> [参数…]`（`package.json` 没写 `name` 的是 `$ pnpm -C <绝对路径> run …`，`--filter` 找不到它），根目录是 `$ pnpm -w run <脚本>`（不是 monorepo 时没有 `-w`）
 - 退出码是脚本的退出码；脚本被信号结束时是 128 + 信号编号
 - 按 `Ctrl+C` 时由脚本自己处理，ruleo 等它退出；只发给 ruleo 的 SIGTERM 转给脚本

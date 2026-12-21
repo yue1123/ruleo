@@ -292,10 +292,11 @@ pnpm ruleo run
 - 命中的字母加下划线，光标所在的那一行在后面显示命令
 - `↑` `↓` 移动，`Esc` 或 `Ctrl+C` 取消，取消后屏幕上什么都不留
 
-回车以后列表收起，只留下选中的那一行，接着是实际运行的命令：
+回车以后列表收起，只留下选中的那一行，接着是不用再选、直接运行它的 ruleo 命令（写进脚本、交给 agent 时照着写），和实际运行的命令：
 
 ```
 ❯ cli typecheck
+下次直接运行：pnpm ruleo run @ruleo/cli typecheck
 $ pnpm --filter @ruleo/cli run typecheck
 ```
 

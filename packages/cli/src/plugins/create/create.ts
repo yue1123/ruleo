@@ -77,8 +77,9 @@ export const run = defineRun<typeof createArguments>(async (context) => {
     const { templates } = await asCreateError('MANIFEST_INVALID', () =>
       readManifest(fetched.directory),
     )
+    const given = findTemplate(context, templates)
     const template =
-      findTemplate(context, templates) ??
+      given ??
       (await chooseTemplate(
         { terminal: requireTerminal(context, templates), signal: context.signal },
         templates,
@@ -96,7 +97,8 @@ export const run = defineRun<typeof createArguments>(async (context) => {
         }),
       ),
     )
-    return report(context, { directory, template, fetched, result })
+    const isAsked = args.directory === undefined || given === undefined
+    return report(context, { directory, template, fetched, result, isAsked })
   } finally {
     fetched.cleanup()
   }
@@ -201,11 +203,13 @@ interface Created {
   template: Template
   fetched: FetchedSource
   result: GenerateResult
+  /** 目录或模板是在终端里问出来的 */
+  isAsked: boolean
 }
 
 function report(
-  { cwd, mode }: CreateContext,
-  { directory, template, fetched, result }: Created,
+  { args, cwd, mode }: CreateContext,
+  { directory, template, fetched, result, isAsked }: Created,
 ): Result {
   const absolute = path.resolve(cwd, directory)
   const relative = path.relative(cwd, absolute)
@@ -235,8 +239,35 @@ function report(
     '',
     `  ${muted('接下来')}`,
     ...next.map((command) => `    ${command}`),
+    // 问过才给，写全了参数的不需要；只给终端前的人：提问只在有终端时（agent、CI 里没有），--json 的 text 也不给
+    ...(isAsked && !mode.json
+      ? [
+          '',
+          `  ${muted('下次不用回答问题，加上参数')}  ${answeredArguments(args, directory, template)}`,
+        ]
+      : []),
   ].join('\n')
   return { ok: true, data, text }
+}
+
+/**
+ * 和这次的回答等价的参数，照着复制就能运行。只给参数、不给命令名：`pnpm create @ruleo` 和 `ruleo create`
+ * 进来的都走到这里，分不出是哪一种（见 index.ts）。--source、--ref 只在这次写了时带上，没写的下次照样按同样的顺序找
+ */
+function answeredArguments(
+  { source, ref }: CreateContext['args'],
+  directory: string,
+  template: Template,
+): string {
+  return [
+    directory,
+    '--template',
+    template.name,
+    ...(source === undefined ? [] : ['--source', source]),
+    ...(ref === undefined ? [] : ['--ref', ref]),
+  ]
+    .map((word) => shellQuote(word))
+    .join(' ')
 }
 
 /** 生成的项目里常用的脚本，没有的不提 */

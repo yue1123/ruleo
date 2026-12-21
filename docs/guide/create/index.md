@@ -35,7 +35,7 @@ CLI 里没有模板，每次运行时现拉。目录名和目标目录在拉取�
 | `--source`       | 模板仓库的 git 地址                 | 用 `ruleo.config.ts` 的 `generate.source`；也没有时报错，现在还没有默认值 |
 | `--ref`          | 模板的版本，见 [模板从哪里来](#ref) | `main` 分支                                                              |
 
-只有在终端里运行时才会询问。CI、AI agent 和管道里，目录和 `--template` 都要写，否则直接报错：
+只有在终端里运行时才会询问，问过的在创建完以后给出等价的参数（如 `my-app --template vue-app --source <模板仓库地址>`），下次加上就不用回答。CI、AI agent 和管道里，目录和 `--template` 都要写，否则直接报错：
 
 ```
 加上 --template <模板>：没有终端（CI、agent、管道）时不能选择。可选的模板：

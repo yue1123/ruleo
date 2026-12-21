@@ -71,6 +71,14 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
     pnpm verify
 ```
 
+在终端里回答过目录或模板的，最后多一行和这次回答等价的参数，下次加上就不用再回答（写进脚本、交给 agent 时用）：
+
+```
+  下次不用回答问题，加上参数  my-app --template vue-app --source /Users/me/fe-templates
+```
+
+只给参数、不带命令名：`pnpm create @ruleo` 和 `pnpm ruleo create` 运行的是同一份代码，分不出是哪一种，两种写法后面接的参数一样。`--source`、`--ref` 只在这次写了时带上；带空格这类字符的加引号。`--json` 时没有这一行。
+
 目标目录已经在一个 git 仓库里时多一行「目标目录已经在一个 git 仓库里，没有执行 git init」。目标目录在一个 pnpm 工作区里时，stderr 上先提醒一句（状态是 `⚠`，照样生成）：生成的是一个独立的仓库，往已有的仓库里加包应该用 `ruleo generate`。
 
 `--json` 时 `items[0].data` 是：

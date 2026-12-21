@@ -198,6 +198,7 @@ process.stdin.once('data', (data) => {
       { write: 'hello\r' },
     ])
     expect(exitCode, output).toBe(7)
+    expect(output).toContain('下次直接运行：pnpm ruleo run web echoline')
     expect(output).toContain('$ pnpm --filter web run echoline')
     expect(output).toContain(String.raw`GOT "hello\n" tty=true`)
     sttyUnchanged()
@@ -211,6 +212,7 @@ process.stdin.once('data', (data) => {
       { write: 'hi\r' },
     ])
     expect(exitCode, output).toBe(7)
+    expect(output).toContain('下次直接运行：pnpm ruleo run web echoline')
     expect(output).toContain('$ pnpm --filter web run echoline')
     expect(output).toContain(String.raw`GOT "hi\n" tty=true`)
     sttyUnchanged()

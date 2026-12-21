@@ -83,7 +83,7 @@ async function rerun(context: RunContext): Promise<Result> {
 
 /** 打开选择列表，写了的词预先填进搜索框 */
 async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
-  const { args, cwd, mode, signal, workspace } = context
+  const { args, cwd, log, mode, signal, workspace } = context
   const packages = await workspace.packages()
   const current = await workspace.packageOf(cwd)
   const chosen = await pickScript(toEntries(packages), {
@@ -95,7 +95,17 @@ async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
   })
   // 取消（Esc、Ctrl+C）：和在 shell 里按 Ctrl+C 一样以 130 退出，什么都不输出
   if (chosen === undefined) return { ok: false, exitCode: 130 }
+  // 选出来的才给：下次照着敲（写进脚本、交给 agent）就不用再选。列表只在有终端时打开，agent、CI、--json 里不会有这一行
+  log.info(`下次直接运行：${directCommand(chosen, args.args)}`)
   return execute(context, chosen, args.args, packages.length > 1)
+}
+
+/** 不经列表、直接运行同一个脚本的 ruleo 命令。包写名字；根目录写 `.`，没写 name 的包写目录 */
+function directCommand({ package: owner, script }: ScriptEntry, scriptArguments: string[]): string {
+  const target = owner.isRoot ? '.' : owner.isUnnamed === true ? owner.dir : owner.name
+  // 给脚本的参数写在 `--` 后面，和直接运行的写法一样
+  const extra = scriptArguments.length === 0 ? [] : ['--', ...scriptArguments]
+  return ['pnpm', 'ruleo', 'run', target, script, ...extra].map((word) => quote(word)).join(' ')
 }
 
 async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<never> {
