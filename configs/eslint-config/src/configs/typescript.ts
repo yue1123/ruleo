@@ -33,6 +33,13 @@ export function namingConvention(...relaxed: NamingSelector[]): NamingConvention
       modifiers: ['requiresQuotes'],
     },
     {
+      // 编译期开关（Vite 的 define 里写的 __VUE_OPTIONS_API__、__VUE_I18N_LEGACY_API__ 等）：名字是库定的
+      selector: 'objectLiteralProperty',
+      filter: { regex: '^__[A-Z][A-Z0-9_]*__$', match: true },
+      // eslint-disable-next-line unicorn/no-null -- 同上
+      format: null,
+    },
+    {
       selector: 'default',
       format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
       leadingUnderscore: 'forbid',
