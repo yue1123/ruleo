@@ -14,9 +14,9 @@ import { stripVTControlCharacters } from 'node:util'
 import type { Io } from './io.ts'
 import type { Paint, Status } from './status.ts'
 
+import { isHumanRun, shouldColor } from './io.ts'
 import { statusMark, createPaint } from './status.ts'
 import { displayWidth } from '../api/display-width.ts'
-import { isAgent, isEnabled, shouldColor } from './io.ts'
 
 /** 过多久还没跑完才画（毫秒） */
 const DELAY = 200
@@ -164,7 +164,7 @@ export function createDisplay(io: Io): Display {
 
 /** 有人在看 stderr：接着终端，能移动光标，不是 agent 和 CI */
 function isWatched({ env, stderrTerminal }: Io): boolean {
-  return stderrTerminal !== undefined && env.TERM !== 'dumb' && !isAgent(env) && !isEnabled(env.CI)
+  return stderrTerminal !== undefined && env.TERM !== 'dumb' && isHumanRun(env)
 }
 
 /** 比终端高的部分回不去、清不掉：放不下的合成一行 */

@@ -40,7 +40,7 @@ import { split, peekGlobalFlags } from './core/command-line/split.ts'
 import { createUpdates, bugEnvironment } from './core/updates/service.ts'
 import { lookupCommand, createRegistry } from './core/registry/create.ts'
 import { complete, formatCompletion } from './core/command-line/complete.ts'
-import { isAgent, isEnabled, shouldColor, isInteractive } from './core/io.ts'
+import { isEnabled, isHumanRun, shouldColor, isInteractive } from './core/io.ts'
 import { CliError, cliError, reportTarget, errorMessage } from './core/errors.ts'
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
@@ -434,7 +434,7 @@ export function reportLeftovers(argv: string[], io: Io, { children, others }: Le
   const { debug } = errorFormat(argv, io)
   // io.stderr 在 run() 里换成过 display.write，这里用的是原来的：运行状态已经清掉了
   const logger = createLogger(io, { isDebug: debug })
-  const isWatched = io.stderrTerminal !== undefined && !isAgent(io.env) && !isEnabled(io.env.CI)
+  const isWatched = io.stderrTerminal !== undefined && isHumanRun(io.env)
   if (children > 0 && (isWatched || debug)) {
     const owner =
       running

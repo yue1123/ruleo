@@ -203,7 +203,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 
 `bin.ts` 里不能静态引用内核和进程外壳：编译缓存要在加载内核之前打开，静态 import 会先于它执行；交出去的时候进程外壳一样都不能注册。`launch.ts` 只用 `node:` 的模块、同步读几个 `package.json`，不读 `process`，要用的由 `bin.ts` 传进去。
 
-交过去时设 `REPO_DELEGATED_FROM`（值是交出去的那一份的包目录），被交过去的那一份看到它就不再往下交，读完从环境变量里删掉。
+交过去时在 `globalThis[Symbol.for('ruleo.delegatedFrom')]` 记下交出去的那一份的包目录（`launch.ts` 的 `DELEGATED_FROM`），被交过去的那一份看到它就不再往下交。交是同一个进程里的 `import`，记在进程里就够了；不用环境变量，免得插件起的子进程跟着不交。
 
 进程外壳在执行命令之前记下 `process.getActiveResourcesInfo()`，退出前再取一次，多出来的 `ProcessWrap` 就是插件起了没等的子进程，交给内核的 `reportLeftovers` 提醒；其余的（定时器、连接）只在 `--debug` 时列出。unref 过的（后台检查新版本的进程）不在列表里，`foreground` 起的已经等它结束了，都不会被算进去。
 

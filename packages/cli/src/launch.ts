@@ -8,16 +8,15 @@
  */
 
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 
 /** 设了（非空、不是 0 / false）就用正在运行的这一份，不交给项目里的 */
 const USE_GLOBAL_VARIABLE = 'RULEO_USE_GLOBAL'
 /**
- * 交过去时设上，值是交出去的那一份的包目录：被交过去的那份看到它就不再往下交，防止来回交。
- * 它读到以后从环境变量里删掉，免得插件起的子进程（另一个项目里的 ruleo）跟着不交
+ * 交过去时记在 globalThis 上，值是交出去的那一份的包目录：被交过去的那份看到它就不再往下交，防止来回交。
+ * 交是在同一个进程里 import，所以记在进程里就够了，不用环境变量：子进程（另一个项目里的 ruleo）继承不到
  */
-export const DELEGATED_VARIABLE = 'REPO_DELEGATED_FROM'
+export const DELEGATED_FROM = Symbol.for('ruleo.delegatedFrom')
 
 /**
  * 管的是全局安装本身的命令，不交：项目里的 ruleo 只会让你去改 package.json，
@@ -29,6 +28,8 @@ export const OWN_INSTALL_COMMANDS: readonly string[] = ['self-update', 'up', 'ch
 export interface LaunchInput {
   argv: string[]
   env: Readonly<Record<string, string | undefined>>
+  /** globalThis 上的 DELEGATED_FROM：已经由哪一份交过来 */
+  delegatedFrom: unknown
   /** 当前目录已经被删除时是 undefined：不交，由内核报错 */
   cwd: string | undefined
   /** 正在运行的入口（src/bin.ts 或 dist/bin.mjs） */
@@ -58,14 +59,13 @@ export function isEnabled(value: string | undefined): boolean {
   return value !== undefined && !['', '0', 'false'].includes(value.toLowerCase())
 }
 
-export function decideLaunch({ argv, env, cwd, entry }: LaunchInput): Launch {
+export function decideLaunch({ argv, env, delegatedFrom, cwd, entry }: LaunchInput): Launch {
   // 入口是 src/bin.ts 或 dist/bin.mjs，上两级是包目录
   const directory = path.dirname(path.dirname(realpath(entry)))
   const current = readPackage(directory)
   const keep = (reason: string): Launch => ({ delegate: false, reason, current })
   if (current === undefined) return keep('读不到正在运行的这份的 package.json')
-  const delegatedFrom = env[DELEGATED_VARIABLE]
-  if (delegatedFrom !== undefined && delegatedFrom !== '') {
+  if (typeof delegatedFrom === 'string') {
     return keep(`已经由 ${delegatedFrom} 交过来，不再往下交`)
   }
   if (isEnabled(env[USE_GLOBAL_VARIABLE])) return keep(`设了 ${USE_GLOBAL_VARIABLE}`)
@@ -92,11 +92,6 @@ export function decideLaunch({ argv, env, cwd, entry }: LaunchInput): Launch {
     return keep(`项目里的 ruleo ${target.version}（${installed}）没有 ${command} 这条命令`)
   }
   return { delegate: true, target: { ...target, entry: target.entry }, current }
-}
-
-/** 交过去时要 import 的地址 */
-export function entryUrl(entry: string): string {
-  return pathToFileURL(entry).href
 }
 
 /** `--debug` 时 bin.ts 打的一行 */
@@ -145,12 +140,7 @@ function readPackage(directory: string): Package | undefined {
 
 /** package.json 里 `bin.ruleo` 指向的文件：仓库里是 src/bin.ts，发布以后是 dist/bin.mjs。文件不在时是 undefined */
 function binEntry(directory: string, bin: unknown): string | undefined {
-  const relative =
-    typeof bin === 'string'
-      ? bin
-      : typeof bin === 'object' && bin !== null && 'ruleo' in bin
-        ? bin.ruleo
-        : undefined
+  const relative = typeof bin === 'object' && bin !== null && 'ruleo' in bin ? bin.ruleo : undefined
   if (typeof relative !== 'string') return undefined
   const entry = path.join(directory, relative)
   return existsSync(entry) ? entry : undefined

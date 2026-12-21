@@ -32,17 +32,21 @@ const CHILD_PROCESS = 'ProcessWrap'
 /** 写完结果、关文件时 ruleo 自己的请求，马上就完成，不算留下的 */
 const OWN_REQUESTS = new Set(['WriteWrap', 'ShutdownWrap', 'CloseReq'])
 
-/**
- * `entry` 是 ruleo 的入口（src/bin.ts 或 dist/bin.mjs），交给内核当 `self.script`：
- * 再运行一次 ruleo、写进别的工具的命令都要指向它，不能是这个模块（构建以后它是带哈希的分块）
- */
-export async function start(entry: string): Promise<void> {
-  const argv = process.argv.slice(2)
-  // 和 core/io.ts 的 isEnabled 一样判断，不能引用它：内核要等编译缓存打开以后再加载
-  const isDebug =
-    argv.includes('--debug') ||
-    !['', '0', 'false'].includes((process.env.RULEO_DEBUG ?? '').toLowerCase())
+/** bin.ts 已经算好的 */
+interface Start {
+  /**
+   * ruleo 的入口（src/bin.ts 或 dist/bin.mjs），交给内核当 `self.script`：
+   * 再运行一次 ruleo、写进别的工具的命令都要指向它，不能是这个模块（构建以后它是带哈希的分块）
+   */
+  entry: string
+  /** 不含 node 和脚本路径 */
+  argv: string[]
+  /** 当前目录已经被删除时是空字符串，由内核报成一句能看懂的话 */
+  cwd: string
+  isDebug: boolean
+}
 
+export async function start({ entry, argv, cwd, isDebug }: Start): Promise<void> {
   // 必须在加载内核之前，所以内核用动态 import。
   // 缓存的是编译结果（包括类型擦除后的 ruleo.config.ts 和插件）；收集覆盖率时不开，V8 对缓存出来的函数统计不准
   if (process.env.NODE_V8_COVERAGE === undefined) enableCompileCache()
@@ -69,12 +73,12 @@ export async function start(entry: string): Promise<void> {
     signalCode?: number
     /** 终端交给了这个子进程：它退出之前，信号都归它处理 */
     child?: ChildProcess
-    /** 执行命令之前就在的资源（stdin、stdout、stderr 等），退出前比对出插件留下的 */
-    baseline: string[]
-  } = { baseline: [] }
+  } = {}
+  /** 执行命令之前就在的资源（stdin、stdout、stderr 等），退出前比对出插件留下的 */
+  let baseline: string[] = []
 
   const io = {
-    cwd: currentDirectory(),
+    cwd,
     env: process.env,
     self: { node: process.execPath, script: entry },
     terminal:
@@ -115,7 +119,7 @@ export async function start(entry: string): Promise<void> {
       finish()
       return
     }
-    settledLeftovers(state.baseline, (found) => {
+    settledLeftovers(baseline, (found) => {
       reportLeftovers(argv, io, found)
       finish()
     })
@@ -222,7 +226,7 @@ export async function start(entry: string): Promise<void> {
   })
 
   // stdin、stdout、stderr 上面已经用过（建好了），信号的监听不算在内（Node 不让它们拖住进程）
-  state.baseline = process.getActiveResourcesInfo()
+  baseline = process.getActiveResourcesInfo()
   // 不用 await 等它：Promise 不结束时 Node 会直接以 13 退出，轮不到上面的 beforeExit
   void run(argv, io)
     .then((code) => {
@@ -238,15 +242,6 @@ export async function start(entry: string): Promise<void> {
 function quit(code: number): never {
   // eslint-disable-next-line unicorn/no-process-exit -- 见上面的说明
   process.exit(code)
-}
-
-/** 当前目录已经被删除时 Node 会抛错：给空字符串，由内核报成一句能看懂的话 */
-function currentDirectory(): string {
-  try {
-    return process.cwd()
-  } catch {
-    return ''
-  }
 }
 
 /**

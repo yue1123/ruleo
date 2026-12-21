@@ -66,9 +66,14 @@ export function isAgent(environment: Io['env']): boolean {
   return AGENT_VARIABLES.some((name) => isEnabled(environment[name]))
 }
 
+/** 是人在运行：不是 agent，也不在 CI 里。还要看要用的那个流接没接着终端 */
+export function isHumanRun(environment: Io['env']): boolean {
+  return !isAgent(environment) && !isEnabled(environment.CI)
+}
+
 /** 有人在终端前面：可以提问，也可以提示和这条命令无关的事（有新版本） */
 export function isInteractive({ env, terminal }: Io): boolean {
-  return terminal !== undefined && !isAgent(env) && !isEnabled(env.CI)
+  return terminal !== undefined && isHumanRun(env)
 }
 
 /**

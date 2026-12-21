@@ -875,7 +875,7 @@ ruleo 可能全局安装，也可能装在项目里；写了 `ruleo.config.ts` �
 
 **`self-update`、`changelog` 不交。** 它们管的是全局安装本身：交给项目里的，`self-update` 只会让你去改 `package.json`；全局的太旧、读不懂项目时，正要靠它升级。这时内核还没加载，认不了注册表和别名，命令名写死在 `launch.ts` 里，由测试和 self-update 插件的声明对照。
 
-**留一个环境变量强制用正在运行的那份**（`RULEO_USE_GLOBAL`），和 `RULEO_DEBUG` 一个前缀；另一个 `REPO_DELEGATED_FROM` 防止来回交，被交过去的那份读完就删掉，免得插件起的子进程（另一个项目里的 ruleo）跟着不交。`--debug` 的第一行写明用的是哪一份、什么版本。
+**留一个环境变量强制用正在运行的那份**（`RULEO_USE_GLOBAL`），和 `RULEO_DEBUG` 一个前缀；防止来回交的标记记在进程里（`globalThis` 上的一个 `Symbol.for`），不用环境变量：交是同一个进程里的 `import`，记在进程里就够了；环境变量会被插件起的子进程（另一个项目里的 ruleo）继承，项目里的是旧版本时还没人删它。`--debug` 的第一行写明用的是哪一份、什么版本。
 
 **退出时提醒留下的子进程。** nuxi 有「命令做完了进程还不退出」的提醒；ruleo 不需要这个，进程外壳写完结果就强制退出，事件循环空了命令还没完会报 `PLUGIN_UNFINISHED`。只剩一个缺口：插件起了子进程没等它，ruleo 强制退出以后它没人管，在后台接着跑。进程外壳在执行命令前后各取一次 `process.getActiveResourcesInfo()`，多出来的 `ProcessWrap` 就是这种子进程，提醒是哪条命令（哪个插件）留下的。只给终端前的人看（agent、CI 里不提醒），不改变退出码和 stdout；定时器、连接这类随 ruleo 一起结束的只在 `--debug` 时列出。实测 unref 过的不在列表里，所以 ruleo 自己后台检查新版本的进程不会被算进去；`foreground` 交出终端的子进程等它结束了才返回，也不在。不顺手结束这些子进程：有的插件可能就是要它在后台跑（虽然应该 unref），ruleo 不知道它在做什么。
 

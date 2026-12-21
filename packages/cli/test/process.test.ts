@@ -16,7 +16,7 @@ import {
   realpathSync,
 } from 'node:fs'
 
-import type { ProcessRun } from './helpers.ts'
+import type { ProcessRun, FileContent } from './helpers.ts'
 
 import { driveTerminal } from './pseudo-terminal.ts'
 import { screenOf, waitUntil, hasPython, humanEnvironment } from './terminal.ts'
@@ -30,6 +30,9 @@ import {
   PACKAGE_ROOT,
   HELLO_PROJECT,
 } from './helpers.ts'
+
+/** 本包目录的真实路径，和 ruleo 报出来的一样（没有结尾的 /） */
+const SELF = realpathSync(PACKAGE_ROOT)
 
 /** 每条命令的 run 直接写在配置里：这里测的是进程，不是插件的写法 */
 const PROCESS_PROJECT = {
@@ -118,8 +121,6 @@ export default {
           spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], { stdio: 'ignore' })
           return { ok: true }
         }),
-        // 交过来时设的环境变量，插件看不到
-        delegated: command(({ env }) => ({ ok: true, text: String(env.REPO_DELEGATED_FROM) + '\n' })),
       },
     },
   ],
@@ -219,9 +220,7 @@ export default {
     const { stdout, stderr } = runBin(project(PROCESS_PROJECT), ['ok', '--json', '--debug'])
     expect(JSON.parse(stdout)).toMatchObject({ ok: true })
     const [launch, ...trace] = stderr.split('\n')
-    expect(launch).toBe(
-      `[ruleo] 用正在运行的 ruleo 0.0.0（${PACKAGE_ROOT.replace(/\/$/u, '')}）：项目里没有装`,
-    )
+    expect(launch).toBe(`[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里没有装`)
     expect(trace[0]).toMatch(/^\[ruleo +[\d.]+ms\] 进到内核，进程已经运行 [\d.]+ms/u)
     expect(stderr).toContain('执行 ok')
   })
@@ -442,40 +441,50 @@ registerHooks({
   })
 })
 
-/** 包目录的真实路径，和 ruleo 报出来的一样（没有结尾的 /） */
-const SELF = realpathSync(PACKAGE_ROOT)
-
-/** 项目里装的一份假的 ruleo：记下拿到的参数和环境变量，以 7 退出 */
-const FAKE_RULEO = {
-  'node_modules/@ruleo/cli/package.json': {
-    name: '@ruleo/cli',
-    version: '9.9.9',
-    bin: { ruleo: './bin.mjs' },
-  },
-  'node_modules/@ruleo/cli/bin.mjs': `
-console.log(JSON.stringify({ argv: process.argv.slice(2), from: process.env.REPO_DELEGATED_FROM ?? null }))
+/**
+ * 项目里装的一份假的 ruleo（9.9.9）：记下拿到的参数和是由谁交过来的，以 7 退出。
+ * `manifest` 补充或覆盖它 package.json 里的字段
+ */
+function fakeRuleo(manifest: Record<string, unknown> = {}): Record<string, FileContent> {
+  return {
+    'node_modules/@ruleo/cli/package.json': {
+      name: '@ruleo/cli',
+      version: '9.9.9',
+      bin: { ruleo: './bin.mjs' },
+      ...manifest,
+    },
+    'node_modules/@ruleo/cli/bin.mjs': `
+const from = globalThis[Symbol.for('ruleo.delegatedFrom')] ?? null
+console.log(JSON.stringify({ argv: process.argv.slice(2), from }))
 process.exitCode = 7
 `,
+  }
+}
+
+/** 在 `cwd` 的 node_modules 里装上 `directory` 这份 ruleo（软链接，和 pnpm 的 workspace 一样） */
+function linkRuleo(cwd: string, directory: string): void {
+  mkdirSync(path.join(cwd, 'node_modules/@ruleo'), { recursive: true })
+  symlinkSync(directory, path.join(cwd, 'node_modules/@ruleo/cli'))
 }
 
 describe('全局的 ruleo 交给项目里装的那一份', () => {
   it('在同一个进程里执行项目里那一份的入口：参数原样给它，退出码和输出都是它的', () => {
-    const cwd = project({ ...PROCESS_PROJECT, ...FAKE_RULEO, 'packages/app/.keep': '' })
+    const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo(), 'packages/app/.keep': '' })
     const { status, stdout, stderr } = runBin(path.join(cwd, 'packages/app'), ['ok', '--x'])
     expect({ status, stderr }).toEqual({ status: 7, stderr: '' })
     expect(JSON.parse(stdout)).toEqual({ argv: ['ok', '--x'], from: SELF })
   })
 
   it('--debug 时说明用的是哪一份、什么版本', () => {
-    const cwd = project({ ...PROCESS_PROJECT, ...FAKE_RULEO })
+    const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo() })
     const { stderr } = runBin(cwd, ['ok', '--debug'])
     expect(stderr).toBe(
       `[ruleo] 用项目里装的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}），不用正在运行的 0.0.0（${SELF}）\n`,
     )
   })
 
-  it('交过去的是真的 ruleo：照常执行，它不再往下交，插件看不到交过来时设的环境变量', () => {
-    // 像 pnpm 的 workspace 一样，node_modules 里是指向别处的软链接（Node 不对 node_modules 里的 .ts 做类型擦除）
+  it('交过去的是真的 ruleo：照常执行，它不再往下交', () => {
+    // node_modules 里是指向别处的软链接（Node 不对 node_modules 里的 .ts 做类型擦除）
     const cwd = project({
       ...PROCESS_PROJECT,
       'other-cli/package.json': {
@@ -486,14 +495,19 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
       },
     })
     const other = path.join(cwd, 'other-cli')
-    cpSync(path.join(PACKAGE_ROOT, 'src'), path.join(other, 'src'), { recursive: true })
+    // 只复制入口：它按自己的位置认包目录（版本 9.9.9），其余的链接回本包，加载时用得上编译缓存
+    const source = path.join(PACKAGE_ROOT, 'src')
+    mkdirSync(path.join(other, 'src'))
+    for (const name of readdirSync(source)) {
+      if (name === 'bin.ts') cpSync(path.join(source, name), path.join(other, 'src', name))
+      else symlinkSync(path.join(source, name), path.join(other, 'src', name))
+    }
     symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(other, 'node_modules'))
-    mkdirSync(path.join(cwd, 'node_modules/@ruleo'), { recursive: true })
-    symlinkSync(other, path.join(cwd, 'node_modules/@ruleo/cli'))
+    linkRuleo(cwd, other)
 
     expect(runBin(cwd, ['issues']).status).toBe(1)
-    const { status, stdout, stderr } = runBin(cwd, ['delegated', '--debug'])
-    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ delegated（p）\nundefined\n' })
+    const { status, stdout, stderr } = runBin(cwd, ['ok', '--debug'])
+    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
     const [first, second] = stderr.split('\n', 2)
     expect(first).toBe(
       `[ruleo] 用项目里装的 ruleo 9.9.9（${other}），不用正在运行的 0.0.0（${SELF}）`,
@@ -505,8 +519,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
 
   it('项目里装的就是正在运行的这一份：不交', () => {
     const cwd = project(PROCESS_PROJECT)
-    mkdirSync(path.join(cwd, 'node_modules/@ruleo'), { recursive: true })
-    symlinkSync(PACKAGE_ROOT, path.join(cwd, 'node_modules/@ruleo/cli'))
+    linkRuleo(cwd, PACKAGE_ROOT)
     const { status, stdout, stderr } = runBin(cwd, ['ok', '--debug'])
     expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
     expect(stderr).toContain(`[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里装的就是这一份\n`)
@@ -517,13 +530,13 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     ['别名 up', ['--debug', 'up', '--help']],
     ['changelog', ['changelog', '--help']],
   ])('%s 管的是全局安装本身：不交', (_, argv) => {
-    const { status, stdout } = runBin(project({ ...PROCESS_PROJECT, ...FAKE_RULEO }), argv)
+    const { status, stdout } = runBin(project({ ...PROCESS_PROJECT, ...fakeRuleo() }), argv)
     expect(status).toBe(0)
     expect(stdout).toContain('用法：pnpm ruleo')
   })
 
   it('设了 RULEO_USE_GLOBAL：用正在运行的这一份', () => {
-    const cwd = project({ ...PROCESS_PROJECT, ...FAKE_RULEO })
+    const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo() })
     const { status, stdout, stderr } = runBin(cwd, ['ok', '--debug'], {
       env: { RULEO_USE_GLOBAL: '1' },
     })
@@ -532,13 +545,14 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     expect(runBin(cwd, ['ok'], { env: { RULEO_USE_GLOBAL: '0' } }).status).toBe(7)
   })
 
-  it('已经交过一次（REPO_DELEGATED_FROM）：不再往下交，防止来回交', () => {
-    const cwd = project({ ...PROCESS_PROJECT, ...FAKE_RULEO })
-    const { status, stdout } = runBin(cwd, ['delegated'], {
-      env: { REPO_DELEGATED_FROM: '/elsewhere' },
+  it('这个进程已经交过一次：不再往下交，防止来回交', () => {
+    const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo() })
+    const marked = `data:text/javascript,globalThis[Symbol.for('ruleo.delegatedFrom')] = '/elsewhere'`
+    const { status, stdout, stderr } = runBin(cwd, ['ok', '--debug'], {
+      nodeArguments: ['--import', marked],
     })
-    // 读到以后就删掉了：插件和它起的子进程都看不到
-    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ delegated（p）\nundefined\n' })
+    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
+    expect(stderr).toContain('：已经由 /elsewhere 交过来，不再往下交\n')
   })
 
   describe('项目里的那份有没有这条内置命令（package.json 的 ruleoCommands）', () => {
@@ -546,13 +560,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     const withCommands = (commands?: string[]) =>
       project({
         ...PROCESS_PROJECT,
-        ...FAKE_RULEO,
-        'node_modules/@ruleo/cli/package.json': {
-          name: '@ruleo/cli',
-          version: '9.9.9',
-          bin: { ruleo: './bin.mjs' },
-          ...(commands !== undefined && { ruleoCommands: commands }),
-        },
+        ...fakeRuleo(commands === undefined ? {} : { ruleoCommands: commands }),
       })
 
     it('没有：用全局的执行，--debug 时说明', () => {
@@ -578,14 +586,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
   })
 
   it('项目里的装得不完整（找不到入口）：用正在运行的这一份', () => {
-    const cwd = project({
-      ...PROCESS_PROJECT,
-      'node_modules/@ruleo/cli/package.json': {
-        name: '@ruleo/cli',
-        version: '9.9.9',
-        bin: { ruleo: './gone.mjs' },
-      },
-    })
+    const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo({ bin: { ruleo: './gone.mjs' } }) })
     const { status, stderr } = runBin(cwd, ['ok', '--debug'])
     expect(status).toBe(0)
     expect(stderr).toContain('装得不完整，找不到 ruleo 的入口\n')

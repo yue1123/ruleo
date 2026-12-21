@@ -11,27 +11,34 @@
  *   pnpm ruleo <命令> [参数] [--json] [--patch] [--debug]
  */
 
-import { entryUrl, isEnabled, decideLaunch, describeLaunch, DELEGATED_VARIABLE } from './launch.ts'
+import { pathToFileURL } from 'node:url'
+
+import { isEnabled, decideLaunch, DELEGATED_FROM, describeLaunch } from './launch.ts'
 
 const entry = import.meta.filename
 const argv = process.argv.slice(2)
+const cwd = currentDirectory()
+const isDebug = argv.includes('--debug') || isEnabled(process.env.RULEO_DEBUG)
 
-const launch = decideLaunch({ argv, env: process.env, cwd: currentDirectory(), entry })
-// 交过来的那一份读到以后就删掉：插件起的子进程（如另一个项目里的 ruleo）不该跟着不交
-delete process.env[DELEGATED_VARIABLE]
-if (argv.includes('--debug') || isEnabled(process.env.RULEO_DEBUG)) {
-  process.stderr.write(describeLaunch(launch))
-}
+const launch = decideLaunch({
+  argv,
+  env: process.env,
+  delegatedFrom: Reflect.get(globalThis, DELEGATED_FROM),
+  cwd,
+  entry,
+})
+if (isDebug) process.stderr.write(describeLaunch(launch))
 
 if (launch.delegate) {
-  process.env[DELEGATED_VARIABLE] = launch.current.directory
-  await import(entryUrl(launch.target.entry))
+  Reflect.set(globalThis, DELEGATED_FROM, launch.current.directory)
+  await import(pathToFileURL(launch.target.entry).href)
 } else {
   const { start } = await import('./shell.ts')
-  await start(entry)
+  // 当前目录已经被删除时给空字符串，由内核报成一句能看懂的话
+  await start({ entry, argv, cwd: cwd ?? '', isDebug })
 }
 
-/** 当前目录已经被删除时 Node 会抛错：不交，由内核报成一句能看懂的话 */
+/** 当前目录已经被删除时 Node 会抛错：不交 */
 function currentDirectory(): string | undefined {
   try {
     return process.cwd()
