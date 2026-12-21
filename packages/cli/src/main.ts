@@ -10,10 +10,12 @@ import { realpathSync } from 'node:fs'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
+import type { Links } from './core/errors.ts'
 import type { Config } from './api/plugin.ts'
 import type { Display } from './core/display.ts'
 import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
+import type { ErrorFormat } from './core/output/error.ts'
 import type { Registry } from './core/registry/create.ts'
 import type { UpdatesService } from './core/updates/service.ts'
 
@@ -25,6 +27,7 @@ import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { renderError } from './core/output/error.ts'
 import { createLogger } from './core/run/context.ts'
 import { COMPLETE_COMMAND } from './core/reserved.ts'
+import { ownPackage } from './core/updates/package.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { createUpdates } from './core/updates/service.ts'
@@ -66,7 +69,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       dispatch(argv, { ...io, stderr }, { trace, display }),
     )
   } catch (error) {
-    dispatched = { rendered: renderError(error, format) }
+    dispatched = { rendered: renderError(error, { ...format, links: linksOf(io) }) }
   }
   const { rendered, notice } = dispatched
   // 被中断时不输出：结果不完整，退出码由 bin.ts 按信号给
@@ -95,12 +98,6 @@ async function completeCommandLine(words: string[], io: Io): Promise<number> {
   })
   io.stdout(formatCompletion(complete(words, registry)))
   return 0
-}
-
-interface ErrorFormat {
-  json: boolean
-  debug: boolean
-  isColored: boolean
 }
 
 function errorFormat(argv: string[], io: Io): ErrorFormat {
@@ -168,8 +165,13 @@ async function dispatch(
         outcome.status === 'ok' ? { ...outcome, hasWarnings: true } : outcome,
       )
     : executed
+  const hasErrors = outcomes.some((outcome) => outcome.status === 'error')
   return {
-    rendered: renderOutcomes(command, outcomes, flags, { isColored, isDebug: trace.enabled }),
+    rendered: renderOutcomes(command, outcomes, flags, {
+      isColored,
+      isDebug: trace.enabled,
+      links: hasErrors ? linksOf(io) : undefined,
+    }),
     notice: () => noticeUpdate(io, flags, updates, { trace, isColored }),
   }
 }
@@ -278,9 +280,14 @@ function resolveCwd(directory: string): string {
   }
 }
 
+/** 只在出错时读：每条命令都读一遍 package.json 不值得 */
+function linksOf(io: Io): Links {
+  return io.links ?? ownPackage().links
+}
+
 /** 把 run() 之外发现的错误按同一套格式输出，返回退出码 */
 function report(error: unknown, argv: string[], io: Io): number {
-  const rendered = renderError(error, errorFormat(argv, io))
+  const rendered = renderError(error, { ...errorFormat(argv, io), links: linksOf(io) })
   write(rendered, io)
   return rendered.exitCode
 }

@@ -3,12 +3,13 @@
  * 正文自己分了段（里面有空行）的，和下一项之间也空一行：不然下一项的状态行会贴在它最后一段后面。
  */
 
+import type { Links } from '../errors.ts'
 import type { Paint } from '../status.ts'
 import type { Outcome } from '../run/outcome.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
-import { debugDetail } from './error.ts'
 import { finalStatusOf } from '../run/outcome.ts'
+import { debugDetail, errorExtras } from './error.ts'
 import { statusMark, createPaint } from '../status.ts'
 
 /** 中间有空行（末尾的换行不算） */
@@ -18,13 +19,13 @@ const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
 export function formatText(
   command: RegisteredCommand,
   outcomes: Outcome[],
-  { isColored, isDebug }: { isColored: boolean; isDebug: boolean },
+  { isColored, isDebug, links }: { isColored: boolean; isDebug: boolean; links: Links },
 ): string {
   if (outcomes.length === 0) {
     return `${command.name} 还没有子命令：插件在 subcommands.${command.name} 里添加。\n`
   }
   const paint = createPaint(isColored)
-  const blocks = outcomes.map((outcome) => formatOutcome(outcome, paint, isDebug))
+  const blocks = outcomes.map((outcome) => formatOutcome(outcome, { paint, isDebug, links }))
   return blocks
     .map((block, index) =>
       index < blocks.length - 1 && SECTIONED.test(block) ? `${block}\n` : block,
@@ -32,12 +33,19 @@ export function formatText(
     .join('')
 }
 
-function formatOutcome(outcome: Outcome, paint: Paint, isDebug: boolean): string {
+function formatOutcome(
+  outcome: Outcome,
+  { paint, isDebug, links }: { paint: Paint; isDebug: boolean; links: Links },
+): string {
   const mark = statusMark(finalStatusOf(outcome), paint)
   const source = `${paint('bold', outcome.name)}${paint('dim', `（${outcome.plugin}）`)}`
   if (outcome.status === 'error') {
     const detail = isDebug ? `\n${debugDetail(outcome.error)}`.trimEnd() : ''
-    return `${mark} ${source}出错了\n${indent(outcome.error.message + detail)}\n`
+    const footer = errorExtras(outcome.error, links)
+      .lines(paint)
+      .map((line) => `\n${line}`)
+      .join('')
+    return `${mark} ${source}出错了\n${indent(outcome.error.message + detail + footer)}\n`
   }
   const { result } = outcome
   // 设了 exitCode 的命令把终端交给过子进程、被取消了，或本来就不该有输出：不再补一行状态

@@ -56,7 +56,7 @@ packages/cli/
 │   │   ├── guards.ts、compare.ts、suggest.ts、display-width.ts  # 内核和插件都要用的小工具，见「插件 API」
 │   │   └── define.ts       # defineConfig、definePlugin、defineArguments、defineRun
 │   ├── core/               # 内核：按执行顺序 config → registry → command-line → run → output
-│   │   ├── errors.ts       # CliError，所有报错的 code 和归类
+│   │   ├── errors.ts       # CliError，所有报错的 code、归类和默认链到的文档
 │   │   ├── reserved.ts     # 全局参数
 │   │   ├── io.ts           # Io：内核和进程之间的接口
 │   │   ├── trace.ts        # --debug 的输出
@@ -94,6 +94,7 @@ packages/cli/
 │   │   │   ├── box.ts          # 提示的圆角框，样子照 pnpm
 │   │   │   ├── pnpm.ts         # 问 pnpm：最新版本，正在运行的是不是它全局安装的
 │   │   │   ├── changelog.ts    # 读随包发布的 CHANGELOG.md
+│   │   │   ├── package.ts      # 包自己的 package.json：版本，文档站和仓库的地址
 │   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
 │   │   └── services/       # 经上下文交给插件的服务
 │   │       ├── workspace.ts    # 仓库里的包
@@ -257,6 +258,20 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - 发版流程（版本号、更新日志）还没定，见 [TODO：发版流程收进 CLI](/todo#release)。更新提示和 `self-update` 现在靠假的 registry 验证：`test/updates/release.ts`
 
 共享包通用的发布约束见 [在仓库里开发：发布](/contributing/#publish)。
+
+### 文档站和仓库的地址 {#links}
+
+报错最后一行的文档链接，地址只写在本包 `package.json` 的标准字段里，运行时从包自己的 `package.json` 读（`src/core/updates/package.ts`，源码和 `dist/` 都是往上找到的第一个）。不用环境变量，也不进 `ruleo.config.ts`：地址是 ruleo 的，不随项目变。
+
+| 字段         | 写什么                                                               | 没写时                                         |
+| ------------ | -------------------------------------------------------------------- | ---------------------------------------------- |
+| `homepage`   | 文档站的根地址，如 `https://fe.example.com/`；站内路径直接接在它后面 | 内置命令的报错不带链接（不会退回到本机的地址） |
+| `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/<组>/ruleo/issues`       | —                                              |
+| `repository` | 仓库地址（npm 的标准字段，ruleo 自己不读）                            | —                                              |
+
+现在文档站还没部署、仓库也还没定，三个字段都没写。部署了文档站、定了仓库以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。
+
+用例里用 `runCli` 的 `links` 给假的地址，和包里写没写无关。
 
 ## 改完以后 {#checklist}
 

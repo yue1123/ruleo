@@ -10,7 +10,7 @@ import { checkResult } from './result.ts'
 import { formatDuration } from '../trace.ts'
 import { CliError, cliError } from '../errors.ts'
 import { isUsageError } from '../../api/errors.ts'
-import { loadHandler, crashMessage } from './load.ts'
+import { sourceOf, loadHandler, crashMessage } from './load.ts'
 
 /**
  * 失败时抛 CliError：一次只执行一条的让它一路抛到最外层，几条一起执行的在 concurrent.ts 里接住、记到这一条上。
@@ -50,7 +50,24 @@ export async function invoke(
 function fromPlugin(runnable: Runnable, error: unknown): CliError {
   if (error instanceof CliError) return error
   if (isUsageError(error)) {
-    return new CliError(error.code ?? 'PLUGIN_USAGE', 'usage', error.message, { cause: error })
+    return new CliError(error.code ?? 'PLUGIN_USAGE', 'usage', error.message, {
+      cause: error,
+      docs: pluginDocumentation(runnable, error.docs),
+      source: sourceOf(runnable),
+    })
   }
-  return cliError('PLUGIN_CRASHED', crashMessage(runnable, error), { cause: error })
+  return cliError('PLUGIN_CRASHED', crashMessage(runnable, error), {
+    cause: error,
+    source: sourceOf(runnable),
+  })
+}
+
+/** 内置命令的报错默认链到命令参考里这个命令的那一节（子命令也链到命令那一节，`check turbo` 是 `#check`） */
+function pluginDocumentation(
+  { name, isBuiltin }: Runnable,
+  written: string | undefined,
+): string | undefined {
+  if (isBuiltin !== true) return written
+  const [command = name] = name.split(' ', 1)
+  return written ?? `/cli/reference#${command}`
 }

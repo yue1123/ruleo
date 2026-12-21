@@ -3,20 +3,25 @@
  * 一份补丁都没有时在 stderr 说一声：两边都是空的话，看不出是没有要改的，还是这个命令不支持 `--patch`
  */
 
+import type { Links } from '../errors.ts'
 import type { Outcome } from '../run/outcome.ts'
 
-import { debugDetail } from './error.ts'
+import { createPaint } from '../status.ts'
+import { debugDetail, errorExtras } from './error.ts'
 
 export function formatPatch(
   outcomes: Outcome[],
   isDebug: boolean,
+  links: Links,
 ): { stdout: string; stderr: string } {
   let stdout = ''
   let stderr = ''
   for (const outcome of outcomes) {
-    if (outcome.status === 'error')
+    if (outcome.status === 'error') {
+      const footer = errorExtras(outcome.error, links).lines(createPaint(false))
       stderr += `${outcome.error.message}\n${isDebug ? debugDetail(outcome.error) : ''}`
-    else stdout += outcome.result.patch ?? ''
+      stderr += footer.map((line) => `${line}\n`).join('')
+    } else stdout += outcome.result.patch ?? ''
   }
   if (stdout === '' && stderr === '' && outcomes.length > 0) {
     const names = outcomes.map((outcome) => outcome.name).join('、')

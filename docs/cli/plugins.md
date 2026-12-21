@@ -206,7 +206,18 @@ $ pnpm ruleo owner /etc/hosts --json
 }
 ```
 
-`code` 给程序认，定了就不要改；不写时是 `PLUGIN_USAGE`。抛出别的异常算插件自己出错：
+`code` 给程序认，定了就不要改；不写时是 `PLUGIN_USAGE`。有讲怎么改的文档（团队的 wiki、插件的 README）时写在 `docs` 里，要完整的地址：
+
+```ts
+throw new UsageError('写一个仓库里的文件：…', {
+  code: 'TEAM_OUTSIDE',
+  docs: 'https://wiki.example.com/owners',
+})
+```
+
+它出现在报错的最后一行（`文档：https://wiki.example.com/owners`）和 `--json` 的 `error.docs` 里，第一行还是改法。
+
+抛出别的异常算插件自己出错：
 
 ```
 插件「team」的 owner 出错了，修复插件或从 ruleo.config.ts 里去掉它：boom

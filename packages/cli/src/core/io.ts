@@ -26,6 +26,8 @@ export interface Io {
   foreground: Foreground
   /** 在后台再起一个 ruleo 就返回，不等它、不看结果。只有真实运行时才有：测试里不能悄悄起进程、联网 */
   background?: (argv: string[]) => void
+  /** ruleo 自己的地址（文档站、仓库）。不给时读包里的 package.json；测试里给假的 */
+  links?: { homepage: string | undefined; issues: string | undefined }
 }
 
 /** 环境变量算不算打开：没设、空字符串、0、false 都算没开 */

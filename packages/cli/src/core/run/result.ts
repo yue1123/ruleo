@@ -3,6 +3,7 @@
 import type { Result } from '../../api/command.ts'
 import type { Runnable } from '../registry/create.ts'
 
+import { sourceOf } from './load.ts'
 import { isRecord } from '../../api/guards.ts'
 import { cliError, errorMessage } from '../errors.ts'
 
@@ -12,16 +13,14 @@ interface Expected {
   isJson: boolean
 }
 
-export function checkResult(
-  { name, plugin }: Runnable,
-  result: unknown,
-  expected: Expected,
-): Result {
+export function checkResult(runnable: Runnable, result: unknown, expected: Expected): Result {
   const problem = findProblem(result, expected)
   if (problem === undefined) return result as Result
+  const { name, plugin } = runnable
   throw cliError(
     'PLUGIN_INVALID_RESULT',
     `插件「${plugin}」的 ${name} 返回值不对，${problem}：run 要返回 { ok, issues?, data?, text?, patch?, exitCode? }。`,
+    { source: sourceOf(runnable) },
   )
 }
 

@@ -349,7 +349,10 @@ interface Result {
 ## UsageError {#usage-error}
 
 ```ts
-throw new UsageError('写一个 packages/ 下的目录：web 不在仓库里。', { code: 'DEPLOY_UNKNOWN_APP' })
+throw new UsageError('写一个 packages/ 下的目录：web 不在仓库里。', {
+  code: 'DEPLOY_UNKNOWN_APP',
+  docs: 'https://wiki.example.com/deploy#apps',
+})
 ```
 
 | `run` 里发生了什么   | ruleo 怎么处理                                                                                         | 退出码 |
@@ -358,7 +361,14 @@ throw new UsageError('写一个 packages/ 下的目录：web 不在仓库里。'
 | 抛出别的异常         | 算插件出错，报 `PLUGIN_CRASHED`，写明是哪个插件的哪一条；`--debug` 带堆栈                             | `2`    |
 | 返回 `{ ok: false }` | 发现了问题，不是报错                                                                                  | `1`    |
 
-`message` 的第一行写改法。第二个参数还可以带 `cause`，`--debug` 时一起打印。内核服务（`workspace`）报的错带着自己的 `code` 和改法，经 `run` 原样往外传，不用接住再包一层。
+`message` 的第一行写改法。第二个参数可以带：
+
+| 字段                                                                                           | 作用                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`                                                                                         | `--json` 的 `error.code`，给程序认，定了就不要改                                                                                                                                              |
+| `docs`                                                                                         | 讲这个错怎么改的文档，写完整的 http(s) 地址：文字输出的最后一行是 `文档：<地址>`，`--json` 里是 `error.docs`。内置插件写 `/` 开头的站内路径，接在 ruleo 的文档站后面；外部插件写站内路径不输出 |
+| `cause`                                                                                        | 原来的异常，`--debug` 时一起打印                                                                                                                                                              |
+| 内核服务（`workspace`）报的错带着自己的 `code` 和改法，经 `run` 原样往外传，不用接住再包一层。 |
 
 ## 带子命令的命令 {#subcommands}
 
@@ -516,6 +526,7 @@ unreachableHint('Command failed: …', { isTimedOut: true, target: '团队仓库
 | `terminal`       | 没有           | 测「接着终端」的情况时传一对流                                                 |
 | `stdoutIsTTY`    | `false`        | `true` 时文字输出带颜色（`mode.color`）                                        |
 | `stderrTerminal` | 没有           | `{ columns, rows }`：当作 stderr 接着这么大的终端，`stderr` 里会有运行中的显示 |
+| `links`          | 都没有         | ruleo 自己的地址 `{ homepage, issues }`：文档站、仓库，和包里写没写无关         |
 | `signal`、`self` | 同上           | 同上                                                                           |
 
 ## 插件可以依赖的行为 {#guarantees}

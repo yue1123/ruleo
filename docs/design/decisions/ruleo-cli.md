@@ -838,3 +838,15 @@ ruleo 原来没有 shell 补全。加了一条内置命令 `completion` 和内�
 **检查走脚本，和别的检查一样。** `check i18n` 跑各包的 `i18n` 脚本（模板里写 `x18n check`），没用 i18n 的包没有这个脚本、跳过；有 turbo 时经 turbo、吃缓存。turbo-discover 认得 `x18n` 和 `ruleo i18n`：`check` 是检查，`--fix`、`--update-baseline` 和改文件的命令是有副作用，`ui`、`--watch` 是常驻，查询类的不归 turbo 管。
 
 还没做：`info` 里列出各语言的翻译覆盖率（取 `x18n status --json`），以及把 `x18n check --json` 解析成逐条 `Issue`。后者是 `check` 还没做的那一步，x18n 的 JSON 有文件、行号和检查 id，可以从它开始。
+
+## 修订：报错带文档链接（2026-12-22） {#revision-docs-links}
+
+参考 nuxt/cli 的 `asActionableError`（报错只带改法和文档两样）：ruleo 的报错第一行已经是改法，这次在最后一行加上讲这个错的文档，`--json` 里是 `error.docs`。用法见 [命令参考](/cli/reference#conventions)。
+
+**链接放最后一行，第一行还是改法。** VS Code 的 Git 弹窗只显示报错的第一行，那一行要让人看完就会改；链接是想多了解时才看的。几条子命令一起跑时，链接跟在出错的那一条下面。
+
+**地址只写在包自己的 `package.json` 里。** 文档站根地址用 `homepage`，仓库用 `repository`、`bugs.url`，都是 npm 的标准字段，运行时从包自己的 `package.json` 读（往上找到的第一个，源码和 `dist/` 都对）。不用环境变量、不进 `ruleo.config.ts`：地址属于 ruleo 这个包，不随项目和机器变，也不该让使用者能改。文档站还没部署、仓库也还没定，现在都没写，代码按没配处理：不输出链接，也不退回到本机的文档站。部署以后改这三个字段，见 [开发 ruleo](/cli/development#links)。
+
+**内置命令默认链到命令参考里这个命令的那一节。** 每条报错各写一个锚点维护不过来，命令参考本来就按命令分节，报错表也在那一页；个别报错可以自己写更准的。内核的参数错误链到「共用的约定」，`--changed` 的错链到讲范围的那一节，`ruleo.config.ts` 的错链到插件 API 的配置一节。插件运行时出的错（`PLUGIN_CRASHED` 等）和 `internal` 不链：使用者看文档也修不了，要的是去报告问题。
+
+**插件 API：`UsageError` 加了可选的 `docs`。** 外部插件写完整的地址（团队的 wiki、插件的 README），原样输出，不管 ruleo 的文档站配没配；内置插件写 `/` 开头的站内路径，由内核接在 `homepage` 后面。外部插件写站内路径不输出：接在 ruleo 的文档站后面，指不到插件自己的文档。`apiVersion` 还是 1。

@@ -44,6 +44,11 @@ export interface RunCliOptions {
   signal?: AbortSignal
   /** `context.self`，默认是当前的 Node 和空的脚本路径 */
   self?: Self
+  /**
+   * ruleo 自己的地址：`homepage` 是文档站，报错的文档链接接在它后面；`issues` 是仓库地址，`ruleo bug` 用。
+   * 默认都没有，和包里的 package.json 无关
+   */
+  links?: { homepage?: string; issues?: string }
 }
 
 /** `argv` 是命令名和参数，如 `['check', '--json']` */
@@ -60,6 +65,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     stderrTerminal: options.stderrTerminal,
+    links: { homepage: options.links?.homepage, issues: options.links?.issues },
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }

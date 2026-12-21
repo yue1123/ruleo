@@ -59,6 +59,55 @@ const ERROR_KINDS = {
 export type ErrorCode = keyof typeof ERROR_KINDS
 export type ErrorKind = (typeof ERROR_KINDS)[ErrorCode]
 
+const REFERENCE = '/cli/reference'
+
+/**
+ * 内核报错默认链到的文档（站内路径，由输出时接上文档站的地址）。
+ * 插件运行时出的错（PLUGIN_CRASHED 等）和 internal 不链：文档帮不上，要的是去提 issue（见 reportTarget）
+ */
+const ERROR_DOCS: Partial<Record<ErrorCode, string>> = {
+  OPTION_BEFORE_COMMAND: `${REFERENCE}#conventions`,
+  UNKNOWN_COMMAND: REFERENCE,
+  UNKNOWN_SUBCOMMAND: `${REFERENCE}#conventions`,
+  OPTION_BEFORE_SUBCOMMAND: `${REFERENCE}#conventions`,
+  PASSTHROUGH_GLOBAL_FLAG: `${REFERENCE}#conventions`,
+  MISSING_SUBCOMMAND: `${REFERENCE}#conventions`,
+  UNKNOWN_OPTION: `${REFERENCE}#conventions`,
+  MISSING_VALUE: `${REFERENCE}#conventions`,
+  UNEXPECTED_VALUE: `${REFERENCE}#conventions`,
+  INVALID_NUMBER: `${REFERENCE}#conventions`,
+  INVALID_CHOICE: `${REFERENCE}#conventions`,
+  MISSING_OPTION: `${REFERENCE}#conventions`,
+  MISSING_ARGUMENT: `${REFERENCE}#conventions`,
+  UNEXPECTED_ARGUMENT: `${REFERENCE}#conventions`,
+  AFFECTED_NOT_GIT: `${REFERENCE}#changed`,
+  AFFECTED_NO_BASE: `${REFERENCE}#changed`,
+  UPDATE_QUERY_FAILED: `${REFERENCE}#self-update`,
+  CONFIG_LOAD_FAILED: '/cli/plugin-api#config',
+  CONFIG_INVALID: '/cli/plugin-api#config',
+  PLUGIN_DUPLICATE: '/cli/plugin-api#config',
+  WORKSPACE_INVALID: `${REFERENCE}#errors`,
+  PLUGIN_API_VERSION: `${REFERENCE}#errors`,
+  PLUGIN_INVALID: '/cli/plugin-api#define-plugin',
+  COMMAND_CONFLICT: `${REFERENCE}#errors`,
+  SUBCOMMAND_CONFLICT: `${REFERENCE}#errors`,
+  SUBCOMMAND_TARGET_INVALID: '/cli/plugin-api#subcommands',
+}
+
+/** 出错的是哪个插件：内置的问题归 ruleo，外部的归插件的维护者 */
+export interface ErrorSource {
+  plugin: string
+  isBuiltin: boolean
+}
+
+export interface CliErrorOptions {
+  cause?: unknown
+  /** 讲这个错怎么改的文档：完整的 http(s) 地址，或 `/` 开头的站内路径（接在 ruleo 的文档站后面） */
+  docs?: string | undefined
+  /** 插件运行时出的错，记下是哪个插件；内核自己的错没有 */
+  source?: ErrorSource | undefined
+}
+
 /** 第一行是一句完整的修改方法；CLI 只打印 message，`--debug` 时才带原因和堆栈；退出码 2 */
 export class CliError extends Error {
   override name = 'CliError'
@@ -68,20 +117,56 @@ export class CliError extends Error {
 
   readonly kind: ErrorKind
 
-  constructor(code: string, kind: ErrorKind, message: string, options?: { cause?: unknown }) {
-    super(message, options)
+  readonly docs: string | undefined
+
+  readonly source: ErrorSource | undefined
+
+  constructor(code: string, kind: ErrorKind, message: string, options: CliErrorOptions = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause })
     this.code = code
     this.kind = kind
+    this.docs = options.docs
+    this.source = options.source
   }
 }
 
-/** 内核报错都经过这里：kind 由 code 决定 */
+/** 内核报错都经过这里：kind 由 code 决定，没写 docs 时用这个 code 默认的 */
 export function cliError(
   code: ErrorCode,
   message: string,
-  options?: { cause?: unknown },
+  options: CliErrorOptions = {},
 ): CliError {
-  return new CliError(code, ERROR_KINDS[code], message, options)
+  return new CliError(code, ERROR_KINDS[code], message, {
+    ...options,
+    docs: options.docs ?? ERROR_DOCS[code],
+  })
+}
+
+/** ruleo 自己的地址，来自包自己的 package.json（core/updates/package.ts） */
+export interface Links {
+  /** 文档站的根地址，末尾没有 `/`；站内路径直接接在后面 */
+  homepage: string | undefined
+  /** 仓库地址（来自 `bugs.url`），末尾没有 `/` */
+  issues: string | undefined
+}
+
+export const NO_LINKS: Links = { homepage: undefined, issues: undefined }
+
+function isWebAddress(text: string): boolean {
+  return /^https?:\/\/\S+$/iu.test(text)
+}
+
+/**
+ * 报错链到的文档的完整地址：完整的 http(s) 地址原样用；`/` 开头的站内路径接在 ruleo 的文档站后面，
+ * 只认内核和内置插件写的（外部插件的站内路径指不到它自己的文档）。没配文档站时没有链接
+ */
+export function documentationUrl(error: CliError | undefined, links: Links): string | undefined {
+  const written = error?.docs
+  if (written === undefined) return undefined
+  if (isWebAddress(written)) return written
+  const isOurs = error?.source === undefined || error.source.isBuiltin
+  if (!isOurs || !written.startsWith('/') || links.homepage === undefined) return undefined
+  return `${links.homepage}${written}`
 }
 
 /** 拼进报错的原因：异常只取 message，其他值转成字符串 */
