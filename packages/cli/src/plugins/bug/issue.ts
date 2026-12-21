@@ -3,25 +3,10 @@
  * 只拼字符串，不碰终端和网络；不调用任何 API 自动创建 issue，内容由人看过再提交。
  */
 
-/** 记下的一次报错里用到的部分，内核已经脱敏 */
-export interface ReportedError {
-  id: string
-  time: string
-  argv: string[]
-  code: string
-  message: string
-  stack: string
-  plugin?: string
-}
+import type { BugRecord, BugEnvironment } from '../../index.ts'
 
-/** 环境信息，也已经脱敏 */
-export interface Environment {
-  version: string
-  node: string
-  os: string
-  /** 怎么装的，给人看的一句，如 `全局（pnpm）` */
-  install: string | undefined
-}
+/** 记下的一次报错里用到的部分，内核已经脱敏 */
+type ReportedError = Pick<BugRecord, 'time' | 'argv' | 'code' | 'message' | 'stack' | 'plugin'>
 
 export interface Issue {
   title: string
@@ -31,7 +16,7 @@ export interface Issue {
 /** 标题里的报错最多写多少个字：太长的标题列表里看不全 */
 const TITLE_LENGTH = 80
 
-export function composeIssue(environment: Environment, error: ReportedError | undefined): Issue {
+export function composeIssue(environment: BugEnvironment, error: ReportedError | undefined): Issue {
   return { title: titleOf(error), body: bodyOf(environment, error) }
 }
 
@@ -47,7 +32,7 @@ function titleOf(error: ReportedError | undefined): string {
   return `[${error.code}] ruleo${command === undefined ? '' : ` ${command}`}：${message}`
 }
 
-function bodyOf(environment: Environment, error: ReportedError | undefined): string {
+function bodyOf(environment: BugEnvironment, error: ReportedError | undefined): string {
   const sections = [
     '## 发生了什么\n\n<!-- 你在做什么，期望看到什么，实际看到了什么 -->',
     `## 环境\n\n${environmentTable(environment, error)}`,
@@ -63,10 +48,10 @@ function bodyOf(environment: Environment, error: ReportedError | undefined): str
   return `${sections.join('\n\n')}\n`
 }
 
-function environmentTable(environment: Environment, error: ReportedError | undefined): string {
+function environmentTable(environment: BugEnvironment, error: ReportedError | undefined): string {
   const rows: [string, string][] = [
     ['ruleo', environment.version],
-    ['怎么装的', environment.install ?? '认不出来'],
+    ['怎么装的', installText(environment.install)],
     ['Node', environment.node],
     ['系统', environment.os],
   ]
@@ -80,6 +65,26 @@ function environmentTable(environment: Environment, error: ReportedError | undef
     '| --- | --- |',
     ...rows.map(([name, value]) => `| ${name} | ${cell(value)} |`),
   ].join('\n')
+}
+
+function installText(install: BugEnvironment['install']): string {
+  switch (install?.install) {
+    case 'global': {
+      return `全局（${install.manager ?? '认不出是哪个包管理器'}）`
+    }
+    case 'project': {
+      return `装在项目里（${install.project}）`
+    }
+    case 'temporary': {
+      return '临时运行（npx、pnpm dlx 等）'
+    }
+    case 'source': {
+      return '直接跑源码（ruleo 自己的仓库）'
+    }
+    default: {
+      return '认不出来'
+    }
+  }
 }
 
 /** 代码块的围栏比内容里最长的一串反引号多一个，内容里有 ``` 也不会提前结束 */
@@ -101,44 +106,26 @@ export interface NewIssuePage {
   prefilled: Prefilled
 }
 
+/** 新建 issue 的页面和预填用的参数名 */
+const PREFILL = {
+  github: { path: '/issues/new', title: 'title', body: 'body' },
+  gitlab: { path: '/-/issues/new', title: 'issue[title]', body: 'issue[description]' },
+}
+
 /**
  * 新建 issue 的页面。`repository` 是仓库地址（package.json 的 `bugs.url` 去掉 `/issues`）。
- * 按域名认：GitHub 和 GitLab 的预填参数不一样；都不像的只打开新建 issue 的页面，什么都不填
+ * 按域名认：GitHub 和 GitLab 的预填参数不一样；都不像的只打开 issues 页面，什么都不填。
+ * 带上正文太长时只带标题
  */
 export function newIssuePage(repository: string, { title, body }: Issue): NewIssuePage {
   const host = hostOf(repository)
-  if (host === 'gitlab') {
-    return fit(
-      `${repository}/-/issues/new`,
-      (fields) => ({
-        'issue[title]': fields.title,
-        ...(fields.body !== undefined && { 'issue[description]': fields.body }),
-      }),
-      { title, body },
-    )
-  }
-  if (host === 'github') {
-    return fit(
-      `${repository}/issues/new`,
-      (fields) => ({
-        title: fields.title,
-        ...(fields.body !== undefined && { body: fields.body }),
-      }),
-      { title, body },
-    )
-  }
-  return { url: `${repository}/issues`, prefilled: 'none' }
-}
-
-/** 带上正文太长时只带标题 */
-function fit(
-  base: string,
-  parameters: (fields: { title: string; body?: string }) => Record<string, string>,
-  { title, body }: Issue,
-): NewIssuePage {
-  const full = `${base}?${query(parameters({ title, body }))}`
-  if (full.length <= MAX_URL_LENGTH) return { url: full, prefilled: 'all' }
-  return { url: `${base}?${query(parameters({ title }))}`, prefilled: 'title' }
+  if (host === undefined) return { url: `${repository}/issues`, prefilled: 'none' }
+  const names = PREFILL[host]
+  const withTitle = `${repository}${names.path}?${query({ [names.title]: title })}`
+  const withBody = `${withTitle}&${query({ [names.body]: body })}`
+  return withBody.length <= MAX_URL_LENGTH
+    ? { url: withBody, prefilled: 'all' }
+    : { url: withTitle, prefilled: 'title' }
 }
 
 /** 空格写成 %20 而不是 +：两边都认，复制出来也好读 */

@@ -1,12 +1,12 @@
 /** `--json`：整个运行一份 JSON。每一项带上状态和耗时，出错的那项带 error，其他项照常输出 */
 
-import type { Links } from '../errors.ts'
 import type { Outcome } from '../run/outcome.ts'
+import type { RuleoLinks } from '../../api/context.ts'
 
 import { debugDetail, errorExtras } from './error.ts'
 
 /** `isDebug`：出错的那项带上堆栈，字段和整条命令出错时一样叫 `detail` */
-export function formatJson(outcomes: Outcome[], isDebug: boolean, links: Links): string {
+export function formatJson(outcomes: Outcome[], isDebug: boolean, links: RuleoLinks): string {
   const items = outcomes.map((outcome) => {
     const { name, plugin, status, durationMs } = outcome
     const base = { name, plugin, status, durationMs: Math.round(durationMs) }

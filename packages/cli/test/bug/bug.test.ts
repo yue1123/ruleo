@@ -66,7 +66,7 @@ function runBug(
 
 describe('整理成 issue', () => {
   it('标题带 code、命令和报错的第一行；正文有环境、命令、报错和折叠的堆栈', () => {
-    const { title, body } = composeIssue({ ...RECORD, install: '全局（pnpm）' }, RECORD)
+    const { title, body } = composeIssue(RECORD, RECORD)
     expect(title).toBe('[UNCAUGHT] ruleo check：有一个没被接住的异常：boom')
     expect(body).toContain('| ruleo | 1.2.3 |')
     expect(body).toContain('| 怎么装的 | 全局（pnpm） |')
@@ -77,7 +77,7 @@ describe('整理成 issue', () => {
   })
 
   it('没有报错时只有环境信息，标题留给人改', () => {
-    const { title, body } = composeIssue({ ...ENVIRONMENT, install: undefined }, undefined)
+    const { title, body } = composeIssue(ENVIRONMENT, undefined)
     expect(title).toBe('ruleo：（一句话说明遇到的问题）')
     expect(body).toContain('| 怎么装的 | 认不出来 |')
     expect(body).not.toContain('## 报错')
@@ -85,7 +85,7 @@ describe('整理成 issue', () => {
 
   it('标题太长时截断；报错里有 ``` 时围栏更长', () => {
     const long = { ...RECORD, message: `${'很'.repeat(100)}\n第二行`, stack: 'a ``` b' }
-    const { title, body } = composeIssue({ ...ENVIRONMENT, install: undefined }, long)
+    const { title, body } = composeIssue(ENVIRONMENT, long)
     expect(title).toBe(`[UNCAUGHT] ruleo check：${'很'.repeat(79)}…`)
     expect(body).toContain('````\na ``` b\n````')
   })

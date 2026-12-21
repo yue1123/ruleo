@@ -2,7 +2,7 @@
 
 import type { BugOptions, bugArguments } from './index.ts'
 import type { Issue, Prefilled, NewIssuePage } from './issue.ts'
-import type { Result, Context, Terminal, BugRecord, BugEnvironment } from '../../index.ts'
+import type { Result, Context, Terminal, BugRecord } from '../../index.ts'
 
 import { defineRun } from '../../index.ts'
 import { newIssuePage, composeIssue } from './issue.ts'
@@ -36,7 +36,7 @@ export const run = defineRun<typeof bugArguments, BugOptions | undefined>(async 
       : await choose(records, { terminal, signal })
   if (chosen === 'cancelled') return CANCELLED
   const environment = chosen ?? (await bugs.environment())
-  const issue = composeIssue(describe(environment), chosen)
+  const issue = composeIssue(environment, chosen)
   const { issues } = await bugs.links()
   const page = issues === undefined ? undefined : newIssuePage(issues, issue)
   const data: BugData = {
@@ -136,30 +136,6 @@ function pageLine(page: NewIssuePage | undefined): string {
 /** 给人看、复制的：标题一行，空一行，正文 */
 function render({ title, body }: Issue): string {
   return `${title}\n\n${body.trimEnd()}`
-}
-
-function describe(environment: BugEnvironment): Parameters<typeof composeIssue>[0] {
-  return { ...environment, install: installText(environment.install) }
-}
-
-function installText(install: BugEnvironment['install']): string | undefined {
-  switch (install?.install) {
-    case 'global': {
-      return `全局（${install.manager ?? '认不出是哪个包管理器'}）`
-    }
-    case 'project': {
-      return `装在项目里（${install.project}）`
-    }
-    case 'temporary': {
-      return '临时运行（npx、pnpm dlx 等）'
-    }
-    case 'source': {
-      return '直接跑源码（ruleo 自己的仓库）'
-    }
-    default: {
-      return undefined
-    }
-  }
 }
 
 function localTime(iso: string): string {

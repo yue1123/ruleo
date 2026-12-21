@@ -5,10 +5,11 @@
 
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
+import { arch, release, platform } from 'node:os'
 import { existsSync, realpathSync } from 'node:fs'
 
 import type { Io } from '../io.ts'
-import type { Updates, InstallKind, InstalledRuleo } from '../../api/context.ts'
+import type { Updates, InstallKind, InstalledRuleo, BugEnvironment } from '../../api/context.ts'
 
 import { ownPackage } from './package.ts'
 import { readState, updateState, recordLatest } from './state.ts'
@@ -26,7 +27,6 @@ export function createUpdates(io: Io, cwd: string): UpdatesService {
   // 一次运行里不会变：每个方法都要用，只读一次 package.json、只往上找一次项目
   let installed: Promise<InstalledRuleo> | undefined
   const current = (): Promise<InstalledRuleo> => {
-    // 读出错时是一个 rejected 的 Promise，和原来异步读文件时一样
     installed ??= readInstalledLater(io.self.script, cwd)
     return installed
   }
@@ -83,7 +83,7 @@ async function readChangelog(directory: string): Promise<string | undefined> {
   }
 }
 
-/** 读出错时是一个 rejected 的 Promise，和原来异步读文件时一样 */
+/** 读出错时是一个 rejected 的 Promise。不用 Promise.try：Node 22 和 TS 的 lib 里还没有 */
 async function readInstalledLater(script: string, cwd: string): Promise<InstalledRuleo> {
   await Promise.resolve()
   return readInstalled(script, cwd)
@@ -96,10 +96,24 @@ function readInstalled(script: string, cwd: string): InstalledRuleo {
 }
 
 /**
+ * 整理 issue 用的环境信息（还没脱敏）：记下报错和 `ruleo bug` 共用。
+ * 同步就能拿到：没接住的异常报完进程马上退出，等不了异步。认不出怎么装的时没有 `install`
+ */
+export function bugEnvironment(script: string, cwd: string): BugEnvironment {
+  const { name, version } = ownPackage(script)
+  const system = { version, node: process.version, os: `${platform()} ${release()} ${arch()}` }
+  try {
+    return { ...system, install: detectInstall(script, realpathSync(cwd), name) }
+  } catch {
+    return system
+  }
+}
+
+/**
  * 怎么装的。只看路径，同步就能认出：内核记报错时也用它，那时进程马上要退出，等不了异步。
  * `script` 是入口脚本（`self.script`），`name` 是包名
  */
-export function detectInstall(script: string, cwd: string, name: string): InstallKind {
+function detectInstall(script: string, cwd: string, name: string): InstallKind {
   // 发布的产物是 .mjs；.ts 说明是在 ruleo 自己的仓库里直接跑源码
   if (script.endsWith('.ts')) return { install: 'source' }
   // 入口是 src/bin.ts 或 dist/bin.mjs，上两级都是包目录

@@ -1,8 +1,8 @@
 /** 把执行结果变成要输出的内容。只返回字符串，不碰进程：写到哪里由调用方决定 */
 
-import type { Links } from '../errors.ts'
 import type { Outcome } from '../run/outcome.ts'
 import type { GlobalFlags } from '../reserved.ts'
+import type { RuleoLinks } from '../../api/context.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
 import { formatJson } from './json.ts'
@@ -29,7 +29,7 @@ export function renderOutcomes(
     isColored = false,
     isDebug = false,
     links = NO_LINKS,
-  }: { isColored?: boolean; isDebug?: boolean; links?: Links } = {},
+  }: { isColored?: boolean; isDebug?: boolean; links?: RuleoLinks } = {},
 ): Rendered {
   const exitCode = exitCodeOf(outcomes)
   if (flags.patch) return { ...formatPatch(outcomes, isDebug, links), exitCode }

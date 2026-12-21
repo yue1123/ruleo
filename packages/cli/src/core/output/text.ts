@@ -3,9 +3,9 @@
  * 正文自己分了段（里面有空行）的，和下一项之间也空一行：不然下一项的状态行会贴在它最后一段后面。
  */
 
-import type { Links } from '../errors.ts'
 import type { Paint } from '../status.ts'
 import type { Outcome } from '../run/outcome.ts'
+import type { RuleoLinks } from '../../api/context.ts'
 import type { RegisteredCommand } from '../registry/create.ts'
 
 import { finalStatusOf } from '../run/outcome.ts'
@@ -19,7 +19,7 @@ const SECTIONED = /\n[\t ]*\n[\t ]*\S/u
 export function formatText(
   command: RegisteredCommand,
   outcomes: Outcome[],
-  { isColored, isDebug, links }: { isColored: boolean; isDebug: boolean; links: Links },
+  { isColored, isDebug, links }: { isColored: boolean; isDebug: boolean; links: RuleoLinks },
 ): string {
   if (outcomes.length === 0) {
     return `${command.name} 还没有子命令：插件在 subcommands.${command.name} 里添加。\n`
@@ -35,7 +35,7 @@ export function formatText(
 
 function formatOutcome(
   outcome: Outcome,
-  { paint, isDebug, links }: { paint: Paint; isDebug: boolean; links: Links },
+  { paint, isDebug, links }: { paint: Paint; isDebug: boolean; links: RuleoLinks },
 ): string {
   const mark = statusMark(finalStatusOf(outcome), paint)
   const source = `${paint('bold', outcome.name)}${paint('dim', `（${outcome.plugin}）`)}`

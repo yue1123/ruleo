@@ -144,26 +144,26 @@ export function cliError(
   })
 }
 
-/** ruleo 自己的地址，来自包自己的 package.json（core/updates/package.ts） */
-export type Links = RuleoLinks
+/** 没配地址：ruleo 自己的地址来自包自己的 package.json（core/updates/package.ts） */
+export const NO_LINKS: RuleoLinks = { homepage: undefined, issues: undefined }
 
-export const NO_LINKS: Links = { homepage: undefined, issues: undefined }
-
-function isWebAddress(text: string): boolean {
+export function isWebAddress(text: string): boolean {
   return /^https?:\/\/\S+$/iu.test(text)
 }
 
 /**
- * 报错链到的文档的完整地址：完整的 http(s) 地址原样用；`/` 开头的站内路径接在 ruleo 的文档站后面，
- * 只认内核和内置插件写的（外部插件的站内路径指不到它自己的文档）。没配文档站时没有链接
+ * 报错链到的文档的完整地址：完整的 http(s) 地址原样用；`/` 开头的站内路径接在 ruleo 的文档站后面
+ * （外部插件写的站内路径在 run/invoke.ts 转换报错时就去掉了）。没配文档站时没有链接
  */
-export function documentationUrl(error: CliError | undefined, links: Links): string | undefined {
+export function documentationUrl(
+  error: CliError | undefined,
+  links: RuleoLinks,
+): string | undefined {
   const written = error?.docs
-  if (written === undefined) return undefined
-  if (isWebAddress(written)) return written
-  const isOurs = error?.source === undefined || error.source.isBuiltin
-  if (!isOurs || !written.startsWith('/') || links.homepage === undefined) return undefined
-  return `${links.homepage}${written}`
+  if (written === undefined || isWebAddress(written)) return written
+  return written.startsWith('/') && links.homepage !== undefined
+    ? `${links.homepage}${written}`
+    : undefined
 }
 
 /** 出这个错该找谁：`ruleo` 是 ruleo 自己的问题（提示 `ruleo bug`），`plugin` 是外部插件的 */

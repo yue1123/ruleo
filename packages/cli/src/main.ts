@@ -7,21 +7,21 @@
  */
 
 import { realpathSync } from 'node:fs'
-import { arch, release, platform } from 'node:os'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
 import type { Config } from './api/plugin.ts'
 import type { Display } from './core/display.ts'
-import type { InstallKind } from './api/context.ts'
+import type { RuleoLinks } from './api/context.ts'
+import type { ErrorSource } from './core/errors.ts'
 import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
 import type { ErrorFormat } from './core/output/error.ts'
-import type { Links, ErrorSource } from './core/errors.ts'
 import type { UpdatesService } from './core/updates/service.ts'
 import type { Runnable, Registry } from './core/registry/create.ts'
 
 import { createTrace } from './core/trace.ts'
+import { sourceOf } from './core/run/load.ts'
 import { execute } from './core/run/execute.ts'
 import { createDisplay } from './core/display.ts'
 import { renderHelp } from './core/output/help.ts'
@@ -38,7 +38,7 @@ import { parseCommandLine } from './core/command-line/parse.ts'
 import { renderError, debugDetail } from './core/output/error.ts'
 import { isEnabled, shouldColor, isInteractive } from './core/io.ts'
 import { split, peekGlobalFlags } from './core/command-line/split.ts'
-import { createUpdates, detectInstall } from './core/updates/service.ts'
+import { createUpdates, bugEnvironment } from './core/updates/service.ts'
 import { lookupCommand, createRegistry } from './core/registry/create.ts'
 import { complete, formatCompletion } from './core/command-line/complete.ts'
 import { CliError, cliError, reportTarget, errorMessage } from './core/errors.ts'
@@ -202,7 +202,10 @@ async function dispatch(
 
   const isColored = shouldColor(io.env, io.stdoutIsTTY)
   const updates = createUpdates(io, cwd)
-  const bugs = createBugs({ updates, links: () => linksOf(io), system: systemInfo })
+  const bugs = createBugs({
+    links: () => linksOf(io),
+    environment: () => bugEnvironment(io.self.script, cwd),
+  })
   const environment = {
     io,
     cwd,
@@ -340,7 +343,7 @@ function resolveCwd(directory: string): string {
 }
 
 /** 用到时才读（出错、ruleo bug）；和 updates.current() 共用一次读取 */
-function linksOf(io: Io): Links {
+function linksOf(io: Io): RuleoLinks {
   return io.links ?? ownPackage(io.self.script).links
 }
 
@@ -363,13 +366,13 @@ function recordFailures(
   argv: string[],
   io: Io,
 ): void {
-  for (const error of failures) {
-    if (reportTarget(error)?.to !== 'ruleo') continue
+  const ours = failures.filter((error) => reportTarget(error)?.to === 'ruleo')
+  if (ours.length === 0) return
+  const environment = bugEnvironment(io.self.script, io.cwd)
+  for (const error of ours) {
     const known = error instanceof CliError ? error : undefined
     recordBug({
-      version: ownPackage(io.self.script).version,
-      ...systemInfo(),
-      ...installOf(io),
+      ...environment,
       argv,
       code: known?.code ?? 'INTERNAL',
       kind: known?.kind ?? 'internal',
@@ -380,21 +383,6 @@ function recordFailures(
   }
 }
 
-/** 记进报错、`ruleo bug` 的环境信息里的同一份 */
-function systemInfo(): { node: string; os: string } {
-  return { node: process.version, os: `${platform()} ${release()} ${arch()}` }
-}
-
-function installOf(io: Io): { install?: InstallKind } {
-  try {
-    return {
-      install: detectInstall(io.self.script, realpathSync(io.cwd), ownPackage(io.self.script).name),
-    }
-  } catch {
-    return {}
-  }
-}
-
 /**
  * 没接住的异常、没结束的 Promise 发生在哪个插件里：正在跑的有外部插件就算它的（几条一起跑时分不清是哪条，
  * 外部的更可能出这种错），都是内置的算 ruleo 的。还没开始执行时不知道
@@ -402,9 +390,7 @@ function installOf(io: Io): { install?: InstallKind } {
 function runningSource(io: Io): ErrorSource | undefined {
   const runnables = running.get(io) ?? []
   const chosen = runnables.find((runnable) => runnable.isBuiltin !== true) ?? runnables[0]
-  return chosen === undefined
-    ? undefined
-    : { plugin: chosen.plugin, isBuiltin: chosen.isBuiltin === true }
+  return chosen === undefined ? undefined : sourceOf(chosen)
 }
 
 /**

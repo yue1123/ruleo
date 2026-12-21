@@ -3,7 +3,7 @@
  * 真实运行时由 src/bin.ts 接到进程上，测试里由 src/testing.ts 接到内存里的字符串上。
  */
 
-import type { Self, Terminal, Foreground } from '../api/context.ts'
+import type { Self, Terminal, RuleoLinks, Foreground } from '../api/context.ts'
 
 export interface Io {
   cwd: string
@@ -27,7 +27,7 @@ export interface Io {
   /** 在后台再起一个 ruleo 就返回，不等它、不看结果。只有真实运行时才有：测试里不能悄悄起进程、联网 */
   background?: (argv: string[]) => void
   /** ruleo 自己的地址（文档站、仓库）。不给时读包里的 package.json；测试里给假的 */
-  links?: { homepage: string | undefined; issues: string | undefined }
+  links?: RuleoLinks
 }
 
 /** 环境变量算不算打开：没设、空字符串、0、false 都算没开 */

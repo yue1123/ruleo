@@ -26,7 +26,7 @@ import { redactSecrets } from '../../api/secrets.ts'
 import { compareStrings } from '../../api/compare.ts'
 
 /** 留几条：够找到最近出的那次，又不会越攒越多 */
-export const KEPT_BUGS = 10
+const KEPT_BUGS = 10
 
 export type NewBug = Omit<BugRecord, 'id' | 'time'>
 
@@ -103,14 +103,24 @@ function isBugRecord(value: unknown): value is BugRecord {
 
 /** 每个字符串都脱敏，结构不变 */
 export function redactRecord<Value>(value: Value): Value {
-  if (typeof value === 'string') return redact(value) as Value
-  if (Array.isArray(value)) return value.map((item: unknown) => redactRecord(item)) as Value
+  return redactWith(value, redactor())
+}
+
+function redactWith<Value>(value: Value, redactText: (text: string) => string): Value {
+  if (typeof value === 'string') return redactText(value) as Value
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => redactWith(item, redactText)) as Value
+  }
   if (isRecord(value)) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, redactRecord(item)]),
+      Object.entries(value).map(([key, item]) => [key, redactWith(item, redactText)]),
     ) as Value
   }
   return value
+}
+
+export function redact(text: string): string {
+  return redactor()(text)
 }
 
 /**
@@ -118,20 +128,25 @@ export function redactRecord<Value>(value: Value): Value {
  * - 格式明确的密钥换成种类（和 `ruleo ai push` 推回之前找的是同一份规则）
  * - 网址里的用户名和密码去掉（`https://user:token@host`、`https://token@host`）
  * - 家目录换成 `~`：路径里常有用户名。家目录是符号链接时，解析过的真实路径（堆栈、realpath 过的项目路径）也换
+ *
+ * 家目录的匹配只算一次，一条记录里的每个字符串共用
  */
-export function redact(text: string): string {
+function redactor(): (text: string) => string {
   const home = homedir()
-  // 先去掉网址里的：用户名的位置上是 token 时，整段去掉比换成种类干净
-  let redacted = redactSecrets(text.replaceAll(/\b([a-z][a-z\d+.-]*:\/\/)[^\s/@'"]+@/giu, '$1'))
   // 家目录是 / 或空的（容器里）时换了反而把路径弄乱
   const homes = home.length > 1 ? [home, realPath(home)] : []
   const prefixes = new Set(homes.flatMap((each) => [each, each.replaceAll('\\', '/')]))
-  for (const prefix of prefixes) {
-    // 后面要是路径的分隔或者到头了：/Users/dh 不能把 /Users/dhx 换掉一半
-    const pattern = new RegExp(`${escapeRegExp(prefix)}(?=[\\\\/\\s"'\`:)]|$)`, 'gmu')
-    redacted = redacted.replace(pattern, '~')
+  // 后面要是路径的分隔或者到头了：/Users/dh 不能把 /Users/dhx 换掉一半
+  const patterns = Array.from(
+    prefixes,
+    (prefix) => new RegExp(`${escapeRegExp(prefix)}(?=[\\\\/\\s"'\`:)]|$)`, 'gmu'),
+  )
+  return (text) => {
+    // 先去掉网址里的：用户名的位置上是 token 时，整段去掉比换成种类干净
+    let redacted = redactSecrets(text.replaceAll(/\b([a-z][a-z\d+.-]*:\/\/)[^\s/@'"]+@/giu, '$1'))
+    for (const pattern of patterns) redacted = redacted.replace(pattern, '~')
+    return redacted
   }
-  return redacted
 }
 
 function realPath(file: string): string {

@@ -7,16 +7,20 @@
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
 
-import type { Links } from '../errors.ts'
+import type { RuleoLinks } from '../../api/context.ts'
 
+import { NO_LINKS } from '../errors.ts'
 import { isRecord } from '../../api/guards.ts'
 
 /** 包自己的 package.json 里用到的部分 */
 export interface OwnPackage {
   name: string
   version: string
-  links: Links
+  links: RuleoLinks
 }
+
+/** 找不到、读不出时用的 */
+const FALLBACK: OwnPackage = { name: '@ruleo/cli', version: '0.0.0', links: NO_LINKS }
 
 const cache = new Map<string, OwnPackage>()
 
@@ -38,18 +42,12 @@ export function readOwnPackage(start: string): OwnPackage {
     if (manifest !== undefined) {
       const bugs = isRecord(manifest.bugs) ? manifest.bugs.url : manifest.bugs
       return {
-        name: typeof manifest.name === 'string' ? manifest.name : '@ruleo/cli',
-        version: typeof manifest.version === 'string' ? manifest.version : '0.0.0',
+        name: typeof manifest.name === 'string' ? manifest.name : FALLBACK.name,
+        version: typeof manifest.version === 'string' ? manifest.version : FALLBACK.version,
         links: { homepage: webAddress(manifest.homepage), issues: issuesAddress(bugs) },
       }
     }
-    if (directory === path.dirname(directory)) {
-      return {
-        name: '@ruleo/cli',
-        version: '0.0.0',
-        links: { homepage: undefined, issues: undefined },
-      }
-    }
+    if (directory === path.dirname(directory)) return FALLBACK
   }
 }
 

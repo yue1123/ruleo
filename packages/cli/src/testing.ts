@@ -15,14 +15,15 @@ import type { Plugin, ProjectConfig } from './api/plugin.ts'
 import type { Bugs, Mode, Self, Updates, Terminal, WorkspacePackage } from './api/context.ts'
 
 import { run } from './main.ts'
+import { NO_LINKS } from './core/errors.ts'
 import { invoke } from './core/run/invoke.ts'
 import { createTrace } from './core/trace.ts'
 import { createLogger } from './core/run/context.ts'
 import { createBugs } from './core/services/bugs.ts'
 import { spawnTarget, childExitCode } from './spawn.ts'
 import { affectedBy } from './core/services/affected.ts'
-import { createUpdates } from './core/updates/service.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
+import { createUpdates, bugEnvironment } from './core/updates/service.ts'
 import { findPackage, createWorkspace } from './core/services/workspace.ts'
 
 export interface CliRun {
@@ -66,7 +67,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
     terminal: options.terminal,
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     stderrTerminal: options.stderrTerminal,
-    links: { homepage: options.links?.homepage, issues: options.links?.issues },
+    links: { ...NO_LINKS, ...options.links },
   }
   const exitCode = await run(argv, io)
   return { exitCode, ...output }
@@ -178,9 +179,8 @@ export async function runCommand(
     updates,
     bugs: {
       ...createBugs({
-        updates,
-        links: () => ({ homepage: undefined, issues: undefined }),
-        system: () => ({ node: process.version, os: process.platform }),
+        links: () => NO_LINKS,
+        environment: () => bugEnvironment(self.script, cwd),
       }),
       ...options.bugs,
     },

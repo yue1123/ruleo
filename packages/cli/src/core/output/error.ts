@@ -3,9 +3,9 @@
  * `--debug` 时把一路的原因和堆栈都打出来；`--json` 时报错也是 stdout 上的一份 JSON。
  */
 
-import type { Links } from '../errors.ts'
 import type { Paint } from '../status.ts'
 import type { Rendered } from './render.ts'
+import type { RuleoLinks } from '../../api/context.ts'
 
 import { EXIT_CODE } from './exit-code.ts'
 import { statusMark, createPaint } from '../status.ts'
@@ -17,7 +17,7 @@ export interface ErrorFormat {
   /** stderr 上能上色时，前面加上和状态行一样的红色符号；其余时候第一行就是改法本身 */
   isColored?: boolean
   /** ruleo 自己的地址：报错链到的文档接在文档站后面。不给时没有链接 */
-  links?: Links
+  links?: RuleoLinks
 }
 
 export function renderError(error: unknown, options: ErrorFormat): Rendered {
@@ -51,7 +51,7 @@ export function renderError(error: unknown, options: ErrorFormat): Rendered {
 type ReportField = { to: 'ruleo'; command: string } | { to: 'plugin'; plugin: string }
 
 /** 接在报错后面的：文字输出里的几行（文档链接在最后一行），`--json` 的 `error` 里多的字段 */
-export interface ErrorExtras {
+interface ErrorExtras {
   lines: (paint: Paint) => string[]
   fields: { docs?: string; report?: ReportField }
 }
@@ -60,7 +60,7 @@ export interface ErrorExtras {
  * 第一行仍然是改法（Git 的弹窗只显示第一行），这些都写在后面：先是该找谁，最后一行是文档。
  * `error` 是 CliError 以外的异常时，只有提示没有文档
  */
-export function errorExtras(error: unknown, links: Links): ErrorExtras {
+export function errorExtras(error: unknown, links: RuleoLinks): ErrorExtras {
   const known = error instanceof CliError ? error : undefined
   const url = documentationUrl(known, links)
   const target = reportTarget(error)

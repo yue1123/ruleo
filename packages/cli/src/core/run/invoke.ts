@@ -8,8 +8,8 @@ import type { ArgumentValues } from '../../api/arguments.ts'
 
 import { checkResult } from './result.ts'
 import { formatDuration } from '../trace.ts'
-import { CliError, cliError } from '../errors.ts'
 import { isUsageError } from '../../api/errors.ts'
+import { CliError, cliError, isWebAddress } from '../errors.ts'
 import { sourceOf, loadHandler, crashMessage } from './load.ts'
 
 /**
@@ -62,12 +62,16 @@ function fromPlugin(runnable: Runnable, error: unknown): CliError {
   })
 }
 
-/** 内置命令的报错默认链到命令参考里这个命令的那一节（子命令也链到命令那一节，`check turbo` 是 `#check`） */
+/**
+ * 内置命令的报错默认链到命令参考里这个命令的那一节（子命令也链到命令那一节，`check turbo` 是 `#check`）。
+ * 外部插件只认完整地址：站内路径接在 ruleo 的文档站后面，指不到它自己的文档
+ */
 function pluginDocumentation(
   { name, isBuiltin }: Runnable,
   written: string | undefined,
 ): string | undefined {
-  if (isBuiltin !== true) return written
+  if (isBuiltin !== true)
+    return written !== undefined && isWebAddress(written) ? written : undefined
   const [command = name] = name.split(' ', 1)
   return written ?? `/cli/reference#${command}`
 }
