@@ -27,7 +27,7 @@ import type { Result, Context, Terminal } from '../../index.ts'
 import { defineRun } from '../../index.ts'
 import { shellPath, shellQuote } from './shell.ts'
 import { askDirectory, chooseTemplate } from './prompts.ts'
-import { rethrowAs, rejectEmpty, createError, asCreateError } from './errors.ts'
+import { rethrowAs, rejectEmpty, createError, asCreateError, unreachableLead } from './errors.ts'
 
 type CreateContext = Context<typeof createArguments>
 
@@ -153,7 +153,7 @@ function findUp(directory: string, name: string): string | undefined {
 }
 
 /** 来源：--source / --ref，其次 ruleo.config.ts 的 generate（和 ruleo generate 用的是同一个模板仓库），最后是默认的 */
-function fetchTemplates({
+async function fetchTemplates({
   args,
   config,
   cwd,
@@ -168,9 +168,12 @@ function fetchTemplates({
       '加上 --source <模板仓库的 git 地址或本地目录>：ruleo.config.ts 里没有读到 generate.source，也还没有配置默认的模板仓库。',
     )
   }
-  return asCreateError('FETCH_FAILED', () =>
-    progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base })),
-  )
+  try {
+    // await 在 try 里：拉取失败要在这里换成带 code 的报错
+    return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))
+  } catch (error) {
+    rethrowAs('FETCH_FAILED', error, unreachableLead(error))
+  }
 }
 
 function templateList(templates: readonly Template[]): string {

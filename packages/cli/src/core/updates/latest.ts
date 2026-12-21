@@ -17,11 +17,7 @@ import { unreachableHint } from '../../api/network.ts'
 /** 网络不通时包管理器会反复重试，不陪它等（毫秒） */
 const TIME_LIMIT = 30_000
 
-async function output(
-  query: LatestQuery,
-  cwd: string,
-  { io, timeLimit }: { io: Io; timeLimit: number },
-): Promise<string> {
+async function output(query: LatestQuery, cwd: string, io: Io, timeLimit: number): Promise<string> {
   const target = spawnTarget(query.command, query.parameters, {
     platform: process.platform,
     environment: io.env,
@@ -62,7 +58,7 @@ export async function queryLatest(
   for (const query of queries) {
     tried = query
     try {
-      const stdout = await output(query, cwd, { io, timeLimit })
+      const stdout = await output(query, cwd, io, timeLimit)
       const read = query.read(stdout)
       const version = typeof read === 'string' ? valid(read) : undefined
       if (version === undefined || version === null) {

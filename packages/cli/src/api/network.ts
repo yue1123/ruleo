@@ -38,24 +38,15 @@ const HOST = [
 
 const ADDRESS = /\b[a-z][\d+.a-z-]*:\/\/[^\s'"]+/giu
 
-/** 地址里的 host；不带用户名、密码，认不出时 undefined */
-function hostOfAddress(address: string): string | undefined {
-  try {
-    const { hostname } = new URL(address)
-    return hostname === '' ? undefined : hostname
-  } catch {
-    return undefined
-  }
-}
-
 function hostIn(detail: string): string | undefined {
   for (const pattern of HOST) {
     const host = pattern.exec(detail)?.[1]?.replace(/\.+$/u, '')
     if (host !== undefined && host !== '') return host
   }
   for (const [address] of detail.matchAll(ADDRESS)) {
-    const host = hostOfAddress(address)
-    if (host !== undefined) return host
+    // 只取 host：不带地址里的用户名、密码
+    const host = URL.parse(address)?.hostname
+    if (host !== undefined && host !== '') return host
   }
   return undefined
 }
@@ -79,12 +70,8 @@ export function unreachableHint(
     options.isTimedOut === true || UNREACHABLE.some((pattern) => pattern.test(detail))
   if (!isUnreachable) return undefined
   const host = hostIn(detail)
-  const what =
-    host === undefined
-      ? options.target === undefined
-        ? '网络连不上'
-        : `连不上${options.target}`
-      : `连不上 ${host}`
+  const where = host === undefined ? options.target : ` ${host}`
+  const what = where === undefined ? '网络连不上' : `连不上${where}`
   const why = options.isTimedOut === true ? `${what}，等了太久没有结果` : what
   return `检查网络，需要连 VPN 才能访问的先连上，再重试：${why}。`
 }

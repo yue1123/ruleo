@@ -5,6 +5,7 @@ import { it, expect, describe } from 'vitest'
 import type { Io } from '../../src/core/io.ts'
 import type { LatestQuery } from '../../src/core/updates/install.ts'
 
+import { failureOf } from '../helpers.ts'
 import { queryLatest } from '../../src/core/updates/latest.ts'
 
 const io = { env: process.env, signal: new AbortController().signal } as unknown as Io
@@ -15,12 +16,9 @@ function fake(script: string): LatestQuery {
 }
 
 async function messageOf(query: LatestQuery, timeLimit?: number): Promise<string> {
-  try {
-    await queryLatest([query], process.cwd(), io, timeLimit)
-  } catch (error) {
-    return (error as Error).message
-  }
-  throw new Error('应该查不到')
+  const error = await failureOf(queryLatest([query], process.cwd(), io, timeLimit))
+  expect(error).toBeInstanceOf(Error)
+  return (error as Error).message
 }
 
 describe('查不到最新版本', () => {
