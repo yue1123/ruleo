@@ -24,6 +24,7 @@ my-app/
 ├── src/ ## 业务代码，按层组织
 │   ├── router/ ## 创建路由，路由表按 pages/ 自动生成
 │   ├── pages/ ## 页面，目录结构就是访问路径；现在只有起始页
+│   ├── locales/ ## 界面文案：zh.json、en.json，index.ts 是 vue-i18n 的实例
 │   ├── api/
 │   │   └── http.ts ## 本项目的请求实例：地址前缀、token、解包
 │   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
@@ -42,6 +43,7 @@ my-app/
 ├── stylelint.config.ts ## Stylelint
 ├── .dependency-cruiser.ts ## 依赖检查
 ├── knip.config.ts ## 没人用的文件、导出和依赖
+├── x18n.config.json ## 界面文案的检查（x18n）
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
 ├── pnpm-workspace.yaml ## pnpm workspace（packages/*）、Node 版本检查、依赖的供应链防护
@@ -206,6 +208,25 @@ export default config
 
 找出没人引用的文件、没人用的导出和 `package.json` 里没人用的依赖，由 `pnpm knip` 运行。用到的工具（Vite、Vitest、Vue 等）由 Knip 自己识别，配置里只写它识别不到的。报出来的东西删掉；只在同一个文件里用到的导出，去掉 `export`。为什么用它、和依赖检查怎么分工，见 [架构决策：Knip](/design/decisions/knip)。
 
+### 界面文案 {#i18n}
+
+::: code-group
+
+```json [x18n.config.json]
+{
+  "$schema": "https://x18n.dev/schema/config.json",
+  "sourceLocale": "zh",
+  "presets": ["vue-i18n"],
+  "resources": [{ "pattern": "src/locales/{locale}.json" }]
+}
+```
+
+:::
+
+界面上的文字用 [vue-i18n](https://vue-i18n.intlify.dev/) 写成 key，文案放在 `src/locales/<语言>.json`，以中文为准。[x18n](https://x18n.dev/) 读这些文件和代码里的 `t('…')` 和 `I18nT` 组件，`pnpm i18n`（`x18n check`）报出代码用了却不存在的 key、没人用的 key、和中文对不上的占位符。配置只写了三件事：中文是源语言、只开 vue-i18n 的预设、语言文件在哪。
+
+增删改文案不手改 JSON，用 `pnpm exec x18n set`、`rename`、`delete` 这些命令，它们保持文件的格式和顺序；全局装了 ruleo 时 `ruleo i18n <命令>` 一样，见 [命令参考：i18n](/cli/reference#i18n)。给 agent 的用法写在 `AGENTS.md` 的「界面文案」里。
+
 ### Vite {#vite}
 
 ::: code-group
@@ -222,6 +243,13 @@ import vue from '@vitejs/plugin-vue'
 import { conventions } from '@ruleo/vite-config'
 
 export default defineConfig({
+  // vue-i18n 的编译开关：只用 Composition API，组件（I18nT）用到时显式引入、不全局注册，生产构建不带 devtools 支持。
+  // 不写时构建照样能用，但这些都会打进包里、开发时控制台有警告。值要写成布尔字面量
+  define: {
+    __VUE_I18N_FULL_INSTALL__: false,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+  },
   plugins: [
     vue(),
     // fileRoutes：约定式路由，src/pages/ 下的 .vue 都是页面，路径按目录结构生成；
@@ -236,7 +264,7 @@ export default defineConfig({
 
 :::
 
-仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定和 Vitest 的默认配置（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。第一行的三斜线指令让 `test` 字段有类型。测试配置也写在这个文件里，没有单独的 `vitest.config.ts`。详见 [Vite](./vite/)。
+仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定和 Vitest 的默认配置（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。`define` 里是 vue-i18n 的编译开关（见下面的 [界面文案](#i18n)）。第一行的三斜线指令让 `test` 字段有类型。测试配置也写在这个文件里，没有单独的 `vitest.config.ts`。详见 [Vite](./vite/)。
 
 ### Git hooks {#git-hooks}
 
@@ -311,12 +339,13 @@ ignoredBuiltDependencies:
 | ----------------------------- | -------------------------- |
 | `pnpm dev`                    | 启动开发服务器             |
 | `pnpm build`                  | 构建                       |
-| `pnpm verify`                 | 完整检查：依次跑下面六项   |
+| `pnpm verify`                 | 完整检查：依次跑下面七项   |
 | `pnpm typecheck`              | 类型检查                   |
 | `pnpm lint` / `pnpm lint:fix` | lint：只检查 / 自动修复    |
 | `pnpm lint:style`             | 样式检查                   |
 | `pnpm depcheck`               | 依赖检查                   |
 | `pnpm knip`                   | 未使用的文件、导出和依赖   |
+| `pnpm i18n`                   | 界面文案（x18n check）     |
 | `pnpm test`                   | 测试                       |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 
@@ -399,7 +428,7 @@ export async function fetchUsers(signal?: AbortSignal): Promise<User[]> {
 
 ## 起始页 {#welcome-page}
 
-`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/pages/index.vue` 一个文件里，它就是首页 `/`。开始写自己的页面时，直接改写它和旁边的 `index.test.ts`，其他页面在 `src/pages/` 下按访问路径新建。
+`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/pages/index.vue` 一个文件里（文案在 `src/locales/` 的 `home` 下），它就是首页 `/`。开始写自己的页面时，直接改写它和旁边的 `index.test.ts`，其他页面在 `src/pages/` 下按访问路径新建。
 
 项目里一个测试文件都没有时，`pnpm test` 会因为找不到测试而失败。删掉起始页的测试后，记得加上你自己页面的测试。
 

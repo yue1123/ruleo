@@ -107,7 +107,7 @@ pnpm ruleo check typecheck lint --changed
 名字写错时会提示相近的：
 
 ```
-check 没有 typechek 这个子命令，你是不是想写 typecheck：可以写 typecheck、lint、depcheck、knip、test、turbo，运行 pnpm ruleo check --help 查看各自做什么。
+check 没有 typechek 这个子命令，你是不是想写 typecheck：可以写 typecheck、lint、depcheck、knip、test、i18n、turbo，运行 pnpm ruleo check --help 查看各自做什么。
 ```
 
 ## 给程序读 {#json}

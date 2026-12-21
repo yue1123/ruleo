@@ -141,7 +141,7 @@ const user = await fetchUser('1')
 ```json
 {
   "scripts": {
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm test"
+    "verify": "pnpm -r --include-workspace-root typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm i18n && pnpm -r --include-workspace-root test"
   }
 }
 ```

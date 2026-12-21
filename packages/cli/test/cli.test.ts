@@ -109,6 +109,7 @@ describe('帮助', () => {
       ['info', 'info', true],
       ['turbo-discover', 'turbo-discover', undefined],
       ['run', 'run', undefined],
+      ['i18n', 'i18n', undefined],
       ['create', 'create', undefined],
       ['generate', 'generate', false],
       ['ai', 'ai', false],
@@ -432,7 +433,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, commands: { go: { descrip
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 10 个插件、15 条命令')
+    expect(stderr).toContain('注册了 11 个插件、16 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
@@ -720,6 +721,15 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['hello:sub', '--word', 'hi', 'pass'],
         'OPTION_BEFORE_SUBCOMMAND',
         '把子命令名 pass 挪到 hello:sub 后面、参数前面：pnpm ruleo ',
+      ],
+      [
+        '原样转发的命令前面写了 --patch',
+        PLUGIN(
+          `commands: { go: { description: 'x', passthrough: true, args: { positionals: [{ name: 'args', description: 'a', variadic: true }] }, run: run(() => ({ ok: true })) } }`,
+        ),
+        ['--patch', 'go'],
+        'PASSTHROUGH_GLOBAL_FLAG',
+        '去掉 --patch：go 把参数原样转给别的工具，ruleo 给不出改法。',
       ],
       [
         '子命令不存在',

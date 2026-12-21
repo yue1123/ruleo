@@ -43,10 +43,6 @@ kanban
 
 静态检查证明不了页面能用。用 Playwright 写可以反复运行的用例，顺带用 axe 检查无障碍；agent 能驱动浏览器自己验证，但验证结果要沉淀成用例。
 
-### 模板同步 testing 选项 {#template-testing}
-
-`@ruleo/vite-config` 去掉了 `@ruleo/vite-config/vitest` 入口，`testing()` 并进了 `conventions()`（默认开启）。模板仓库（不在本仓库）要跟着改：`vite.config.ts` 删掉 `testing()` 和它的 import，第一行加 `/// <reference types="vitest/config" />`；`AGENTS.md` 里提到 `testing()` 的地方改成 `conventions()` 的 `testing` 选项，并说明测试配置写在 `vite.config.ts` 的 `test` 字段、不要另建 `vitest.config.ts`。改完后对照 [认识生成的项目](/guide/project#vite) 里展示的 `vite.config.ts`。
-
 ### 模板仓库加生成器 {#generators}
 
 `ruleo generate` 已经能用，但模板仓库（不在本仓库）里还没有生成器。要在它的根目录加 [`generators.json`](/cli/reference#generators-json) 和 Vue 的 `page`、`component`、`composable`、`store`、`api` 几个生成器；CI 里把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`；模板的 `ruleo.config.ts` 写上 `generate`，`AGENTS.md` 写明新建页面、组件时先用 `pnpm ruleo generate list --json` 查有哪些生成器。

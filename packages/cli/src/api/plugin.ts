@@ -38,6 +38,12 @@ interface CommandDeclaration {
    * 只有内置插件能写：外部插件本身就来自 ruleo.config.ts，配置读不了时它们根本不在
    */
   standalone?: true
+  /**
+   * 命令名后面写的词原样交给 `run`，内核不解析：给把参数转给别的命令行工具的命令（`i18n` 转给 x18n）。
+   * `args` 只能声明一个 variadic 的位置参数，它收下命令名后面的全部词，`--help`、`--json`、`--` 也在里面；
+   * ruleo 自己的全局参数只能写在命令名前面（`pnpm ruleo --help i18n` 看这条命令的说明）。不能和 `subcommands` 一起用
+   */
+  passthrough?: true
 }
 
 /**
@@ -177,7 +183,10 @@ interface CheckedSharing<Load> {
 type CheckedCommand<Command, Options> = Command extends {
   subcommands: infer Subcommands extends Record<string, unknown>
 }
-  ? { run?: Forbidden<'带子命令的命令不能有自己的 run'> } & (Command extends { multiple: true }
+  ? {
+      run?: Forbidden<'带子命令的命令不能有自己的 run'>
+      passthrough?: Forbidden<'passthrough 的命令不分子命令：去掉 subcommands 或 passthrough'>
+    } & (Command extends { multiple: true }
       ? {
           default?: Forbidden<'multiple 的命令不写子命令时全部执行，没有 default'>
           subcommands: {

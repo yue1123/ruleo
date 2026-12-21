@@ -21,6 +21,8 @@ interface HelpEntry {
   plugin: string
   /** 命令行上按它解析；`multiple` 的命令和它的子命令是同一份 */
   args: HelpArguments
+  /** 命令名后面的词原样交给 run（转发给别的工具）；不是时不写这个字段 */
+  passthrough?: true
   /** 下面三个只有带子命令的命令有 */
   subcommands?: HelpEntry[]
   /** 一次可以执行几条，不写时全部执行 */
@@ -53,7 +55,9 @@ function formatJson(commands: HelpEntry[]): string {
 
 function describeCommand(command: RegisteredCommand): HelpEntry {
   const entry = describe(command)
-  if (command.subcommands === undefined) return entry
+  if (command.subcommands === undefined) {
+    return command.passthrough === undefined ? entry : { ...entry, passthrough: true }
+  }
   const { subcommands, multiple, defaultSubcommand } = command
   return {
     ...entry,
@@ -115,10 +119,17 @@ function formatCommand(entry: HelpEntry): string {
       const text = optionSyntax(name, option)
       return option.required === true ? text : `[${text}]`
     }),
-    GLOBAL_USAGE,
+    // 原样转发的命令，命令名后面的全局参数也是交给别的工具的
+    ...(entry.passthrough === true ? [] : [GLOBAL_USAGE]),
   ]
   const lines = [`用法：${usage.join(' ')}`, '', `${entry.description}（${entry.plugin}）`]
   if (entry.aliases !== undefined) lines.push(`别名：${entry.aliases.join('、')}`)
+  if (entry.passthrough === true) {
+    lines.push(
+      '',
+      `命令名后面写的都原样转发，--help、--json 也一样；ruleo 的全局参数写在命令名前面，如 pnpm ruleo --help ${entry.name}。`,
+    )
+  }
 
   if (positionals.length > 0) {
     lines.push('', '位置参数：')

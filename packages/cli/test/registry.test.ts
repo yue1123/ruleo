@@ -35,6 +35,13 @@ function withSubcommands(
   const subcommands = { pull: { description: '拉取', run, ...subcommand } }
   return plugin({ commands: { ai: { description: 'AI', subcommands, ...fields } } })
 }
+/** 收下全部词的位置参数 */
+const REST = { name: 'args', description: '参数', variadic: true }
+/** 原样转发的命令：`fields` 覆盖命令的字段 */
+function passthrough(fields: Record<string, unknown>): Plugin {
+  const go = { description: '去', passthrough: true, args: { positionals: [REST] }, run, ...fields }
+  return plugin({ commands: { go } })
+}
 function option(spec: Record<string, unknown>, name = 'x'): Plugin {
   return command({ options: { [name]: { type: 'string', description: '说明', ...spec } } })
 }
@@ -155,6 +162,32 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
       '外部插件声明了 standalone：配置读不了时它本身就不在，写了也不生效',
       plugin({ commands: { go: { description: 'x', standalone: true, run } } }),
       '去掉 standalone。只有 ruleo 的内置命令能声明不依赖项目配置',
+    ],
+    ['passthrough 写成 false', passthrough({ passthrough: false }), 'passthrough 只能写 true'],
+    [
+      'passthrough 又写了子命令：词都原样交给 run，分不出子命令',
+      withSubcommands({ passthrough: true }),
+      'passthrough 的命令把命令名后面的词原样交给 run，不分子命令',
+    ],
+    [
+      'passthrough 声明了参数：不解析，参数永远收不到',
+      passthrough({
+        args: {
+          options: { x: { type: 'boolean', description: 'x' } },
+          positionals: [REST],
+        },
+      }),
+      '只能声明一个 variadic 的位置参数',
+    ],
+    [
+      'passthrough 的位置参数不是 variadic',
+      passthrough({ args: { positionals: [{ name: 'args', description: '参数' }] } }),
+      '只能声明一个 variadic 的位置参数',
+    ],
+    [
+      'passthrough 没有位置参数：词没有地方放',
+      passthrough({ args: undefined }),
+      '只能声明一个 variadic 的位置参数',
     ],
     [
       'run 不是函数',
@@ -374,6 +407,11 @@ describe('声明写错：PLUGIN_INVALID，报错里有插件名和改法', () =>
     expect(actual).toContain('插件「p」')
     expect(actual).toContain(message)
   })
+})
+
+it('passthrough 的命令：只有一个 variadic 的位置参数', () => {
+  const go = lookupCommand(createRegistry([passthrough({})]), 'go')
+  expect(go).toMatchObject({ passthrough: 'args', args: { positionals: [REST] } })
 })
 
 it('内置插件可以声明 standalone', () => {

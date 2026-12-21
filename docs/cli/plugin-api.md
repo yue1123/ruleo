@@ -106,6 +106,7 @@ export const deploy = definePlugin({
 | `subcommands` | 子命令：子命令名 → `{ description, aliases?, args?, run }`，见 [带子命令的命令](#subcommands) |
 | `multiple`    | `true`：一次可以执行几条子命令，别的插件能往里加                                              |
 | `default`     | 每次只执行一条的命令，只写命令名时执行哪一条子命令                                            |
+| `passthrough` | `true`：命令名后面的词原样交给 `run`，见下面的 [原样转发](#passthrough)                       |
 
 - 命令名、子命令名只能用小写字母、数字和 `-`，以字母开头，可以用 `:` 分段（`deploy:preview`）；参数名、位置参数名同样的字符，不能用 `:`
 - 写了不认识的字段、名字不合规则、声明互相矛盾，注册时报 `PLUGIN_INVALID`，报错里写着是哪个插件的哪一条、怎么改
@@ -135,6 +136,34 @@ commands: {
 | 加子命令 | 插件顶层的 `subcommands` 写命令名，不认别名                                                                                                   |
 
 别名占的是所有插件共用的名字，单个字母尤其容易撞上，只给常用、又确实长的名字加。
+
+### 原样转发 {#passthrough}
+
+把参数转给别的命令行工具的命令（内置的 `i18n` 转给 x18n）写 `passthrough: true`：内核不解析命令名后面的词，全部放进唯一的位置参数，`run` 拿去起子进程。
+
+```ts
+export const toolArguments = defineArguments({
+  positionals: [{ name: 'args', description: '原样转给 tool 的参数', variadic: true }],
+})
+
+commands: {
+  tool: {
+    description: '运行项目里装的 tool',
+    passthrough: true,
+    args: toolArguments,
+    run: () => import('./tool.ts'), // foreground(self.node, [入口, ...args.args], { cwd })
+  },
+},
+```
+
+| 约定     | 内容                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 参数     | `args` 只能声明一个 `variadic` 的位置参数，不能有 `options`；不能和 `subcommands` 一起写。写错报 `PLUGIN_INVALID`                                                                                                                                                   |
+| 全局参数 | 只认写在命令名前面的：`pnpm ruleo --help tool` 看 ruleo 的说明，`pnpm ruleo tool --help` 的 `--help` 在 `args` 里，是 tool 的。例外：`--` 之前任何位置的 `--json` 会让 ruleo 自己的报错按 JSON 输出，`--debug` 会打开 ruleo 的调试输出（这两样在解析参数之前就要定下来） |
+| 帮助     | 用法里不列全局参数，多一行说明后面的参数原样转发；`--help --json` 里这条命令带 `passthrough: true`                                                                                                                                                                  |
+| 补全     | 命令名后面只补文件，不补 ruleo 的参数名                                                                                                                                                                                                                              |
+
+写在命令名前面的 `--json`、`--patch` 由内核拦下（`PASSTHROUGH_GLOBAL_FLAG`）：ruleo 的输出套不住被转发的工具的输出，`run` 里 `mode.json`、`mode.patch` 总是 false。
 
 ## 参数的声明 {#arguments}
 

@@ -129,6 +129,13 @@ const PLUGIN: Plugin = {
         },
       },
     },
+    // 命令名后面的词原样交给 run
+    forward: {
+      description: '转发',
+      passthrough: true,
+      args: { positionals: [{ name: 'args', description: '转发的参数', variadic: true }] },
+      run: load,
+    },
     add: {
       description: '加回来',
       args: {
@@ -322,6 +329,26 @@ it('普通命令选中的就是它自己', () => {
   expect(chosen('copy', 'a', 'b')).toEqual({
     selected: ['copy'],
     args: { from: 'a', to: 'b', files: [] },
+  })
+})
+
+describe('原样转发的命令（passthrough）', () => {
+  it('命令名后面的词一个也不解析：参数、全局参数、-- 都原样进唯一的位置参数', () => {
+    const words = ['check', '--json', '-h', '--help', '--', '--fix=unsafe', '-x']
+    expect(chosen('forward', ...words)).toEqual({ selected: ['forward'], args: { args: words } })
+    expect(parse('forward', '--json', '--debug').flags).toMatchObject({ json: false, debug: false })
+    expect(chosen('forward')).toEqual({ selected: ['forward'], args: { args: [] } })
+  })
+
+  it('全局参数只认写在命令名前面的：--help 看 ruleo 的说明', () => {
+    expect(parse('--help', 'forward', 'check')).toMatchObject({
+      kind: 'help',
+      command: { name: 'forward' },
+    })
+    expect(parse('--debug', 'forward', 'check').flags).toMatchObject({ debug: true })
+    // ruleo 的输出套不住被转发的工具的输出
+    expect(() => parse('--json', 'forward', 'check')).toThrow(/把 --json 写到 forward 后面/)
+    expect(() => parse('--patch', 'forward')).toThrow(/去掉 --patch/)
   })
 })
 

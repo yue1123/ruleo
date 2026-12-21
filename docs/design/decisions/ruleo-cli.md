@@ -822,3 +822,19 @@ ruleo 原来没有 shell 补全。加了一条内置命令 `completion` 和内�
 **内置的短名字一般不加别名，也不给子命令加。** 别名占的是所有插件共用的名字，单个字母最容易和团队插件撞上；`ai`、`info` 本来就短，`generate new` 写成 `g new` 已经够短。例外是 `run`：它是最常敲的命令之一，`r` 和 npm 给 `run` 的别名一样，不会让人意外。
 
 插件 API 加了可选字段，`apiVersion` 还是 1：旧的插件不写它照样能用。
+
+## 修订：新增 i18n，原样转发给项目里的 x18n（2026-12-21） {#revision-i18n}
+
+脚手架要管 i18n 文案（缺的 key、没人用的 key、占位符写坏），想让使用者只学 ruleo 一个入口。调研了 [x18n](https://x18n.dev/)（i18n-ally 的继任者，MIT）：它从依赖里认出 i18n 库、找到语言文件，`x18n check` 像 `tsc --noEmit` 一样报问题，`rename`、`set`、`fill`、`extract` 按原格式改语言文件和代码，每条命令都有 `--json`。加了两样东西：`ruleo i18n` 把参数原样转给 x18n，`ruleo check i18n` 跑各包的 `i18n` 脚本。用法见 [命令参考](/cli/reference#i18n)。
+
+**不自己实现，只转发。** 「内聚」指使用者只记 ruleo 一个命令、一套检查入口，不等于 ruleo 自己实现每种检查，`check` 本来就是这样调起 ESLint、Knip 的。x18n 难的是引擎：改语言文件时保留格式和顺序、扫 Vue 模板和 JSX、跨语言文件和代码改名；只做 Vue 和 React 也省不掉这些，它几十个预设反倒是最薄的一层（模板里只开用到的那个就行）。也考虑过用 Rust 重写：JS/TS 解析可以用 oxc，但没有成熟的 Rust 版 Vue 模板解析器（vize 自称还在实验阶段），而 x18n 的解析本来就跑在 oxc-parser 上，速度省不了多少，还要多一套工具链和多平台发布。
+
+**用项目里装的 x18n，ruleo 不依赖它。** ruleo 可能是全局安装的，x18n 打包进 ruleo 的话，它的版本就跟着 ruleo 走，和项目的配置对不上；x18n 还在 0.x、发版很勤，由各项目（模板）固定版本、自己决定什么时候升级。做法和 `info layers` 加载项目里的 `@ruleo/depcruise-config` 一样：从当前目录往上到仓库根目录找 `node_modules/@x18n/cli`，读它的 `bin`，用运行 ruleo 的同一个 Node 执行（不经 `.bin`，Windows 上不用处理 `.cmd`），在当前目录运行，退出码原样传出。不做配置包：只开哪个预设、语言文件放在哪，直接写在模板的 `x18n.config.json` 里。配置用 JSON 不用 TS：TS 的 `defineConfig` 要多装一个 `@x18n/core`，Knip 也认不出这个配置文件，得在 `knip.config.ts`（关键配置）里加入口；JSON 带 `$schema`，编辑器照样能校验。
+
+**模板用 vue-i18n。** `vue-app` 模板以前没有选 i18n 库，这次定成 vue-i18n（Vue 生态里的事实标准，x18n 有对应的预设），新增 `i18n` 层放 x18n 的依赖和 `i18n` 脚本，库、`x18n.config.json` 和语言文件写在模板里；起始页的文字改成 key，中文为源语言。
+
+**原样转发，不挑命令。** 挑几条命令包一层，帮助能写成 ruleo 的风格，但 x18n 每加一条命令 ruleo 都要跟着改，包的那层也没有多出什么。所以命令名后面的词一个不改交给 x18n，`--help`、`--json` 也是它的。为此内核加了 `passthrough: true`（[插件 API](/cli/plugin-api#passthrough)）：命令名后面不解析，全部放进唯一的 variadic 位置参数；ruleo 自己的全局参数只认写在命令名前面的，`pnpm ruleo --help i18n` 看 ruleo 的说明。写在前面的 `--json` 转不给 x18n，内核对所有原样转发的命令都报错并给出改好的命令；补全只给文件。插件 API 加了可选字段，`apiVersion` 还是 1。
+
+**检查走脚本，和别的检查一样。** `check i18n` 跑各包的 `i18n` 脚本（模板里写 `x18n check`），没用 i18n 的包没有这个脚本、跳过；有 turbo 时经 turbo、吃缓存。turbo-discover 认得 `x18n` 和 `ruleo i18n`：`check` 是检查，`--fix`、`--update-baseline` 和改文件的命令是有副作用，`ui`、`--watch` 是常驻，查询类的不归 turbo 管。
+
+还没做：`info` 里列出各语言的翻译覆盖率（取 `x18n status --json`），以及把 `x18n check --json` 解析成逐条 `Issue`。后者是 `check` 还没做的那一步，x18n 的 JSON 有文件、行号和检查 id，可以从它开始。

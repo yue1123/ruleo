@@ -5,6 +5,7 @@
 
 import type { CliError } from '../errors.ts'
 import type { Plugin } from '../../api/plugin.ts'
+import type { ArgumentsSpec } from '../../api/arguments.ts'
 
 import { cliError } from '../errors.ts'
 import { isRecord } from '../../api/guards.ts'
@@ -70,6 +71,9 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
   if (!isRecord(command)) throw fail(where, '写成对象 { description, run }。')
   requireDescription(command, where, fail)
   validateAliases(name, command.aliases, where, fail)
+  if (command.passthrough !== undefined && command.passthrough !== true) {
+    throw fail(where, 'passthrough 只能写 true；要按声明解析参数就去掉它。')
+  }
   if (command.subcommands !== undefined) {
     validateParent(name, command, fail)
     return
@@ -84,6 +88,19 @@ function validateCommand(name: string, command: unknown, fail: Fail): void {
   }
   requireRun(command, where, fail)
   validateArguments(command.args, where, fail)
+  if (command.passthrough === true) validatePassthrough(command.args, where, fail)
+}
+
+/** 原样交给 run 的命令：只有一个收下全部词的位置参数。走到这里 args 的形状已经由 validateArguments 查过 */
+function validatePassthrough(declared: unknown, where: string, fail: Fail): void {
+  const { options = {}, positionals = [] } = (declared ?? {}) as ArgumentsSpec
+  const [only] = positionals
+  if (Object.keys(options).length > 0 || positionals.length !== 1 || only?.variadic !== true) {
+    throw fail(
+      where,
+      'passthrough 的命令只能声明一个 variadic 的位置参数，收下命令名后面的全部词：args 写成 defineArguments({ positionals: [{ name, description, variadic: true }] })。',
+    )
+  }
 }
 
 /** 带子命令的命令：自己不执行，`multiple` 决定参数写在哪、没写子命令时执行谁 */
@@ -97,6 +114,12 @@ function validateParent(name: string, command: Fields, fail: Fail): void {
     throw fail(
       where,
       '带子命令的命令执行的是子命令，不能有自己的 run：把它挪进一条子命令，或去掉 subcommands。',
+    )
+  }
+  if (command.passthrough !== undefined) {
+    throw fail(
+      where,
+      'passthrough 的命令把命令名后面的词原样交给 run，不分子命令：去掉 subcommands 或 passthrough。',
     )
   }
   const isMultiple = multiple === true

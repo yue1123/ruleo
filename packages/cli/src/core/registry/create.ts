@@ -25,10 +25,12 @@ export interface Runnable {
 }
 
 /** 普通命令：执行它自己 */
-interface PlainCommand extends Runnable {
+export interface PlainCommand extends Runnable {
   /** 命令行上也可以写的名字；输出里一律用 `name` */
   aliases: readonly string[]
   args: ArgumentsSpec
+  /** 原样交给 run 的命令（声明了 passthrough）：命令名后面的词不解析，全部放进这个名字的位置参数 */
+  passthrough?: string
   subcommands?: undefined
   multiple?: undefined
 }
@@ -115,7 +117,14 @@ function addCommands(registry: Registry, plugin: Plugin, isBuiltin: boolean): vo
     }
     if (declaration.subcommands === undefined) {
       const run = requireRun(name, declaration)
-      registry.commands.set(name, { ...base, run, options: plugin.options, isBuiltin })
+      registry.commands.set(name, {
+        ...base,
+        run,
+        passthrough:
+          declaration.passthrough === true ? base.args.positionals?.[0]?.name : undefined,
+        options: plugin.options,
+        isBuiltin,
+      })
       continue
     }
     const command: ParentCommand = {

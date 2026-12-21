@@ -12,6 +12,7 @@ const ERROR_KINDS = {
   UNKNOWN_SUBCOMMAND: 'usage',
   /** 每次只执行一条的子命令：参数写在了子命令名前面 */
   OPTION_BEFORE_SUBCOMMAND: 'usage',
+  PASSTHROUGH_GLOBAL_FLAG: 'usage',
   /** 命令带子命令、没有默认的子命令，却没写子命令名 */
   MISSING_SUBCOMMAND: 'usage',
   UNKNOWN_OPTION: 'usage',

@@ -11,6 +11,7 @@ import type { Plugin } from '../index.ts'
 import { ai } from './ai/index.ts'
 import { run } from './run/index.ts'
 import { info } from './info/index.ts'
+import { i18n } from './i18n/index.ts'
 import { check } from './check/index.ts'
 import { create } from './create/index.ts'
 import { generate } from './generate/index.ts'
@@ -23,6 +24,7 @@ export const BUILTIN_PLUGINS: Plugin[] = [
   info(),
   turboDiscover(),
   run(),
+  i18n(),
   create(),
   generate(),
   ai(),

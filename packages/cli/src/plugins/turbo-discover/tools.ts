@@ -184,6 +184,39 @@ function developmentServer(
   return persistent(previewCommands.includes(command ?? '') ? '本地预览服务' : '开发服务器')
 }
 
+/** x18n 只读、只打印的命令：不改文件，也不是检查（没有失败一说） */
+const X18N_QUERIES = new Set(['status', 'keys', 'get', 'search', 'usages', 'locales', 'doctor'])
+/** x18n 改语言文件或代码的命令 */
+const X18N_WRITES = new Set([
+  'set',
+  'apply',
+  'rename',
+  'delete',
+  'fill',
+  'format',
+  'translate',
+  'extract',
+  'review',
+  'init',
+  'migrate',
+])
+
+/** x18n（i18n 文案）：check 是检查，ui 是本地服务；不写命令时是 status */
+function x18n(invocation: Invocation): Classification {
+  const command = positional(invocation) ?? 'status'
+  if (command === 'check') {
+    if (hasFlag(invocation, '--watch')) return persistent('监听模式')
+    if (hasFlag(invocation, '--fix', '--update-baseline')) {
+      return sideEffect('--fix 会改语言文件，--update-baseline 会改 baseline 文件')
+    }
+    return checkOrReport(invocation, '--output')
+  }
+  if (command === 'ui') return persistent('本地界面服务')
+  if (X18N_QUERIES.has(command)) return result('skip', `x18n ${command} 只查询、打印结果`)
+  if (X18N_WRITES.has(command)) return sideEffect(`x18n ${command} 会改语言文件或代码`)
+  return result('unknown', `看不出 x18n ${command} 会不会产出文件或修改源码`)
+}
+
 /** 只做检查的工具 */
 const checkOnly: ToolRule = () => check()
 
@@ -383,6 +416,7 @@ const TOOLS: Record<string, ToolRule> = {
   oxlint: fixOrCheck('--fix', '--fix-suggestions', '--fix-dangerously'),
   stylelint: fixOrReport,
   knip: fixOrCheck('--fix'),
+  x18n,
   prettier: (invocation) =>
     hasFlag(invocation, '--write', '-w') ? sideEffect('--write 会改源码') : check(),
   depcruise: (invocation) => checkOrReport(invocation, '--output-to', '-f'),

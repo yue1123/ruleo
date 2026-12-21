@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`create`、`generate`、`ai`、`self-update`、`changelog` 九个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai`、`self-update`、`changelog`、`completion` 十一个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -13,7 +13,7 @@
 ```sh
 pnpm ruleo --help              # 命令列表和每个命令来自哪个插件，加 --json 输出结构化的列表
 pnpm ruleo <命令> --help       # 命令的参数、位置参数、子命令；子命令也有自己的：pnpm ruleo check lint --help
-pnpm ruleo check               # 全部检查：typecheck、lint、depcheck、knip、test、turbo，加上插件加进来的
+pnpm ruleo check               # 全部检查：typecheck、lint、depcheck、knip、test、i18n、turbo，加上插件加进来的
 pnpm ruleo check lint test     # 只跑写了名字的几条
 pnpm ruleo check --changed     # 只查这次改动影响到的包
 pnpm ruleo info                # 项目结构：仓库形态、每个包的框架和脚本、分层表、目录约定
@@ -22,6 +22,7 @@ pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输�
 pnpm ruleo run                 # 搜索、选一个包的脚本运行（要接着终端）
 pnpm ruleo run cli test -- test/run  # 直接运行 @ruleo/cli 的 test 脚本，-- 后面的参数原样交给脚本
 pnpm ruleo run --json          # 列出根目录和各包的全部脚本
+pnpm ruleo i18n check --json   # 参数原样转给项目里装的 x18n（i18n 文案），--help 也是它的
 pnpm ruleo create my-app -t vue-app --source <模板仓库>  # 创建项目，和 pnpm create @ruleo 一样
 pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
 pnpm ruleo generate new page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
@@ -131,6 +132,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 往 `check` 里加的子命令，`args` 是 `check` 的参数（几条共用）：`--changed` 时用 `workspace.affected()` 拿这次改动影响到的包
 - 命令不写 `run`、写 `subcommands` 就是带子命令的命令。默认每次只执行一条，各有自己的 `args`，`default` 指定只写命令名时执行哪一条；写了 `multiple: true` 的，不写子命令时全部执行，参数声明在命令上、几条共用，别的插件能往里加
 - 内置命令可以写 `standalone: true`，声明不依赖项目配置：`ruleo.config.ts` 读不了、里面的插件注册不上时，只警告一句、只用内置插件照常执行（`create`、`self-update`、`changelog`）。外部插件写了报 `PLUGIN_INVALID`：它们本身就来自 `ruleo.config.ts`
+- 写了 `passthrough: true` 的命令，命令名后面的词不解析，全部放进唯一的 variadic 位置参数，用来把参数原样转给别的工具（`i18n`）；ruleo 的全局参数只认写在命令名前面的
 - 往 `info` 里加的子命令（`subcommands: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
 - `text` 要带颜色时看 `mode.color`：只在它是 true 时加（终端里才是），用 `node:util` 的 `styleText(…, { validateStream: false })`；管道、`--json` 和 agent 拿到的必须是纯文本
 

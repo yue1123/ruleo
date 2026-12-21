@@ -55,7 +55,10 @@ export function complete(words: string[], registry: Registry): Completion {
   const command = lookupCommand(registry, name)
   if (command === undefined) return NOTHING
   try {
-    if (command.subcommands === undefined) return completeArguments(command, rest, current)
+    // 原样转发的命令：参数是别的工具的，不知道它认什么，只补文件
+    if (command.subcommands === undefined) {
+      return command.passthrough === undefined ? completeArguments(command, rest, current) : FILES
+    }
     return command.multiple
       ? completeMultiple(command, rest, current)
       : completeSubcommand(command, rest, current)

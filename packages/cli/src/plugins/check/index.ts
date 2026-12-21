@@ -40,6 +40,10 @@ export const check = definePlugin({
           run: () => import('./knip.ts'),
         },
         test: { description: '测试：各包的 test 脚本', run: () => import('./test.ts') },
+        i18n: {
+          description: 'i18n 文案的缺失、未使用和写坏的 key：各包的 i18n 脚本（x18n check）',
+          run: () => import('./i18n.ts'),
+        },
       },
     },
   },

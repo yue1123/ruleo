@@ -96,6 +96,11 @@ describe('ruleo __complete', () => {
     expect(await modeOf('hello:greet -- --')).toBe('files')
   })
 
+  it('原样转发的命令（i18n）：参数是别的工具的，不补 ruleo 的参数名，交给 shell 补文件', async () => {
+    expect(await complete('i18n ')).toEqual({ mode: 'files', values: [] })
+    expect(await complete('i18n check --')).toEqual({ mode: 'files', values: [] })
+  })
+
   it('每次只执行一条的子命令：名字紧跟在命令名后面，之后补它自己的参数；没写名字时按默认的那条', async () => {
     expect(await values('hello:sub ')).toEqual(['echo', 'pass'])
     expect(await values('hello:sub echo --')).toContain('--word')

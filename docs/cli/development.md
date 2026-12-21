@@ -203,6 +203,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | 命令在项目外也要能用          | 声明 `standalone: true`（`create`、`self-update`、`changelog`）：`ruleo.config.ts` 读不了时只警告、照常执行                                      |
 | 几个动作各有参数              | 写成带子命令的命令，每条子命令自己的 `args`（`ai`、`generate`），不要用位置参数凑                                                               |
 | 汇总各插件内容                | 写成 `multiple: true` 的命令（`check`、`info`），别的插件才能往里加                                                                             |
+| 把参数原样转给别的工具        | 声明 `passthrough: true`（`i18n`），用项目里装的那个工具，见 [插件 API](./plugin-api#passthrough)                                               |
 | 用到重的依赖                  | 运行时要用的库放 `dependencies`，只在用到的 `run` 里动态 import；入口顶层不引（`test/process.test.ts` 的加载测试守着 `--help`）                 |
 | 要调用 ESLint、turbo 这类工具 | 不放进 `dependencies`，用项目里装的                                                                                                             |
 | 要联网、起子进程              | 用上下文的 `progress` 包上；把终端交给子进程用 `foreground`，不要自己 `spawn` 再 `stdio: 'inherit'`                                             |

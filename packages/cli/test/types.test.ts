@@ -190,6 +190,12 @@ it('子命令：args 按各自的声明推出，default 只能写子命令的名
         run: load({ run: plainRun }),
         subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
       },
+      forward: {
+        description: '原样转发，却分了子命令',
+        // @ts-expect-error passthrough 的命令不分子命令
+        passthrough: true,
+        subcommands: { status: { description: '状态', run: load({ run: plainRun }) } },
+      },
       shared: {
         description: '每次只执行一条，却有自己的 args',
         // @ts-expect-error 参数写进用到它的子命令里

@@ -47,7 +47,7 @@
 运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。
 ```
 
-命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令和子命令的参数、来自哪个插件；带子命令的命令用 `multiple` 写明一次能不能执行几条，默认的那一条在 `defaultSubcommand`；有别名的命令和子命令带 `aliases`）。
+命令的用法以 `--help` 为准；`pnpm ruleo --help --json` 输出结构化的命令列表（每条命令和子命令的参数、来自哪个插件；带子命令的命令用 `multiple` 写明一次能不能执行几条，默认的那一条在 `defaultSubcommand`；有别名的命令和子命令带 `aliases`；把参数原样转发的命令带 `passthrough: true`）。
 
 ## 所有命令共用的约定 {#conventions}
 
@@ -179,6 +179,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | `check depcheck`  | check          | 各包的 `depcheck` 脚本                                                          | 同上                                                                                                               |
 | `check knip`      | check          | 根目录的 `knip` 脚本，只跑一次                                                  | 根目录没有这个脚本；`--changed` 时没有包受影响                                                                     |
 | `check test`      | check          | 各包的 `test` 脚本                                                              | 没有包有这个脚本                                                                                                   |
+| `check i18n`      | check          | 各包的 `i18n` 脚本（模板里写的是 `x18n check`）                                 | 同上：没用 i18n 的包没有这个脚本                                                                                   |
 | `check turbo`     | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断，只看仓库根目录的 `turbo.json` | 没有 `turbo.json`；`--changed` 时改动没碰任何 JSON 文件（`package.json`、`turbo.json`、`tsconfig` 和它继承的配置） |
 
 脚本怎么运行：
@@ -525,6 +526,27 @@ export default defineConfig({
 形状不对时（说明要写成字符串、`scriptInfo` 里写了 `common`、`packages` 以外的键）报 `CONFIG_INVALID`。`scriptInfo.packages` 里写了仓库里没有的包、包里没有的脚本时，那条说明不生效，`run` 每次运行都打一条警告说怎么改；别的命令照常运行，不受影响。
 
 说明里的换行和连续空白压成一个空格，列表里一个脚本占一行。
+
+## i18n {#i18n}
+
+```
+用法：pnpm ruleo i18n [<args...>]
+```
+
+把命令名后面的参数原样交给项目里装的 [x18n](https://x18n.dev/)（`@x18n/cli`），i18n 文案的查询、改名、补齐、翻译都经它，命令和参数以 x18n 的文档为准。ruleo 不带 x18n，要在项目里安装，版本由模板固定。检查进 `pnpm ruleo check` 的是 [`check i18n`](#check-items)。
+
+```bash
+pnpm ruleo i18n                                 # 项目的状态，等于 x18n status
+pnpm ruleo i18n check --json                    # 等于 x18n check --json
+pnpm ruleo i18n search "Sign in" --json         # 按界面上的文字找 key
+pnpm ruleo i18n rename app.title app.heading --dry-run
+pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
+```
+
+- 命令名后面的词一个不改交给 x18n，`--help`、`--json`、`--` 也是它的；ruleo 的全局参数只认写在 `i18n` 前面的。例外：ruleo 在解析参数之前就要定下报错格式和调试输出，所以 `--` 之前任何位置的 `--json` 会让 ruleo 自己的报错（如没装 x18n）按 JSON 输出，`--debug` 会同时打开 ruleo 在 stderr 上的调试输出
+- 从当前目录往上到仓库根目录，用最近的 `node_modules/@x18n/cli`：子包自己装了就用子包的。用运行 ruleo 的同一个 Node 执行它的入口，在当前目录运行（x18n 自己从当前目录往上找配置）
+- stdin、stdout、stderr 都交给 x18n，ruleo 不加状态行；退出码是 x18n 的退出码（`check` 发现错误是 1，用法错是 2，要做决定是 3，见 x18n 的文档）
+- `--json`、`--patch` 写在了 `i18n` 前面时报 `PASSTHROUGH_GLOBAL_FLAG`：x18n 收不到它们
 
 ## create {#create}
 
@@ -1283,6 +1305,7 @@ ruleo completion --shell bash     # 指明给哪个装
 | `UNKNOWN_SUBCOMMAND`                                                     | 命令下面没有这个子命令（会提示相近的，列出所有子命令）                                                                                                                                                     |
 | `MISSING_SUBCOMMAND`                                                     | 命令带子命令、没有默认的那条，却没写子命令                                                                                                                                                                 |
 | `OPTION_BEFORE_SUBCOMMAND`                                               | 每次只执行一条的命令，参数写在了子命令名前面；报错里给出改好的命令                                                                                                                                         |
+| `PASSTHROUGH_GLOBAL_FLAG`                                                | 原样转发的命令（如 `i18n`），`--json` 或 `--patch` 写在了命令名前面；`--json` 的报错里给出改好的命令                                                                                                       |
 | `OPTION_BEFORE_COMMAND`                                                  | 命令名前面写了全局参数以外的参数                                                                                                                                                                           |
 | `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
 | `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                                   |
@@ -1311,6 +1334,8 @@ ruleo completion --shell bash     # 指明给哪个装
 | `RUN_NO_HISTORY`                                                         | `run`：写了 `-` 或 `_`，这个仓库里还没有用 `ruleo run` 运行过                                                                                                                                               |
 | `RUN_JSON_WITH_SCRIPT`                                                   | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
 | `RUN_PNPM_NOT_FOUND`                                                     | `run`：没装 pnpm                                                                                                                                                                                           |
+| `I18N_NOT_INSTALLED`                                                     | `i18n`：从当前目录往上到仓库根目录都没装 `@x18n/cli`                                                                                                                                                       |
+| `I18N_BROKEN_INSTALL`                                                    | `i18n`：装的 `@x18n/cli` 的 `package.json` 读不出来或没有入口（`bin`），重新安装依赖                                                                                                                       |
 | `AI_EMPTY_OPTION`                                                        | `ai init`、`pin`、`push`：仓库地址、版本或文件名写了却是空的（多半是脚本里的变量没有值）                                                                                                                   |
 | `AI_ALREADY_INITIALIZED`                                                 | `ai init`：已经接入过，要换仓库加 `--force`                                                                                                                                                                |
 | `AI_CLONE_FAILED`                                                        | `ai init`：团队仓库克隆不下来                                                                                                                                                                              |

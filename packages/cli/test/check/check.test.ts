@@ -67,6 +67,8 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
         '  - 按下面的输出修复 packages/b（b）的 test 报错。',
         '  packages/b（b）：',
         '    b 的 test 报错',
+        '✓ check i18n（check）',
+        '  跳过：没有包提供 i18n 脚本',
         '✓ check turbo（turbo-discover）',
         '  跳过：没有 turbo.json',
         '',
@@ -83,6 +85,7 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
       ['check depcheck', 'check', 'ok'],
       ['check knip', 'check', 'ok'],
       ['check test', 'check', 'issues'],
+      ['check i18n', 'check', 'ok'],
       ['check turbo', 'turbo-discover', 'ok'],
     ])
     expect(byName.lint?.data).toEqual({
@@ -125,6 +128,30 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
     )
     const { ran } = await checkJson(root, 'lint')
     expect(ran('lint')).toEqual(['app', 'http'])
+  })
+
+  it('i18n：跑用了 i18n 的包的 i18n 脚本（模板里写的是 x18n check），没有这个脚本的包不跑', async () => {
+    const root = workspace({
+      'turbo.json': undefined,
+      'package.json': packageJson(
+        'app',
+        { i18n: fail('app.titel is not defined in en.') },
+        { dependencies: { http: 'workspace:*' } },
+      ),
+      'packages/http/package.json': packageJson('http', { lint: PASS }),
+    })
+    const { stdout } = await runCli(['check', 'i18n'], { cwd: root })
+    expect(stdout).toBe(
+      [
+        '✗ check i18n（check）',
+        '  - 按下面的输出修复 根目录（app）的 i18n 报错。',
+        '  根目录（app）：',
+        '    app.titel is not defined in en.',
+        '',
+      ].join('\n'),
+    )
+    const { ran } = await checkJson(root, 'i18n')
+    expect(ran('i18n')).toEqual(['app'])
   })
 
   it('不是 monorepo：跑根目录这一个包的脚本', async () => {

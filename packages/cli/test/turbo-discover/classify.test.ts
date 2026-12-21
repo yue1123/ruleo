@@ -100,4 +100,10 @@ describe('不按命令判断的脚本', () => {
     })
     expect(result.category).toBe('side-effect')
   })
+
+  it('原样转发的命令按被转发的工具判断，那个工具的设置也生效', async () => {
+    expect(await categoryOf('ruleo i18n check')).toBe('check')
+    const toolOverrides = { x18n: 'side-effect' as const }
+    expect(await categoryOf('ruleo i18n check', { toolOverrides })).toBe('side-effect')
+  })
 })

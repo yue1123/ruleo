@@ -11,6 +11,7 @@ import type { OptionSpec, ArgumentValues } from '../../api/arguments.ts'
 import type {
   Registry,
   Runnable,
+  PlainCommand,
   ParentCommand,
   RegisteredCommand,
   RegisteredSubcommand,
@@ -63,6 +64,8 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
     return parseSubcommands(command, { flags: leading, words }, rest)
   }
 
+  if (command.passthrough !== undefined)
+    return passThrough(command, command.passthrough, leading, rest)
   const tokens = tokenize(command, rest)
   const flags = mergeFlags(leading, tokens.flags)
   // 看帮助时不校验：多半就是因为参数不会写才来看的
@@ -72,6 +75,35 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
     ...readPositionals(command, tokens.words),
   }
   return { kind: 'run', command, selected: [command], args: values, flags }
+}
+
+/**
+ * 原样交给 run 的命令：命令名后面的词一个也不解析（`--help`、`--json` 是给被转发的工具的），
+ * 全部放进它唯一的位置参数。全局参数只认写在命令名前面的
+ */
+function passThrough(
+  command: PlainCommand,
+  positional: string,
+  flags: GlobalFlags,
+  rest: string[],
+): Invocation {
+  if (flags.help) return { kind: 'help', command, subcommand: undefined, flags }
+  // ruleo 的输出套不住别的工具的输出：--json 要交给那个工具，--patch 给不出
+  if (flags.patch) {
+    throw cliError(
+      'PASSTHROUGH_GLOBAL_FLAG',
+      `去掉 --patch：${command.name} 把参数原样转给别的工具，ruleo 给不出改法。`,
+    )
+  }
+  if (flags.json) {
+    const end = rest.includes('--') ? rest.indexOf('--') : rest.length
+    const fixed = [command.name, ...rest.slice(0, end), '--json', ...rest.slice(end)]
+    throw cliError(
+      'PASSTHROUGH_GLOBAL_FLAG',
+      `把 --json 写到 ${command.name} 后面：pnpm ruleo ${fixed.map((word) => quote(word)).join(' ')}。写在前面的是 ruleo 自己的参数，转不给 ${command.name} 调用的工具。`,
+    )
+  }
+  return { kind: 'run', command, selected: [command], args: { [positional]: rest }, flags }
 }
 
 /** 写在命令名前面的：全局参数，以及原来的写法（报错里给出改好的命令时用） */

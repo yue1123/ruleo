@@ -67,6 +67,9 @@ const EXEC_COMMANDS = new Set(['dlx', 'exec', 'x'])
 /** 只是转手运行后面命令的前缀 */
 const RUNNER_PREFIXES = new Set(['bunx', 'cross-env', 'npx'])
 
+/** 把后面的参数原样转给项目里另一个工具的命令：命令 → 子命令 → 被转发的工具 */
+const FORWARDERS: Record<string, Record<string, string>> = { ruleo: { i18n: 'x18n' } }
+
 /** 改动依赖、发布的包管理器命令 */
 const PACKAGE_MANAGER_SIDE_EFFECTS = new Set([
   'add',
@@ -144,11 +147,13 @@ async function classifySegment(
 }
 
 function classifyInvocation(
-  tool: string,
-  parameters: string[],
+  invoked: string,
+  written: string[],
   context: ScriptContext,
   stack: string[],
 ): Classification | Promise<Classification> {
+  // 原样转发的命令按被转发的工具判断：tools 里给那个工具写的设置也照样生效
+  const [tool, parameters] = unwrapForwarder(invoked, written)
   const override = context.toolOverrides[tool]
   if (override)
     return fromOverride(override, `package.json 的 ${SETTINGS_KEY}.tools 里写了 ${tool}`)
@@ -156,6 +161,13 @@ function classifyInvocation(
     return classifyPackageManager(tool, parameters, context, stack)
   }
   return classifyTool(tool, parameters, context)
+}
+
+/** `ruleo i18n check` → `x18n check`；不是转发的命令原样返回 */
+function unwrapForwarder(tool: string, parameters: string[]): [string, string[]] {
+  const [subcommand, ...forwarded] = parameters
+  const target = subcommand === undefined ? undefined : FORWARDERS[tool]?.[subcommand]
+  return target === undefined ? [tool, parameters] : [target, forwarded]
 }
 
 async function classifyPackageManager(

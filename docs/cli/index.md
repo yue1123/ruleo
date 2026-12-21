@@ -14,24 +14,25 @@ pnpm ruleo --help             # 全部命令
 
 ## 有哪些命令 {#commands}
 
-| 命令             | 做什么                                                                                     | 什么时候用                             | 详细                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------ |
-| `check`          | 一次跑完类型检查、lint、依赖检查、Knip、测试和 turbo 配置检查，结果统一成一种格式          | 改完代码；`--changed` 只查改动影响到的 | [使用](./usage#check)、[参考](./reference#check)             |
-| `info`           | 描述项目：仓库形态、每个包的框架和脚本、分层表、目录约定                                   | 动手之前想知道代码该放哪               | [使用](./usage#info)、[参考](./reference#info)               |
-| `turbo-discover` | 扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了，`--patch` 给出改法                     | 新增或改了 `package.json` 的脚本以后   | [Monorepo：turbo-discover](/guide/turbo)                     |
-| `run`            | 列出各包的脚本，搜索、选一个运行；也可以直接写包和脚本                                     | 记不住某个包有哪些脚本                 | [使用](./usage#run)、[参考](./reference#run)                 |
-| `create`         | 从模板仓库创建项目，lint、检查、hooks、测试都已配好；`pnpm create @ruleo` 跑的也是它        | 新建项目                               | [创建项目](/guide/create/)、[参考](/reference/create)        |
-| `generate`       | 按模板仓库里的生成器新建页面、组件等代码；只新建文件，有冲突时一个都不写                   | 要写一类有固定写法的代码               | [使用](./usage#generate)、[参考](./reference#generate)       |
-| `ai`             | 把团队仓库里的 rules、skills、MCP 和 hooks 同步进 Claude Code、Cursor 等 AI 工具，也能推回 | 团队有一份共用的 AI 配置               | [使用](./usage#ai)、[参考](./reference#ai)                   |
-| `self-update`    | 更新 ruleo 自己（pnpm 全局安装的直接更新，别的安装方式给出命令）                            | 提示有新版本时                         | [更新](./install#update)、[参考](./reference#self-update)    |
-| `changelog`      | 看 ruleo 的更新日志，不联网                                                                 | 想知道某个版本改了什么                 | [参考](./reference#changelog)                                |
-| `completion`     | 装上 shell 的命令补全（zsh、bash、fish），之后按 Tab 补命令、子命令和参数                  | 全局装了 ruleo 以后，装一次             | [安装](./install#completion)、[参考](./reference#completion) |
+| 命令             | 做什么                                                                                       | 什么时候用                             | 详细                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------ |
+| `check`          | 一次跑完类型检查、lint、依赖检查、Knip、测试、i18n 文案和 turbo 配置检查，结果统一成一种格式 | 改完代码；`--changed` 只查改动影响到的 | [使用](./usage#check)、[参考](./reference#check)             |
+| `info`           | 描述项目：仓库形态、每个包的框架和脚本、分层表、目录约定                                     | 动手之前想知道代码该放哪               | [使用](./usage#info)、[参考](./reference#info)               |
+| `turbo-discover` | 扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了，`--patch` 给出改法                       | 新增或改了 `package.json` 的脚本以后   | [Monorepo：turbo-discover](/guide/turbo)                     |
+| `run`            | 列出各包的脚本，搜索、选一个运行；也可以直接写包和脚本                                       | 记不住某个包有哪些脚本                 | [使用](./usage#run)、[参考](./reference#run)                 |
+| `i18n`           | 把参数原样转给项目里装的 x18n：查 key、改名、补齐、翻译 i18n 文案                            | 要查或改语言文件里的文案               | [参考](./reference#i18n)                                     |
+| `create`         | 从模板仓库创建项目，lint、检查、hooks、测试都已配好；`pnpm create @ruleo` 跑的也是它          | 新建项目                               | [创建项目](/guide/create/)、[参考](/reference/create)        |
+| `generate`       | 按模板仓库里的生成器新建页面、组件等代码；只新建文件，有冲突时一个都不写                     | 要写一类有固定写法的代码               | [使用](./usage#generate)、[参考](./reference#generate)       |
+| `ai`             | 把团队仓库里的 rules、skills、MCP 和 hooks 同步进 Claude Code、Cursor 等 AI 工具，也能推回   | 团队有一份共用的 AI 配置               | [使用](./usage#ai)、[参考](./reference#ai)                   |
+| `self-update`    | 更新 ruleo 自己（pnpm 全局安装的直接更新，别的安装方式给出命令）                              | 提示有新版本时                         | [更新](./install#update)、[参考](./reference#self-update)    |
+| `changelog`      | 看 ruleo 的更新日志，不联网                                                                   | 想知道某个版本改了什么                 | [参考](./reference#changelog)                                |
+| `completion`     | 装上 shell 的命令补全（zsh、bash、fish），之后按 Tab 补命令、子命令和参数                    | 全局装了 ruleo 以后，装一次             | [安装](./install#completion)、[参考](./reference#completion) |
 
 有的命令下面还有子命令，写成 `命令 子命令`：
 
 | 命令       | 子命令                                                                                                   | 不写子命令时  |
 | ---------- | -------------------------------------------------------------------------------------------------------- | ------------- |
-| `check`    | `typecheck`、`lint`、`depcheck`、`knip`、`test`、`turbo`，可以写几个                                     | 全部执行      |
+| `check`    | `typecheck`、`lint`、`depcheck`、`knip`、`test`、`i18n`、`turbo`，可以写几个                             | 全部执行      |
 | `info`     | `project`、`layers`，可以写几个                                                                          | 全部执行      |
 | `generate` | `list`、`new`                                                                                            | 执行 `list`   |
 | `ai`       | `init`、`pull`、`status`、`push`、`approve`、`auto-sync`、`role`、`pin`、`unpin`、`install`、`uninstall` | 执行 `status` |
