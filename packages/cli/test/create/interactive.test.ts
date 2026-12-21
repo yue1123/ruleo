@@ -81,6 +81,21 @@ describe('问过以后给出等价的参数，下次照着写就不用回答', (
     expect(stdout).toContain(`  ${HINT}  app --template app --source ${shellQuote(source)}\n`)
   })
 
+  it('回答的目录以 - 开头：写成 ./ 开头的路径，免得被当成参数', async () => {
+    const cwd = emptyDirectory()
+    const source = templateRepository(TWO_TEMPLATES)
+    const { exitCode, stdout, stderr } = await createInTerminal(
+      cwd,
+      ['--source', source],
+      [
+        { until: '项目目录', keys: [...'-app', ENTER] },
+        { until: '选择模板', keys: [ENTER] },
+      ],
+    )
+    expect(exitCode, stderr).toBe(0)
+    expect(stdout).toContain(`  ${HINT}  ./-app --template app --source ${shellQuote(source)}\n`)
+  })
+
   it('目录和模板都写了：没有这一行', async () => {
     const cwd = emptyDirectory()
     const { exitCode, stdout, stderr } = await createInTerminal(

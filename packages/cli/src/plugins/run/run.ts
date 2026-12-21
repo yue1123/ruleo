@@ -103,9 +103,11 @@ async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
 /** 不经列表、直接运行同一个脚本的 ruleo 命令。包写名字；根目录写 `.`，没写 name 的包写目录 */
 function directCommand({ package: owner, script }: ScriptEntry, scriptArguments: string[]): string {
   const target = owner.isRoot ? '.' : owner.isUnnamed === true ? owner.dir : owner.name
-  // 给脚本的参数写在 `--` 后面，和直接运行的写法一样
-  const extra = scriptArguments.length === 0 ? [] : ['--', ...scriptArguments]
-  return ['pnpm', 'ruleo', 'run', target, script, ...extra].map((word) => quote(word)).join(' ')
+  // 包名、脚本名以 - 开头时会被当成参数：前面加 `--`，后面的都按位置参数填
+  const positionals = [target, script].some((word) => word.startsWith('-'))
+    ? ['--', target, script, ...scriptArguments]
+    : [target, script, ...(scriptArguments.length === 0 ? [] : ['--', ...scriptArguments])]
+  return ['pnpm', 'ruleo', 'run', ...positionals].map((word) => quote(word)).join(' ')
 }
 
 async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<never> {

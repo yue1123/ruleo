@@ -260,7 +260,8 @@ function answeredArguments(
   template: Template,
 ): string {
   return [
-    directory,
+    // 以 - 开头的（合法的包名）会被当成参数：写成相对路径，目录名不变
+    directory.startsWith('-') ? `./${directory}` : directory,
     '--template',
     template.name,
     ...(source === undefined ? [] : ['--source', source]),

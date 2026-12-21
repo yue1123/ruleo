@@ -217,6 +217,15 @@ describe('从选择列表里选出来的：先补一行不用选的 ruleo 命令
     )
   })
 
+  it('脚本名以 - 开头：包和脚本写在 -- 后面，免得被当成参数', async () => {
+    const root = workspace({
+      ...FILES,
+      'packages/dash/package.json': packageJson('dash', { '-show': SHOW }),
+    })
+    const { stderr } = await pickInTerminal(root, 'dash show')
+    expect(stderr.split('\n', 1)[0]).toBe('下次直接运行：pnpm ruleo run -- dash -show')
+  })
+
   it('根目录的脚本写 .', async () => {
     const root = workspace(FILES)
     const { exitCode, stderr } = await pickInTerminal(path.join(root, 'packages/web'), 'root hello')
