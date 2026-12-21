@@ -81,7 +81,7 @@ describe('问过以后给出等价的参数，下次照着写就不用回答', (
     expect(stdout).toContain(`  ${HINT}  app --template app --source ${shellQuote(source)}\n`)
   })
 
-  it('回答的目录以 - 开头：写成 ./ 开头的路径，免得被当成参数', async () => {
+  it('回答的目录以 - 开头：参数和 cd 都写成 ./ 开头的路径，免得被当成参数', async () => {
     const cwd = emptyDirectory()
     const source = templateRepository(TWO_TEMPLATES)
     const { exitCode, stdout, stderr } = await createInTerminal(
@@ -94,6 +94,7 @@ describe('问过以后给出等价的参数，下次照着写就不用回答', (
     )
     expect(exitCode, stderr).toBe(0)
     expect(stdout).toContain(`  ${HINT}  ./-app --template app --source ${shellQuote(source)}\n`)
+    expect(stdout).toContain('    cd ./-app\n')
   })
 
   it('目录和模板都写了：没有这一行', async () => {

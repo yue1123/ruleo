@@ -96,18 +96,17 @@ async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
   // 取消（Esc、Ctrl+C）：和在 shell 里按 Ctrl+C 一样以 130 退出，什么都不输出
   if (chosen === undefined) return { ok: false, exitCode: 130 }
   // 选出来的才给：下次照着敲（写进脚本、交给 agent）就不用再选。列表只在有终端时打开，agent、CI、--json 里不会有这一行
-  log.info(`下次直接运行：${directCommand(chosen, args.args)}`)
+  log.info(`下次直接运行：${directCommand(chosen)}`)
   return execute(context, chosen, args.args, packages.length > 1)
 }
 
-/** 不经列表、直接运行同一个脚本的 ruleo 命令。包写名字；根目录写 `.`，没写 name 的包写目录 */
-function directCommand({ package: owner, script }: ScriptEntry, scriptArguments: string[]): string {
-  const target = owner.isRoot ? '.' : owner.isUnnamed === true ? owner.dir : owner.name
-  // 包名、脚本名以 - 开头时会被当成参数：前面加 `--`，后面的都按位置参数填
-  const positionals = [target, script].some((word) => word.startsWith('-'))
-    ? ['--', target, script, ...scriptArguments]
-    : [target, script, ...(scriptArguments.length === 0 ? [] : ['--', ...scriptArguments])]
-  return ['pnpm', 'ruleo', 'run', ...positionals].map((word) => quote(word)).join(' ')
+/**
+ * 不经列表、直接运行同一个脚本的 ruleo 命令：根目录写 `.`，其余写包名（没写 name 的包，name 就是目录）。
+ * 列表只在没写脚本时打开，位置参数按顺序填，所以这时没有给脚本的参数
+ */
+function directCommand({ package: owner, script }: ScriptEntry): string {
+  const target = owner.isRoot ? '.' : owner.name
+  return ['pnpm', 'ruleo', 'run', target, script].map((word) => quote(word)).join(' ')
 }
 
 async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<never> {

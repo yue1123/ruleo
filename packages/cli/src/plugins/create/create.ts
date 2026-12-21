@@ -24,8 +24,8 @@ import {
 import type { createArguments } from './index.ts'
 import type { Result, Context, Terminal } from '../../index.ts'
 
-import { shellQuote } from './shell.ts'
 import { defineRun } from '../../index.ts'
+import { shellPath, shellQuote } from './shell.ts'
 import { askDirectory, chooseTemplate } from './prompts.ts'
 import { rethrowAs, rejectEmpty, createError, asCreateError } from './errors.ts'
 
@@ -77,9 +77,8 @@ export const run = defineRun<typeof createArguments>(async (context) => {
     const { templates } = await asCreateError('MANIFEST_INVALID', () =>
       readManifest(fetched.directory),
     )
-    const given = findTemplate(context, templates)
     const template =
-      given ??
+      findTemplate(context, templates) ??
       (await chooseTemplate(
         { terminal: requireTerminal(context, templates), signal: context.signal },
         templates,
@@ -97,8 +96,7 @@ export const run = defineRun<typeof createArguments>(async (context) => {
         }),
       ),
     )
-    const isAsked = args.directory === undefined || given === undefined
-    return report(context, { directory, template, fetched, result, isAsked })
+    return report(context, { directory, template, fetched, result })
   } finally {
     fetched.cleanup()
   }
@@ -203,18 +201,16 @@ interface Created {
   template: Template
   fetched: FetchedSource
   result: GenerateResult
-  /** 目录或模板是在终端里问出来的 */
-  isAsked: boolean
 }
 
 function report(
   { args, cwd, mode }: CreateContext,
-  { directory, template, fetched, result, isAsked }: Created,
+  { directory, template, fetched, result }: Created,
 ): Result {
   const absolute = path.resolve(cwd, directory)
   const relative = path.relative(cwd, absolute)
   const next = [
-    ...(relative === '' ? [] : [`cd ${shellQuote(relative)}`]),
+    ...(relative === '' ? [] : [`cd ${shellPath(relative)}`]),
     'pnpm install',
     ...scriptHints(absolute),
   ]
@@ -240,7 +236,7 @@ function report(
     `  ${muted('接下来')}`,
     ...next.map((command) => `    ${command}`),
     // 问过才给，写全了参数的不需要；只给终端前的人：提问只在有终端时（agent、CI 里没有），--json 的 text 也不给
-    ...(isAsked && !mode.json
+    ...((args.directory === undefined || args.template === undefined) && !mode.json
       ? [
           '',
           `  ${muted('下次不用回答问题，加上参数')}  ${answeredArguments(args, directory, template)}`,
@@ -259,16 +255,13 @@ function answeredArguments(
   directory: string,
   template: Template,
 ): string {
-  return [
-    // 以 - 开头的（合法的包名）会被当成参数：写成相对路径，目录名不变
-    directory.startsWith('-') ? `./${directory}` : directory,
+  const options = [
     '--template',
     template.name,
     ...(source === undefined ? [] : ['--source', source]),
     ...(ref === undefined ? [] : ['--ref', ref]),
   ]
-    .map((word) => shellQuote(word))
-    .join(' ')
+  return [shellPath(directory), ...options.map((word) => shellQuote(word))].join(' ')
 }
 
 /** 生成的项目里常用的脚本，没有的不提 */
