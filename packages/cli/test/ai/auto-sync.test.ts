@@ -421,7 +421,9 @@ describe('日志', () => {
 describe('锁', () => {
   const lock = () => path.join(home.current, '.ruleo/ai/lock')
   /** 没有人在看：只执行任务 */
-  const UNWATCHED: Parameters<typeof withLock>[0] = { progress: async (_, task) => await task() }
+  const UNWATCHED: Parameters<typeof withLock>[0] = {
+    progress: async (_, task) => await task(() => {}),
+  }
 
   it('一个一个来', async () => {
     const events: string[] = []

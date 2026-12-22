@@ -7,7 +7,7 @@
 
 import path from 'node:path'
 import { expect } from 'vitest'
-import { rmSync, mkdirSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { rmSync, mkdirSync, existsSync, readdirSync } from 'node:fs'
 
 import type { Terminal } from '../../src/index.ts'
 import type { AiJson } from '../../src/plugins/ai/types.ts'
@@ -16,8 +16,8 @@ import type { Scope, ToolId } from '../../src/plugins/ai/tools.ts'
 import { runCli } from '../../src/testing.ts'
 import { inFakeTerminal } from '../terminal.ts'
 import { compareStrings } from '../../src/index.ts'
-import { git, write, project, commitAll } from '../helpers.ts'
 import { TOOLS, TOOL_IDS } from '../../src/plugins/ai/tools.ts'
+import { git, read, write, project, commitAll } from '../helpers.ts'
 
 export { write } from '../helpers.ts'
 
@@ -70,11 +70,7 @@ export function workspaceProject(files: Record<string, string> = {}): string {
   return directory
 }
 
-export { useHome } from '../helpers.ts'
-
-export function read(directory: string, file: string): string {
-  return readFileSync(path.join(directory, file), 'utf8')
-}
+export { read, useHome } from '../helpers.ts'
 
 export function hasFile(directory: string, file: string): boolean {
   return existsSync(path.join(directory, file))

@@ -20,6 +20,7 @@ pnpm ruleo --help             # 全部命令
 | `info`           | 描述项目：仓库形态、每个包的框架和脚本、分层表、目录约定                                     | 动手之前想知道代码该放哪               | [使用](./usage#info)、[参考](./reference#info)               |
 | `turbo-discover` | 扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了，`--patch` 给出改法                       | 新增或改了 `package.json` 的脚本以后   | [Monorepo：turbo-discover](/guide/turbo)                     |
 | `run`            | 列出各包的脚本，搜索、选一个运行；也可以直接写包和脚本                                       | 记不住某个包有哪些脚本                 | [使用](./usage#run)、[参考](./reference#run)                 |
+| `deps`           | 列出可以升级的依赖、不能升的写明原因；升级；把几个包共用的依赖提取到 catalog                 | 定期升级依赖；几个包重复写同一个版本   | [使用](./usage#deps)、[参考](./reference#deps)               |
 | `i18n`           | 把参数原样转给项目里装的 x18n：查 key、改名、补齐、翻译 i18n 文案                            | 要查或改语言文件里的文案               | [参考](./reference#i18n)                                     |
 | `create`         | 从模板仓库创建项目，lint、检查、hooks、测试都已配好；`pnpm create @ruleo` 跑的也是它          | 新建项目                               | [创建项目](/guide/create/)、[参考](/reference/create)        |
 | `generate`       | 按模板仓库里的生成器新建页面、组件等代码；只新建文件，有冲突时一个都不写                     | 要写一类有固定写法的代码               | [使用](./usage#generate)、[参考](./reference#generate)       |
@@ -35,6 +36,7 @@ pnpm ruleo --help             # 全部命令
 | ---------- | -------------------------------------------------------------------------------------------------------- | ------------- |
 | `check`    | `typecheck`、`lint`、`depcheck`、`knip`、`test`、`i18n`、`turbo`，可以写几个                             | 全部执行      |
 | `info`     | `project`、`layers`，可以写几个                                                                          | 全部执行      |
+| `deps`     | `list`、`update`、`catalog`                                                                              | 执行 `list`   |
 | `generate` | `list`、`new`                                                                                            | 执行 `list`   |
 | `ai`       | `init`、`pull`、`status`、`push`、`approve`、`auto-sync`、`role`、`pin`、`unpin`、`install`、`uninstall` | 执行 `status` |
 

@@ -184,6 +184,16 @@ const p = {
       await progress('第二步', () => later())
       return { ok: true, text: got }
     }),
+    counted: command(async ({ progress }) => {
+      await progress('查版本', async (report) => {
+        report(0, 8)
+        await later()
+        report(6, 8)
+        await later()
+        report(8, 8)
+      })
+      return { ok: true }
+    }),
     fails: command(({ progress }) => progress('第一步', async () => { await later(); throw new Error('炸了') })),
     handover: command(async ({ foreground, cwd, progress }) =>
       progress('第一步', async () => {
@@ -235,6 +245,17 @@ export default { plugins: [p] }
     expect(frames).toContain('⚠ 留意这里\n⠋ 第二步\n')
     expect(screenOf(stderr)).toEqual(['⚠ 留意这里', ''])
     expect({ stdout, exitCode }).toEqual({ stdout: '⚠ steps（p）\n结果\n', exitCode: 0 })
+  })
+
+  it('报了做完几个的步骤：说明后面是进度条，做完清掉', async () => {
+    const { stderr } = await runWatched(['counted'])
+    expect(framesOf(stderr)).toEqual(
+      expect.arrayContaining([
+        '⠋ 查版本 ──────────────────── 0/8 0%\n',
+        '⠋ 查版本 ━━━━━━━━━━━━━━━───── 6/8 75%\n',
+      ]),
+    )
+    expect(screenOf(stderr)).toEqual([''])
   })
 
   it('失败：清掉正在做的那一步，报错前面有 !', async () => {

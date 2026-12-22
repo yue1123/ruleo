@@ -66,7 +66,7 @@ async function synchronizeDue(
       GCM_INTERACTIVE: 'never',
     },
     log: { debug: () => {}, info: () => {}, warn: collect },
-    progress: async (_, task) => await task(),
+    progress: async (_, task) => await task(() => {}),
     signal: AbortSignal.any([context.signal, AbortSignal.timeout(TIME_LIMIT)]),
   }
   const connected = await connectedScopes(context.root, scope)

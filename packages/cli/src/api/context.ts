@@ -41,11 +41,12 @@ export type Foreground = (
 /**
  * 执行 `task` 期间，在终端里显示正在做 `message`（转圈）；做完、抛错都会清掉，返回 `task` 的结果。
  * 要等一会儿的步骤（联网、起子进程）都包上，不然看起来像卡住了。没有人在看时（管道、agent、CI）只执行 `task`。
+ * 知道一共要做多少时，在 `task` 里调用收到的 `report(做完几个, 一共几个)`：说明后面多一个进度条。只报真的做完的。
  * `waiting`：还没轮到，在等别的先做完，不转圈。`task` 里不能提问（`terminal`）：画面会叠在一起
  */
 export type Progress = <Value>(
   message: string,
-  task: () => Promise<Value> | Value,
+  task: (report: (done: number, total: number) => void) => Promise<Value> | Value,
   options?: { waiting?: boolean },
 ) => Promise<Value>
 

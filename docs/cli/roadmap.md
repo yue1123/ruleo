@@ -225,7 +225,7 @@ flowchart LR
 
 ## 之后的命令 {#later}
 
-第一版完成后按需要加，每个都是一个内置插件。已经加了的：`run`（列出、搜索、运行各包的脚本，见决策的 [修订](/design/decisions/ruleo-cli#revision-run)）、`generate`（按模板仓库里的生成器新建代码，见 [修订](/design/decisions/ruleo-cli#revision-generate)）、`self-update` 和 `changelog`（更新 ruleo 自己，见 [修订](/design/decisions/ruleo-cli#revision-update)）。还没加的：
+第一版完成后按需要加，每个都是一个内置插件。已经加了的：`run`（列出、搜索、运行各包的脚本，见决策的 [修订](/design/decisions/ruleo-cli#revision-run)）、`deps`（升级依赖、提取到 catalog，见 [修订](/design/decisions/ruleo-cli#revision-deps)）、`generate`（按模板仓库里的生成器新建代码，见 [修订](/design/decisions/ruleo-cli#revision-generate)）、`self-update` 和 `changelog`（更新 ruleo 自己，见 [修订](/design/decisions/ruleo-cli#revision-update)）。还没加的：
 
 | 命令       | 做什么                                           | 什么时候值得做                       |
 | ---------- | ------------------------------------------------ | ------------------------------------ |

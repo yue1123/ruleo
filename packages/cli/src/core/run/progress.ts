@@ -8,7 +8,9 @@ export function stepProgress(display: Display): Progress {
   return async (message, task, options) => {
     const row = display.add({ label: message, status: statusOf(options) })
     try {
-      return await task()
+      return await task((done, total) => {
+        row.update({ label: withBar(message, done, total) })
+      })
     } finally {
       row.remove()
     }
@@ -27,12 +29,27 @@ export function rowProgress(row: Row): Progress {
     steps.push(step)
     show()
     try {
-      return await task()
+      return await task((done, total) => {
+        step.message = withBar(message, done, total)
+        show()
+      })
     } finally {
       steps.splice(steps.indexOf(step), 1)
       show()
     }
   }
+}
+
+/** 进度条占几格 */
+const BAR_WIDTH = 20
+
+/** `正在查新版本 ━━━━━━━━──────────── 40/99 40%`；空的部分不用空格：显示时连着的空格会压成一个 */
+function withBar(message: string, done: number, total: number): string {
+  if (total <= 0) return message
+  const ratio = Math.min(1, Math.max(0, done / total))
+  const filled = Math.floor(ratio * BAR_WIDTH)
+  const bar = `${'━'.repeat(filled)}${'─'.repeat(BAR_WIDTH - filled)}`
+  return `${message} ${bar} ${String(done)}/${String(total)} ${String(Math.floor(ratio * 100))}%`
 }
 
 function statusOf(options: Parameters<Progress>[2]): 'running' | 'waiting' {

@@ -322,6 +322,21 @@ const cyan = (text: string) =>
 const templates = await progress('拉取模板仓库', () => fetchTemplates(url, signal))
 ```
 
+知道一共要做多少时，调用任务收到的 `report(做完几个, 一共几个)`，说明后面会多一个进度条。只报真的做完的，不知道总数就不要写：
+
+```ts
+await progress('下载模板', async (report) => {
+  for (const [index, file] of files.entries()) {
+    await download(file)
+    report(index + 1, files.length)
+  }
+})
+```
+
+```
+⠋ 下载模板 ━━━━━━━━━━────────── 6/12 50%
+```
+
 - 做完、抛错都会自己清掉；成功还是失败看最后的状态行，不用再报一次。没有人在看时（管道、agent、CI）只执行任务，什么都不写，插件不用判断
 - `multiple` 的命令里，每条子命令内核已经给了一行，`progress` 的说明写在它后面；不写也看得到它在跑。其他命令不写 `progress` 就什么都不显示：内核不知道你什么时候要提问
 - 任务里不能提问（`terminal`），画面会叠在一起：提问放在两次 `progress` 之间。`foreground` 可以，内核会先收起来

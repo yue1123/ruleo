@@ -173,7 +173,8 @@ export async function runCommand(
     },
     log: createLogger(io, { isDebug: options.mode?.debug ?? false }),
     // 没有终端：只执行任务，和真实运行时接着管道一样
-    progress: async <Value>(_: string, task: () => Promise<Value> | Value) => await task(),
+    progress: async <Value>(_: string, task: (report: () => void) => Promise<Value> | Value) =>
+      await task(() => {}),
     signal,
     workspace,
     updates,

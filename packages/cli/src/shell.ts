@@ -25,7 +25,10 @@ import type { Leftovers } from './main.ts'
 
 /** 信号对应的退出码：128 + 信号编号 */
 const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143 } as const
-/** 收到信号后最多等插件收尾多久（毫秒） */
+/**
+ * 收到信号后最多等插件收尾多久（毫秒）。写在 docs/cli/plugin-api.md#guarantees 里，插件按它安排收尾：
+ * 改小之前看 plugins/deps/pnpm.ts 的 STOP_TIMEOUT
+ */
 const GRACE_PERIOD = 1000
 /** process.getActiveResourcesInfo() 里子进程的类型 */
 const CHILD_PROCESS = 'ProcessWrap'

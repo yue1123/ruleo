@@ -565,6 +565,100 @@ export default defineConfig({
 
 说明里的换行和连续空白压成一个空格，列表里一个脚本占一行。
 
+## deps {#deps}
+
+```
+用法：pnpm ruleo deps [list | update | catalog] [参数]
+```
+
+依赖的版本：查、升级、提取到 catalog。每次执行一条子命令，不写时执行 `list`。只支持 pnpm，要先 `pnpm install` 过。
+
+### deps list {#deps-list}
+
+列出有新版本的依赖，不改文件，退出码是 0。有没有新版本由 `pnpm outdated` 判断，所以 `minimumReleaseAge`、`updateConfig.ignoreDependencies` 和 `.npmrc` 里的私有源都生效。每个依赖是三种状态之一：
+
+| `status`     | 意思                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `compatible` | 不跨大版本。和 `^` 的规则一致：`0.x` 的次版本、`0.0.x` 的修订号算大版本                                                               |
+| `major`      | 跨大版本，升之前看 changelog                                                                                                          |
+| `blocked`    | 全部一起升时会冲突，`reason` 写明是谁不允许：同一个包里别的依赖的 `peerDependencies`，或根目录 `engines.node` 里有新版本不支持的 Node |
+
+文字输出里每种状态分成两组，每个依赖只出现一次：「几个包共用」直接列出来，后面写明是哪几个包（多于两个时写个数），版本写在 catalog 里的写 `catalog`；「各个包」是只有一个包写了的，按包排成树。只有一个包的项目不分组。`deps update` 的结果也这样排。
+
+查询时显示进度条（`正在查新版本 ━━━━━━━━──────────── 40/99 40%`），每查完 10 个依赖前进一格。
+
+终端里从新版本第一个变了的数字开始上色，和 npm-check-updates 的约定一样：<span style="color: #e5484d">红色</span>是大版本（`0.x` 的任何变化都算），<span style="color: #0891b2">青色</span>是次版本，<span style="color: #2f9e44">绿色</span>是修订号。`deps update` 的选择列表和结果里也这样标。
+
+现在就已经对不上的 `peerDependencies` 不算冲突。版本要求的写法认不出来（如 `^3 | ^4`）、没查到新版本的要求、或依赖还没装时，不拦升级，在 stderr 打一条警告说明没有检查。`--json` 的 `data`：
+
+```ts
+interface ListData {
+  updates: Update[]
+  /** 有新版本，要手动改的 */
+  manual: { name: string; latest: string; places: ManualPlace[] }[]
+  /** ignoreDependencies 里的，没有查 */
+  ignored: string[]
+}
+
+/** 写在哪个 catalog，或哪个包的哪个字段 */
+type Place = { catalog: string } | { package: string; dir: string; field: string }
+
+/**
+ * unrecognized：版本的写法认不出来（如 `>=1 <3`），不知道升了该怎么写
+ * separate：写了名字的 catalog，比别处低一个大版本，当成特意分开的
+ * overridden：pnpm 的 overrides 固定了装哪个版本，只改这里没有用
+ */
+type ManualPlace = Place & {
+  range: string
+  reason: 'overridden' | 'separate' | 'unrecognized'
+}
+
+interface Update {
+  name: string
+  latest: string
+  status: 'blocked' | 'compatible' | 'major'
+  reason?: string
+  /** 要改的每一处：在哪个 catalog（默认的叫 default），或哪个包的哪个字段 */
+  changes: (Place & { from: string; to: string })[]
+}
+```
+
+### deps update {#deps-update}
+
+| 参数         | 作用                                                                    |
+| ------------ | ----------------------------------------------------------------------- |
+| `<names...>` | 升级这些依赖，可以用 `*` 匹配。有一个不能升就一个都不升，报错里写明原因 |
+| `--minor`    | 升级全部 `compatible` 的，会冲突的跳过                                  |
+| `--all`      | 连大版本一起升级，会冲突的跳过                                          |
+| `--patch`    | 不写文件、不安装，输出 git diff（不含 lockfile）                        |
+
+三种只能写一种；都不写时在终端里选，没有终端（agent、CI、管道、`--json`）时报错。
+
+- 版本前面的 `^`、`~`、`>=` 不变，只换版本号；`peerDependencies` 不动
+- 写在 catalog 里的改 `pnpm-workspace.yaml`，只换那一处，注释和排版不动。写了名字的 catalog 里的版本比别处低一个大版本时（`catalogs.vue2` 写 `^2.7.0`，默认的 catalog 写 `^3.5.0`），当成特意分开的，不升，列在「要手动改」里
+- 写在 pnpm 的 `overrides` 里、固定了版本的不改，列在「要手动改」里：只改 `package.json`，装的还是 `overrides` 的版本
+- 改完运行 `pnpm install`，失败或被中断时还原改过的文件和 lockfile
+- `--json` 的 `data` 是 `{ updated, blocked }`，两个都是上面的 `Update[]`
+
+### deps catalog {#deps-catalog}
+
+把直接写在各包 `dependencies`、`devDependencies`、`optionalDependencies` 里的版本挪到默认的 catalog，包里换成 `catalog:`，再运行 `pnpm install`。
+
+| 参数         | 作用                                                                      |
+| ------------ | ------------------------------------------------------------------------- |
+| `<names...>` | 提取这些依赖，可以用 `*` 匹配；只有一个包在用的也提取                     |
+| `--all`      | 提取全部两个以上的包在用的依赖，版本不一致的跳过                          |
+| `--highest`  | 版本不一致的也提取，统一成最高的那个（和 `<names...>` 或 `--all` 一起写） |
+| `--patch`    | 不写文件、不安装，输出 git diff（不含 lockfile）                          |
+
+不写名字和 `--all` 时在终端里选；没有终端时只列出可以提取的，不改文件。
+
+- catalog 里已经有这个依赖时，它的版本也算一处：都一样就只改包里的，不一样算版本不一致
+- 统一版本会和别的依赖的 `peerDependencies` 冲突时，在 stderr 打警告，不拦
+- 没有 `catalog` 时加在 `pnpm-workspace.yaml` 最后；已经有的，原来按名字排序就插在对应的位置，否则放最后
+- 不动 `peerDependencies`、`workspace:`、git 地址和写了名字的 catalog（`catalog:vue2`）
+- `--json` 的 `data` 是 `{ extracted, candidates }`：提取了的，和还可以提取的，每个有 `name`、`range`（catalog 里写的版本）、`consistent`、`catalog`（现在 catalog 里的版本，没有时不写）、`uses`
+
 ## i18n {#i18n}
 
 ```
@@ -1403,6 +1497,16 @@ ruleo bug --last   # 直接用最近的一条
 | `RUN_NO_HISTORY`                                                         | `run`：写了 `-` 或 `_`，这个仓库里还没有用 `ruleo run` 运行过                                                                                                                                               |
 | `RUN_JSON_WITH_SCRIPT`                                                   | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
 | `RUN_PNPM_NOT_FOUND`                                                     | `run`：没装 pnpm                                                                                                                                                                                           |
+| `DEPS_NAMES_REQUIRED`                                                    | `deps update`：没写升级哪些，又没有终端可以选                                                                                                                                                              |
+| `DEPS_CONFLICTING_OPTIONS`                                               | `deps update`、`catalog`：依赖名和 `--minor`、`--all` 写了不止一种                                                                                                                                         |
+| `DEPS_UNKNOWN_DEPENDENCY`                                                | `deps update`、`catalog`：仓库里没有哪个包写了这个依赖                                                                                                                                                     |
+| `DEPS_BLOCKED`                                                           | `deps update`：写明的依赖里有升了会冲突的，一个都没升                                                                                                                                                      |
+| `DEPS_VERSION_MISMATCH`                                                  | `deps catalog`：写明的依赖在各处的版本不一样，又没写 `--highest`                                                                                                                                           |
+| `DEPS_NOT_WORKSPACE`                                                     | `deps catalog`：项目只有一个包                                                                                                                                                                             |
+| `DEPS_QUERY_FAILED`                                                      | `deps`：查不到新版本（没装 pnpm、没有 lockfile、连不上源）                                                                                                                                                 |
+| `DEPS_INSTALL_FAILED`                                                    | `deps update`、`catalog`：`pnpm install` 失败，改过的文件和 lockfile 已经还原                                                                                                                              |
+| `DEPS_PATCH_FAILED`                                                      | `deps`：`--patch` 要用的 git 运行失败                                                                                                                                                                      |
+| `DEPS_WORKSPACE_FILE_INVALID`                                            | `deps`：`pnpm-workspace.yaml` 或里面的 catalog 写法认不出来（如写在一行的花括号里）                                                                                                                        |
 | `I18N_NOT_INSTALLED`                                                     | `i18n`：从当前目录往上到仓库根目录都没装 `@x18n/cli`                                                                                                                                                       |
 | `I18N_BROKEN_INSTALL`                                                    | `i18n`：装的 `@x18n/cli` 的 `package.json` 读不出来或没有入口（`bin`），重新安装依赖                                                                                                                       |
 | `AI_EMPTY_OPTION`                                                        | `ai init`、`pin`、`push`：仓库地址、版本或文件名写了却是空的（多半是脚本里的变量没有值）                                                                                                                   |

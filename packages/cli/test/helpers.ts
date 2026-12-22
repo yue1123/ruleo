@@ -12,7 +12,15 @@ import { createRequire } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { vi, afterAll, afterEach, beforeEach } from 'vitest'
 import { spawnSync, execFileSync } from 'node:child_process'
-import { rmSync, mkdirSync, symlinkSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  rmSync,
+  mkdirSync,
+  symlinkSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const BIN = path.join(PACKAGE_ROOT, 'src/bin.ts')
@@ -87,6 +95,15 @@ export function write(directory: string, file: string, content: string): void {
   const target = path.join(directory, file)
   mkdirSync(path.dirname(target), { recursive: true })
   writeFileSync(target, content)
+}
+
+export function read(directory: string, file: string): string {
+  return readFileSync(path.join(directory, file), 'utf8')
+}
+
+/** `--json` 输出里（第一条）命令的 data */
+export function dataOf(stdout: string): unknown {
+  return (JSON.parse(stdout) as { items: { data?: unknown }[] }).items[0]?.data
 }
 
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'))

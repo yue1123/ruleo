@@ -162,6 +162,7 @@ packages/cli/
 │       │   ├── push-edits.ts、git-push.ts、secrets.ts  # 推回：要推哪些、还原成什么；合并、提交、推分支；找密钥
 │       │   ├── state.ts、ledger.ts、git.ts  # ~/.ruleo/ai/ 下的配置和账本；按账本判断归属、按工具拆开合上；团队仓库的克隆和 exclude
 │       │   └── report.ts、types.ts、prompt.ts、paint.ts、visible.ts  # 文字和 --json 的输出；终端里的提问；上色；转义控制字符
+│       ├── deps/           # 命令 deps：读项目在 project.ts，查版本交给 pnpm（pnpm.ts），能升什么在 updates.ts，合不合得来在 compatibility.ts、conflicts.ts，改文件在 files.ts、workspace-file.ts
 │       ├── self-update/    # 命令 self-update 和 changelog；提示不在这里，由内核给
 │       ├── bug/            # 命令 bug（别名 issue）：把记下的报错整理成 issue
 │       │   ├── index.ts        # 声明；选项 copy / open 换掉剪贴板和浏览器（测试用）

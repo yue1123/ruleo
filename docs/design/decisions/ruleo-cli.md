@@ -1,7 +1,7 @@
 # ruleo CLI：常用功能收进一个命令，内置功能也用插件实现
 
 - 状态：试验中
-- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地；2026-12-14 修订：`info` 落地，文字输出加颜色；新增 `run`；2026-12-15 修订：命令可以带子命令，新增 `ai`；2026-12-16 修订：新增 `generate`，之后拆成 `list` / `new` 两条子命令；`check`、`info` 的单项并进子命令；`ai` 加上按工具卸载、固定版本、角色、hooks、自动同步和推回，会自动执行的 skill 也要先同意；2026-12-17 修订：检查新版本、`self-update` 和更新日志；运行中显示状态；2026-12-21 修订：命令和子命令可以有别名，新增 `i18n`；2026-12-22 修订：全局的 ruleo 交给项目里装的那一份，退出时提醒留下的子进程）
+- 日期：2026-12-12（2026-12-13 修订：命令改名为 `ruleo`，`check` 和 `turbo-discover` 落地；2026-12-14 修订：`info` 落地，文字输出加颜色；新增 `run`；2026-12-15 修订：命令可以带子命令，新增 `ai`；2026-12-16 修订：新增 `generate`，之后拆成 `list` / `new` 两条子命令；`check`、`info` 的单项并进子命令；`ai` 加上按工具卸载、固定版本、角色、hooks、自动同步和推回，会自动执行的 skill 也要先同意；2026-12-17 修订：检查新版本、`self-update` 和更新日志；运行中显示状态；2026-12-21 修订：命令和子命令可以有别名，新增 `i18n`；2026-12-22 修订：全局的 ruleo 交给项目里装的那一份，退出时提醒留下的子进程；新增 `deps`）
 
 ## 背景
 
@@ -882,3 +882,17 @@ ruleo 可能全局安装，也可能装在项目里；写了 `ruleo.config.ts` �
 **代价**：每次运行多读两个 `package.json`、往上找一遍 `node_modules`；直接跑源码时多加载一个 `.ts` 模块，实测 `--help` 多 1～2 ms。`@ruleo/create` 经 `@ruleo/cli/bin` 运行，在装了 ruleo 的项目里运行 `pnpm create @ruleo` 也会交给项目里的那一份。
 
 还没验证的：Windows；npm、yarn 全局安装的真实路径下交过去（只在临时目录里模拟了全局和项目两份构建产物）。
+
+## 修订：新增 deps，升级依赖和提取 catalog（2026-12-22） {#revision-deps}
+
+起因是想把 [npm-check-updates](https://github.com/raineorshine/npm-check-updates)（ncu）的功能收进 ruleo。在本仓库实测，ncu 和 `pnpm outdated` 列出的新版本完全一致，整个重写不划算；真正缺的是「哪些不能升、为什么」和 catalog 的支持。用法见 [命令参考](/cli/reference#deps)。
+
+**查版本交给 pnpm，不自己请求 registry，也不带 ncu。** 私有源、登录、`minimumReleaseAge`、`ignoreDependencies` 都由 pnpm 管，和安装时是同一套判断。新版本的 `peerDependencies` 和 `engines` 也在这一次里拿到（`pnpm outdated --long`）：原来再逐个包起一次 `pnpm view`，本仓库 62 个依赖要约 6 秒。pnpm 查的过程中不输出进度，为了显示真实的进度条，按名字每批 10 个、同时查 4 批：有缓存时和一次查完一样快（约 0.8 秒），没有缓存时 2.6 秒对 2.0 秒。转发给 ncu（像 `i18n` 那样）只多一个入口：它不认 `ignoreDependencies`，改完还要自己安装。
+
+**写文件自己来，不用 `pnpm update`。** 在 pnpm 10.18 上实测，它升级 catalog 里的版本时会重写整个 `pnpm-workspace.yaml`，注释全部丢掉，而我们把每项设置的原因写在注释里；写成 `pnpm update vue@3.5.0` 会把 `catalog:` 换成写死的版本；`--latest` 也不管 `ignoreDependencies`。所以在原文上只换要改的那几个字，再运行 `pnpm install`。为此加了 `yaml` 依赖（没有别的依赖），只用它找位置，写之前再读一遍确认。安装失败就全部还原，不留下改了一半的仓库。
+
+**会冲突的不升。** 按「一起升完以后」的状态检查同一个包里依赖之间的 `peerDependencies` 和根目录的 `engines.node`，有冲突就让其中一个留在原来的版本，直到没有冲突。写明名字的有一个不能升就一个都不升，免得以为升好了；`--minor`、`--all` 是「能升的都升」，跳过并列出来。版本要求写得不标准、认不出来的放行并警告：拦下的话，别人的包写错了，使用者改不了也升不了。没有强制升级的参数：确实要升的直接改 `package.json`。
+
+**提取 catalog 时，版本不一致的默认不动。** 版本一致的提取以后装的东西不变，可以放心成批做；不一致的统一以后有的包会换版本，要写 `--highest` 或在终端里勾上。`peerDependencies` 不动：它是给使用方的范围，通常比自己开发用的宽。只提取到默认的 catalog，写了名字的 catalog 是有意分开的几个版本，要怎么分工具猜不出来。
+
+**没有做的**：逐个升级并跑测试（ncu 的 doctor），升完跑 `ruleo check` 就够；npm、yarn；全局安装的包。冲突只看各包直接写了的依赖，间接依赖之间的由 `pnpm install` 的警告给出；仓库里自己的包的 `peerDependencies` 也不会跟着改。

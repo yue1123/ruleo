@@ -355,6 +355,74 @@ export default defineConfig({
 实测 `pnpm --filter` 会多出 `npm_config_recursive=true`，`INIT_CWD` 也随起始目录变；进到包目录再 `pnpm run`，从哪里起都和手动 `cd` 过去一样。按 `Ctrl+C` 时由脚本自己收尾，ruleo 等它退出再退出。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-run)。
 :::
 
+## 升级依赖 {#deps}
+
+先看有哪些可以升，这一步不改文件：
+
+```sh
+pnpm ruleo deps
+```
+
+```
+✓ deps list（deps）
+可以直接升 · 几个包共用（2）
+  eslint  ^10.14.0  →  ^10.17.0  14 个包
+  vue      ^3.5.44  →   ^3.5.48  3 个包
+
+可以直接升 · 各个包（2）
+├── ruleo
+│   └── knip  ^6.53.0  →  ^6.57.0
+└── @ruleo/playground-vue
+    └── msw    ^3.0.7  →  ^3.0.13
+
+大版本，升之前看 changelog · 几个包共用（1）
+  jsdom  ^30.1.3  →  ^31.3.0  4 个包
+
+暂时不能升 · 几个包共用（1）
+  typescript  ~6.0.3  →  ~7.1.2  @typescript-eslint/eslint-plugin 8.76.0 要求 typescript >=4.8.4 <6.1.0
+```
+
+（节选自在本仓库运行的结果。终端里新版本变了的部分有颜色：红色是大版本，青色是次版本，绿色是修订号。）然后升级，三种写法选一种：
+
+```sh
+pnpm ruleo deps update              # 在终端里选，不跨大版本的已经勾上
+pnpm ruleo deps update vue vite     # 只升写明的，可以用 * 匹配："@vue/*"
+pnpm ruleo deps update --minor      # 全部不跨大版本的；--all 连大版本一起升
+```
+
+它改好版本，再运行 `pnpm install`。安装失败时，改过的文件和 lockfile 都还原。版本写在 catalog 里的改 catalog，各包里的 `catalog:` 不动。想先看改动，加 `--patch` 输出 git diff，不写文件。升完跑一遍 `pnpm ruleo check`。
+
+### 把共用的版本提取到 catalog {#deps-catalog}
+
+A、B、C 三个包都写了 `"vue": "^3.5.44"`，升级时要改三处，漏一处就会装两份。提取到 [catalog](https://pnpm.io/catalogs) 以后版本只写一处：
+
+```sh
+pnpm ruleo deps catalog vue
+```
+
+```yaml
+# pnpm-workspace.yaml
+catalog:
+  vue: ^3.5.44
+```
+
+```json
+// 三个包的 package.json
+"vue": "catalog:"
+```
+
+不写名字时在终端里选，两个以上的包在用的都列出来；`--all` 提取全部版本一致的。
+
+几个包写的版本不一样时默认不动，因为统一以后有的包会换版本。确定要统一时加 `--highest`，用最高的那个：
+
+```sh
+pnpm ruleo deps catalog semver --highest
+```
+
+::: tip 提交时要人确认
+`pnpm-workspace.yaml` 是关键配置：agent 提取或升级 catalog 以后，提交会被 [`risky-paths`](/reference/git-hooks/rules#risky-paths) 拦下，由你看过再同意。
+:::
+
 ## 用生成器写代码 {#generate}
 
 ```sh

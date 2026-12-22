@@ -16,6 +16,7 @@ import { i18n } from './i18n/index.ts'
 import { check } from './check/index.ts'
 import { create } from './create/index.ts'
 import { generate } from './generate/index.ts'
+import { dependencies } from './deps/index.ts'
 import { completion } from './completion/index.ts'
 import { selfUpdate } from './self-update/index.ts'
 import { turboDiscover } from './turbo-discover/index.ts'
@@ -25,6 +26,7 @@ export const BUILTIN_PLUGINS: Plugin[] = [
   info(),
   turboDiscover(),
   run(),
+  dependencies(),
   i18n(),
   create(),
   generate(),

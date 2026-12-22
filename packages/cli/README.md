@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`i18n`、`create`、`generate`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十二个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`generate`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十三个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 >
 > 命令叫 `ruleo`，不是 `repo`：`pnpm repo …` 会被 pnpm 转给 `npm repo`，跑不到这里。
 
@@ -22,6 +22,8 @@ pnpm ruleo turbo-discover      # 检查 monorepo 的 turbo 配置，--patch 输�
 pnpm ruleo run                 # 搜索、选一个包的脚本运行（要接着终端）
 pnpm ruleo run cli test -- test/run  # 直接运行 @ruleo/cli 的 test 脚本，-- 后面的参数原样交给脚本
 pnpm ruleo run --json          # 列出根目录和各包的全部脚本
+pnpm ruleo deps                # 哪些依赖可以升、哪些不能升和为什么；update 升级
+pnpm ruleo deps catalog vue    # 把几个包都写了的 vue 提取到 pnpm-workspace.yaml 的 catalog
 pnpm ruleo i18n check --json   # 参数原样转给项目里装的 x18n（i18n 文案），--help 也是它的
 pnpm ruleo create my-app -t vue-app --source <模板仓库>  # 创建项目，和 pnpm create @ruleo 一样
 pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
@@ -44,7 +46,7 @@ ruleo bug                      # 把 ruleo 最近出的错整理成 issue：复�
 
 在终端里运行时，每天在后台查一次新版本，有的话在下一次的结果后面提示；更新以后第一次运行显示更新日志。agent、CI、管道和 `--json` 里没有提示，`NO_UPDATE_NOTIFIER=1` 关掉。
 
-语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`，全局参数写在哪里都行，命令自己的参数写在命令名后面。`check`、`info` 一次可以执行几条子命令，不写就全部执行；`generate`、`ai` 每次执行一条，子命令名要紧跟在命令名后面。
+语法是 `pnpm ruleo [全局参数] <命令> [子命令] [参数]`，全局参数写在哪里都行，命令自己的参数写在命令名后面。`check`、`info` 一次可以执行几条子命令，不写就全部执行；`deps`、`generate`、`ai` 每次执行一条，子命令名要紧跟在命令名后面。
 
 | 全局参数       | 作用                                                       |
 | -------------- | ---------------------------------------------------------- |

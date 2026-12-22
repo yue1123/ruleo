@@ -9,7 +9,7 @@ import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
 import { compareStrings } from '../../src/index.ts'
-import { git, write, project } from '../helpers.ts'
+import { git, write, dataOf, project } from '../helpers.ts'
 import { BASIC_REPO, expectError, emptyDirectory, templateRepository } from './helpers.ts'
 
 afterEach(() => {
@@ -25,11 +25,6 @@ function listFiles(directory: string): string[] {
 async function expectCreated(cwd: string, ...argv: string[]): Promise<void> {
   const { exitCode, stderr } = await create(cwd, ...argv)
   expect(exitCode, stderr).toBe(0)
-}
-
-/** `--json` 输出里这条命令的 data */
-function dataOf(stdout: string): unknown {
-  return (JSON.parse(stdout) as { items: { data?: unknown }[] }).items[0]?.data
 }
 
 function readJson(file: string): Record<string, unknown> {

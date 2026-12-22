@@ -109,6 +109,7 @@ describe('帮助', () => {
       ['info', 'info', true],
       ['turbo-discover', 'turbo-discover', undefined],
       ['run', 'run', undefined],
+      ['deps', 'deps', false],
       ['i18n', 'i18n', undefined],
       ['create', 'create', undefined],
       ['generate', 'generate', false],
@@ -435,7 +436,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, commands: { go: { descrip
     const cwd = project(HELLO_PROJECT)
     const { stderr } = await runCli(['hello:context', '--debug'], { cwd })
     expect(stderr).toContain(`配置 ${path.join(cwd, 'ruleo.config.ts')}`)
-    expect(stderr).toContain('注册了 12 个插件、17 条命令')
+    expect(stderr).toContain('注册了 13 个插件、18 条命令')
     expect(stderr).toMatch(/加载 hello:context 的模块（[\d.]+ms）/u)
     expect(stderr).toMatch(/执行 hello:context（[\d.]+ms）/u)
   })
