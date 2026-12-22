@@ -16,7 +16,7 @@ const SHOWN = 250
 const SIZE = { columns: 60, rows: 20 }
 
 /** 转到第几帧和时间有关：统一成第一帧 */
-const still = (line: string) => line.replace(/^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u, '⠋')
+const still = (line: string) => line.replace(/^[⠖⠲⠴⠦]/u, '⠖')
 
 function setup(overrides: Partial<Io> = {}) {
   const abort = new AbortController()
@@ -47,7 +47,7 @@ describe('画面', () => {
     vi.advanceTimersByTime(150)
     expect(output.written).toBe('')
     vi.advanceTimersByTime(100)
-    expect(screen()).toEqual(['⠋ 拉取', ''])
+    expect(screen()).toEqual(['⠖ 拉取', ''])
     row.remove()
     expect(screen()).toEqual([''])
     const { written } = output
@@ -62,14 +62,37 @@ describe('画面', () => {
     expect(output.written).toBe('')
   })
 
+  it('转圈是 4 个点轮流空一个，转完一圈回到第一帧', () => {
+    const { display, screen } = setup()
+    display.add({ label: '拉取', status: 'running' })
+    vi.advanceTimersByTime(200)
+    const marks = Array.from({ length: 5 }, () => {
+      const mark = screen()[0]?.charAt(0)
+      vi.advanceTimersByTime(80)
+      return mark
+    })
+    expect(marks).toEqual(['⠖', '⠲', '⠴', '⠦', '⠖'])
+  })
+
+  it('内容没变就不重画', () => {
+    const { display, output } = setup()
+    const row = display.add({ label: '拉取', detail: '第一步', status: 'running' })
+    vi.advanceTimersByTime(SHOWN)
+    const { written } = output
+    row.update({ detail: '第一步' })
+    expect(output.written).toBe(written)
+    row.update({ detail: '第二步' })
+    expect(output.written).not.toBe(written)
+  })
+
   it('几行各有各的状态；只有在跑的在转', () => {
     const { display, screen } = setup()
     const first = display.add({ label: 'a', detail: '第一步', status: 'running' })
     display.add({ label: 'b', detail: '等着', status: 'waiting' })
     vi.advanceTimersByTime(SHOWN)
-    expect(screen()).toEqual(['⠋ a  第一步', '· b  等着', ''])
+    expect(screen()).toEqual(['⠖ a  第一步', '· b  等着', ''])
     vi.advanceTimersByTime(80)
-    expect(screen()).toEqual(['⠙ a  第一步', '· b  等着', ''])
+    expect(screen()).toEqual(['⠲ a  第一步', '· b  等着', ''])
     for (const [status, mark] of [
       ['ok', '✓'],
       ['warning', '⚠'],
@@ -91,7 +114,7 @@ describe('画面', () => {
       '还没画',
       '一行日志',
       '又一行',
-      '⠋ 拉取',
+      '⠖ 拉取',
       '',
     ])
   })
@@ -103,7 +126,7 @@ describe('画面', () => {
     output.written += 'Enter passphrase: '
     vi.advanceTimersByTime(800)
     output.written += 'x'
-    expect(screen().map((line) => still(line))).toEqual(['⠋ 拉取', 'Enter passphrase: x'])
+    expect(screen().map((line) => still(line))).toEqual(['⠖ 拉取', 'Enter passphrase: x'])
   })
 
   it('放不下的截成一行，换行和控制字符去掉：折行以后就清不干净了', () => {
@@ -112,14 +135,14 @@ describe('画面', () => {
     display.add({ label: 'a', detail: '一二三四五六七八九十', status: 'running' })
     display.add({ label: 'b\n\u{1B}[2Jc', status: 'running' })
     vi.advanceTimersByTime(SHOWN)
-    expect(screen()).toEqual(['⠋ 一二三四五六七八…', '⠋ a  一二三四五六…', '⠋ b c', ''])
+    expect(screen()).toEqual(['⠖ 一二三四五六七八…', '⠖ a  一二三四五六…', '⠖ b c', ''])
   })
 
   it('比终端还高：放不下的合成一行', () => {
     const { display, screen } = setup({ stderrTerminal: { columns: 60, rows: 4 } })
     for (const label of ['a', 'b', 'c', 'd']) display.add({ label, status: 'running' })
     vi.advanceTimersByTime(SHOWN)
-    expect(screen()).toEqual(['⠋ a', '⠋ b', '⠋ 还有 2 项', ''])
+    expect(screen()).toEqual(['⠖ a', '⠖ b', '⠖ 还有 2 项', ''])
   })
 
   it('终端交给别人期间不画，拿回来以后接着画', async () => {
@@ -133,7 +156,7 @@ describe('画面', () => {
       return Promise.resolve()
     })
     vi.advanceTimersByTime(SHOWN)
-    expect(screen().map((line) => still(line))).toEqual(['⠋ 拉取', ''])
+    expect(screen().map((line) => still(line))).toEqual(['⠖ 拉取', ''])
   })
 
   it('被中断：马上清掉，以后也不再画，日志照写', () => {
@@ -165,7 +188,7 @@ describe('画面', () => {
     const { display, output } = setup({ env: { NO_COLOR: '1' } })
     display.add({ label: '拉取', detail: '第一步', status: 'running' })
     vi.advanceTimersByTime(SHOWN)
-    expect(output.written).toBe('⠋ 拉取  第一步\n')
+    expect(output.written).toBe('⠖ 拉取  第一步\n')
   })
 })
 
@@ -190,7 +213,6 @@ const p = {
         await later()
         report(6, 8)
         await later()
-        report(8, 8)
       })
       return { ok: true }
     }),
@@ -213,6 +235,26 @@ const p = {
           await progress('等着', () => later(), { waiting: true })
           await progress('在做', () => later())
           return { ok: true }
+        }),
+      },
+    },
+    parts: {
+      description: 'x',
+      multiple: true,
+      subcommands: {
+        counted: command(async ({ progress }) => {
+          await progress('下载', async (report) => {
+            report(1, 3)
+            await later()
+            report(29, 100)
+            await later()
+          })
+          await later()
+          return { ok: true }
+        }),
+        late: command(({ progress }) => {
+          void progress('下载', async (report) => { await later(); report(2, 3); await later() })
+          return { ok: false }
         }),
       },
     },
@@ -241,8 +283,8 @@ export default { plugins: [p] }
   it('一步一步的命令：每一步都看得到，最后只留下日志；有警告时状态行是 ⚠', async () => {
     const { stderr, stdout, exitCode } = await runWatched(['steps'])
     const frames = framesOf(stderr)
-    expect(frames).toContain('⠋ 第一步\n')
-    expect(frames).toContain('⚠ 留意这里\n⠋ 第二步\n')
+    expect(frames).toContain('⠖ 第一步\n')
+    expect(frames).toContain('⚠ 留意这里\n⠖ 第二步\n')
     expect(screenOf(stderr)).toEqual(['⚠ 留意这里', ''])
     expect({ stdout, exitCode }).toEqual({ stdout: '⚠ steps（p）\n结果\n', exitCode: 0 })
   })
@@ -251,8 +293,8 @@ export default { plugins: [p] }
     const { stderr } = await runWatched(['counted'])
     expect(framesOf(stderr)).toEqual(
       expect.arrayContaining([
-        '⠋ 查版本 ──────────────────── 0/8 0%\n',
-        '⠋ 查版本 ━━━━━━━━━━━━━━━───── 6/8 75%\n',
+        '⠖ 查版本 ──────────────────── 0/8 0%\n',
+        '⠖ 查版本 ━━━━━━━━━━━━━━━───── 6/8 75%\n',
       ]),
     )
     expect(screenOf(stderr)).toEqual([''])
@@ -260,7 +302,7 @@ export default { plugins: [p] }
 
   it('失败：清掉正在做的那一步，报错前面有 !', async () => {
     const { stderr, exitCode } = await runWatched(['fails'])
-    expect(framesOf(stderr)).toContain('⠋ 第一步\n')
+    expect(framesOf(stderr)).toContain('⠖ 第一步\n')
     expect(screenOf(stderr)).toEqual([
       expect.stringMatching(/^! 插件「p」的 fails 出错了.*炸了$/u),
       '这是插件「p」出的错，请联系它的维护者。',
@@ -274,9 +316,26 @@ export default { plugins: [p] }
     const frames = framesOf(stderr)
     const done = ['✓ all good', '⚠ all warned', '✗ all bad', '! all broken']
     expect(frames).toContain(['[all warned] ⚠ 小心', ...done, '· all long  等着', ''].join('\n'))
-    expect(frames.some((frame) => frame.endsWith('⠋ all long  在做\n'))).toBe(true)
+    expect(frames.some((frame) => frame.endsWith('⠖ all long  在做\n'))).toBe(true)
     expect(screenOf(stderr)).toEqual(['[all warned] ⚠ 小心', ''])
     expect(exitCode).toBe(2)
+  })
+
+  it('几条一起跑时，进度条写在那一条的说明里，做完就没有了；百分比和格数都向下取整', async () => {
+    const { stderr } = await runWatched(['parts', 'counted'])
+    expect(framesOf(stderr).filter((frame) => frame.startsWith('⠖'))).toEqual([
+      '⠖ parts counted  下载 ━━━━━━────────────── 1/3 33%\n',
+      '⠖ parts counted  下载 ━━━━━─────────────── 29/100 29%\n',
+      '⠖ parts counted\n',
+    ])
+    expect(screenOf(stderr)).toEqual([''])
+  })
+
+  it('没等完的步骤后来又报进度、结束：已经有结果的那一行不会变回转圈', async () => {
+    const { stderr } = await runWatched(['parts'])
+    const frames = framesOf(stderr)
+    expect(frames.some((frame) => frame.includes('✗ parts late'))).toBe(true)
+    expect(frames.filter((frame) => frame.includes('⠖ parts late'))).toEqual([])
   })
 
   it('把终端交给子进程期间不画', async () => {

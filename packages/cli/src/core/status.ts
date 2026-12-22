@@ -29,8 +29,11 @@ const COLORS: Record<Status, Format> = {
   waiting: 'dim',
 }
 
-/** 转圈的每一帧，都占一列 */
-const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+/**
+ * 转圈的每一帧，都占一列：2×2 的 4 个点，每帧空一个，空位顺时针走。
+ * 盲文字符有 4 行点，用中间两行：用上面两行会比文字的水平中线高出一截
+ */
+const FRAMES = ['⠖', '⠲', '⠴', '⠦']
 
 export function createPaint(isColored: boolean): Paint {
   // validateStream: false：要不要上色已经按 Io 判断过了，不让 Node 再去看 process.stdout

@@ -46,10 +46,12 @@ const BAR_WIDTH = 20
 /** `正在查新版本 ━━━━━━━━──────────── 40/99 40%`；空的部分不用空格：显示时连着的空格会压成一个 */
 function withBar(message: string, done: number, total: number): string {
   if (total <= 0) return message
-  const ratio = Math.min(1, Math.max(0, done / total))
-  const filled = Math.floor(ratio * BAR_WIDTH)
+  const finished = Math.min(total, Math.max(0, done))
+  // 先乘后除：29 / 100 * 100 是 28.99…，取整会少 1
+  const filled = Math.floor((finished * BAR_WIDTH) / total)
+  const percent = Math.floor((finished * 100) / total)
   const bar = `${'━'.repeat(filled)}${'─'.repeat(BAR_WIDTH - filled)}`
-  return `${message} ${bar} ${String(done)}/${String(total)} ${String(Math.floor(ratio * 100))}%`
+  return `${message} ${bar} ${String(done)}/${String(total)} ${String(percent)}%`
 }
 
 function statusOf(options: Parameters<Progress>[2]): 'running' | 'waiting' {

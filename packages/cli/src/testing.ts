@@ -12,7 +12,15 @@ import type { Io } from './core/io.ts'
 import type { Result } from './api/command.ts'
 import type { ArgumentValues } from './api/arguments.ts'
 import type { Plugin, ProjectConfig } from './api/plugin.ts'
-import type { Bugs, Mode, Self, Updates, Terminal, WorkspacePackage } from './api/context.ts'
+import type {
+  Bugs,
+  Mode,
+  Self,
+  Updates,
+  Progress,
+  Terminal,
+  WorkspacePackage,
+} from './api/context.ts'
 
 import { run } from './main.ts'
 import { NO_LINKS } from './core/errors.ts'
@@ -173,8 +181,7 @@ export async function runCommand(
     },
     log: createLogger(io, { isDebug: options.mode?.debug ?? false }),
     // 没有终端：只执行任务，和真实运行时接着管道一样
-    progress: async <Value>(_: string, task: (report: () => void) => Promise<Value> | Value) =>
-      await task(() => {}),
+    progress: (async (_, task) => await task(() => {})) satisfies Progress,
     signal,
     workspace,
     updates,

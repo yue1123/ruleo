@@ -54,10 +54,10 @@ export function execute(plan: Plan, environment: Environment): Promise<Outcome[]
     row.update({ status: 'running' })
     try {
       const outcome = await runOne(runnable, row)
-      row.update({ status: finalStatusOf(outcome), detail: undefined })
+      row.finish(finalStatusOf(outcome))
       return outcome
     } catch (error) {
-      row.update({ status: 'error', detail: undefined })
+      row.finish('error')
       throw error
     }
   })

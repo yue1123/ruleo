@@ -33,6 +33,8 @@ interface RowContent {
 
 export interface Row {
   update: (changes: Partial<RowContent>) => void
+  /** 有结果了：去掉说明，以后的 `update` 都不算，不会从 ✓、✗ 变回转圈 */
+  finish: (status: Status) => void
   remove: () => void
 }
 
@@ -134,14 +136,25 @@ export function createDisplay(io: Io): Display {
   return {
     write: redraw,
     add(content) {
-      if (terminal === undefined) return { update: () => {}, remove: () => {} }
+      if (terminal === undefined) return { update: () => {}, finish: () => {}, remove: () => {} }
       const row = { ...content }
+      const result = { isFinished: false }
+      const update = (changes: Partial<RowContent>): void => {
+        if (result.isFinished) return
+        const next = { ...row, ...changes }
+        const isSame =
+          next.label === row.label && next.detail === row.detail && next.status === row.status
+        if (isSame) return
+        Object.assign(row, next)
+        if (rows.has(row)) refresh()
+      }
       rows.add(row)
       refresh()
       return {
-        update(changes) {
-          Object.assign(row, changes)
-          if (rows.has(row)) refresh()
+        update,
+        finish(status) {
+          update({ status, detail: undefined })
+          result.isFinished = true
         },
         remove() {
           if (rows.delete(row)) refresh()
