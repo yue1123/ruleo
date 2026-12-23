@@ -38,7 +38,7 @@ export function hygieneRules(
       name: 'not-to-unresolvable',
       severity: 'error',
       comment:
-        "引用的路径解析不到文件：检查拼写和文件是否存在，路径别名要写在 tsconfig 的 paths 里。构建插件提供的虚拟模块，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 放过，如 { 'not-to-unresolvable': { exclude: { to: ['^#imports$'] } } }。",
+        "引用的路径解析不到文件：是 npm 包就用 pnpm add 装上（没声明的包在 pnpm 下解析不到）；是项目里的文件就检查拼写和文件是否存在，路径别名要写在 tsconfig 的 paths 里。构建插件提供的虚拟模块，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 放过，如 { 'not-to-unresolvable': { exclude: { to: ['^#imports$'] } } }。",
       from: {},
       to: { couldNotResolve: true, pathNot: VIRTUAL_MODULES },
     },

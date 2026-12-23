@@ -154,17 +154,20 @@ export const vue = {
     {
       from: 'api',
       to: ['views', 'router', 'components', 'composables', 'stores'],
-      comment: 'api 只做请求和 DTO → 领域模型转换，只能依赖 types / utils。',
+      comment:
+        'api 只做请求和 DTO → 领域模型转换，只能依赖 types / utils。要用的值由调用方当参数传进来（如从 store 读 token 的代码留在 composables/ 或 stores/）；共用的类型挪到 types/，纯函数挪到 utils/。',
     },
     {
       from: 'utils',
       to: ['views', 'router', 'components', 'composables', 'stores', 'api'],
-      comment: 'utils 必须是纯函数，只能依赖 types。',
+      comment:
+        'utils 必须是纯函数，只能依赖 types。要用的数据由调用方当参数传进来；要调接口、读 store 的不是工具函数，挪到 composables/；共用的类型挪到 types/。',
     },
     {
       from: 'types',
       to: ['views', 'router', 'components', 'composables', 'stores', 'api', 'utils'],
-      comment: 'types 只放类型定义，不能依赖其他层。',
+      comment:
+        'types 只放类型定义，不能依赖其他层。把引用的那个类型挪到 types/ 里定义，原来的地方改成从 types/ 引用；只有那一层自己用的类型，就留在那一层，不要放进 types/。',
     },
   ],
   extraRules: (context) => [

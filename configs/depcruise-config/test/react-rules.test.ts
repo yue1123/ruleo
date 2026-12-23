@@ -76,8 +76,15 @@ describe('logic-not-to-jsx / no-jsx-in-logic-layers：JSX 文件不进逻辑层'
       react,
     )
     expect(violations).toEqual([
+      'src/stores/ConfirmDialog.tsx -> src/stores/ConfirmDialog.tsx (no-jsx-in-logic-layers)',
       'src/stores/dialog.ts -> src/stores/ConfirmDialog.tsx (logic-not-to-jsx)',
     ])
+  })
+
+  it('stores 里新建的 .tsx 还没人引用，也报；hooks 里的不报', () => {
+    expect(
+      cruise({ 'src/stores/Toast.tsx': component(), 'src/hooks/useAuth.tsx': component() }, react),
+    ).toEqual(['src/stores/Toast.tsx -> src/stores/Toast.tsx (no-jsx-in-logic-layers)'])
   })
 
   it('组件引用放在 lib 目录里的 .tsx', () => {
@@ -85,9 +92,7 @@ describe('logic-not-to-jsx / no-jsx-in-logic-layers：JSX 文件不进逻辑层'
       { 'src/lib/Icon.tsx': component(), 'src/components/Button.tsx': component('@/lib/Icon') },
       react,
     )
-    expect(violations).toEqual([
-      'src/components/Button.tsx -> src/lib/Icon.tsx (no-jsx-in-logic-layers)',
-    ])
+    expect(violations).toEqual(['src/lib/Icon.tsx -> src/lib/Icon.tsx (no-jsx-in-logic-layers)'])
   })
 
   it('stores 引用 components 的组件只报分层规则，不重复报', () => {

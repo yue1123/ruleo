@@ -20,6 +20,9 @@ export function entryFile(root: string): string {
   return String.raw`^${root}/main\.[cm]?[jt]sx?$`
 }
 
+/** 不匹配任何文件：路径不会是空的 */
+export const NO_FILE = '^$'
+
 /** 类型声明文件 */
 export const DECLARATION_FILES = String.raw`\.d\.[cm]?ts$`
 

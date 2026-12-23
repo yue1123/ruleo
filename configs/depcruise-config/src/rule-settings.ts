@@ -2,6 +2,8 @@ import type { IForbiddenRuleType } from 'dependency-cruiser'
 
 import type { RuleLevel, RuleSetting } from './types.ts'
 
+import { NO_FILE } from './patterns.ts'
+
 /** 规则里 from / to 的限制条件，只用到 pathNot */
 interface Restriction {
   pathNot?: string | string[]
@@ -36,18 +38,19 @@ function applyOne(rule: IForbiddenRuleType, setting: RuleSetting): IForbiddenRul
   const { from, to } = setting.exclude
   assertPatterns(rule.name!, 'from', from)
   assertPatterns(rule.name!, 'to', to)
-  const result = { ...adjusted, from: withPathNot(adjusted.from as Restriction, from) }
-  // 所有内置规则都有 to；forbidden 里追加的 IDependentsForbiddenRuleType 没有 to（用 module 表示被依赖的一侧），
-  // 写了 exclude.to 也加不上去，报错而不是悄悄忽略
-  if (!('to' in adjusted)) {
-    if (to && to.length > 0) {
-      throw new Error(
-        `请删掉 rules['${rule.name!}'].exclude.to：这条规则没有 to（被依赖的一侧写在 module 里），exclude.to 不会生效。要放过某些被依赖的模块，在 forbidden 里写同名规则整条替换，改它的 module.pathNot`,
-      )
-    }
-    return result as IForbiddenRuleType
+  // 只看文件放在哪的规则（rules/logic.ts 的 logicFileRule）没有引用方，写了 exclude.from 不会生效，报错而不是悄悄忽略
+  if (from && from.length > 0 && (adjusted.from as { path?: string }).path === NO_FILE) {
+    throw new Error(
+      `请把 rules['${rule.name!}'].exclude.from 改成 exclude.to：这条规则只看文件放在哪，不看被谁引用，要放过的文件写在 exclude.to 里`,
+    )
   }
-  return { ...result, to: withPathNot(adjusted.to as Restriction, to) } as IForbiddenRuleType
+  const result = { ...adjusted, from: withPathNot(adjusted.from as Restriction, from) }
+  // 按被引用次数查的规则没有 to，被依赖的一侧写在 module 里
+  return (
+    'to' in adjusted
+      ? { ...result, to: withPathNot(adjusted.to as Restriction, to) }
+      : { ...result, module: withPathNot(adjusted.module as Restriction, to) }
+  ) as IForbiddenRuleType
 }
 
 /**

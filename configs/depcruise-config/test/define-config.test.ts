@@ -224,14 +224,16 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
       from: {},
     }
 
-    it('写 exclude.to 直接报错，第一句说怎么改', () => {
-      expect(() =>
-        defineConfig({
-          framework: 'vue',
-          forbidden: [DEPENDENTS_RULE],
-          rules: { 'single-user': { exclude: { to: ['^src/utils/shared/'] } } },
-        }),
-      ).toThrow(/^请删掉 rules\['single-user'\]\.exclude\.to：这条规则没有 to/)
+    it('exclude.to 追加到 module 上', () => {
+      const config = defineConfig({
+        framework: 'vue',
+        forbidden: [DEPENDENTS_RULE],
+        rules: { 'single-user': { exclude: { to: ['^src/utils/shared/'] } } },
+      })
+      expect(ruleOf(config, 'single-user')).toEqual({
+        ...DEPENDENTS_RULE,
+        module: { ...DEPENDENTS_RULE.module, pathNot: ['^src/utils/shared/'] },
+      })
     })
 
     it('exclude.from 照常追加', () => {
@@ -244,6 +246,26 @@ describe('rules 的对象写法：调整级别、追加例外', () => {
         ...DEPENDENTS_RULE,
         from: { pathNot: ['^src/legacy/'] },
       })
+    })
+  })
+
+  describe('只看文件放在哪的规则（no-vue-in-logic-layers）', () => {
+    it('exclude.to 放过某些文件，其他的照报', () => {
+      const files = { 'src/stores/Dialog.vue': '', 'src/stores/legacy/Old.vue': '' }
+      expect(
+        cruise(files, {
+          rules: { 'no-vue-in-logic-layers': { exclude: { to: ['^src/stores/legacy/'] } } },
+        }).filter((violation) => violation.includes('no-vue-in-logic-layers')),
+      ).toEqual(['src/stores/Dialog.vue -> src/stores/Dialog.vue (no-vue-in-logic-layers)'])
+    })
+
+    it('写 exclude.from 不会生效，直接报错，第一句说怎么改', () => {
+      expect(() =>
+        defineConfig({
+          framework: 'vue',
+          rules: { 'no-vue-in-logic-layers': { exclude: { from: ['^src/components/'] } } },
+        }),
+      ).toThrow(/^请把 rules\['no-vue-in-logic-layers'\]\.exclude\.from 改成 exclude\.to/)
     })
   })
 

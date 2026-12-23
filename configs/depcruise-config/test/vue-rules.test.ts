@@ -163,7 +163,16 @@ describe('logic-not-to-vue / no-vue-in-logic-layers：.vue 只在 UI 层', () =>
       'src/stores/Dialog.vue': vueComponent(''),
       'src/stores/dialog.ts': importValue('./Dialog.vue'),
     })
-    expect(violations).toEqual(['src/stores/dialog.ts -> src/stores/Dialog.vue (logic-not-to-vue)'])
+    expect(violations).toEqual([
+      'src/stores/dialog.ts -> src/stores/Dialog.vue (logic-not-to-vue)',
+      'src/stores/Dialog.vue -> src/stores/Dialog.vue (no-vue-in-logic-layers)',
+    ])
+  })
+
+  it('逻辑目录里新建的 .vue 还没人引用，也报', () => {
+    expect(cruise({ 'src/stores/Dialog.vue': vueComponent('') })).toEqual([
+      'src/stores/Dialog.vue -> src/stores/Dialog.vue (no-vue-in-logic-layers)',
+    ])
   })
 
   it('组件引用放在逻辑目录里的 .vue', () => {
@@ -172,7 +181,7 @@ describe('logic-not-to-vue / no-vue-in-logic-layers：.vue 只在 UI 层', () =>
       'src/components/Button.vue': importComponent('@/composables/Modal.vue'),
     })
     expect(violations).toEqual([
-      'src/components/Button.vue -> src/composables/Modal.vue (no-vue-in-logic-layers)',
+      'src/composables/Modal.vue -> src/composables/Modal.vue (no-vue-in-logic-layers)',
     ])
   })
 

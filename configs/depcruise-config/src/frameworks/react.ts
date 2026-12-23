@@ -142,7 +142,8 @@ export const react = {
     {
       from: 'api',
       to: ['pages', 'router', 'components', 'hooks', 'stores'],
-      comment: 'api（services）只做请求和 DTO → 领域模型转换，只能依赖 types / utils。',
+      comment:
+        'api（services）只做请求和 DTO → 领域模型转换，只能依赖 types / utils。要用的值由调用方当参数传进来（如从 store 读 token 的代码留在 hooks/）；共用的类型挪到 types/，纯函数挪到 utils/。',
     },
     {
       from: 'stores',
@@ -153,12 +154,14 @@ export const react = {
     {
       from: 'utils',
       to: ['pages', 'router', 'components', 'hooks', 'api', 'stores'],
-      comment: 'utils（lib）必须是纯函数，只能依赖 types。',
+      comment:
+        'utils（lib）必须是纯函数，只能依赖 types。要用的数据由调用方当参数传进来；要调接口、读 store 的不是工具函数，挪到 hooks/；共用的类型挪到 types/。',
     },
     {
       from: 'types',
       to: ['pages', 'router', 'components', 'hooks', 'api', 'stores', 'utils'],
-      comment: 'types 只放类型定义，不能依赖其他层。',
+      comment:
+        'types 只放类型定义，不能依赖其他层。把引用的那个类型挪到 types/ 里定义，原来的地方改成从 types/ 引用；只有那一层自己用的类型，就留在那一层，不要放进 types/。',
     },
   ],
   extraRules: (context) => [
