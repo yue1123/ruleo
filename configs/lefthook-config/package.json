@@ -1,6 +1,7 @@
 {
   "name": "@ruleo/lefthook-config",
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "files": [
     "lefthook.yml",

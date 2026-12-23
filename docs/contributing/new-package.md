@@ -30,6 +30,7 @@ configs/xxx-config/
 {
   "name": "@ruleo/xxx-config",
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "files": ["dist", "README.md"],
   "exports": {
@@ -57,6 +58,7 @@ configs/xxx-config/
 }
 ```
 
+- 不用在包里放 LICENSE：`pnpm pack` 会把根目录的那份带进去
 - `exports` 指向源码，仓库里不构建；`publishConfig.exports` 在发布时换成 tsdown 的产物。原因和发布方式见 [在仓库里开发：共享包的共性约束](/contributing/#constraints)
 - 运行时要用的包放 `dependencies`；包要检查的工具本身（如 `eslint`、`stylelint`）是 `peerDependencies`，同时在 `devDependencies` 里装一份给自己的测试用
 - `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)；只在浏览器里运行或只有 CSS 的包不写，免得限制使用方的 Node 版本

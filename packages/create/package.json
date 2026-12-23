@@ -2,6 +2,7 @@
   "name": "@ruleo/create",
   "version": "0.0.0",
   "description": "pnpm create @ruleo：从模板仓库创建项目，等同于 ruleo create",
+  "license": "MIT",
   "type": "module",
   "files": [
     "dist",

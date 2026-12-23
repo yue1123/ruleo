@@ -2,6 +2,7 @@
   "name": "@ruleo/frame",
   "version": "0.0.0",
   "description": "逐帧执行的调度器：每帧先读 DOM、再计算、最后写 DOM，接口与 Motion 的 frame 一致",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
