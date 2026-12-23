@@ -3,6 +3,7 @@
  */
 
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { vi, it, expect, describe } from 'vitest'
 import { rmSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
@@ -159,8 +160,49 @@ describe('env', () => {
         '  readonly VITE_VERSION: string',
         '}',
         '',
+        '// 只认上面写出来的变量，名字写错时类型检查报错。不在 .env 里的变量，在自己的 .d.ts 里补进 ImportMetaEnv',
+        '// prettier-ignore',
+        'interface ViteTypeOptions {',
+        '  strictImportMetaEnv: unknown',
+        '}',
+        '',
       ].join('\n'),
     )
+  })
+
+  it('变量名写错时类型检查报错；Vite 自带的、项目自己补进 ImportMetaEnv 的照常能用', async () => {
+    const root = createProject({
+      '.env': 'VITE_PAGE_SIZE=20\n',
+      'src/a.ts': [
+        'export const size: number = import.meta.env.VITE_PAGE_SIZE',
+        'export const mode: string = import.meta.env.MODE',
+        'export const sha: string = import.meta.env.VITE_CI_SHA',
+        'export const wrong = import.meta.env.VITE_PAGESIZE',
+      ].join('\n'),
+      'src/ci.d.ts': 'interface ImportMetaEnv {\n  readonly VITE_CI_SHA: string\n}\n',
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noEmit: true,
+          module: 'esnext',
+          moduleResolution: 'bundler',
+          lib: ['esnext', 'dom'],
+          skipLibCheck: true,
+          // 临时项目里没有装 vite，指到本包装的那份
+          types: [path.join(import.meta.dirname, '../node_modules/vite/client')],
+        },
+        files: ['src/a.ts', 'src/ci.d.ts', 'src/environment.d.ts'],
+      }),
+    })
+    await resolveIn(root, conventions({ paths: false }), 'build')
+    const tsc = path.join(import.meta.dirname, '../node_modules/.bin/tsc')
+    const { stdout, status } = spawnSync(tsc, ['-p', root, '--pretty', 'false'], {
+      encoding: 'utf8',
+    })
+    expect(status, stdout).not.toBe(0)
+    const errors = stdout.split('\n').filter((line) => line.includes('error TS'))
+    expect(errors, stdout).toHaveLength(1)
+    expect(errors[0]).toContain('VITE_PAGESIZE')
   })
 
   it('注释里的 */ 加上转义：不会让生成的文档注释提前结束', async () => {

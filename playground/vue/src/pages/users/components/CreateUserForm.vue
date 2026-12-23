@@ -23,6 +23,7 @@ function submit(): void {
       v-model="newName"
       class="flex-1 rounded-sm border px-2 py-1"
       placeholder="新用户的名字"
+      aria-label="新用户的名字"
     />
     <button class="rounded-sm border px-2 py-1" :disabled="isCreating" type="submit">添加</button>
   </form>

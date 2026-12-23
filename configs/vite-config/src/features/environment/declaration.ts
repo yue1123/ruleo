@@ -28,6 +28,18 @@ const HEADER =
 const LINT_SETTINGS =
   '/* eslint @typescript-eslint/naming-convention: "off", jsdoc/no-multi-asterisks: "off" -- 属性名和注释照 .env 里的原样写 */'
 
+/**
+ * Vite 默认把没声明的变量当成 `any`，名字写错了类型检查照样通过。声明这个选项后只认写出来的名字，见 Vite 文档「IntelliSense for TypeScript」。
+ * 不在 .env 里的变量（只由 CI、`*.local` 给的）要由项目自己在另一个 .d.ts 里补进 ImportMetaEnv
+ */
+const STRICT_NAMES = [
+  '// 只认上面写出来的变量，名字写错时类型检查报错。不在 .env 里的变量，在自己的 .d.ts 里补进 ImportMetaEnv',
+  '// prettier-ignore',
+  'interface ViteTypeOptions {',
+  '  strictImportMetaEnv: unknown',
+  '}',
+]
+
 function unionOf(types: string[]): string {
   return [...new Set(types)].toSorted(compareStrings).join(' | ')
 }
@@ -158,6 +170,8 @@ export function renderDeclaration(files: string[], prefixes: string[]): string |
     'interface ImportMetaEnv {',
     ...members,
     '}',
+    '',
+    ...STRICT_NAMES,
     '',
   ].join('\n')
 }

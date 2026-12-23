@@ -160,6 +160,8 @@ describe('fileRoutes', () => {
       const read: string[] = []
       const fileRoutes = {
         root,
+        // vue-router 在 CI 环境变量下默认不监听文件，这里测的就是监听
+        watch: true,
         extendRoute(route: EditableTreeNode) {
           read.push(path.basename(route.component ?? ''))
         },
