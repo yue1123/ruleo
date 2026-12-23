@@ -10,9 +10,10 @@
 | --------------------- | ---------------------- | ---------------------- |
 | pre-commit            | 暂存的文件、受影响的包 | 几秒内拦下最常见的问题 |
 | commit-msg            | 提交信息               | 格式统一、不啰嗦       |
+| pre-push              | 要推送的提交记录       | 不带合并提交           |
 | 远端 CI（不属于本包） | 整个仓库               | 完整检查               |
 
-pre-commit 为了快，不查测试、depcheck 和没被这次改动波及的包，这些都留给 CI 流水线里的完整检查。共享配置没有挂 pre-push，`git push` 不触发本地检查。
+pre-commit 为了快，不查测试、depcheck 和没被这次改动波及的包，这些都留给 CI 流水线里的完整检查。`git push` 时也不跑它们，只看提交记录。
 
 ## 每个 hook 里有哪些规则
 
@@ -130,6 +131,10 @@ tsc 读的是磁盘上的文件，而不是暂存区。lefthook 只会暂时移�
 ## commit-msg
 
 三条规则依次检查提交信息：格式（`conventional-commits`）、正文长度（`commit-body`）、署名行（`commit-no-co-author`）。merge 和 rebase 产生的提交信息不检查格式和正文。详见 [规则参考](/reference/git-hooks/rules#commit-msg)。
+
+## pre-push {#pre-push}
+
+只有一条 `linear-history`：要推送的提交里有新的合并提交时拦下。git 把要推送的分支从标准输入交给 hook，每行是「本地 ref、本地提交、远端 ref、远端提交」，脚本据此算出这次新增了哪些提交，不用猜当前在哪个分支。哪些算新增见 [规则参考](/reference/git-hooks/rules#linear-history)。
 
 ## 共享配置是怎么组合的 {#compose}
 

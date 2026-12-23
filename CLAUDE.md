@@ -289,10 +289,11 @@ router → pages → components → hooks → api / stores → types / utils
 
 ## Git hooks（lefthook，试验中）
 
-- 通用规则在 `configs/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
-- 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI（`.github/workflows/verify.yml`，只准备环境再跑 `pnpm verify`，检查逻辑不写进去）
+- 通用规则在 `configs/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`、`src/pre-push/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
+- 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包、要推送的提交），pre-push 只有一条 `linear-history`，不要往里加慢的检查；完整检查（`pnpm verify`）靠手动运行和远端 CI（`.github/workflows/verify.yml`，只准备环境再跑 `pnpm verify`，检查逻辑不写进去）
 - 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
 - pre-commit 依次是：只读检查（禁止文件、密钥、关键路径、lockfile）→ oxlint / ESLint / stylelint / Prettier（自动修复并重新暂存，跳过压缩产物）→ typecheck（只查暂存改动所在的包和依赖它们的包，经 turbo 执行各包的 `typecheck` 脚本，新包要提供这个脚本；这些包里有未暂存的改动或未跟踪的文件时会报错，先 `git add` 或 stash）
+- `linear-history`（pre-push）：要推送的提交里不能有合并提交，同步主分支用 `git rebase`，不用 merge。同一个脚本的 `check <目标分支>` 给 CI 用；真正的限制在代码平台的设置里，见 `docs/guide/git-hooks/linear-history.md`
 - typecheck 默认不查 monorepo 根目录的文件；没有 turbo 的 pnpm monorepo 里根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包时（只在 devDependencies 里用的工具型根目录不算）（模板生成的项目：根目录是应用，`packages/http` 是请求层），根目录本身算一个包，加 `--include-workspace-root` 检查
 - 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明；lefthook 因此固定在 `~2.2.2`（2.3.2 起会在前面多打一行，关不掉），升级前看 e2e 测试过不过
 - 规则自动识别 agent（看 agent 工具设的环境变量，清单在 `risky-paths.sh` 的 `is_agent` 和 `packages/cli/src/core/io.ts` 的 `AGENT_VARIABLES`，两边要一起改，新增的要有来源，见 `docs/guide/git-hooks/ai-agents.md#detect`）：`risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**

@@ -1,0 +1,13 @@
+# 要推送的提交里不能有合并提交，提交历史保持一条直线：同步主分支用 rebase，不用 merge
+# 判定逻辑：src/scripts/linear-history.sh（只看新增的提交，仓库里原来就有的合并提交不报）
+# 挂在 pre-push 而不是 pre-merge-commit：后者在有冲突的合并、git merge --no-verify 时不运行，拦下后还会停在合并到一半的状态，
+# 再执行一次 git commit 就提交进去了；推送前看的是结果，合并提交不管怎么来的都查得到，本地临时合并一下也不受影响
+# 跳过 hooks 就拦不住，真正的限制在代码托管平台的设置里，见 docs/guide/git-hooks/linear-history.md
+pre-push:
+  jobs:
+    - name: linear-history
+      tags: [linear-history]
+      # 要推送哪些分支、哪些提交，git 从标准输入给出
+      use_stdin: true
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/linear-history.sh pre-push {1}
+      fail_text: '用 rebase 去掉合并提交：git fetch origin && git rebase origin/main（主分支不叫 main 时换成它的名字），再重新推送；这个分支以前推送过时用 git push --force-with-lease。以后同步主分支用 rebase，不用 merge'

@@ -6,7 +6,7 @@
 
 ### 本地只查增量，完整检查交给 CI {#incremental}
 
-提交很频繁，hooks 必须快，所以本地只看这次提交的增量，完整的检查放到远端的 CI 流水线里跑。共享配置因此没有 pre-push。具体查什么、不查什么，见 [工作原理](./how-it-works#incremental)。
+提交很频繁，hooks 必须快，所以本地只看这次提交的增量，完整的检查放到远端的 CI 流水线里跑。`git push` 时也不跑这些检查，只有一条几十毫秒的 `linear-history`，看要推送的提交里有没有合并提交。具体查什么、不查什么，见 [工作原理](./how-it-works#incremental)。
 
 ### 能修就直接修，修不了就说下一步怎么做 {#fix-or-tell}
 

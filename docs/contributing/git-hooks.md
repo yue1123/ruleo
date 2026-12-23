@@ -37,6 +37,7 @@ configs/lefthook-config/
 ├── src/
 │   ├── pre-commit/ ## 挂在 pre-commit 的规则，一条一个文件
 │   ├── commit-msg/ ## 挂在 commit-msg 的规则
+│   ├── pre-push/ ## 挂在 pre-push 的规则
 │   ├── scripts/ ## 判定逻辑「规则名」.sh，以及共用的 tool.sh、commit-message.sh
 │   └── config/ ## 规则用到的配置（secretlint.json）
 └── test/
@@ -69,6 +70,10 @@ configs/lefthook-config/
 
 ::: warning extends 的路径
 `extends` 中的路径相对于**仓库根目录**，不是相对于当前文件；写错时 lefthook 会静默忽略。所以入口里写的是 `node_modules/@ruleo/lefthook-config/src/pre-commit/...`。
+:::
+
+::: tip 新增的规则挂在新的 hook 上时
+使用方升级后要重新执行一次 `lefthook install`（`prepare` 会做），`.git/hooks` 里才有这个 hook。
 :::
 
 ## 脚本约定
@@ -107,7 +112,7 @@ hooks 的问题大多出在各部分拼接的地方，比如：
 | -------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
 | 1 配置   | `test/config.test.ts`  | 入口通过 `lefthook validate`、合并后的 job 顺序、命名约定、`fail_text`、README 同步、每条规则都有端到端用例 |
 | 2 脚本   | `test/scripts.test.ts` | 直接运行 `src/scripts/*.sh`，用表格覆盖判定的边界情况；静态检查（`sh -n`、LF、POSIX、中文旁的花括号）       |
-| 3 端到端 | `test/e2e.test.ts`     | 真实的 `git commit`：拦下或放行、修复进入提交、人 / agent 两种行为、approve 流程                            |
+| 3 端到端 | `test/e2e.test.ts`     | 真实的 `git commit`、`git push`：拦下或放行、修复进入提交、人 / agent 两种行为、approve 流程                |
 
 端到端用例的临时仓库长这样：
 

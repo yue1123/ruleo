@@ -20,6 +20,7 @@
 | [conventional-commits](#conventional-commits) | commit-msg | 标题符合 Conventional Commits              | 否       |
 | [commit-body](#commit-body)                   | commit-msg | 正文只能是短列表                           | 否       |
 | [commit-no-co-author](#commit-no-co-author)   | commit-msg | 不加署名行                                 | 否       |
+| [linear-history](#linear-history)             | pre-push   | 要推送的提交里不能有合并提交               | 否       |
 
 ## pre-commit
 
@@ -213,6 +214,32 @@ refactor(lefthook-config): 规则按 hook 分目录
 - commitlint 的预设自带标题长度、大小写等额外规则，和这里的规则同时维护两套，迟早不一致
 - commitizen 这类交互式工具只对人有用，而大部分提交来自 agent（总是用 `-m`）
 
-## 没有 pre-push {#no-pre-push}
+## pre-push {#pre-push}
 
-共享配置不挂 pre-push，原因见 [设计理念](/design/git-hooks/principles#incremental)。需要 push 前检查的项目，可以在自己的 `lefthook.yml` 里加 pre-push job。
+只查要推送的提交记录，不跑 lint、类型检查和测试，原因见 [设计理念](/design/git-hooks/principles#incremental)。需要在推送前跑别的检查的项目，可以在自己的 `lefthook.yml` 里加 pre-push job。
+
+### linear-history
+
+要推送的提交里不能有合并提交，提交历史保持一条直线。只看提交记录，不联网，一次约 0.03 秒。
+
+- 为什么：合并提交多了，提交记录图交错在一起，`git log`、`git bisect` 都不好用。完整的做法（代码平台怎么设置、合并时选 rebase 还是 squash）见 [保持提交历史是一条直线](/guide/git-hooks/linear-history)
+- 被拦下时：`git fetch origin && git rebase origin/main`，再重新推送。这个分支以前推送过时用 `git push --force-with-lease`
+- 关掉：`pre-push` 下写 `exclude_tags: [linear-history]`
+
+只报新增的，仓库里原来就有的合并提交不报：
+
+| 推送什么                                     | 哪些算新增                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 主分支（`main`、`master`，或远端的默认分支） | 远端这个分支还没有的提交。功能分支里的合并提交就算已经用 `--no-verify` 推上去过，快进到主分支时也会拦下 |
+| 其他分支                                     | 远端任何分支都没有的提交。从旧的发布分支拉出来的新分支，带过来的旧合并提交不报                          |
+| 标签、删除分支、第一次推到空的远端           | 不检查                                                                                                  |
+
+「远端有哪些提交」看的是本地的记录（上次 `git fetch`、`git push` 时的）。
+
+::: details 设计取舍
+为什么不在合并时就拦（`pre-merge-commit`）：有冲突的合并和 `git merge --no-verify` 不触发它；拦下之后仓库停在合并到一半的状态，再执行一次 `git commit` 就提交进去了。推送时看的是结果，合并提交不管怎么来的都查得到。
+
+为什么不设 `git config merge.ff only`：`git merge --no-ff` 能绕过它，`git merge --squash` 却会被它误伤（分支已经分叉时直接报错）。
+
+拦不住什么：`git push --no-verify`，和在代码平台的网页上点「合并」。所以要配合平台的设置。
+:::

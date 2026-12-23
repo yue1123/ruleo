@@ -1,6 +1,6 @@
 # @ruleo/lefthook-config
 
-共享的 Git hooks 配置（[lefthook](https://lefthook.dev)）。`git commit` 时只检查暂存的文件：能自动修复的直接修好，修不了的告诉你下一步做什么。完整的检查不在 hooks 里跑，交给 CI。
+共享的 Git hooks 配置（[lefthook](https://lefthook.dev)）。`git commit` 时只检查暂存的文件：能自动修复的直接修好，修不了的告诉你下一步做什么；`git push` 时检查有没有合并提交。完整的检查不在 hooks 里跑，交给 CI。
 
 本文只是速查。完整的文档在文档站的「Git hooks」，源文件在仓库的 [`docs/guide/git-hooks/`](../../docs/guide/git-hooks/index.md)，本地用 `pnpm docs:dev` 查看。
 
@@ -21,7 +21,9 @@
      - node_modules/@ruleo/lefthook-config/lefthook.yml
    ```
 
-3. 在根 `package.json` 加 `"prepare": "lefthook install"`，再执行一次 `pnpm install`。
+3. 在根 `package.json` 加 `"prepare": "lefthook install && git config pull.rebase true"`（后半段让 `git pull` 不产生合并提交），再执行一次 `pnpm install`。
+
+4. 在 GitHub / GitLab 上限制合并方式：`linear-history` 能被 `--no-verify` 跳过，见 [保持提交历史是一条直线](../../docs/guide/git-hooks/linear-history.md)。
 
 每一步的说明和注意事项见 [接入项目](../../docs/guide/git-hooks/setup.md)。
 
@@ -41,6 +43,7 @@
 | `conventional-commits`     | commit-msg | 第一行符合 Conventional Commits                                                    | `src/scripts/conventional-commits.sh` | 否       |
 | `commit-body`              | commit-msg | 正文只能是「- 」列表、最多 5 条，标题下空一行；简单改动只写标题                    | `src/scripts/commit-body.sh`          | 否       |
 | `commit-no-co-author`      | commit-msg | 不加 `Co-Authored-By` 等署名行                                                     | `src/scripts/commit-no-co-author.sh`  | 否       |
+| `linear-history`           | pre-push   | 要推送的提交里不能有合并提交，历史保持一条直线（原来就有的不报）                   | `src/scripts/linear-history.sh`       | 否       |
 
 pre-commit 的规则按上表顺序执行，前面失败就停止。每条规则的细节见 [规则参考](../../docs/reference/git-hooks/rules.md)。
 
@@ -59,6 +62,8 @@ pre-commit:
   exclude_tags: [lockfile]
 commit-msg:
   exclude_tags: [commit-no-co-author]
+pre-push:
+  exclude_tags: [linear-history]
 ```
 
 排除文件、加项目自己的规则和关键路径，见 [配置与定制](../../docs/guide/git-hooks/configuration.md)。

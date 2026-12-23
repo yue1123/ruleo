@@ -16,6 +16,8 @@ pre-commit:
   exclude_tags: [lockfile, typecheck]
 commit-msg:
   exclude_tags: [commit-no-co-author]
+pre-push:
+  exclude_tags: [linear-history]
 ```
 
 规则名见 [Git hooks 规则](/reference/git-hooks/rules)。另有一个分组的 tag：`lint` 同时关掉 `oxlint`、`eslint`、`stylelint`。

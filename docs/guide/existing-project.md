@@ -189,7 +189,7 @@ extends:
 {
   "type": "module",
   "scripts": {
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && git config pull.rebase true",
     "format": "prettier --write .",
     "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
@@ -203,7 +203,7 @@ extends:
 }
 ```
 
-- `prepare` 让 `pnpm install` 之后自动安装 Git hooks
+- `prepare` 让 `pnpm install` 之后自动安装 Git hooks，并让这个仓库的 `git pull` 用 rebase，见 [保持提交历史是一条直线](./git-hooks/linear-history)
 - `typecheck` 这个名字不能改：提交时的类型检查调用的就是它。React 项目把 `vue-tsc` 换成 `tsc`
 - `lint:style` 的 glob 只列项目里真有的扩展名，React 项目去掉 `vue`
 

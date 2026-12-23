@@ -223,6 +223,11 @@ const GUIDE_SIDEBAR: DefaultTheme.SidebarItem[] = [
       ]),
       toolGroup('Git hooks', '/guide/git-hooks', [
         { text: '日常使用', link: 'daily-use', footer: 'Git hooks：日常使用' },
+        {
+          text: '保持提交历史是一条直线',
+          link: 'linear-history',
+          footer: '保持提交历史是一条直线',
+        },
         { text: '配置与定制', link: 'configuration', footer: 'Git hooks：配置与定制' },
         { text: '与 AI agent 协作', link: 'ai-agents', footer: '与 AI agent 协作' },
         { text: '常见问题', link: 'faq', footer: 'Git hooks 常见问题' },

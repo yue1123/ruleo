@@ -1,4 +1,4 @@
-# @ruleo/lefthook-config 的入口：全局设置 + 按顺序引入 src/pre-commit/、src/commit-msg/ 下的每条规则（目录名 = hook 名）。
+# @ruleo/lefthook-config 的入口：全局设置 + 按顺序引入 src/pre-commit/、src/commit-msg/、src/pre-push/ 下的每条规则（目录名 = hook 名）。
 # 每个规则文件只做一件事，说明见 README.md；有判定逻辑的规则调用 src/scripts/ 下的同名脚本。
 #
 # 使用方式（使用方的 lefthook.yml）：
@@ -49,4 +49,5 @@ extends:
   - node_modules/@ruleo/lefthook-config/src/commit-msg/conventional-commits.yml
   - node_modules/@ruleo/lefthook-config/src/commit-msg/commit-body.yml
   - node_modules/@ruleo/lefthook-config/src/commit-msg/commit-no-co-author.yml
-  # 没有 pre-push：本地只检查这次提交的增量，完整检查（全量 typecheck、lint、test）交给远端的 CI
+  # pre-push：只看要推送的提交记录，几乎不花时间。完整检查（全量 typecheck、lint、test）不挂在这里，交给远端的 CI
+  - node_modules/@ruleo/lefthook-config/src/pre-push/linear-history.yml

@@ -1,5 +1,5 @@
 /**
- * 第 3 层：端到端。在临时仓库里执行真实的 git commit，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo，
+ * 第 3 层：端到端。在临时仓库里执行真实的 git commit、git push，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo，
  * 断言提交是否被拦下、提交进去的内容、输出里给 agent 的提示。覆盖的是脚本单测测不到的部分：
  * extends 合并、piped 顺序、stage_fixed 重新暂存、{staged_files} 传参、人 / agent 两套配置。
  */
@@ -797,6 +797,125 @@ describe('commit-body', () => {
     expect(result.status).not.toBe(0)
     expect(result.output).toMatch(failedJob('commit-body'))
     expect(result.output).toContain('简单改动只写一行标题')
+  })
+})
+
+describe('linear-history：推送时不带合并提交', () => {
+  /** 有远端的仓库：main 已经推送过，历史里有一个旧的合并提交；feat 从它分出来，有一个还没推送的提交 */
+  async function repositoryWithRemote(config?: string): Promise<TemporaryRepository> {
+    const repository = await TemporaryRepository.create({ config, tools: [] })
+    await repository.prepareGit('init', '-q', '--bare', '-b', 'main', 'node_modules/remote.git')
+    await repository.prepareGit('remote', 'add', 'origin', './node_modules/remote.git')
+    await repository.prepareGit('switch', '-q', '-c', 'old')
+    await repository.addCommit('old')
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.addCommit('base')
+    await repository.prepareGit('merge', '-q', 'old', '-m', '旧的合并提交')
+    await repository.prepareGit('push', '-q', 'origin', 'main')
+    await repository.prepareGit('switch', '-q', '-c', 'feat')
+    await repository.addCommit('a')
+    return repository
+  }
+
+  /** 主分支在远端往前走一步，再回到 feat */
+  async function advanceMain(repository: TemporaryRepository): Promise<void> {
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.addCommit('b')
+    await repository.prepareGit('push', '-q', 'origin', 'main')
+    await repository.prepareGit('switch', '-q', 'feat')
+  }
+
+  function expectBlocked(result: Awaited<ReturnType<TemporaryRepository['git']>>): void {
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output, result.output).toMatch(failedJob('linear-history'))
+    expect(firstLine(result), result.raw).toMatch(/^要推送到 \S+ 的提交里有 1 个合并提交/)
+  }
+
+  it('新分支、rebase 之后强推、快进到主分支、删除分支：都通过，历史里旧的合并提交不报', async () => {
+    const repository = await repositoryWithRemote()
+    expect(await statusOf(repository.git('push', '-q', 'origin', 'feat'))).toBe(0)
+    await advanceMain(repository)
+    await repository.prepareGit('rebase', '-q', 'main')
+    const forced = await repository.git('push', '-q', '--force-with-lease', 'origin', 'feat')
+    expect(forced.status, forced.output).toBe(0)
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.prepareGit('merge', '-q', '--ff-only', 'feat')
+    const main = await repository.git('push', '-q', 'origin', 'main')
+    expect(main.status, main.output).toBe(0)
+    expect(await statusOf(repository.git('push', '-q', 'origin', ':feat'))).toBe(0)
+  })
+
+  it('功能分支里合并过主分支：拦下；按提示 rebase 之后通过', async () => {
+    const repository = await repositoryWithRemote()
+    await advanceMain(repository)
+    await repository.prepareGit('merge', '-q', 'main', '-m', '合并主分支')
+    expectBlocked(await repository.git('push', '-q', 'origin', 'feat'))
+    await repository.prepareGit('rebase', '-q', 'origin/main')
+    const result = await repository.git('push', '-q', 'origin', 'feat')
+    expect(result.status, result.output).toBe(0)
+  })
+
+  it('有冲突的合并、git merge --no-verify 也拦得住（pre-merge-commit 拦不住这两种）', async () => {
+    const repository = await repositoryWithRemote()
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.write('a.txt', 'main\n')
+    await repository.stage('a.txt')
+    await repository.commit('feat: b', NO_HOOKS)
+    await repository.prepareGit('push', '-q', 'origin', 'main')
+    await repository.prepareGit('switch', '-q', 'feat')
+    expect(await statusOf(repository.git('merge', '--no-verify', 'main'))).not.toBe(0)
+    await repository.write('a.txt', 'resolved\n')
+    await repository.stage('a.txt')
+    await repository.git('commit', '--no-edit', '--no-verify')
+    expectBlocked(await repository.git('push', '-q', 'origin', 'feat'))
+  })
+
+  it.each(['main', 'trunk'])(
+    '功能分支的合并提交已经用 --no-verify 推上去过：快进到主分支 %s 时仍然拦下',
+    async (main) => {
+      const repository = await repositoryWithRemote()
+      await advanceMain(repository)
+      await repository.prepareGit('merge', '-q', 'main', '-m', '合并主分支')
+      await repository.prepareGit('push', '-q', '--no-verify', 'origin', 'feat')
+      if (main !== 'main') {
+        // 主分支叫别的名字：从 refs/remotes/origin/HEAD 认出来
+        await repository.prepareGit('push', '-q', 'origin', `origin/main:refs/heads/${main}`)
+        await repository.prepareGit('remote', 'set-head', 'origin', main)
+      }
+      expectBlocked(await repository.git('push', '-q', 'origin', `feat:${main}`))
+    },
+  )
+
+  it('把带着旧合并提交的仓库第一次推到空的远端：通过', async () => {
+    const repository = await TemporaryRepository.create({ tools: [] })
+    await repository.prepareGit('init', '-q', '--bare', '-b', 'main', 'node_modules/remote.git')
+    await repository.prepareGit('remote', 'add', 'origin', './node_modules/remote.git')
+    await repository.prepareGit('switch', '-q', '-c', 'old')
+    await repository.addCommit('old')
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.addCommit('base')
+    await repository.prepareGit('merge', '-q', 'old', '-m', '旧的合并提交')
+    const result = await repository.git('push', '-q', 'origin', 'main')
+    expect(result.status, result.output).toBe(0)
+  })
+
+  it('只推标签：不检查', async () => {
+    const repository = await repositoryWithRemote()
+    await advanceMain(repository)
+    await repository.prepareGit('merge', '-q', 'main', '-m', '合并主分支')
+    await repository.prepareGit('tag', 'v1')
+    const result = await repository.git('push', '-q', 'origin', 'v1')
+    expect(result.status, result.output).toBe(0)
+  })
+
+  it('使用方用 exclude_tags 关闭：通过', async () => {
+    const repository = await repositoryWithRemote(
+      `${DEFAULT_CONFIG}pre-push:\n  exclude_tags: [linear-history]\n`,
+    )
+    await advanceMain(repository)
+    await repository.prepareGit('merge', '-q', 'main', '-m', '合并主分支')
+    const result = await repository.git('push', '-q', 'origin', 'feat')
+    expect(result.status, result.output).toBe(0)
   })
 })
 

@@ -1,7 +1,7 @@
 /**
  * 第 1 层：配置结构。不执行 hooks，只检查配置本身是否自洽，以及约定有没有被破坏：
  * - 入口能通过 lefthook validate，合并后的 job 顺序符合预期（顺序有含义，见 lefthook.yml 的注释）
- * - 规则目录（pre-commit/、commit-msg/）下每个文件都被入口引用；规则所在目录 = 它挂的 hook；
+ * - 规则目录（pre-commit/、commit-msg/、pre-push/）下每个文件都被入口引用；规则所在目录 = 它挂的 hook；
  *   每条规则的 job 名 = tag = 文件名，并写了 fail_text
  * - 规则里引用的文件都存在；每个规则脚本都有规则在用；README 的表格列出了每条规则
  */
@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dump, PKG_DIR, jobNames, TemporaryRepository } from './helpers.ts'
 
 /** 规则按挂在哪个 hook 分目录，目录名就是 hook 名 */
-const HOOKS = ['pre-commit', 'commit-msg'] as const
+const HOOKS = ['pre-commit', 'commit-msg', 'pre-push'] as const
 
 interface Rule {
   hook: (typeof HOOKS)[number]
@@ -74,8 +74,8 @@ describe('入口 lefthook.yml', () => {
       'commit-body',
       'commit-no-co-author',
     ])
-    // 本地只检查增量，完整检查交给 CI：共享配置不挂 pre-push
-    expect(config['pre-push']).toBeUndefined()
+    // 只查要推送的提交记录；完整检查交给 CI，不挂在 pre-push
+    expect(jobNames(config, 'pre-push')).toEqual(['linear-history'])
   })
 
   it('只输出失败的 job（Git 客户端的弹窗只显示第一行，见 lefthook.yml 的注释）', async () => {

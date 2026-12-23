@@ -1,7 +1,7 @@
 # Git hooks：lefthook，配置放在共享包
 
 - 状态：试验中
-- 日期：2026-11-05（最近修订：2026-11-09）
+- 日期：2026-11-05（最近修订：2026-12-23）
 
 > 本文按时间记录选型和每次修订的原因。想先整体了解 hooks 做什么、为什么这样设计，读 [Git hooks 文档](/guide/git-hooks/)。
 
@@ -22,6 +22,7 @@
   | ---------- | --------------------------------------------------------------------------------------------------------------- |
   | pre-commit | `forbidden-files`、`secrets`、`risky-paths`、`lockfile`、`oxlint`、`eslint`、`stylelint`、`format`、`typecheck` |
   | commit-msg | `conventional-commits`、`commit-body`、`commit-no-co-author`                                                    |
+  | pre-push   | `linear-history`                                                                                                |
 
 - **判定逻辑写成脚本**：有判定逻辑的规则（`risky-paths`、三条 commit-msg 规则，以及要先判断工具是否安装的 `secrets`、`oxlint`、`eslint`、`stylelint`、`format`，要找出受影响的包的 `typecheck`）调用 `src/scripts/<规则名>.sh`，yml 只描述何时、对哪些文件、失败了怎么办；只调用一个工具的规则（`lockfile`）保持内联；只按路径判断的规则（`forbidden-files`）完全用 glob 表达，不写脚本。脚本只用 POSIX sh，仓库根目录 `.gitattributes` 固定 `*.sh` 为 LF
 - **改动关键配置需要人工确认**（`risky-paths` 用 glob 匹配关键配置：lint / tsconfig / hooks 等）：人提交只提示；agent 提交则阻断，直到用户运行 `risky-paths.sh approve` 确认当前暂存区 里
@@ -38,6 +39,13 @@
 
 - **lefthook 而不是 husky + lint-staged**：一个工具就覆盖了 hooks 管理和"只处理暂存文件"，用 YAML 配置，支持 `extends` 合并，适合做成共享包；Go 写的二进制，启动快
 - **去掉 pre-push 的 `verify`（2026-11-10 修订，原先 pre-push 跑完整的 `pnpm verify`）**：本地 hooks 只聚焦增量的内容（暂存的文件、受影响的包），完整的检查放到远端的 CI/CD 流水线里跑。共享配置不再挂 pre-push，使用方也不用再提供 `verify` 脚本。需要 push 前检查的项目可以在自己的 `lefthook.yml` 里加 pre-push job
+- **重新挂上 pre-push，只查合并提交（2026-12-23 修订，新增 `linear-history`）**：希望主分支的提交是一条直线，看得清先后，也方便单独回滚。上一条去掉 pre-push 是因为完整检查太慢，这一条只看要推送的提交记录（约 0.03 秒），仍然是增量检查，两者不冲突
+  - 真正的限制在代码平台（GitHub 的 Require linear history、GitLab 的 Fast-forward merge），本地 hook 能被 `--no-verify` 跳过，只负责早一点提醒。GitLab 的快进合并不看分支里面有没有合并提交，所以同一个脚本另有 `check` 模式给 CI 用
+  - 不挂 `pre-merge-commit`：实测有冲突的合并、`git merge --no-verify` 不触发它；拦下后停在合并到一半的状态，再 `git commit` 就提交进去了
+  - 不设 `merge.ff=only`：`--no-ff` 能绕过，分支分叉时的 `git merge --squash` 却会报错。只在 `prepare` 里设 `pull.rebase=true`，代价是有未提交的改动时 `git pull` 会拒绝执行
+  - 功能分支也查，不只查主分支：考虑过只查推向主分支的提交，前提是合并时一律 squash。但一个分支里常有几个各自独立的提交，squash 会丢掉它们的提交信息，也没法单独回滚，所以默认 rebase 合并、squash 可选，功能分支里的合并提交就会原样进入主分支
+  - 只报新增的合并提交：已有项目接入时不用改写历史
+  - 模板不带 CI 检查：和 `pnpm verify` 一样，各团队用的平台不同，写法放在 [指南](/guide/git-hooks/linear-history#ci)
 - **pre-commit 只对受影响的包跑 typecheck（2026-11-08 修订，原先 pre-commit 不跑 typecheck）**：原先认为 typecheck 需要整个项目，只放在 pre-push。改为只检查暂存文件所在的包，以及依赖这些包的包（改了类型可能破坏依赖方），类型错误在提交时就拦下：
   - 优先 `turbo run typecheck --filter=...{./包目录}`（命中 Turborepo 缓存时几乎不花时间）；没有 turbo 时用 `pnpm -r --if-present --filter ...{./包目录} run typecheck`；单包项目用 `npm run typecheck`。哪个包都没有 typecheck 脚本时跳过
   - 共享 tsconfig 开启 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 放到各包自己的 `node_modules/.cache/tsc/`（`base.json` 与 `node.json` 用不同文件名，同一个包的两个 tsconfig 不会互相覆盖）：Turborepo 缓存失效后，tsc 也只重新检查变化的部分

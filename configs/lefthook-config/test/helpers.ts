@@ -387,6 +387,19 @@ export class TemporaryRepository {
     return this.run('git', cliArguments)
   }
 
+  /** 新增一个文件并提交，不走 hooks（准备提交记录时用） */
+  async addCommit(name: string): Promise<void> {
+    await this.write(`${name}.txt`, `${name}\n`)
+    await this.stage(`${name}.txt`)
+    await this.mustRun('git', ['commit', '-q', '-m', `feat: ${name}`], NO_HOOKS)
+  }
+
+  /** 执行一定要成功的 git 命令，不走 hooks（准备提交记录、分支时用） */
+  async prepareGit(...cliArguments: string[]): Promise<void> {
+    activeRecorder()?.step(`$ git ${cliArguments.join(' ')}（跳过 hooks）`)
+    await this.mustRun('git', cliArguments, NO_HOOKS)
+  }
+
   lefthook(...cliArguments: string[]): Promise<Result> {
     return this.run(LEFTHOOK_BIN, cliArguments)
   }

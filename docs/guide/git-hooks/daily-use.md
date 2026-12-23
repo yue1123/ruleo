@@ -54,6 +54,7 @@ flowchart LR
 | `typecheck`        | 类型错误，或项目里还有没暂存的文件          | 修类型错误；后一种见 [只提交一部分改动](#partial)             |
 | 提交信息的三条规则 | 提交信息格式不符                            | 见 [提交信息怎么写](#commit-message)                          |
 | `risky-paths`      | AI agent 的提交里改了关键配置               | 见 [与 AI agent 协作](./ai-agents#risky-paths)                |
+| `linear-history`   | 推送的分支里合并过主分支                    | 见 [推送时只查合并提交](#push)                                |
 
 每条规则的完整说明见 [Git hooks 规则](/reference/git-hooks/rules)。
 
@@ -100,6 +101,15 @@ git stash push --keep-index --include-untracked    # 先收起来，提交后 gi
 类型检查读的是磁盘上的文件，不是暂存区。没暂存的修复能让有问题的提交通过，写了一半的文件能让没问题的提交被拦下。详见 [工作原理](/design/git-hooks/how-it-works#unstaged)。
 :::
 
-## 推送时不做本地检查 {#push}
+## 推送时只查合并提交 {#push}
 
-`git push` 不触发本地检查。测试和依赖检查在提交时没有跑，推送前自己跑一次 `pnpm verify`。
+`git push` 时只看要推送的提交里有没有合并提交，有就拦下（规则 `linear-history`）。同步主分支用 rebase，不用 merge：
+
+```sh
+git fetch origin
+git rebase origin/main
+```
+
+被拦下时也是运行这两条，再重新推送，见 [保持提交历史是一条直线](./linear-history#daily)。
+
+测试和依赖检查在提交、推送时都不跑，推送前自己跑一次 `pnpm verify`。

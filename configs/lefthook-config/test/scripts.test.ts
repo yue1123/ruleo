@@ -397,6 +397,87 @@ describe('risky-paths：不算关键改动的新增文件', () => {
   })
 })
 
+/** 推送时的判定（pre-push）要真实的远端和 git push，在 e2e.test.ts 里 */
+describe('linear-history check：给 CI 用', () => {
+  /** main 往前走了一步，feat 从旧的 main 分出来 */
+  async function diverged(): Promise<TemporaryRepository> {
+    const repository = await TemporaryRepository.create({ tools: [] })
+    await repository.prepareGit('switch', '-q', '-c', 'feat')
+    await repository.addCommit('a')
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.addCommit('b')
+    await repository.prepareGit('switch', '-q', 'feat')
+    return repository
+  }
+
+  it('用 rebase 同步主分支：通过，没有输出', async () => {
+    const repository = await diverged()
+    await repository.prepareGit('rebase', '-q', 'main')
+    const result = await repository.script('linear-history', ['check', 'main'])
+    expect(result).toMatchObject({ output: '', status: 0 })
+  })
+
+  it('分支里合并过主分支：拦下，第一行是说明，列出合并提交；可以指定检查哪个提交', async () => {
+    const repository = await diverged()
+    await repository.prepareGit('merge', '-q', 'main', '-m', '合并主分支')
+    const result = await repository.script('linear-history', ['check', 'main'])
+    expect(result.status, result.output).toBe(1)
+    expect(firstLine(result)).toBe(
+      '比 main 多出来的提交里有 1 个合并提交，提交历史要保持一条直线：',
+    )
+    expect(result.output).toMatch(/^ {2}[\da-f]{7,} 合并主分支$/m)
+    expect(result.output).toContain('git rebase')
+    expect(await statusOf(repository.script('linear-history', ['check', 'main', 'feat~1']))).toBe(0)
+  })
+
+  it('目标分支里原来就有的合并提交不报', async () => {
+    const repository = await diverged()
+    await repository.prepareGit('switch', '-q', 'main')
+    await repository.prepareGit('merge', '-q', 'feat', '-m', '旧的合并提交')
+    await repository.prepareGit('switch', '-q', '-c', 'next')
+    await repository.addCommit('c')
+    const result = await repository.script('linear-history', ['check', 'main'])
+    expect(result).toMatchObject({ output: '', status: 0 })
+  })
+
+  it('超过 10 个只列前 10 个，说明里写总数', async () => {
+    const repository = await diverged()
+    for (let index = 0; index < 11; index += 1) {
+      await repository.prepareGit('switch', '-q', 'main')
+      await repository.addCommit(`main-${index}`)
+      await repository.prepareGit('switch', '-q', 'feat')
+      await repository.prepareGit('merge', '-q', 'main', '-m', `合并 ${index}`)
+    }
+    const result = await repository.script('linear-history', ['check', 'main'])
+    expect(firstLine(result)).toContain('有 11 个合并提交')
+    expect(result.output.match(/^ {2}[\da-f]{7,} 合并/gm)).toHaveLength(10)
+  })
+
+  it('浅克隆查不准：报错，不当作通过', async () => {
+    const repository = await diverged()
+    await repository.prepareGit('clone', '-q', '--depth=1', `file://${repository.dir}`, 'shallow')
+    const result = await repository.run('sh', [
+      '-c',
+      `cd shallow && sh "${path.join(SCRIPTS_DIR, 'linear-history.sh')}" check HEAD`,
+    ])
+    expect(result.status, result.output).toBe(2)
+    expect(firstLine(result)).toContain('浅克隆')
+  })
+
+  it.each([
+    { cliArguments: ['check'], first: '缺少目标分支' },
+    { cliArguments: ['check', 'origin/main'], first: '找不到 origin/main' },
+    { cliArguments: ['check', 'main', 'no-such'], first: '找不到 no-such' },
+    { cliArguments: ['unknown'], first: '未知模式：unknown' },
+    { cliArguments: [], first: '未知模式：' },
+  ])('用法不对时报错：$cliArguments', async ({ cliArguments, first }) => {
+    const repository = await TemporaryRepository.create({ tools: [] })
+    const result = await repository.script('linear-history', cliArguments)
+    expect(result.status, result.output).toBe(2)
+    expect(firstLine(result)).toContain(first)
+  })
+})
+
 describe('工具检测（oxlint / eslint / stylelint / format / secrets / typecheck）', () => {
   it.each([
     { files: {}, packageJson: {}, script: 'oxlint', status: 0, text: '项目未使用 oxlint，跳过' },
