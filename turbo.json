@@ -1,6 +1,10 @@
 {
   "$schema": "https://v2-11-11.turborepo.dev/schema.json",
   "ui": "stream",
+  // 默认同时跑 10 个任务。每个测试任务自己又会按核数开进程，叠在一起时 12 核的机器负载到 90，
+  // Tailwind 规则等子线程超过 30 秒就报错。实测 3 个和默认差不多快（102 秒对 104 秒），不再超时。
+  // 要大于常驻任务（dev）的个数，否则 turbo run dev 跑不起来；临时调整用环境变量 TURBO_CONCURRENCY
+  "concurrency": "3",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
