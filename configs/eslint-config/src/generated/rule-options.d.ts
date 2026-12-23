@@ -3459,14 +3459,6 @@ export interface RuleOptions {
    */
   'react-hooks/void-use-memo'?: Linter.RuleEntry<ReactHooksVoidUseMemo>
   /**
-   * Disallow `after:` classes on elements that use the hit-area utilities (`hit-*`), which occupy `::after`
-   */
-  'ruleo/no-hit-area-after'?: Linter.RuleEntry<[]>
-  /**
-   * Require `<RouterView>` in a file-based route that has a directory of child routes with the same name
-   */
-  'ruleo/router-view-in-parent-route'?: Linter.RuleEntry<[]>
-  /**
    * Disallow assignments that can lead to race conditions due to usage of `await` or `yield`
    * @see https://eslint.org/docs/latest/rules/require-atomic-updates
    */
@@ -3486,6 +3478,14 @@ export interface RuleOptions {
    * @see https://eslint.org/docs/latest/rules/require-yield
    */
   'require-yield'?: Linter.RuleEntry<[]>
+  /**
+   * Disallow `after:` classes on elements that use the hit-area utilities (`hit-*`), which occupy `::after`
+   */
+  'ruleo/no-hit-area-after'?: Linter.RuleEntry<[]>
+  /**
+   * Require `<RouterView>` in a file-based route that has a directory of child routes with the same name
+   */
+  'ruleo/router-view-in-parent-route'?: Linter.RuleEntry<[]>
   /**
    * Enforce sorted `import` declarations within modules
    * @see https://eslint.org/docs/latest/rules/sort-imports

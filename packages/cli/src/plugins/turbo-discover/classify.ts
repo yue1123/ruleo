@@ -67,8 +67,13 @@ const EXEC_COMMANDS = new Set(['dlx', 'exec', 'x'])
 /** 只是转手运行后面命令的前缀 */
 const RUNNER_PREFIXES = new Set(['bunx', 'cross-env', 'npx'])
 
-/** 把后面的参数原样转给项目里另一个工具的命令：命令 → 子命令 → 被转发的工具 */
-const FORWARDERS: Record<string, Record<string, string>> = { ruleo: { i18n: 'x18n' } }
+const RULEO_FORWARDS = { i18n: 'x18n' }
+
+/** 把后面的参数原样转给项目里另一个工具的命令：命令 → 子命令 → 被转发的工具。`ru` 是 `ruleo` 的简称 */
+const FORWARDERS: Record<string, Record<string, string>> = {
+  ruleo: RULEO_FORWARDS,
+  ru: RULEO_FORWARDS,
+}
 
 /** 改动依赖、发布的包管理器命令 */
 const PACKAGE_MANAGER_SIDE_EFFECTS = new Set([

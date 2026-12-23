@@ -26,7 +26,7 @@ import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
 import { readState, displayPath } from './state.ts'
 import { sha, toPosix, writeJson, tryReadJson } from './files.ts'
-import { defineRun, UsageError, ruleoCommand, findSecrets } from '../../index.ts'
+import { defineRun, UsageError, findSecrets, ruleoCommand } from '../../index.ts'
 import { onlyScope, rejectEmpty, describeScope, requireTeamRepository } from './scopes.ts'
 import {
   merge,

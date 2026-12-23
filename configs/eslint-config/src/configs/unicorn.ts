@@ -18,8 +18,6 @@ export function unicorn(): Config[] {
             replacements: { props: false },
             // typescript-eslint 规定的选项名
             allowList: { tsconfigRootDir: true },
-            // ruleo 的配置文件，文件名是固定的
-            ignore: [String.raw`^ruleo\.config$`],
           },
         ],
         'unicorn/filename-case': [

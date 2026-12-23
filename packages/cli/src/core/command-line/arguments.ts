@@ -21,8 +21,8 @@ import type {
 
 import { noFlags } from './split.ts'
 import { cliError } from '../errors.ts'
-import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { closest, suggestion } from '../../api/suggest.ts'
 import { GLOBAL_FLAGS, isGlobalFlag } from '../reserved.ts'
 

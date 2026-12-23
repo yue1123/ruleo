@@ -6,8 +6,8 @@
 
 ## 它提供什么 {#what}
 
-| 功能       | 写法                                       | 来自                                     |
-| ---------- | ------------------------------------------ | ---------------------------------------- |
+| 功能       | 写法                                       | 来自                                      |
+| ---------- | ------------------------------------------ | ----------------------------------------- |
 | 热区       | `hit-x-*`、`hit-y-*`、`hit-*`、`debug-hit` | `@ruleo/tailwind-utilities`               |
 | 多语言图片 | `bg-i18n-<名字>`、`i18nImage()`            | `@ruleo/vite-config` 的 `conventions()`   |
 | 类名检查   | 上面两种类名写错时报错                     | `@ruleo/eslint-config` 的 `tailwind` 选项 |
@@ -176,7 +176,7 @@ src/components/CloseButton.vue
 | 规则                                                | 查什么                                                                | 自动修复 |
 | --------------------------------------------------- | --------------------------------------------------------------------- | -------- |
 | `better-tailwindcss/no-unknown-classes`             | `hit-*` 写错，`bg-i18n-*` 的名字不存在                                | —        |
-| `ruleo/no-hit-area-after`                            | 热区和 `after:` 写在同一个元素上                                      | —        |
+| `ruleo/no-hit-area-after`                           | 热区和 `after:` 写在同一个元素上                                      | —        |
 | `better-tailwindcss/no-concatenated-classes`        | 拼接的类名（`` `hit-x-${size}` ``），Tailwind 扫描不到                | —        |
 | `better-tailwindcss/no-deprecated-classes`          | v3 的旧类名：改了名的（`flex-shrink-0`）、已删除的（`bg-opacity-50`） | 改名的能 |
 | `better-tailwindcss/enforce-canonical-classes`      | 统一成规范写法：`w-4 h-4` → `size-4`、`!flex` → `flex!`               | 能       |

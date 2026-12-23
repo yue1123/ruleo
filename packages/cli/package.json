@@ -8,7 +8,8 @@
     "README.md"
   ],
   "bin": {
-    "ruleo": "./src/bin.ts"
+    "ruleo": "./src/bin.ts",
+    "ru": "./src/bin.ts"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -17,7 +18,8 @@
   },
   "publishConfig": {
     "bin": {
-      "ruleo": "./dist/bin.mjs"
+      "ruleo": "./dist/bin.mjs",
+      "ru": "./dist/bin.mjs"
     },
     "exports": {
       ".": {

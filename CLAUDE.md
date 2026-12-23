@@ -8,7 +8,7 @@
 - `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
 - `pnpm ruleo turbo-discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据，`--patch` 把对 turbo.json 的改法输出成 git diff）。根目录的 `pnpm turbo:discover` / `turbo:check` 是它的别名
 - `pnpm ruleo info`：项目结构（仓库形态、每个包的框架和脚本、分层表、目录约定），`--json` 给程序读，`pnpm ruleo info layers` 只看分层
-- `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / lint:style / depcheck / knip / test / i18n / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的子命令。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
+- `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / lint:style / depcheck / knip / test / i18n / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的子命令
 - `pnpm ruleo ai [init <团队仓库> | pull | status | push | approve | auto-sync | role | pin | unpin | install | uninstall]`：把团队仓库里的 rules、skills、MCP、hooks 按各 AI 工具的格式同步进 Claude Code、Cursor、Copilot、Codex、Antigravity（参考 teamai-cli，数据在 `~/.ruleo/ai/`）
 - `pnpm ruleo deps [list | update <依赖名…> | catalog <依赖名…>]`：列出可以升级的依赖（不能升的写明原因）、升级（含 catalog）、把几个包共用的依赖提取到 `pnpm-workspace.yaml` 的 catalog；`--patch` 只输出 git diff
 - `pnpm ruleo i18n <x18n 的命令和参数>`：原样转给项目里装的 x18n（i18n 文案的查询、改名、补齐、翻译），`--help`、`--json` 也是它的；检查进 `pnpm ruleo check i18n`（各包的 `i18n` 脚本）
@@ -202,7 +202,7 @@ router → pages → components → hooks → api / stores → types / utils
 ## ruleo CLI（`packages/cli/`，命令 `ruleo`）
 
 - 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，阶段 4 的 `sync` 由 `ai` 取代并已完成，另外加了 `run` 和 `generate`；剩下的（`explain`、skill、插件 API 对外）还没做。文档都在文档站的「CLI」栏目（`docs/cli/`）：实施方案 `roadmap.md`，包结构、怎么加内置命令和测试的写法 `development.md`，插件 API `plugin-api.md` 和教程 `plugins.md`（改了 `src/api/`、`src/testing.ts` 要同步这两页），用法 `usage.md`、`reference.md`，安装、卸载和更新 `install.md`，新增命令要加进 `index.md` 的命令一览；为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订
-- 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档里一律写 `pnpm ruleo <命令>`；代码里的帮助、报错和提示用 `ruleoCommand()`（`src/index.ts` 导出，内核里从 `src/api/ruleo-command.ts` 引用）拼，不写死：只有全局安装时它是 `ruleo`（`test/ruleo-command.test.ts` 守着）。它只能在执行时调用，插件声明里的说明文字不写命令前缀
+- 命令叫 `ruleo`，`bin` 里另有简称 `ru`，指向同一个入口；文档和提示里不用它，只在安装页提一次。文档里一律写 `pnpm ruleo <命令>`；代码里的帮助、报错和提示用 `ruleoCommand()`（`src/index.ts` 导出，内核里从 `src/api/ruleo-command.ts` 引用）拼，不写死：只有全局安装时它是 `ruleo`（`test/ruleo-command.test.ts` 守着）。它只能在执行时调用，插件声明里的说明文字不写命令前缀
 - 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往命令里加子命令（`check turbo` 是 turbo-discover 插件加的）
 - `check` 的内置子命令（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 先问 turbo 会安排哪些包（`--dry=json`）再经 turbo 跑（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有 turbo 或 turbo 没安排的包逐包 `pnpm run`，**不能确认跑过的包不算通过**；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）或 turbo.json 声明了 `//#脚本名`。几条一个一个跑、不同时起。`i18n`、`lint:style`、`depcheck` 通过但有警告时标 `⚠` 并留下输出（按工具汇总里的警告数认，`WARNING_COUNT`）。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
 - `check --changed` 的范围由内核服务 `workspace.affected()` 算（`src/core/services/affected.ts`），几条子命令共用一份：改动 = 当前分支从主分支（origin/HEAD，其次 main、master）分叉后的提交 + 未提交的改动 + 未跟踪的文件；影响到的包 = 改动所在的包 + 依赖它们的包；不属于任何子包的文件改了算所有包受影响，只有 `*.md` 例外。改规则时先改 `test/affected.test.ts`

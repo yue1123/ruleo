@@ -35,7 +35,7 @@ if [ -n "\${ZSH_VERSION-}" ]; then
   if ! (( \${+functions[compdef]} )); then
     autoload -Uz compinit && compinit
   fi
-  compdef _ruleo ruleo
+  compdef _ruleo ruleo ru
 elif [ -n "\${BASH_VERSION-}" ]; then
   _ruleo() {
     local line="\${COMP_LINE:0:COMP_POINT}"
@@ -67,9 +67,9 @@ elif [ -n "\${BASH_VERSION-}" ]; then
     return 0
   }
   if type compopt >/dev/null 2>&1; then
-    complete -F _ruleo ruleo
+    complete -F _ruleo ruleo ru
   else
-    complete -o default -F _ruleo ruleo
+    complete -o default -F _ruleo ruleo ru
   fi
 fi
 `

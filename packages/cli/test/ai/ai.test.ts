@@ -626,7 +626,9 @@ describe('pull：和项目里已有的文件共存', () => {
     const { exitCode, item } = await aiJson(cwd, 'pull')
     expect(exitCode).toBe(1)
     expect(read(cwd, '.codex/config.toml')).toBe(own)
-    expect(item?.issues?.[0]?.message).toMatch(/^修好这个文件的 TOML 后重新运行 pnpm ruleo ai pull/u)
+    expect(item?.issues?.[0]?.message).toMatch(
+      /^修好这个文件的 TOML 后重新运行 pnpm ruleo ai pull/u,
+    )
   })
 
   it('Codex 写不了的 ${变量}：写进去，并警告换成什么写法', async () => {
@@ -647,7 +649,9 @@ describe('pull：和项目里已有的文件共存', () => {
     const { exitCode, item } = await aiJson(cwd, 'pull')
     expect(exitCode).toBe(1)
     expect(read(cwd, '.mcp.json')).toBe('{ "mcpServers": ')
-    expect(item?.issues?.[0]?.message).toMatch(/^修好这个文件的 JSON 后重新运行 pnpm ruleo ai pull/u)
+    expect(item?.issues?.[0]?.message).toMatch(
+      /^修好这个文件的 JSON 后重新运行 pnpm ruleo ai pull/u,
+    )
   })
 
   it('Codex 的 config.toml：自己的设置逐字节不动', async () => {

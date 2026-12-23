@@ -6,22 +6,22 @@
 
 ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架构决策：Monorepo](/design/decisions/monorepo)）：
 
-| 目录                           | 内容                                                                                                           |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `playground/react/`            | 试用 React 侧共享包的应用（React + Vite），目前只是一个 Hello World，用来调试模板                              |
-| `playground/vue/`              | 试用 Vue 侧共享包的应用（Vue + Tailwind v4）                                                                   |
-| `configs/ts-config/`           | 共享 tsconfig：base / node / react-app / react-library / vue-app / vue-library                                 |
-| `configs/eslint-config/`       | 共享 lint 规则（ESLint 配置 + 随包发布的 oxlint 配置）                                                         |
-| `configs/stylelint-config/`    | 共享样式检查规则                                                                                               |
-| `configs/depcruise-config/`    | 共享依赖检查规则：分层方向、循环依赖、依赖卫生，按框架提供预设                                                 |
-| `configs/vite-config/`         | 共享 Vite 约定：插件 `conventions()`                                                                           |
-| `configs/lefthook-config/`     | 共享 Git hooks 配置                                                                                            |
+| 目录                           | 内容                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `playground/react/`            | 试用 React 侧共享包的应用（React + Vite），目前只是一个 Hello World，用来调试模板                                |
+| `playground/vue/`              | 试用 Vue 侧共享包的应用（Vue + Tailwind v4）                                                                     |
+| `configs/ts-config/`           | 共享 tsconfig：base / node / react-app / react-library / vue-app / vue-library                                   |
+| `configs/eslint-config/`       | 共享 lint 规则（ESLint 配置 + 随包发布的 oxlint 配置）                                                           |
+| `configs/stylelint-config/`    | 共享样式检查规则                                                                                                 |
+| `configs/depcruise-config/`    | 共享依赖检查规则：分层方向、循环依赖、依赖卫生，按框架提供预设                                                   |
+| `configs/vite-config/`         | 共享 Vite 约定：插件 `conventions()`                                                                             |
+| `configs/lefthook-config/`     | 共享 Git hooks 配置                                                                                              |
 | `packages/templates/`          | 模板仓库的读取和组合：拉取、按层组合出新项目，`ruleo create` 和 `ruleo generate` 共用                            |
-| `packages/create/`             | `create-ruleo`（`pnpm create @ruleo`）：只把参数转给 `ruleo create`                                               |
+| `packages/create/`             | `create-ruleo`（`pnpm create @ruleo`）：只把参数转给 `ruleo create`                                              |
 | `packages/cli/`                | `ruleo`：检查、说明、创建项目、生成代码收进一个命令，内置功能都是插件；怎么改它见 [开发 ruleo](/cli/development) |
-| `packages/frame/`              | 逐帧执行的调度器（运行时包）                                                                                   |
-| `packages/tailwind-utilities/` | Tailwind CSS v4 工具类（纯 CSS）                                                                               |
-| `docs/`                        | 本文档站（VitePress）                                                                                          |
+| `packages/frame/`              | 逐帧执行的调度器（运行时包）                                                                                     |
+| `packages/tailwind-utilities/` | Tailwind CSS v4 工具类（纯 CSS）                                                                                 |
+| `docs/`                        | 本文档站（VitePress）                                                                                            |
 
 `playground/` 里的应用只用来试用和验证共享包、模板，不是要交付的产品，按框架分 `vue/`、`react/`。`configs/` 只放配置预设：使用方在 `eslint.config.ts`、`tsconfig.json` 这类配置文件里引用它们。命令行工具和进产物的运行时包放在 `packages/`。
 

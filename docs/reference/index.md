@@ -6,18 +6,18 @@
 
 每个包在项目里的写法都不一样，这是有意的：各自沿用所基于工具的原生写法，不另学一套。
 
-| 包                         | 项目里怎么写                                                                      | 选项在哪里                                                                                                |
-| -------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `@ruleo/ts-config`          | tsconfig 里 `"extends": "@ruleo/ts-config/xxx.json"`                               | [tsconfig 预设](./typescript)                                                                             |
-| `@ruleo/eslint-config`      | `defineConfig(选项, ...你自己的 flat config)`                                     | [定制规则](/guide/eslint/customize)                                                                       |
-| `@ruleo/stylelint-config`   | `defineConfig({ rules, overrides, ignoreFiles, extends, plugins })`，只有一个参数 | [定制规则](/guide/stylelint/customize)，为什么和 ESLint 不同见 [决策](/design/decisions/stylelint)        |
-| `@ruleo/depcruise-config`   | `defineConfig({ framework, rules, ... })`                                         | [定制规则](/guide/depcheck/customize)                                                                     |
-| `@ruleo/vite-config`        | `plugins: [conventions(选项)]`                                                    | [conventions() 选项](./vite/conventions)                                                                  |
-| `@ruleo/tailwind-utilities` | CSS 里 `@import '@ruleo/tailwind-utilities'`，没有选项                             | [热区](./tailwind/hit-area)                                                                               |
-| `@ruleo/frame`              | 业务代码里 `import { frame, cancelFrame } from '@ruleo/frame'`，没有选项           | [@ruleo/frame](./frame)                                                                                    |
-| `@ruleo/lefthook-config`    | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                              |
-| `@ruleo/cli`                | 命令行 `ruleo`：`check`、`info`、`turbo-discover`、`create`、`generate` 等         | [ruleo 的命令](/cli/reference)、[插件 API](/cli/plugin-api)、[turbo-discover 的参数](/guide/turbo#options) |
-| `@ruleo/create`             | `pnpm create @ruleo`，等同于 `ruleo create`；模板仓库里的 `templates.json`          | [创建项目](./create)                                                                                      |
+| 包                          | 项目里怎么写                                                                      | 选项在哪里                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@ruleo/ts-config`          | tsconfig 里 `"extends": "@ruleo/ts-config/xxx.json"`                              | [tsconfig 预设](./typescript)                                                                              |
+| `@ruleo/eslint-config`      | `defineConfig(选项, ...你自己的 flat config)`                                     | [定制规则](/guide/eslint/customize)                                                                        |
+| `@ruleo/stylelint-config`   | `defineConfig({ rules, overrides, ignoreFiles, extends, plugins })`，只有一个参数 | [定制规则](/guide/stylelint/customize)，为什么和 ESLint 不同见 [决策](/design/decisions/stylelint)         |
+| `@ruleo/depcruise-config`   | `defineConfig({ framework, rules, ... })`                                         | [定制规则](/guide/depcheck/customize)                                                                      |
+| `@ruleo/vite-config`        | `plugins: [conventions(选项)]`                                                    | [conventions() 选项](./vite/conventions)                                                                   |
+| `@ruleo/tailwind-utilities` | CSS 里 `@import '@ruleo/tailwind-utilities'`，没有选项                            | [热区](./tailwind/hit-area)                                                                                |
+| `@ruleo/frame`              | 业务代码里 `import { frame, cancelFrame } from '@ruleo/frame'`，没有选项          | [@ruleo/frame](./frame)                                                                                    |
+| `@ruleo/lefthook-config`    | `lefthook.yml` 里 `extends`，用 `exclude_tags` 关闭规则                           | [配置与定制](/guide/git-hooks/configuration)                                                               |
+| `@ruleo/cli`                | 命令行 `ruleo`：`check`、`info`、`turbo-discover`、`create`、`generate` 等        | [ruleo 的命令](/cli/reference)、[插件 API](/cli/plugin-api)、[turbo-discover 的参数](/guide/turbo#options) |
+| `@ruleo/create`             | `pnpm create @ruleo`，等同于 `ruleo create`；模板仓库里的 `templates.json`        | [创建项目](./create)                                                                                       |
 
 ## 规则 {#rules}
 

@@ -143,7 +143,9 @@ describe('查最新版本', () => {
       `/opt/homebrew/Cellar/ruleo/1.2.0/libexec/lib/node_modules/${PACKAGE}`,
       PACKAGE,
     )
-    expect(query && [query.command, ...query.parameters].join(' ')).toBe('brew info --json=v2 ruleo')
+    expect(query && [query.command, ...query.parameters].join(' ')).toBe(
+      'brew info --json=v2 ruleo',
+    )
     const stdout = JSON.stringify({ formulae: [{ versions: { stable: '1.3.0' } }] })
     expect(query?.read(stdout)).toBe('1.3.0')
   })

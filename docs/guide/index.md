@@ -28,14 +28,14 @@ flowchart LR
 
 `create-ruleo` 生成的 Vue 项目里，每个工具的配置是这样的：
 
-| 工具       | 项目里的文件             | 写了什么                                    | 规则在哪                                 |
-| ---------- | ------------------------ | ------------------------------------------- | ---------------------------------------- |
+| 工具       | 项目里的文件             | 写了什么                                     | 规则在哪                                  |
+| ---------- | ------------------------ | -------------------------------------------- | ----------------------------------------- |
 | TypeScript | `tsconfig.json`          | `"extends": "@ruleo/ts-config/vue-app.json"` | [`@ruleo/ts-config`](./typescript)        |
-| ESLint     | `eslint.config.ts`       | `defineConfig({ …, vue: true })`            | [`@ruleo/eslint-config`](./eslint/)       |
-| Stylelint  | `stylelint.config.ts`    | `defineConfig()`                            | [`@ruleo/stylelint-config`](./stylelint/) |
-| 依赖检查   | `.dependency-cruiser.ts` | `defineConfig({ framework: 'vue', … })`     | [`@ruleo/depcruise-config`](./depcheck/)  |
-| Vite       | `vite.config.ts`         | `plugins: [vue(), conventions()]`           | [`@ruleo/vite-config`](./vite/)           |
-| Git hooks  | `lefthook.yml`           | `extends` 一行                              | [`@ruleo/lefthook-config`](./git-hooks/)  |
+| ESLint     | `eslint.config.ts`       | `defineConfig({ …, vue: true })`             | [`@ruleo/eslint-config`](./eslint/)       |
+| Stylelint  | `stylelint.config.ts`    | `defineConfig()`                             | [`@ruleo/stylelint-config`](./stylelint/) |
+| 依赖检查   | `.dependency-cruiser.ts` | `defineConfig({ framework: 'vue', … })`      | [`@ruleo/depcruise-config`](./depcheck/)  |
+| Vite       | `vite.config.ts`         | `plugins: [vue(), conventions()]`            | [`@ruleo/vite-config`](./vite/)           |
+| Git hooks  | `lefthook.yml`           | `extends` 一行                               | [`@ruleo/lefthook-config`](./git-hooks/)  |
 
 每个文件的完整内容见 [认识生成的项目](./project)。
 

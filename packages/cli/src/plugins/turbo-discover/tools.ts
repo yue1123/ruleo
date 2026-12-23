@@ -220,6 +220,15 @@ function x18n(invocation: Invocation): Classification {
 /** 只做检查的工具 */
 const checkOnly: ToolRule = () => check()
 
+/** `i18n` 不会到这里：它转给了 x18n，按 x18n 判断（classify.ts 的 FORWARDERS） */
+const ruleoCategory: ToolRule = (invocation) => {
+  const command = positional(invocation)
+  if (command === 'turbo-discover') return result('skip', '检查整个仓库的 turbo 配置，不按包缓存')
+  if (command === 'check') return result('skip', '由 ruleo 调度各项检查，那些检查各自判断')
+  const subject = command === undefined ? 'ruleo' : `ruleo ${command}`
+  return result('unknown', `看不出 ${subject} 会不会产出文件或修改源码`)
+}
+
 /** 运行自定义脚本的工具：看不出脚本会做什么 */
 const customScript: ToolRule = ({ tool }) =>
   result('unknown', `用 ${tool} 运行自定义脚本，看不出它会不会产出文件或修改源码`)
@@ -442,13 +451,8 @@ const TOOLS: Record<string, ToolRule> = {
   attw: checkOnly,
   secretlint: checkOnly,
   'size-limit': checkOnly,
-  ruleo: (invocation) => {
-    const command = positional(invocation)
-    if (command === 'turbo-discover') return result('skip', '检查整个仓库的 turbo 配置，不按包缓存')
-    if (command === 'check') return result('skip', '由 ruleo 调度各项检查，那些检查各自判断')
-    const subject = command === undefined ? 'ruleo' : `ruleo ${command}`
-    return result('unknown', `看不出 ${subject} 会不会产出文件或修改源码`)
-  },
+  ruleo: ruleoCategory,
+  ru: ruleoCategory,
   lefthook: (invocation) => {
     const command = positional(invocation)
     if (['dump', 'validate', 'version'].includes(command ?? '')) return check()

@@ -30,7 +30,7 @@ ignoredBuiltDependencies:
 | 设置                       | 作用                                                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `minimumReleaseAge`        | 只安装发布满 1 天（单位是分钟）的版本，避开恶意版本最危险的那几个小时                                  |
-| `minimumReleaseAgeExclude` | 排除 `@ruleo/*`：共享包刚发布就要能装上                                                                 |
+| `minimumReleaseAgeExclude` | 排除 `@ruleo/*`：共享包刚发布就要能装上                                                                |
 | `strictDepBuilds`          | 依赖带安装脚本、又没有被明确允许或忽略时，安装直接失败（pnpm 10 默认只是跳过并警告，警告很容易被忽略） |
 | `ignoredBuiltDependencies` | 看过脚本、确认不需要运行的包。允许运行的写进 `onlyBuiltDependencies`，用 `pnpm approve-builds` 选择    |
 

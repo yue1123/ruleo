@@ -7,10 +7,10 @@
 | `fetchSource(source, ref, { signal, cwd })`                             | 拉取模板仓库，返回临时目录、要读的文件、给人看的说明和 `origin`（地址、ref、提交）；用完 `cleanup()`         |
 | `chooseSource(given, { configured, recorded, cwd, root })`              | 从哪个模板仓库拉取：命令行、配置、项目里记下的、默认仓库，每处的 ref 只配自己的地址；create 和 generate 共用 |
 | `readManifest(directory)`                                               | 读取并校验 `templates.json`                                                                                  |
-| `generate({ templateRoot, template, targetDirectory, cwd, origin, … })` | 组合、写入、改 `name`、在 `ruleo.template` 记下来源、`git init`                                               |
+| `generate({ templateRoot, template, targetDirectory, cwd, origin, … })` | 组合、写入、改 `name`、在 `ruleo.template` 记下来源、`git init`                                              |
 | `validateProjectName`、`checkTargetDirectory`、`assertGitAvailable`     | 拉取之前就能做的检查                                                                                         |
 | `readProvenance(directory)`                                             | 读项目根目录 `package.json` 里记下的模板来源                                                                 |
-| `composeTemplate`、`listTemplateFiles`、`PathRegistry`                  | 组合和列文件的底层函数，`ruleo generate` 也用                                                                 |
+| `composeTemplate`、`listTemplateFiles`、`PathRegistry`                  | 组合和列文件的底层函数，`ruleo generate` 也用                                                                |
 
 报错都是 `TemplateError`，第一行是一句完整的修改方法。
 

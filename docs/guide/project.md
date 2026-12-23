@@ -398,7 +398,7 @@ src/pages/
 | [TanStack Query](https://tanstack.com/query)（Vue 版）                | 服务端数据的请求、缓存、失效                               | `composables/` 里封装成 `useXxx`                                         |
 | 请求层 `@local/http`（基于 [ky](https://github.com/sindresorhus/ky)） | 发请求：超时、统一的错误、token、401、解包                 | `api/` 里用 `api/http.ts` 的 `http` 实例，见下面的 [请求层](#http)       |
 | [MSW](https://mswjs.io/)                                              | 拦截请求返回 mock 数据，开发时在浏览器里，测试时在 Node 里 | `src/mocks/`，业务代码不能引用它                                         |
-| [`@ruleo/frame`](/reference/frame)                                     | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
+| [`@ruleo/frame`](/reference/frame)                                    | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
 | [es-toolkit](https://es-toolkit.dev/)                                 | 原生 API 没有的工具函数（`debounce`、`isEqual` 等）        | 哪一层都能用；lodash 等同类库会被 `pnpm lint` 拦下                       |
 
 加一个接口的顺序：`api/` 写 DTO 类型和请求函数 → `mocks/handlers.ts` 按 DTO 写 mock → `composables/` 用 `useQuery` 封装 → 页面调用。

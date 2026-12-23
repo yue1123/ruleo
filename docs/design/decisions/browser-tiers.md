@@ -26,8 +26,8 @@
 
 | 部分                                     | 受浏览器影响吗 | 原因                                                                      |
 | ---------------------------------------- | -------------- | ------------------------------------------------------------------------- |
-| Tailwind 及 `@ruleo/tailwind-utilities`   | 是             | 见上表                                                                    |
-| `@ruleo/vite-config` 的 JS 产物           | 是             | 已有 [`legacy`](/reference/vite/conventions#legacy) 选项（plugin-legacy） |
+| Tailwind 及 `@ruleo/tailwind-utilities`  | 是             | 见上表                                                                    |
+| `@ruleo/vite-config` 的 JS 产物          | 是             | 已有 [`legacy`](/reference/vite/conventions#legacy) 选项（plugin-legacy） |
 | TS、ESLint 核心规则、依赖检查、Git hooks | 否             | 只在开发时运行，和用户的浏览器无关                                        |
 
 ## 决策
@@ -54,12 +54,12 @@
 
 ### 不复制一套 legacy 工具包，受影响的包用子路径提供兼容输出
 
-| 包                                    | 现代档                                         | 兼容档                                                                                                   |
-| ------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@ruleo/tailwind-utilities`            | `@ruleo/tailwind-utilities`（v4 的 `@utility`） | `@ruleo/tailwind-utilities/v3`：v3 插件（`matchUtilities`，数值同样取 spacing），不用 `:where()`、`inset` |
-| [多语言图片](./i18n-images)的生成插件 | 输出 `@utility bg-i18n-*`                      | 输出普通 CSS 类；`:root:lang()` 和 CSS 变量在 Chrome 49 就支持，生成的变量部分不用变                     |
-| `@ruleo/vite-config`                   | —                                              | 开启 `legacy`，Chrome 69 加载降级的那份产物                                                              |
-| `@ruleo/eslint-config`                 | `tailwind: { entryPoint }`                     | 增加 v3 的写法（better-tailwindcss 支持 v3，传 Tailwind 的配置文件）；热区和 `bg-i18n-*` 的检查照用      |
+| 包                                    | 现代档                                          | 兼容档                                                                                                    |
+| ------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `@ruleo/tailwind-utilities`           | `@ruleo/tailwind-utilities`（v4 的 `@utility`） | `@ruleo/tailwind-utilities/v3`：v3 插件（`matchUtilities`，数值同样取 spacing），不用 `:where()`、`inset` |
+| [多语言图片](./i18n-images)的生成插件 | 输出 `@utility bg-i18n-*`                       | 输出普通 CSS 类；`:root:lang()` 和 CSS 变量在 Chrome 49 就支持，生成的变量部分不用变                      |
+| `@ruleo/vite-config`                  | —                                               | 开启 `legacy`，Chrome 69 加载降级的那份产物                                                               |
+| `@ruleo/eslint-config`                | `tailwind: { entryPoint }`                      | 增加 v3 的写法（better-tailwindcss 支持 v3，传 Tailwind 的配置文件）；热区和 `bg-i18n-*` 的检查照用       |
 
 其他共享包不分档。
 

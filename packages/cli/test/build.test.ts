@@ -66,7 +66,7 @@ describe('构建产物', () => {
       }
     }
     const files = [
-      ...Object.values(publishConfig.bin),
+      ...new Set(Object.values(publishConfig.bin)),
       ...Object.values(publishConfig.exports).flatMap((entry) => Object.values(entry)),
     ]
     expect(files).toHaveLength(7)

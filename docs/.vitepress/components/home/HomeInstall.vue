@@ -49,7 +49,8 @@ const NEXT_STEPS = [
   <section class="install" aria-labelledby="install-heading">
     <h2 id="install-heading" class="home-heading">一条命令。<br />整套工具。</h2>
     <p class="home-lead">
-      create-ruleo 从模板仓库拉取模板，下面这些工具在生成的项目里都已配好，规则放在共享包里集中维护。
+      create-ruleo
+      从模板仓库拉取模板，下面这些工具在生成的项目里都已配好，规则放在共享包里集中维护。
     </p>
 
     <div class="toolbar">

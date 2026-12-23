@@ -102,12 +102,12 @@ async function ruleo({ state, script = install('1.2.0'), argv, cwd, io }: Option
 
 const CHECK = [['self-update', '--check']]
 const AVAILABLE = `
-   ╭──────────────────────────────────╮
-   │                                  │
+   ╭───────────────────────────────────╮
+   │                                   │
    │   ruleo 有新版本！1.2.0 → 1.3.0   │
    │   更新请运行：ruleo self-update   │
-   │                                  │
-   ╰──────────────────────────────────╯
+   │                                   │
+   ╰───────────────────────────────────╯
 
 `
 
@@ -231,9 +231,9 @@ describe('有新版本', () => {
   })
 
   it('终端放不下框：只给文字，不画边框', async () => {
-    const { stderr } = await ruleo({ state, io: { terminal: fakeTerminal(38).terminal } })
+    const { stderr } = await ruleo({ state, io: { terminal: fakeTerminal(39).terminal } })
     expect(stderr).toBe('\nruleo 有新版本！1.2.0 → 1.3.0\n更新请运行：ruleo self-update\n')
-    const fits = await ruleo({ state, io: { terminal: fakeTerminal(39).terminal } })
+    const fits = await ruleo({ state, io: { terminal: fakeTerminal(40).terminal } })
     expect(fits.stderr).toBe(AVAILABLE)
   })
 
@@ -273,7 +273,10 @@ export default {
     ['被中断了', { io: { signal: AbortSignal.abort() } }],
     ['不能起后台进程（测试）', { io: { background: undefined } }],
   ])('%s：不查也不提示', async (_, options) => {
-    const { stderr, checks } = await ruleo({ state: { latest: '1.3.0', seen: '1.2.0' }, ...options })
+    const { stderr, checks } = await ruleo({
+      state: { latest: '1.3.0', seen: '1.2.0' },
+      ...options,
+    })
     expect(stderr).not.toContain('新版本')
     expect(checks).toEqual([])
   })

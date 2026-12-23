@@ -57,10 +57,6 @@ pnpm ruleo check
 
 一项有问题不影响其他项，都会跑完。退出码：`0` 全部通过，`1` 有检查发现问题，`2` 命令本身出错（比如参数写错）。
 
-::: warning 命令是 ruleo，不要写成 pnpm repo
-包名是 `@ruleo/cli`，但命令叫 `ruleo`。`pnpm repo …` 会被 pnpm 转给 `npm repo`（打开某个 npm 包的仓库主页），跑不到这里。
-:::
-
 ## 只查这次改动 {#changed}
 
 ```sh
@@ -318,8 +314,8 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 
 第一行是等价的 pnpm 命令，在仓库里哪个目录都能照着敲。从哪个目录运行效果都一样：和进到那个包的目录再 `pnpm run` 完全相同，pre / post 钩子照跑，退出码就是脚本的退出码。
 
-| 写法                                   | 作用                               |
-| -------------------------------------- | ---------------------------------- |
+| 写法                                    | 作用                               |
+| --------------------------------------- | ---------------------------------- |
 | `pnpm ruleo run`                        | 打开列表                           |
 | `pnpm ruleo run vue`                    | 打开列表，搜索框里预先填好 `vue`   |
 | `pnpm ruleo run <包> <脚本> [-- 参数…]` | 直接运行                           |
@@ -555,13 +551,13 @@ pnpm ruleo ai pull
   已经是最新的（9 处）
 ```
 
-| 写法                                                   | 作用                                                |
-| ------------------------------------------------------ | --------------------------------------------------- |
+| 写法                                                    | 作用                                                |
+| ------------------------------------------------------- | --------------------------------------------------- |
 | `pnpm ruleo ai`                                         | 不拉取，看还差什么（同 `status`）；有差别时退出码 1 |
 | `pnpm ruleo ai pull --dry-run`                          | 拉取，列出会改什么，不写文件                        |
 | `pnpm ruleo ai init <仓库> --scope user`                | 写进家目录，所有项目都生效                          |
 | `pnpm ruleo ai init <仓库> --tool claude --tool cursor` | 只给这几个工具同步                                  |
-| `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的内容；在终端里勾选卸载哪几个工具的  |
+| `pnpm ruleo ai uninstall`                               | 撤回 ruleo 写过的内容；在终端里勾选卸载哪几个工具的 |
 | `pnpm ruleo ai uninstall --tool cursor`                 | 只撤 Cursor 的；`install --tool cursor` 加回来      |
 | `pnpm ruleo ai pin v1.2.0`                              | 固定在团队仓库的某个版本，`unpin` 解除              |
 

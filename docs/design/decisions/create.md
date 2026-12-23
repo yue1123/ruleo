@@ -82,7 +82,7 @@ CLI 读到不认识的 `schemaVersion` 时报错，提示升级 CLI。
 
 - 依赖版本写在模板仓库的 `package.json` 里，CLI 不改写。模板仓库要自己保持依赖最新（如 Renovate）
 - 模板是否能用，由模板仓库自己的 CI 保证：用 CLI 生成每个模板，安装依赖后跑一遍检查。本仓库只用测试用的假模板测 CLI 的组合和报错
-- `@ruleo/*` 共享包还没有发布（scope 也是占位的），在那之前生成的项目装不上依赖；本地调试时先在各包里 `pnpm pack`，再用 pnpm 的 `overrides` 把它们指到这些 tarball（`file:`）。不要用 `link:` 指到包目录：依赖会从本仓库的 `node_modules` 解析，和发布后不一样（实测 Stylelint 检查 `.vue` 时会找不到 `postcss-html`）
+- `@ruleo/*` 共享包还没有发布，在那之前生成的项目装不上依赖；本地调试时先在各包里 `pnpm pack`，再用 pnpm 的 `overrides` 把它们指到这些 tarball（`file:`）。不要用 `link:` 指到包目录：依赖会从本仓库的 `node_modules` 解析，和发布后不一样（实测 Stylelint 检查 `.vue` 时会找不到 `postcss-html`）
 - 需要本机有 git
 - `package.json` 以外的 JSON 文件不合并：几个层都需要的配置（如 `.vscode/extensions.json`）要么放在一个层里，要么由各模板自己提供
 
@@ -94,7 +94,7 @@ CLI 读到不认识的 `schemaVersion` 时报错，提示升级 CLI。
 
 用法见 [创建项目](/guide/create/)，模板仓库怎么组织见 [维护模板仓库](/guide/create/templates)。
 
-## 修订：流程并进 ruleo create，生成的项目记下来源（2026-12-18） {#revision-ruleo}
+## 修订：流程并进 ruleo create，生成的项目记下来源（2026-12-18） {#revision-create}
 
 CLI 的流程搬进了 `@ruleo/cli` 的 `create` 插件（`ruleo create`），拉取、组合、写入的库改名为 `@ruleo/templates`，`@ruleo/create` 只剩把参数转给 `ruleo create` 的一行，`pnpm create @ruleo` 的用法不变。原因和取舍见 [ruleo CLI 的修订](./ruleo-cli#revision-create)。
 

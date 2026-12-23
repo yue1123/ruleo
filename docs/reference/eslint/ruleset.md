@@ -6,23 +6,23 @@
 
 规则按主题分组，每组以一个社区预设为基础，再按本项目的约定补充或关闭：
 
-| 分组           | 基础                                                  | 主要检查什么                                                                                                                                                          |
-| -------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JavaScript     | `@eslint/js` recommended                              | 常见错误，加上 `eqeqeq`、复杂度、参数个数等补充                                                                                                                       |
-| TypeScript     | typescript-eslint strict                              | 类型写法、`import type`、命名规范                                                                                                                                     |
-| unicorn        | eslint-plugin-unicorn recommended                     | 更现代、更一致的写法                                                                                                                                                  |
-| import         | eslint-plugin-import-x、unused-imports                | 重复导入、导入位置；自动删除未使用的 import                                                                                                                           |
-| 排序           | eslint-plugin-perfectionist                           | import / export 的顺序，全部可以自动修复                                                                                                                              |
-| JSDoc          | eslint-plugin-jsdoc                                   | 只检查已写的注释是否正确，不强制写注释                                                                                                                                |
-| antfu          | eslint-plugin-antfu                                   | 顶层函数用 `function` 声明，链式调用换行一致                                                                                                                          |
-| 压掉检查的注释 | eslint-comments、`no-warning-comments`                | `eslint-disable` 必须写原因，见 [下文](#no-bypass)                                                                                                                    |
-| 测试           | @vitest/eslint-plugin                                 | 测试里不准留 `.only`、`.skip`                                                                                                                                         |
-| React          | eslint-plugin-react-hooks、@eslint-react              | Hooks 规则（含 React Compiler 规则）和组件写法，`react: true` 时开启；和 oxlint 查同一个问题的规则交给 oxlint，见 [与 oxlint 分工](/guide/eslint/oxlint#eslint-react) |
-| Vue            | eslint-plugin-vue flat/recommended                    | 模板和 `<script setup>` 的写法，`vue: true` 时开启                                                                                                                    |
-| 无障碍         | eslint-plugin-vuejs-accessibility recommended         | 图片的替代文本、表单控件的标签、可点击的元素支持键盘等，`vue: true` 时开启，见 [下文](#a11y)                                                                          |
+| 分组           | 基础                                                   | 主要检查什么                                                                                                                                                          |
+| -------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript     | `@eslint/js` recommended                               | 常见错误，加上 `eqeqeq`、复杂度、参数个数等补充                                                                                                                       |
+| TypeScript     | typescript-eslint strict                               | 类型写法、`import type`、命名规范                                                                                                                                     |
+| unicorn        | eslint-plugin-unicorn recommended                      | 更现代、更一致的写法                                                                                                                                                  |
+| import         | eslint-plugin-import-x、unused-imports                 | 重复导入、导入位置；自动删除未使用的 import                                                                                                                           |
+| 排序           | eslint-plugin-perfectionist                            | import / export 的顺序，全部可以自动修复                                                                                                                              |
+| JSDoc          | eslint-plugin-jsdoc                                    | 只检查已写的注释是否正确，不强制写注释                                                                                                                                |
+| antfu          | eslint-plugin-antfu                                    | 顶层函数用 `function` 声明，链式调用换行一致                                                                                                                          |
+| 压掉检查的注释 | eslint-comments、`no-warning-comments`                 | `eslint-disable` 必须写原因，见 [下文](#no-bypass)                                                                                                                    |
+| 测试           | @vitest/eslint-plugin                                  | 测试里不准留 `.only`、`.skip`                                                                                                                                         |
+| React          | eslint-plugin-react-hooks、@eslint-react               | Hooks 规则（含 React Compiler 规则）和组件写法，`react: true` 时开启；和 oxlint 查同一个问题的规则交给 oxlint，见 [与 oxlint 分工](/guide/eslint/oxlint#eslint-react) |
+| Vue            | eslint-plugin-vue flat/recommended                     | 模板和 `<script setup>` 的写法，`vue: true` 时开启                                                                                                                    |
+| 无障碍         | eslint-plugin-vuejs-accessibility recommended          | 图片的替代文本、表单控件的标签、可点击的元素支持键盘等，`vue: true` 时开启，见 [下文](#a11y)                                                                          |
 | Tailwind       | eslint-plugin-better-tailwindcss、本包的 `ruleo/` 规则 | 热区类名写错、拼接的类名、重复的类名、v3 旧类名、规范写法、热区和 `after:` 冲突，`tailwind: { entryPoint }` 时开启，见 [用 ESLint 检查类名](/guide/tailwind#lint)     |
-| TanStack Query | @tanstack/eslint-plugin-query recommended             | `queryFn` 用到的变量要写进 `queryKey` 等，`tanstackQuery: true` 时开启，见 [下文](#tanstack-query)                                                                    |
-| 项目约定       | `no-restricted-syntax`、`no-restricted-imports`       | 只用命名导出（`export { x as default }` 也算默认导出）、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等，包括 `import('lodash')`）                           |
+| TanStack Query | @tanstack/eslint-plugin-query recommended              | `queryFn` 用到的变量要写进 `queryKey` 等，`tanstackQuery: true` 时开启，见 [下文](#tanstack-query)                                                                    |
+| 项目约定       | `no-restricted-syntax`、`no-restricted-imports`        | 只用命名导出（`export { x as default }` 也算默认导出）、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等，包括 `import('lodash')`）                           |
 
 ### 规则名保留社区前缀 {#prefix}
 

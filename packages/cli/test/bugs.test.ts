@@ -110,7 +110,11 @@ describe('记进 ~/.ruleo/bugs/', () => {
   })
 
   it('外部插件、使用者自己能改的错不记', async () => {
-    const cwd = project({ ...BROKEN, ...HELLO_PROJECT, 'ruleo.config.ts': BROKEN['ruleo.config.ts'] })
+    const cwd = project({
+      ...BROKEN,
+      ...HELLO_PROJECT,
+      'ruleo.config.ts': BROKEN['ruleo.config.ts'],
+    })
     await runCli(['crash'], { cwd })
     await runCli(['nope'], { cwd })
     await runCli(['--json', 'crash'], { cwd })

@@ -58,15 +58,15 @@
 
 有的命令下面挂着子命令（插件用 `subcommands` 声明，`pnpm ruleo --help` 里缩进列在命令下面，写成 `命令 子命令`）。每条子命令有自己的帮助：`pnpm ruleo check lint --help`。按一次能执行几条分两种：
 
-|                      | 一次可以执行几条                                     | 每次只执行一条                                                    |
-| -------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| 内置的               | `check`、`info`                                      | `generate`、`ai`                                                  |
-| 不写子命令时         | 全部执行，结果汇总成一份                             | 执行默认的那一条；没有默认的，要写子命令                          |
-| 写几个名字           | 只执行这几条，按写的顺序输出                         | 第二个词起是这条子命令的位置参数                                  |
-| 参数                 | 几条共用，写在子命令名前后都行                       | 每条有自己的，写了别的子命令的参数报 `UNKNOWN_OPTION`             |
+|                      | 一次可以执行几条                                      | 每次只执行一条                                                     |
+| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| 内置的               | `check`、`info`                                       | `generate`、`ai`                                                   |
+| 不写子命令时         | 全部执行，结果汇总成一份                              | 执行默认的那一条；没有默认的，要写子命令                           |
+| 写几个名字           | 只执行这几条，按写的顺序输出                          | 第二个词起是这条子命令的位置参数                                   |
+| 参数                 | 几条共用，写在子命令名前后都行                        | 每条有自己的，写了别的子命令的参数报 `UNKNOWN_OPTION`              |
 | 子命令名写在哪       | 命令名后面任意位置：`pnpm ruleo check --changed lint` | 紧跟在命令名后面，中间只能有全局参数：`pnpm ruleo ai pull --force` |
-| 其中一条自己出错时   | 只影响它，其他的照常给出结果                         | 就是整个命令出错                                                  |
-| 别的插件能不能往里加 | 能，帮助里标出来自哪个插件                           | 不能                                                              |
+| 其中一条自己出错时   | 只影响它，其他的照常给出结果                          | 就是整个命令出错                                                   |
+| 别的插件能不能往里加 | 能，帮助里标出来自哪个插件                            | 不能                                                               |
 
 `--json` 里每一条的 `name` 是全名，如 `"check lint"`、`"ai pull"`。
 
@@ -94,12 +94,12 @@ $ pnpm ruleo release --help
 运行 pnpm ruleo release <子命令> --help 查看子命令的参数。
 ```
 
-| 全局参数       | 作用                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--json`       | stdout 上只有一份 JSON，报错也是                                                                                     |
-| `--patch`      | stdout 上只有各项给出的改法（git diff），可以交给 `git apply`                                                        |
+| 全局参数       | 作用                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--json`       | stdout 上只有一份 JSON，报错也是                                                                                        |
+| `--patch`      | stdout 上只有各项给出的改法（git diff），可以交给 `git apply`                                                           |
 | `--debug`      | 在 stderr 打印 [用的是哪一份 ruleo](#which-ruleo)、每一步做了什么、花了多久，报错带原因和堆栈；也可以设 `RULEO_DEBUG=1` |
-| `--help`、`-h` | 帮助，不执行                                                                                                         |
+| `--help`、`-h` | 帮助，不执行                                                                                                            |
 
 | 退出码 | 意思                                                             |
 | ------ | ---------------------------------------------------------------- |
@@ -172,14 +172,14 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 全局安装的 `ruleo` 在装了 ruleo 的项目里运行时，交给项目里的那一份执行（同一个进程，参数、输出、退出码都是那一份的）。怎么用见 [安装：两种都装了](/cli/install#both)。
 
-| 情况                                                                    | 用哪一份               |
-| ----------------------------------------------------------------------- | ---------------------- |
+| 情况                                                                     | 用哪一份               |
+| ------------------------------------------------------------------------ | ---------------------- |
 | 当前目录往上的 `node_modules/@ruleo/cli` 和正在运行的不是同一个包目录    | 项目里的，不管版本高低 |
-| 项目里没装、装的就是正在运行的这一份                                    | 正在运行的             |
-| 命令是 `self-update`、`up`、`changelog`                                 | 正在运行的             |
+| 项目里没装、装的就是正在运行的这一份                                     | 正在运行的             |
+| 命令是 `self-update`、`up`、`changelog`                                  | 正在运行的             |
 | 设了 `RULEO_USE_GLOBAL`（非空，不是 `0`、`false`）                       | 正在运行的             |
 | 项目里的装得不完整：读不到 `package.json`，或 `bin.ruleo` 指向的文件不在 | 正在运行的             |
-| 命令是正在运行的这份的内置命令，项目里的那份的清单里没有它              | 正在运行的             |
+| 命令是正在运行的这份的内置命令，项目里的那份的清单里没有它               | 正在运行的             |
 
 内置命令的清单是 `@ruleo/cli` 的 `package.json` 里的 `ruleoCommands`（命令名和别名）。只按命令名比，子命令不比；不在清单里的命令（团队插件的命令、补全用的 `__complete`）照样交，由项目里的那份按 `ruleo.config.ts` 认；项目里的太旧、`package.json` 里还没有这个字段时判断不了，也照样交。
 
@@ -208,22 +208,22 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 用法：pnpm ruleo check [子命令...] [--changed] [--json] [--patch] [--debug]
 ```
 
-| 参数          | 作用                                                          |
-| ------------- | ------------------------------------------------------------- |
+| 参数          | 作用                                                           |
+| ------------- | -------------------------------------------------------------- |
 | `[子命令...]` | 只跑写了名字的几条：`pnpm ruleo check lint test`；不写就全部跑 |
-| `--changed`   | 只查这次改动影响到的包，规则见 [下面](#changed)               |
+| `--changed`   | 只查这次改动影响到的包，规则见 [下面](#changed)                |
 
 ### 子命令 {#check-items}
 
-| 子命令             | 来自           | 跑什么                                                                          | 跳过的情况                                                                                                         |
-| ------------------ | -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `check typecheck`  | check          | 各包的 `typecheck` 脚本                                                         | 没有包有这个脚本                                                                                                   |
-| `check lint`       | check          | 各包的 `lint` 脚本                                                              | 同上                                                                                                               |
-| `check lint:style` | check          | 各包的 `lint:style` 脚本（stylelint）                                           | 同上：没有样式的包没有这个脚本                                                                                     |
-| `check depcheck`   | check          | 各包的 `depcheck` 脚本                                                          | 同上                                                                                                               |
-| `check knip`       | check          | 根目录的 `knip` 脚本，只跑一次                                                  | 根目录没有这个脚本；`--changed` 时没有包受影响                                                                     |
-| `check test`       | check          | 各包的 `test` 脚本                                                              | 没有包有这个脚本                                                                                                   |
-| `check i18n`       | check          | 各包的 `i18n` 脚本（模板里写的是 `x18n check`）                                 | 同上：没用 i18n 的包没有这个脚本                                                                                   |
+| 子命令             | 来自           | 跑什么                                                                           | 跳过的情况                                                                                                         |
+| ------------------ | -------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `check typecheck`  | check          | 各包的 `typecheck` 脚本                                                          | 没有包有这个脚本                                                                                                   |
+| `check lint`       | check          | 各包的 `lint` 脚本                                                               | 同上                                                                                                               |
+| `check lint:style` | check          | 各包的 `lint:style` 脚本（stylelint）                                            | 同上：没有样式的包没有这个脚本                                                                                     |
+| `check depcheck`   | check          | 各包的 `depcheck` 脚本                                                           | 同上                                                                                                               |
+| `check knip`       | check          | 根目录的 `knip` 脚本，只跑一次                                                   | 根目录没有这个脚本；`--changed` 时没有包受影响                                                                     |
+| `check test`       | check          | 各包的 `test` 脚本                                                               | 没有包有这个脚本                                                                                                   |
+| `check i18n`       | check          | 各包的 `i18n` 脚本（模板里写的是 `x18n check`）                                  | 同上：没用 i18n 的包没有这个脚本                                                                                   |
 | `check turbo`      | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断，只看仓库根目录的 `turbo.json` | 没有 `turbo.json`；`--changed` 时改动没碰任何 JSON 文件（`package.json`、`turbo.json`、`tsconfig` 和它继承的配置） |
 
 脚本怎么运行：
@@ -318,9 +318,9 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 给出项目的结构，只描述、不检查：读得出来退出码就是 `0`。没有自己的参数；写了子命令的名字只看那几块，如 `pnpm ruleo info layers`。在仓库的哪个目录运行，给的都是整个仓库。
 
-| 子命令         | 来自 | 给出什么                                                     | 数据从哪来                                                       |
-| -------------- | ---- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `info project` | info | 单包还是 monorepo、有没有 turbo、包管理器、Node 版本；每个包 | 各包的 `package.json`，根目录有没有 `turbo.json`                 |
+| 子命令         | 来自 | 给出什么                                                     | 数据从哪来                                                        |
+| -------------- | ---- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `info project` | info | 单包还是 monorepo、有没有 turbo、包管理器、Node 版本；每个包 | 各包的 `package.json`，根目录有没有 `turbo.json`                  |
 | `info layers`  | info | 每个配了依赖检查的包：分层表、每层的目录建了没有、目录约定   | 包的 `.dependency-cruiser.*` 和项目装的 `@ruleo/depcruise-config` |
 
 插件可以往 `info` 里加自己的子命令，输出里排在内置的后面，括号里是插件名。
@@ -416,7 +416,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | ---------------------------- | ----------------------------------------------------------------------------------------- |
 | `packages`                   | 配了依赖检查、读得出分层的包                                                              |
 | `packages[].config`          | 读的是哪个配置文件，相对包目录                                                            |
-| `packages[].framework`       | `@ruleo/depcruise-config` 的预设名（`vue`、`react`）                                       |
+| `packages[].framework`       | `@ruleo/depcruise-config` 的预设名（`vue`、`react`）                                      |
 | `packages[].sourceDirectory` | 源码目录，相对包目录                                                                      |
 | `packages[].layers`          | 层，从上到下                                                                              |
 | `layers[].directories`       | 属于这一层的目录（相对包目录，有别名时不止一个），`exists` 是项目里建了没有               |
@@ -441,8 +441,8 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 没有包配依赖检查                                                      | 这一项写「跳过」和原因，退出码 `0`                           |
 | 配置不是用 `defineConfig(...)` 生成的（手写的、JSON、展开后重新拼的） | 不算错：这个包记在 `unreadable` 里，其他包照常给，退出码 `0` |
 | 配置加载时出错                                                        | 这一项报错，`INFO_DEPCRUISE_CONFIG_FAILED`                   |
-| 装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                 | 这一项报错，`INFO_DEPCRUISE_OUTDATED`                        |
-| 装的 `@ruleo/depcruise-config` 加载不了（安装被中断、缺了依赖）        | 这一项报错，`INFO_DEPCRUISE_BROKEN`                          |
+| 装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                | 这一项报错，`INFO_DEPCRUISE_OUTDATED`                        |
+| 装的 `@ruleo/depcruise-config` 加载不了（安装被中断、缺了依赖）       | 这一项报错，`INFO_DEPCRUISE_BROKEN`                          |
 
 手写的配置是合法的用法，读不出分层的包单独列出来：
 
@@ -492,7 +492,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 | `<package>` 的写法 | 例子                    |
 | ------------------ | ----------------------- |
-| 包名               | `@ruleo/cli`             |
+| 包名               | `@ruleo/cli`            |
 | 相对根目录的目录   | `packages/cli`、`.`     |
 | 去掉 scope 的短名  | `cli`，只有一个包叫它时 |
 
@@ -531,7 +531,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 文字、`Backspace`、`←` `→`、`Ctrl+U` 等 | 搜索（编辑键和 shell 里一样，由 readline 处理）           |
 | `↑` `↓`                                 | 移动                                                      |
 | `Enter`                                 | 运行选中的；没有匹配时提示 `no matching script`，列表留着 |
-| `Esc`、`Ctrl+C`、搜索框空着时 `Ctrl+D`  | 取消，以 130 退出，ruleo 不输出                            |
+| `Esc`、`Ctrl+C`、搜索框空着时 `Ctrl+D`  | 取消，以 130 退出，ruleo 不输出                           |
 
 - 列出根目录和每个包 `package.json` 里的脚本，根目录第一，其余按目录排序；当前目录所在的包排在前面
 - 搜索看包名、脚本名和 [脚本说明](#script-descriptions)，不看命令的内容；空格隔开的每个词都要命中，按命中的方式排序（脚本名完全相同的最前，只命中说明的排在命中名字的后面）
@@ -725,7 +725,7 @@ pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
 
 | 参数              | 哪条子命令    | 作用                                                                                                         |
 | ----------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `<generator>`     | `new`         | 必填，生成器名，`pnpm ruleo generate list` 列出全部                                                           |
+| `<generator>`     | `new`         | 必填，生成器名，`pnpm ruleo generate list` 列出全部                                                          |
 | `<name>`          | `new`         | 必填，名字，原样当作路径用（`users/[id]`、`orders/OrderCard`），写法看生成器的例子                           |
 | `--set 选项=值`   | `new`         | 生成器的选项，可以写多次。没声明的选项、写了两次的、不在可选值里的都报错                                     |
 | `--package <包>`  | `new`         | 写到哪个包：包名或相对仓库根目录的目录。不写时是当前目录所在的包；在认不出框架的 monorepo 根目录运行时必须写 |
@@ -786,8 +786,8 @@ export default defineConfig({
 
 ### --json 的字段 {#generate-json}
 
-| 命令                           | `items[0].data`                                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| 命令                            | `items[0].data`                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `ruleo generate list`           | `{ source, generators: [{ generator, description, name, options, base, files \| frameworks }] }`                   |
 | `ruleo generate new <生成器> …` | `{ generator, framework?, source, files: [{ path, status }] }`，`status` 是 `create`、`unchanged`、`conflict` 之一 |
 
@@ -891,18 +891,18 @@ export default defineConfig({
   uninstall           撤回 ruleo 写过的内容，可以只撤某几个工具的
 ```
 
-| 子命令                             | 参数                                                                                                                                                                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init <repo>`                      | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--role`：选角色，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
-| `pull`                             | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么；`--background`：自动同步用的，见 [自动同步](#ai-auto-sync)                                                   |
+| 子命令                              | 参数                                                                                                                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init <repo>`                       | `<repo>`：团队仓库，git 地址或本地路径（记成绝对路径）；`--scope`：默认 `workspace`，在家目录里运行时是 `user`；`--tool`：只给这些工具同步，可以写多次；`--role`：选角色，可以写多次；`--force`：已经接入过时换成这个团队仓库 |
+| `pull`                              | `--scope`；`--force`：你改过的、不是 ruleo 写的同名文件和条目也覆盖，团队删掉的也删；`--dry-run`：只列出会改什么；`--background`：自动同步用的，见 [自动同步](#ai-auto-sync)                                                  |
 | `status`（只写 `pnpm ruleo ai` 时） | `--scope`。不拉取，用上次拉下来的版本比较                                                                                                                                                                                     |
-| `push [文件…]`                     | `--scope`；`--message`（`-m`）：提交信息；`--yes`（`-y`）：不提问；`--dry-run`：只列出会推什么。见 [推回团队](#ai-push)                                                                                                       |
-| `approve [名字…]`                  | `--scope`。见 [hooks](#ai-hooks)、[会自动执行的 skill](#ai-skills)                                                                                                                                                            |
-| `auto-sync [on \| off]`            | `--scope`；`--tool`：只开关这些工具的，可以写多次。不写 `on` / `off` 时只看现在开着哪些                                                                                                                                       |
-| `role [角色…]`                     | `--scope`；`--clear`：一个都不选。不写角色时列出有哪些、选了哪些                                                                                                                                                              |
-| `pin <ref>`、`unpin`               | `<ref>`：分支、tag 或提交号（至少 7 位）；`--scope`。见 [固定版本](#ai-pin)                                                                                                                                                   |
-| `install`                          | `--tool`（必填，可以写多次）；`--scope`；`--force`；`--dry-run`。见 [只卸载某几个工具](#ai-uninstall)                                                                                                                         |
-| `uninstall`                        | `--tool`：只卸载这些工具，可以写多次；`--yes`（`-y`）：不提问，全部卸载；`--scope`；`--force`：你改过的也删；`--dry-run`                                                                                                      |
+| `push [文件…]`                      | `--scope`；`--message`（`-m`）：提交信息；`--yes`（`-y`）：不提问；`--dry-run`：只列出会推什么。见 [推回团队](#ai-push)                                                                                                       |
+| `approve [名字…]`                   | `--scope`。见 [hooks](#ai-hooks)、[会自动执行的 skill](#ai-skills)                                                                                                                                                            |
+| `auto-sync [on \| off]`             | `--scope`；`--tool`：只开关这些工具的，可以写多次。不写 `on` / `off` 时只看现在开着哪些                                                                                                                                       |
+| `role [角色…]`                      | `--scope`；`--clear`：一个都不选。不写角色时列出有哪些、选了哪些                                                                                                                                                              |
+| `pin <ref>`、`unpin`                | `<ref>`：分支、tag 或提交号（至少 7 位）；`--scope`。见 [固定版本](#ai-pin)                                                                                                                                                   |
+| `install`                           | `--tool`（必填，可以写多次）；`--scope`；`--force`；`--dry-run`。见 [只卸载某几个工具](#ai-uninstall)                                                                                                                         |
+| `uninstall`                         | `--tool`：只卸载这些工具，可以写多次；`--yes`（`-y`）：不提问，全部卸载；`--scope`；`--force`：你改过的也删；`--dry-run`                                                                                                      |
 
 - `--scope`：`workspace` 是当前项目，`user` 是家目录（所有项目都生效）。不写时处理接入过的全部；`role`（要改时）、`pin`、`unpin`、`push` 一次只处理一个，两个都接入了时必须写，否则报 `AI_SCOPE_REQUIRED`
 - 每条子命令只认自己的参数，用了别的子命令的参数报 `UNKNOWN_OPTION`（报错里写明它是哪条子命令的参数），子命令名写错报 `UNKNOWN_SUBCOMMAND`；见 [所有命令共用的约定](#conventions)
@@ -1048,20 +1048,20 @@ hooks/guard/scan.sh
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `description` | 必填。同意之前给人看的一句话                                                                                                                                                     |
 | `event`       | 必填，用 Claude Code 的名字：`SessionStart`、`SessionEnd`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`PreCompact`                                                 |
-| `command`     | 必填，一行 sh 命令。`${RULEO_HOOK_DIR}` 是这个 hook 的脚本在本机的目录                                                                                                            |
+| `command`     | 必填，一行 sh 命令。`${RULEO_HOOK_DIR}` 是这个 hook 的脚本在本机的目录                                                                                                           |
 | `matcher`     | 匹配哪些工具调用，只有 `PreToolUse`、`PostToolUse` 能写。按工具分别写：同样是执行命令，Claude Code 叫 `Bash`，Cursor 叫 `Shell`。写了 `matcher` 却没写某个工具的，不写给它并警告 |
 | `timeout`     | 秒                                                                                                                                                                               |
 | `tools`       | 只发给这些工具；不写时发给全部                                                                                                                                                   |
 
 每个工具写到哪、事件在它那里叫什么（2026-12-16 按官方文档核对）：
 
-| 工具        | workspace                              | user                                       | 没有的事件                                     | 文档                                                                                                 |
-| ----------- | -------------------------------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Claude Code | 主检出的 `.claude/settings.local.json` | `~/.claude/settings.json`                  | —                                              | [hooks](https://code.claude.com/docs/en/hooks)、[settings](https://code.claude.com/docs/en/settings) |
-| Cursor      | `.cursor/hooks.json`                   | `~/.cursor/hooks.json`                     | —                                              | [hooks](https://docs.grok.com/build/agents-window/hooks)                                             |
-| Copilot     | `.github/hooks/ruleo.json`              | `~/.copilot/hooks/ruleo.json`               | —                                              | [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)                      |
-| Codex       | 主检出对应目录的 `.codex/hooks.json`   | `~/.codex/hooks.json`                      | —                                              | [hooks](https://learn.chatgpt.com/docs/hooks)                                                        |
-| Antigravity | `.agents/hooks.json` 的 `ruleo` 组      | `~/.gemini/config/hooks.json` 的 `ruleo` 组 | `SessionEnd`、`UserPromptSubmit`、`PreCompact` | [hooks](https://antigravity.google/docs/hooks)                                                       |
+| 工具        | workspace                              | user                                        | 没有的事件                                     | 文档                                                                                                 |
+| ----------- | -------------------------------------- | ------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Claude Code | 主检出的 `.claude/settings.local.json` | `~/.claude/settings.json`                   | —                                              | [hooks](https://code.claude.com/docs/en/hooks)、[settings](https://code.claude.com/docs/en/settings) |
+| Cursor      | `.cursor/hooks.json`                   | `~/.cursor/hooks.json`                      | —                                              | [hooks](https://docs.grok.com/build/agents-window/hooks)                                             |
+| Copilot     | `.github/hooks/ruleo.json`             | `~/.copilot/hooks/ruleo.json`               | —                                              | [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)                      |
+| Codex       | 主检出对应目录的 `.codex/hooks.json`   | `~/.codex/hooks.json`                       | —                                              | [hooks](https://learn.chatgpt.com/docs/hooks)                                                        |
+| Antigravity | `.agents/hooks.json` 的 `ruleo` 组     | `~/.gemini/config/hooks.json` 的 `ruleo` 组 | `SessionEnd`、`UserPromptSubmit`、`PreCompact` | [hooks](https://antigravity.google/docs/hooks)                                                       |
 
 工具没有的事件不写给它，并警告。脚本从标准输入收到什么、怎么返回「拦下」，每个工具不一样，ruleo 不转换：脚本要给几个工具用时自己区分，或用 `tools` 分成几个 hook。
 
@@ -1219,12 +1219,12 @@ ruleo 在 `~/.ruleo/ai/` 的账本里记下自己写进去的每个文件、每�
 | 情况                                       | `pull` 怎么做                                | `action`     |
 | ------------------------------------------ | -------------------------------------------- | ------------ |
 | 文件不存在（包括你删掉的副本）             | 写                                           | `add`        |
-| 和团队的一样（不管是不是 ruleo 写的）       | 不动                                         | `current`    |
-| 还是 ruleo 上次写的样子，团队改了           | 覆盖                                         | `update`     |
-| 团队删了，还是 ruleo 写的样子               | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
+| 和团队的一样（不管是不是 ruleo 写的）      | 不动                                         | `current`    |
+| 还是 ruleo 上次写的样子，团队改了          | 覆盖                                         | `update`     |
+| 团队删了，还是 ruleo 写的样子              | 删掉，并清掉删空的目录（工具自己的目录不删） | `remove`     |
 | 你改过                                     | 保留，提示怎么取回团队的版本                 | `keep`       |
 | 团队删了、你改过                           | 留下，以后归你管                             | `keep`       |
-| 同名的文件或 MCP 条目不是 ruleo 写的        | 不动                                         | `skip`       |
+| 同名的文件或 MCP 条目不是 ruleo 写的       | 不动                                         | `skip`       |
 | 要写的位置是目录、上级是文件、是断的软链接 | 不动，`reason` 里写明是什么占着              | `skip`       |
 | 团队的 hook、会自动执行的 skill 你还没同意 | 不写；已经有旧版本的继续用旧版本             | `unapproved` |
 | 自动同步时，新增的、改过的本地 MCP 服务    | 不写，等你自己 `pull`                        | `deferred`   |
@@ -1348,24 +1348,24 @@ ruleo self-update --check    # 只查有没有新版本，加 --json 给程序�
 ```
 
 | ruleo 装在哪                                              | `self-update` 做什么                                                                                        |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 全局，pnpm 装的（`pnpm add -g`）                         | 运行 `pnpm add --global @ruleo/cli@<最新版本>`，成功后由新版本显示更新日志；失败时退出码是 pnpm 的           |
-| 全局，别的包管理器装的                                   | 不更新，报错里给出同一个包管理器的命令（见下表）：用 pnpm 会另装一份，运行的还是旧的                        |
-| 全局，认不出是怎么装的                                   | 问 pnpm 正在运行的是不是它装的，是就照上面更新，不是就报错，请你用当初安装的方式更新                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 全局，pnpm 装的（`pnpm add -g`）                          | 运行 `pnpm add --global @ruleo/cli@<最新版本>`，成功后由新版本显示更新日志；失败时退出码是 pnpm 的          |
+| 全局，别的包管理器装的                                    | 不更新，报错里给出同一个包管理器的命令（见下表）：用 pnpm 会另装一份，运行的还是旧的                        |
+| 全局，认不出是怎么装的                                    | 问 pnpm 正在运行的是不是它装的，是就照上面更新，不是就报错，请你用当初安装的方式更新                        |
 | 项目里（在项目外直接运行 `node_modules/.bin/ruleo` 也算） | 不更新，报错里给出在哪个目录运行什么（退出码 `2`）：会改 `package.json` 和 lockfile，影响整个团队，由你决定 |
-| `npx`、`pnpm dlx`、`yarn dlx`、`bunx` 临时运行           | 报错，下次运行时写上新版本号；也不会出现新版本的提示                                                        |
+| `npx`、`pnpm dlx`、`yarn dlx`、`bunx` 临时运行            | 报错，下次运行时写上新版本号；也不会出现新版本的提示                                                        |
 | ruleo 自己的仓库，直接跑源码                              | 报错，用 `git pull` 更新                                                                                    |
 
 是哪个包管理器装的，按 ruleo 的真实安装路径认，不去问包管理器（每条命令都要知道，问一次要几百毫秒）：
 
-| 包管理器 | 认的路径                                                                                                                 | 给出的命令                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| 包管理器 | 认的路径                                                                                                                 | 给出的命令                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
 | pnpm     | `pnpm/global/`（`PNPM_HOME` 下；改过 `global-dir` 的认不出，`self-update` 会再问 pnpm）                                  | `ruleo self-update`                      |
 | npm      | `<前缀>/lib/node_modules/`（nvm、fnm 装的 Node 也是）；Windows 是 `npm\`、`nodejs\`、`nvm\v<版本>\` 下的 `node_modules\` | `npm install --global @ruleo/cli@<版本>` |
 | yarn 1   | `yarn/global/node_modules/`，Windows 是 `Yarn\Data\global\node_modules\`                                                 | `yarn global add @ruleo/cli@<版本>`      |
 | bun      | `install/global/node_modules/`（`~/.bun` 下）                                                                            | `bun add --global @ruleo/cli@<版本>`     |
 | Volta    | `tools/image/packages/`（`~/.volta` 下）                                                                                 | `volta install @ruleo/cli@<版本>`        |
-| Homebrew | `Cellar/<formula>/`                                                                                                      | `brew upgrade <formula>`                |
+| Homebrew | `Cellar/<formula>/`                                                                                                      | `brew upgrade <formula>`                 |
 
 别的包管理器的命令只给出、不代替你运行：各家的全局目录、权限和发布时间的限制都不一样。npm、yarn 1、bun 实测过照着运行能更新；Volta、Homebrew 用模拟的命令照它们的目录布局测过，没有用真的实测；Windows 上的路径照文档写，没有实测。
 
@@ -1391,7 +1391,7 @@ interface UpdateCheck {
 | ---------------------------------------------- | -------------------------------------- |
 | 查到了比现在新的版本，而且 24 小时内没有提示过 | 新旧版本号，怎么更新                   |
 | 更新以后第一次运行（不管是怎么更新的）         | 从上次的版本到现在，每个版本的更新日志 |
-| 第一次用 ruleo                                  | 什么都不显示，只记下版本               |
+| 第一次用 ruleo                                 | 什么都不显示，只记下版本               |
 
 有新版本的提示画成圆角框，样子照 pnpm；终端太窄、放不下时只有文字。
 
@@ -1427,8 +1427,8 @@ ruleo completion                  # 按 SHELL 环境变量认是哪个 shell
 ruleo completion --shell bash     # 指明给哪个装
 ```
 
-| shell | 写哪些文件                                                                                                                                                                                                                                                                            |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shell | 写哪些文件                                                                                                                                                                                                                                                                             |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | zsh   | 脚本写进 `~/.ruleorc`；`$ZDOTDIR/.zshrc`（没有 `ZDOTDIR` 时是 `~/.zshrc`）末尾加两行引用它                                                                                                                                                                                             |
 | bash  | 脚本写进 `~/.ruleorc`（和 zsh 共用一份，按正在运行的 shell 选一段）；`~/.bashrc` 末尾加两行引用它。macOS 的终端开的是登录 shell，加在 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 里第一个存在的那个，都没有才新建 `~/.bash_profile`（新建它会让 bash 不再读原来的 `~/.profile`） |
 | fish  | 脚本写进 `$XDG_CONFIG_HOME/fish/completions/ruleo.fish`（默认 `~/.config/fish/completions/`），fish 自己加载，不改配置                                                                                                                                                                 |
@@ -1487,8 +1487,8 @@ ruleo bug --last   # 直接用最近的一条
 | `PASSTHROUGH_GLOBAL_FLAG`                                                | 原样转发的命令（如 `i18n`），`--json` 或 `--patch` 写在了命令名前面；`--json` 的报错里给出改好的命令                                                                                                       |
 | `OPTION_BEFORE_COMMAND`                                                  | 命令名前面写了全局参数以外的参数                                                                                                                                                                           |
 | `UNKNOWN_OPTION` 等                                                      | 参数写错：不认识、缺值、缺必填的、值不对                                                                                                                                                                   |
-| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion`、`bug` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                            |
-| `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                        |
+| `CONFIG_LOAD_FAILED`、`CONFIG_INVALID`                                   | `ruleo.config.ts` 加载失败或形状不对。`create`、`self-update`、`changelog`、`completion`、`bug` 不依赖项目配置，这时只警告、只用内置插件照常执行                                                           |
+| `PLUGIN_DUPLICATE`                                                       | 两个插件同名，或和内置插件同名：改 `ruleo.config.ts`                                                                                                                                                       |
 | `WORKSPACE_INVALID`                                                      | 某个包的 `package.json` 写错；`pnpm-workspace.yaml` 的 `packages` 认不出来，用 `pnpm ls` 也列不出包                                                                                                        |
 | `CWD_NOT_FOUND`                                                          | 当前目录已经被删除或改名                                                                                                                                                                                   |
 | `SUBCOMMAND_CONFLICT`、`SUBCOMMAND_TARGET_INVALID`                       | 插件往命令里加的子命令重名（别名算在一起）；要加进去的命令不存在，或者不收别的插件加的                                                                                                                     |
@@ -1503,14 +1503,14 @@ ruleo bug --last   # 直接用最近的一条
 | `TURBO_DISCOVER_SETTINGS`                                                | `package.json` 的 `turboDiscover` 字段写错                                                                                                                                                                 |
 | `TURBO_DISCOVER_GIT`                                                     | `turbo-discover --patch`：没装 git，或 `git diff` 运行失败（补丁由它生成）                                                                                                                                 |
 | `INFO_DEPCRUISE_CONFIG_FAILED`                                           | `info layers`：包的 `.dependency-cruiser.*` 加载时出错                                                                                                                                                     |
-| `INFO_DEPCRUISE_OUTDATED`                                                | `info layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                       |
-| `INFO_DEPCRUISE_MISMATCH`                                                | `info layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                        |
-| `INFO_DEPCRUISE_BROKEN`                                                  | `info layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                        |
+| `INFO_DEPCRUISE_OUTDATED`                                                | `info layers`：装的 `@ruleo/depcruise-config` 还没有 `describeConfig`                                                                                                                                      |
+| `INFO_DEPCRUISE_MISMATCH`                                                | `info layers`：`@ruleo/cli` 和 `@ruleo/depcruise-config` 的版本对不上                                                                                                                                      |
+| `INFO_DEPCRUISE_BROKEN`                                                  | `info layers`：装的 `@ruleo/depcruise-config` 加载不了，重新安装依赖                                                                                                                                       |
 | `RUN_UNKNOWN_PACKAGE`                                                    | `run`：没有这个包（会提示相近的），或写的是空的                                                                                                                                                            |
 | `RUN_AMBIGUOUS_PACKAGE`                                                  | `run`：几个包去掉 scope 后同名，要写全名                                                                                                                                                                   |
 | `RUN_UNKNOWN_SCRIPT`                                                     | `run`：包里没有这个脚本，报错里列出能运行的                                                                                                                                                                |
 | `RUN_NO_TERMINAL`                                                        | `run`：没有终端（CI、agent、管道），又没写全包和脚本                                                                                                                                                       |
-| `RUN_NO_HISTORY`                                                         | `run`：写了 `-` 或 `_`，这个仓库里还没有用 `ruleo run` 运行过                                                                                                                                               |
+| `RUN_NO_HISTORY`                                                         | `run`：写了 `-` 或 `_`，这个仓库里还没有用 `ruleo run` 运行过                                                                                                                                              |
 | `RUN_JSON_WITH_SCRIPT`                                                   | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
 | `RUN_PNPM_NOT_FOUND`                                                     | `run`：没装 pnpm                                                                                                                                                                                           |
 | `DEPS_NAMES_REQUIRED`                                                    | `deps update`：没写升级哪些，又没有终端可以选                                                                                                                                                              |
@@ -1530,9 +1530,9 @@ ruleo bug --last   # 直接用最近的一条
 | `AI_CLONE_FAILED`                                                        | `ai init`：团队仓库克隆不下来                                                                                                                                                                              |
 | `AI_TEAM_INVALID`                                                        | `ai`：团队仓库的内容写错了，报错里列出全部问题                                                                                                                                                             |
 | `AI_NOT_INITIALIZED`                                                     | `ai`：还没有 `init`                                                                                                                                                                                        |
-| `AI_TEAM_REPO_MISSING`                                                   | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                            |
+| `AI_TEAM_REPO_MISSING`                                                   | `ai`：`~/.ruleo/ai/` 下团队仓库的克隆不见了，重新 `init --force`                                                                                                                                           |
 | `AI_TEAM_REPO_BROKEN`                                                    | `ai`：团队仓库的克隆换不到要用的版本（如留着 git 的锁），按报错里 git 的提示处理                                                                                                                           |
-| `AI_STATE_BROKEN`                                                        | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                                 |
+| `AI_STATE_BROKEN`                                                        | `ai`：`~/.ruleo/ai/` 下的配置或账本读不出来                                                                                                                                                                |
 | `AI_BUSY`                                                                | `ai`：另一个会写文件的子命令（或自动同步）运行了半分钟以上                                                                                                                                                 |
 | `AI_FILE_CHANGED`                                                        | `ai`：要写的文件刚被别的程序改过，重新运行                                                                                                                                                                 |
 | `AI_BACKGROUND_CONFLICT`                                                 | `ai pull`：`--background` 和 `--dry-run`、`--force` 一起写了                                                                                                                                               |
@@ -1552,7 +1552,7 @@ ruleo bug --last   # 直接用最近的一条
 | `CREATE_*`                                                               | `create`、`upgrade-template`：见 [创建项目的参考](/reference/create#errors)                                                                                                                                |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
-| `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                                |
+| `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                               |
 | `GENERATE_CONFIG_INVALID`                                                | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
 | `GENERATE_MANIFEST_INVALID`                                              | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
 | `GENERATE_TEMPLATE_INVALID`                                              | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |
@@ -1568,15 +1568,15 @@ ruleo bug --last   # 直接用最近的一条
 | `GENERATE_WRITE_FAILED`                                                  | `generate new`：写文件失败（权限、磁盘空间）                                                                                                                                                               |
 | `GENERATE_PATCH_BINARY`                                                  | `generate new --patch`：要生成的文件里有二进制文件，放不进补丁                                                                                                                                             |
 | `UPDATE_QUERY_FAILED`                                                    | `self-update`：查不到最新版本（网络不通、`.npmrc` 里的源不对、pnpm 和 npm 都没有），报错里给出问的是哪条命令和原因                                                                                         |
-| `SELF_UPDATE_IN_PROJECT`、`SELF_UPDATE_SOURCE`                           | `self-update`：ruleo 装在项目里，或直接跑的源码，按报错里给的命令更新                                                                                                                                       |
-| `SELF_UPDATE_OTHER_MANAGER`                                              | `self-update`：ruleo 是别的包管理器全局安装的，运行报错里给出的命令                                                                                                                                         |
-| `SELF_UPDATE_UNKNOWN_INSTALL`                                            | `self-update`：认不出 ruleo 是怎么装的，pnpm 也不认，用当初安装的方式更新                                                                                                                                   |
+| `SELF_UPDATE_IN_PROJECT`、`SELF_UPDATE_SOURCE`                           | `self-update`：ruleo 装在项目里，或直接跑的源码，按报错里给的命令更新                                                                                                                                      |
+| `SELF_UPDATE_OTHER_MANAGER`                                              | `self-update`：ruleo 是别的包管理器全局安装的，运行报错里给出的命令                                                                                                                                        |
+| `SELF_UPDATE_UNKNOWN_INSTALL`                                            | `self-update`：认不出 ruleo 是怎么装的，pnpm 也不认，用当初安装的方式更新                                                                                                                                  |
 | `SELF_UPDATE_TEMPORARY`                                                  | `self-update`：`npx` 这类临时运行的，下次运行时写上新版本号                                                                                                                                                |
 | `SELF_UPDATE_JSON`                                                       | `self-update`：`--json` 没有和 `--check` 一起用                                                                                                                                                            |
 | `CHANGELOG_INVALID_VERSION`                                              | `changelog`：`--since` 写的不是完整的版本号                                                                                                                                                                |
 | `COMPLETION_PATCH_UNSUPPORTED`                                           | `completion`：装补全要写家目录里的文件，不能只输出补丁，去掉 `--patch`                                                                                                                                     |
 | `COMPLETION_STARTUP_READONLY`                                            | `completion`：启动文件没有写权限，把报错里给出的两行加进去（或加进生成它的配置）                                                                                                                           |
-| `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`，还不行就运行 `pnpm ruleo bug` 提 issue                                                                                |
-| `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了，运行 `pnpm ruleo bug` 提 issue；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈（正在跑的是外部插件时算它的）                                                 |
+| `PLUGIN_CRASHED` 等 `PLUGIN_*`                                           | 插件出错了：修复插件，或从 `ruleo.config.ts` 里去掉它；内置插件出错时升级 `@ruleo/cli`，还不行就运行 `pnpm ruleo bug` 提 issue                                                                             |
+| `INTERNAL`、`UNCAUGHT`                                                   | ruleo 自己出错了，运行 `pnpm ruleo bug` 提 issue；有没被接住的异常，多半来自插件里没有 `await` 的 Promise，加 `--debug` 看堆栈（正在跑的是外部插件时算它的）                                               |
 
 内核的 code 在 `packages/cli/src/core/errors.ts` 的 `ERROR_KINDS` 里，插件自己的（`CHECK_*`、`TURBO_*`、`INFO_*`、`RUN_*`、`CREATE_*`、`GENERATE_*`、`AI_*`、`SELF_UPDATE_*`、`CHANGELOG_*`）在各插件里。

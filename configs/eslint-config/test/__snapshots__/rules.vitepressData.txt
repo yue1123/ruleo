@@ -197,9 +197,9 @@ eslint  error  prefer-spread
 eslint  error  prefer-template
 eslint  error  preserve-caught-error  [{"requireCatchParameter":false,"errorClassNames":[]}]
 eslint  error  radix
-eslint  error  ruleo/no-hit-area-after
 eslint  error  require-await
 oxlint  error  require-yield
+eslint  error  ruleo/no-hit-area-after
 eslint  error  strict  ["never"]
 eslint  error  symbol-description
 oxlint  error  typescript/no-unnecessary-parameter-property-assignment
@@ -231,7 +231,7 @@ eslint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":t
 eslint  error  unicorn/isolated-functions  [{"functions":["makeSynchronous","workerize"],"selectors":[],"comments":["@isolated"],"overrideGlobals":{}}]
 eslint  error  unicorn/logical-assignment-operators  ["always"]
 eslint  error  unicorn/max-nested-calls  [{"max":3}]
-eslint  error  unicorn/name-replacements  [{"replacements":{"props":false},"allowList":{"tsconfigRootDir":true},"ignore":["^ruleo\\.config$"]}]
+eslint  error  unicorn/name-replacements  [{"replacements":{"props":false},"allowList":{"tsconfigRootDir":true}}]
 eslint  error  unicorn/new-for-builtins
 eslint  error  unicorn/no-abusive-eslint-disable
 eslint  error  unicorn/no-accessor-recursion

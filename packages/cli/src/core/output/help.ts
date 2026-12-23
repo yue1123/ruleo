@@ -4,8 +4,8 @@ import type { OptionSpec, PositionalSpec } from '../../api/arguments.ts'
 import type { Registry, RegisteredCommand, RegisteredSubcommand } from '../registry/create.ts'
 
 import { GLOBAL_FLAGS } from '../reserved.ts'
-import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { displayWidth } from '../../api/display-width.ts'
 
 interface HelpArguments {
