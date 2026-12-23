@@ -20,5 +20,5 @@ function isMatch(name: any): boolean {
     <li v-for="user in props.users">{{ isMatch(user) ? user : '' }}</li>
   </ul>
   <!-- expect: vue/no-unused-refs -->
-  <input ref="unusedInput" v-model="keyword" />
+  <input ref="unusedInput" v-model="keyword" aria-label="关键词" />
 </template>

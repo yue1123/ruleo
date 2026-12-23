@@ -1,4 +1,4 @@
-# src/example.d.ts：oxlint 80 条，ESLint 447 条
+# src/example.d.ts：oxlint 80 条，ESLint 446 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @tanstack/query/exhaustive-deps
 eslint  error  @tanstack/query/infinite-query-property-order
@@ -220,7 +220,7 @@ eslint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":t
 eslint  error  unicorn/isolated-functions  [{"functions":["makeSynchronous","workerize"],"selectors":[],"comments":["@isolated"],"overrideGlobals":{}}]
 eslint  error  unicorn/logical-assignment-operators  ["always"]
 eslint  error  unicorn/max-nested-calls  [{"max":3}]
-eslint  error  unicorn/name-replacements  [{"replacements":{"props":false},"allowList":{"tsconfigRootDir":true}}]
+eslint  error  unicorn/name-replacements  [{"replacements":{"props":false},"allowList":{"tsconfigRootDir":true},"ignore":["^ruleo\\.config$"]}]
 eslint  error  unicorn/new-for-builtins
 eslint  error  unicorn/no-abusive-eslint-disable
 eslint  error  unicorn/no-accessor-recursion
@@ -294,7 +294,6 @@ eslint  error  unicorn/no-magic-array-flat-depth
 eslint  error  unicorn/no-mismatched-map-key
 eslint  error  unicorn/no-misrefactored-assignment
 eslint  error  unicorn/no-multiple-promise-resolver-calls
-eslint  error  unicorn/no-named-default
 eslint  error  unicorn/no-negated-array-predicate
 eslint  error  unicorn/no-negated-comparison  [{"checkLogicalExpressions":false}]
 eslint  error  unicorn/no-negated-condition

@@ -8,6 +8,8 @@
 set -eu
 . "$(dirname "$0")/commit-message.sh"
 
+if is_merge_or_rebase; then exit 0; fi
+
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 message=$(commit_message "$1")
 if is_revert "$message"; then exit 0; fi

@@ -1,11 +1,10 @@
 # 限制提交信息的正文：有正文时标题下空一行；正文只能是「- 」列表，最多 5 条
 # 判定逻辑：src/scripts/commit-body.sh；需要判断的要求（简单改动只写标题、每条一句话）写在 fail_text 里，agent 被拦一次就能看到
+# merge、rebase 时不检查，由脚本判断（commit-message.sh 的 is_merge_or_rebase）。不用 lefthook 的 skip: merge：
+# 仓库还没有提交时它会打印一段 git 的「致命错误」
 commit-msg:
   jobs:
     - name: commit-body
       tags: [commit-body]
-      skip:
-        - merge
-        - rebase
       run: sh node_modules/@ruleo/lefthook-config/src/scripts/commit-body.sh {1}
       fail_text: '提交信息要简短：简单改动只写一行标题，不写正文；涉及多处的改动，标题下空一行，用 2～5 条「- 」列出改了哪几点，每条一句话。不要罗列文件名，不要写背景、动机等大段说明'

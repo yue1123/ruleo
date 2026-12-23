@@ -1483,10 +1483,6 @@
     "en": "Disallow calling Promise executor resolver functions more than once on the same execution path.",
     "zh": "禁止在同一执行路径上多次调用 Promise executor 的 resolve/reject 函数"
   },
-  "unicorn/no-named-default": {
-    "en": "Disallow named usage of default import and export.",
-    "zh": "禁止以具名方式使用默认导入和导出"
-  },
   "unicorn/no-negated-array-predicate": {
     "en": "Disallow negated array predicate calls.",
     "zh": "禁止对数组判断方法的结果取反"

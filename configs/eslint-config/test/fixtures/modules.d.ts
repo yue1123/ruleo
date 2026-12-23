@@ -9,6 +9,8 @@ declare module 'lodash-es' {
   export function debounce<F extends (...parameters: never[]) => void>(callback: F, wait: number): F
 }
 
+declare module 'lodash/debounce'
+
 declare module '@tanstack/vue-query' {
   export function useQuery<T>(options: {
     queryKey: readonly unknown[]

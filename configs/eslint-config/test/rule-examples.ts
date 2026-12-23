@@ -161,7 +161,7 @@ export const RULE_EXAMPLES: RuleExampleMeta[] = [
     title: '表单控件要有标签',
     category: '无障碍',
     description:
-      '没有标签的输入框，读屏软件只能读出「编辑框」，用户不知道该填什么；placeholder 输入后就消失，不能代替标签。用 <label> 包住控件，或写 aria-label。',
+      '没有标签的输入框，读屏软件只能读出「编辑框」，用户不知道该填什么；placeholder 输入后就消失，不能代替标签。没写 type 的 <input> 就是文本框，同样要有。用 <label> 包住控件，或写 aria-label。',
   },
   {
     id: 'unknown-classes',

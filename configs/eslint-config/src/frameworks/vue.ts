@@ -2,6 +2,7 @@ import type { Rules, Config } from '../types.ts'
 
 import { pagesDigest } from '../cache-digest.ts'
 import { pluginCustomRules } from '../rules/index.ts'
+import { withImplicitTextInput } from '../rules/implicit-text-input.ts'
 import { GLOB_VUE, GLOB_VUE_PAGES, GLOB_COMPONENTS } from '../globs.ts'
 import { pluginVue, vueTsConfigs, pluginVueA11y, defineConfigWithVueTs } from '../modules.ts'
 
@@ -135,6 +136,15 @@ export function vue(tsconfigRootDir: string): Config[] {
   ])
 }
 
+/** form-control-has-label 包了一层，没写 `type` 的 `<input>` 也检查 */
+const a11yPlugin = {
+  ...pluginVueA11y,
+  rules: {
+    ...pluginVueA11y.rules,
+    'form-control-has-label': withImplicitTextInput(pluginVueA11y.rules['form-control-has-label']),
+  },
+}
+
 /**
  * 无障碍（a11y）规则：eslint-plugin-vuejs-accessibility 的 flat/recommended，只检查模板。
  *
@@ -150,7 +160,7 @@ function a11y(): Config {
   return {
     name: 'ruleo/vue/a11y',
     files: [GLOB_VUE],
-    plugins: { 'vuejs-accessibility': pluginVueA11y },
+    plugins: { 'vuejs-accessibility': a11yPlugin },
     rules: {
       ...Object.fromEntries(recommended),
       // RouterLink 渲染出来就是 <a>，没有文字时读屏软件只能读出地址，和空的 <a> 一样要检查

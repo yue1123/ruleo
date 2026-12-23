@@ -9,7 +9,7 @@
 1. 安装依赖：
 
    ```sh
-   pnpm add -D lefthook @ruleo/lefthook-config
+   pnpm add -D lefthook@~2.2.2 @ruleo/lefthook-config
    ```
 
    再按项目实际使用的工具安装 `oxlint`、`eslint`、`stylelint`、`prettier`，需要密钥扫描时安装 `secretlint`（14 及以上，规则集已内置，不用另装 preset 包）：装了哪个就跑哪个。monorepo 推荐装 `turbo`。这些工具都要装在仓库根目录。

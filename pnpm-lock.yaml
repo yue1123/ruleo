@@ -27,7 +27,7 @@ importers:
         specifier: ^6.53.0
         version: 6.53.0(@clack/prompts@1.9.0)
       lefthook:
-        specifier: ^2.2.2
+        specifier: ~2.2.2
         version: 2.2.2
       oxlint:
         specifier: ^1.90.0
@@ -202,7 +202,7 @@ importers:
         specifier: ^10.14.0
         version: 10.14.0(jiti@2.7.0)
       lefthook:
-        specifier: ^2.2.2
+        specifier: ~2.2.2
         version: 2.2.2
       oxlint:
         specifier: ^1.90.0

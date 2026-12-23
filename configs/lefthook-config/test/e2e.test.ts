@@ -707,6 +707,54 @@ describe('commit-msg', () => {
     expect(result.status, result.output).toBe(0)
   })
 
+  it('解决冲突后提交的 merge 也跳过；merge 结束后照常检查', async () => {
+    const repository = await TemporaryRepository.create()
+    const commitNotes = async (content: string): Promise<void> => {
+      await repository.write('notes.txt', `${content}\n`)
+      await repository.stage('notes.txt')
+      await repository.git('commit', '-q', '-m', `feat: ${content}`)
+    }
+    await commitNotes('base')
+    await repository.git('checkout', '-q', '-b', 'topic')
+    await commitNotes('topic')
+    await repository.git('checkout', '-q', 'main')
+    await commitNotes('main')
+    const conflicted = await repository.git('merge', 'topic')
+    expect(conflicted.status, conflicted.output).not.toBe(0)
+    await repository.write('notes.txt', 'main\ntopic\n')
+    await repository.stage('notes.txt')
+    const merged = await repository.git('commit', '-m', "Merge branch 'topic'\n\n一段说明")
+    expect(merged.status, merged.output).toBe(0)
+    const next = await repository.git('commit', '--allow-empty', '-m', 'test')
+    expect(next.output).toMatch(failedJob('conventional-commits'))
+  })
+
+  it('rebase 时改写提交信息不检查', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('notes.txt', 'a\n')
+    await repository.stage('notes.txt')
+    await repository.git('commit', '-q', '-m', 'feat: a')
+    // 停在这个提交上改写
+    const editor = 'sequence.editor=sed -i.bak s/^pick/edit/'
+    await repository.git('-c', editor, 'rebase', '-i', 'HEAD~1')
+    const result = await repository.git('commit', '--amend', '-m', '随便写的')
+    expect(result.status, result.output).toBe(0)
+    await repository.git('rebase', '--continue')
+    const log = await repository.git('log', '-1', '--format=%s')
+    expect(log.output.trim()).toBe('随便写的')
+  })
+
+  it('仓库的第一次提交：通过时没有输出，不合规照样拦下', async () => {
+    const repository = await TemporaryRepository.create({ initialCommit: false })
+    await repository.stage('.')
+    const blocked = await repository.git('commit', '-q', '-m', 'init')
+    expect(blocked.output).toMatch(failedJob('conventional-commits'))
+    expect(blocked.output).not.toContain('git show')
+    const passed = await repository.git('commit', '-q', '-m', 'chore: init')
+    expect(passed.status, passed.output).toBe(0)
+    expect(passed.output).toBe('')
+  })
+
   it('有冲突的 git revert，解决后 --continue 生成的提交通过', async () => {
     // 没有冲突的 git revert 不触发 commit-msg；有冲突时由 --continue 提交，信息是 git 写的 Revert "…"
     const repository = await TemporaryRepository.create()

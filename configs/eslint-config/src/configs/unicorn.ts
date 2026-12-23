@@ -18,6 +18,8 @@ export function unicorn(): Config[] {
             replacements: { props: false },
             // typescript-eslint 规定的选项名
             allowList: { tsconfigRootDir: true },
+            // ruleo 的配置文件，文件名是固定的
+            ignore: [String.raw`^ruleo\.config$`],
           },
         ],
         'unicorn/filename-case': [
@@ -29,6 +31,9 @@ export function unicorn(): Config[] {
         ],
         'unicorn/import-style': 'off',
         'unicorn/no-array-reduce': 'off',
+        // 会把 export { x as default } 自动改成 export default，和「只用命名导出」相反；这种写法由 configs/project.ts 拦下，
+        // import { default as x } 由 import/no-named-default 检查
+        'unicorn/no-named-default': 'off',
         'unicorn/prefer-top-level-await': 'off',
         'unicorn/single-line-block-comment-style': 'off',
         'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',

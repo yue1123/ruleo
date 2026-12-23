@@ -14,6 +14,8 @@
 set -eu
 . "$(dirname "$0")/commit-message.sh"
 
+if is_merge_or_rebase; then exit 0; fi
+
 MAX_ITEMS=5
 
 message=$(commit_message "$1")

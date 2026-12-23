@@ -3,4 +3,5 @@
 import './style.css'
 import './wide-pages.css'
 
+// eslint-disable-next-line no-restricted-syntax -- VitePress 要求主题入口默认导出
 export { default } from 'vitepress/theme'

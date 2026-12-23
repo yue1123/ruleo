@@ -43,3 +43,13 @@ is_revert() {
 without_revert_lines() {
   grep -vE '^(This reverts commit [0-9a-f]{7,64}(\.|, reversing)|changes made to [0-9a-f]{7,64}\.)$' || true
 }
+
+# is_merge_or_rebase：正在 merge 或 rebase。提交信息是 git 写的，或者照抄原来的提交，不检查。
+# 看 git 目录里的状态文件，不看提交记录：仓库还没有任何提交时也能用；不在 git 仓库里时当作没有
+is_merge_or_rebase() {
+  for state in MERGE_HEAD rebase-merge rebase-apply; do
+    file=$(git rev-parse --git-path "$state" 2>/dev/null) || return 1
+    if [ -e "$file" ]; then return 0; fi
+  done
+  return 1
+}

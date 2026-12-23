@@ -32,6 +32,24 @@ const RESTRICTED_IMPORTS = {
 }
 
 /**
+ * `import('lodash')`：no-restricted-imports 只看静态的 import / export，动态导入用语法选择器拦，范围和上面一致。
+ * 正则里的 `/` 写成 `\\u002F`：选择器用 `/` 包住正则
+ */
+const RESTRICTED_DYNAMIC_IMPORTS = [
+  {
+    selector: String.raw`ImportExpression[source.value=/^(lodash|lodash-es|underscore|ramda)$|^lodash(-es)?\u002F|^lodash\./]`,
+    message: USE_ES_TOOLKIT,
+  },
+  {
+    selector: String.raw`ImportExpression[source.value=/^es-toolkit\u002Fcompat($|\u002F)/]`,
+    message:
+      'es-toolkit/compat 是替换 lodash 用的兼容层，新代码从 es-toolkit 主入口引入（import("es-toolkit")）。',
+  },
+]
+
+const USE_NAMED_EXPORT = '使用命名导出，不要用 export default（命名导出让搜索和重命名更可靠）'
+
+/**
  * 报错分行写：第一行是一句完整的改法（只显示第一行的地方也看得懂），下面逐个列出三步。
  * 每行都以两个空格缩进，在终端的报错列表里和规则名、位置分得开
  */
@@ -74,10 +92,10 @@ export function project(): Config[] {
           'LabeledStatement',
           'TSEnumDeclaration[const=true]',
           'TSExportAssignment',
-          {
-            selector: 'ExportDefaultDeclaration',
-            message: '使用命名导出，不要用 export default（命名导出让搜索和重命名更可靠）',
-          },
+          { selector: 'ExportDefaultDeclaration', message: USE_NAMED_EXPORT },
+          // export { x as default }、export { default } from './x' 也是默认导出
+          { selector: 'ExportSpecifier[exported.name="default"]', message: USE_NAMED_EXPORT },
+          ...RESTRICTED_DYNAMIC_IMPORTS,
         ],
       },
     },
@@ -86,7 +104,12 @@ export function project(): Config[] {
       name: 'ruleo/project/default-export-allowed',
       files: [...GLOB_NODE, GLOB_VUE],
       rules: {
-        'no-restricted-syntax': ['error', 'TSEnumDeclaration[const=true]', 'TSExportAssignment'],
+        'no-restricted-syntax': [
+          'error',
+          'TSEnumDeclaration[const=true]',
+          'TSExportAssignment',
+          ...RESTRICTED_DYNAMIC_IMPORTS,
+        ],
       },
     },
   ]

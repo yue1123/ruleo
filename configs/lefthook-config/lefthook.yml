@@ -14,7 +14,8 @@
 # 只输出失败的 job（它自己的输出 + 「<job>: <fail_text>」），全部通过时什么都不输出。人、Git 客户端、AI agent 都用这一份：
 # - VS Code 等 Git 客户端提交失败时，弹窗只显示错误输出的第一个非空行。去掉 meta（带颜色码的标题框）、成功 job 的输出
 #   和 summary（commit-msg 失败时，前面已经通过的 pre-commit 也会打印一段 summary）后，第一行就是失败规则自己打印的说明
-#   （src/scripts/ 里的脚本都保证失败时第一行是一句完整的话）
+#   （src/scripts/ 里的脚本都保证失败时第一行是一句完整的话）。lefthook 2.3.2 起会在说明前面多打一行，没有选项能关，
+#   所以 peer 只要 2.2.x；test/e2e.test.ts 检查第一行，放宽版本前先看它过不过
 # - 非终端环境（Git 客户端、AI agent）下，这样的输出不带颜色码
 # 使用方想看完整输出：环境变量 LEFTHOOK_OUTPUT（如 LEFTHOOK_OUTPUT=meta,summary,failure,execution_out），
 # 或个人的 lefthook-local.yml。在使用方的 lefthook.yml 里覆盖不了：被 extends 的文件优先级更高
