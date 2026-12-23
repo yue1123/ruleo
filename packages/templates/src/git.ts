@@ -18,8 +18,10 @@ export interface GitOptions {
   signal?: AbortSignal | undefined
 }
 
-interface GitRun {
+export interface GitRun {
   isOk: boolean
+  /** git 的退出码；被信号结束时没有 */
+  exitCode?: number
   stdout: string
   stderr: string
 }
@@ -48,7 +50,7 @@ export async function assertGitAvailable(): Promise<void> {
 }
 
 /** 在 cwd 里运行 git；没装 git、被中断时报错，git 自己失败了由调用方判断 */
-async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Promise<GitRun> {
+export async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Promise<GitRun> {
   try {
     const { stdout, stderr } = await execute('git', gitArguments, {
       cwd,
@@ -58,7 +60,7 @@ async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Prom
       // ls-files 列出整个工作区，默认的 1 MB 不够大时会被当成出错
       maxBuffer: 64 * 1024 * 1024,
     })
-    return { isOk: true, stdout, stderr }
+    return { isOk: true, exitCode: 0, stdout, stderr }
   } catch (error) {
     signal?.throwIfAborted()
     const failed = error as Error & { code?: unknown; stdout: string; stderr: string }
@@ -66,7 +68,12 @@ async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Prom
     if (typeof failed.code === 'string') {
       throw new TemplateError(`没有找到 git，先安装 git 再运行。\n${failed.message}`)
     }
-    return { isOk: false, stdout: failed.stdout, stderr: failed.stderr }
+    return {
+      isOk: false,
+      ...(typeof failed.code === 'number' && { exitCode: failed.code }),
+      stdout: failed.stdout,
+      stderr: failed.stderr,
+    }
   }
 }
 

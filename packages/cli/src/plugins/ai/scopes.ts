@@ -12,8 +12,8 @@ import type { AiState, AiConfig, ScopeLocation } from './state.ts'
 import { redact } from './redact.ts'
 import { hookToolOf } from './ledger.ts'
 import { AUTO_SYNC } from './hook-file.ts'
-import { UsageError } from '../../index.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
+import { UsageError, ruleoCommand } from '../../index.ts'
 import { locate, readConfig, teamRepositoryOf } from './state.ts'
 
 /** 各子命令都用到的上下文 */
@@ -117,9 +117,12 @@ export async function connectedScopes(
   }
   if (found.length === 0) {
     const scopeHint = scope === undefined ? '' : ` --scope ${scope}`
-    throw new UsageError(`先接入团队仓库：pnpm ruleo ai init <git 地址或本地路径>${scopeHint}。`, {
-      code: 'AI_NOT_INITIALIZED',
-    })
+    throw new UsageError(
+      `先接入团队仓库：${ruleoCommand()} ai init <git 地址或本地路径>${scopeHint}。`,
+      {
+        code: 'AI_NOT_INITIALIZED',
+      },
+    )
   }
   return found
 }
@@ -140,7 +143,7 @@ export function requireTeamRepository({ location, config }: ConnectedScope): str
   // 只剩空目录时也算：没有 .git，git 会往上找到别的仓库
   if (existsSync(path.join(directory, '.git'))) return directory
   throw new UsageError(
-    `重新接入：pnpm ruleo ai init ${redact(config.repo)} --force${scopeFlag(location.scope)}（团队仓库的克隆不见了：${directory}）。`,
+    `重新接入：${ruleoCommand()} ai init ${redact(config.repo)} --force${scopeFlag(location.scope)}（团队仓库的克隆不见了：${directory}）。`,
     { code: 'AI_TEAM_REPO_MISSING' },
   )
 }

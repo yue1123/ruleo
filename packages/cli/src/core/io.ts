@@ -10,6 +10,8 @@ export interface Io {
   env: Readonly<Record<string, string | undefined>>
   /** 这个 ruleo 自己在哪（见 Context 的 self） */
   self: Self
+  /** 提示里让人运行的 ruleo 怎么写（见 api/ruleo-command.ts）；不给时是 `pnpm ruleo` */
+  command?: string
   /** stdin 和 stdout 都接着终端时才有 */
   terminal: Terminal | undefined
   /** stdout 接着终端：结果是给人看的，可以上色（stdin 接着管道也不影响） */

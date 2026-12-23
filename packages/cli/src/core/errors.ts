@@ -5,6 +5,8 @@
 
 import type { RuleoLinks } from '../api/context.ts'
 
+import { ruleoCommand } from '../api/ruleo-command.ts'
+
 const ERROR_KINDS = {
   /** 当前目录已经被删除 */
   CWD_NOT_FOUND: 'usage',
@@ -171,8 +173,10 @@ export function documentationUrl(
 /** 出这个错该找谁：`ruleo` 是 ruleo 自己的问题（提示 `ruleo bug`），`plugin` 是外部插件的 */
 export type ReportTarget = { to: 'ruleo' } | { to: 'plugin'; plugin: string }
 
-/** 提示里给的命令：和文档、帮助一样写 pnpm ruleo */
-export const BUG_COMMAND = 'pnpm ruleo bug'
+/** 提示里给的命令 */
+export function bugCommand(): string {
+  return `${ruleoCommand()} bug`
+}
 
 /**
  * 只在多半是 ruleo 自己的问题时提示去提 issue：`internal`、内置插件运行时出的错，以及 CliError 以外的异常。

@@ -11,6 +11,7 @@ import path from 'node:path'
 import { rm } from 'node:fs/promises'
 
 import { writeJson } from './files.ts'
+import { ruleoCommand } from '../../index.ts'
 import { aiHome, readJson } from './state.ts'
 
 type Approvals = Record<string, Record<string, string[]>>
@@ -34,7 +35,7 @@ function approvalsFile(): string {
 async function readApprovals(): Promise<Approvals> {
   const value = await readJson(
     approvalsFile(),
-    (file) => `删掉 ${file}，再重新运行 pnpm ruleo ai approve`,
+    (file) => `删掉 ${file}，再重新运行 ${ruleoCommand()} ai approve`,
   )
   return (value ?? {}) as Approvals
 }

@@ -26,7 +26,7 @@ import { collectEdits } from './push-edits.ts'
 import { commitOf, revisionOf } from './git.ts'
 import { readState, displayPath } from './state.ts'
 import { sha, toPosix, writeJson, tryReadJson } from './files.ts'
-import { defineRun, UsageError, findSecrets } from '../../index.ts'
+import { defineRun, UsageError, ruleoCommand, findSecrets } from '../../index.ts'
 import { onlyScope, rejectEmpty, describeScope, requireTeamRepository } from './scopes.ts'
 import {
   merge,
@@ -139,7 +139,7 @@ async function prepare(
       if (merged === undefined) {
         conflicts.push({
           file,
-          message: `另存你的改动，运行 pnpm ruleo ai pull --force 换成团队最新的，再改一遍后推：团队也改了 ${origin} 的同一处，合不上。`,
+          message: `另存你的改动，运行 ${ruleoCommand()} ai pull --force 换成团队最新的，再改一遍后推：团队也改了 ${origin} 的同一处，合不上。`,
         })
       } else if (merged.equals(theirs)) {
         notes.push(`${origin} 团队已经有了，不用推。`)
@@ -304,7 +304,7 @@ async function report({ mode, env, signal }: AiContext, outcome: Outcome): Promi
     lines.push(
       `推好了：分支 ${pushed.branch}`,
       url === undefined ? '到团队仓库的网页上为它建合并请求。' : `打开这个链接建合并请求：${url}`,
-      '合并以后运行 pnpm ruleo ai pull，你改过的就和团队的一样了。',
+      `合并以后运行 ${ruleoCommand()} ai pull，你改过的就和团队的一样了。`,
     )
   } else if (isDryRun && difference !== undefined) {
     lines.push(visible(difference), '', '（--dry-run：什么都没有推）')

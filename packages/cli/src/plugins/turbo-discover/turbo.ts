@@ -12,8 +12,8 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 
 import type { DeclaredTask } from './types.ts'
 
-import { isRecord } from '../../index.ts'
 import { DiscoverError } from './settings.ts'
+import { isRecord, ruleoCommand } from '../../index.ts'
 
 const run = promisify(execFile)
 
@@ -66,7 +66,7 @@ export function findRoot(cwd: string): string {
   const root = findTurboRoot(cwd)
   if (root !== undefined) return root
   throw new DiscoverError(
-    '没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 pnpm ruleo turbo-discover。',
+    `没找到 turbo.json（或 turbo.jsonc）：在 Turborepo 仓库里运行 ${ruleoCommand()} turbo-discover。`,
     { code: 'TURBO_CONFIG_NOT_FOUND' },
   )
 }
@@ -139,7 +139,7 @@ class TurboFailure extends DiscoverError {
 
   constructor(stderr: string, stdout: string) {
     super(
-      `turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 pnpm ruleo turbo-discover。\n${stderr}${stdout}`,
+      `turbo 运行失败：先在仓库根目录直接运行 turbo（如 turbo run build --dry），按它的报错修好配置后再运行 ${ruleoCommand()} turbo-discover。\n${stderr}${stdout}`,
       { code: 'TURBO_FAILED' },
     )
     this.stderr = stderr

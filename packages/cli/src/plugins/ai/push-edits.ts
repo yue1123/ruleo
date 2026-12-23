@@ -27,10 +27,10 @@ import { findVersion } from './git-push.ts'
 import { addHooks } from './hook-targets.ts'
 import { readState, otherScopes } from './state.ts'
 import { TOOLS, resourceDirectories } from './tools.ts'
-import { UsageError, compareStrings } from '../../index.ts'
 import { sha, readMaybe, relativeInside } from './files.ts'
 import { parseRule, renderRule, ruleNameOf } from './rules.ts'
 import { activeTools, requireTeamRepository } from './scopes.ts'
+import { UsageError, ruleoCommand, compareStrings } from '../../index.ts'
 
 export interface Edit {
   /** 本地文件的绝对路径 */
@@ -258,7 +258,7 @@ function mergeSameOrigin(found: (Edit | Rejected)[]): Collected {
     for (const { file } of group) {
       rejected.push({
         file,
-        message: `写明推哪一份：pnpm ruleo ai push <文件>。${origin} 在几个工具里改得不一样。`,
+        message: `写明推哪一份：${ruleoCommand()} ai push <文件>。${origin} 在几个工具里改得不一样。`,
       })
     }
   }

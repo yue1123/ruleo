@@ -5,7 +5,7 @@ import { styleText, stripVTControlCharacters } from 'node:util'
 import type { Place, Change, Manual, Update, ListData, Candidate, ManualPlace } from './types.ts'
 
 import { DEFAULT_CATALOG } from './workspace-file.ts'
-import { displayWidth, compareStrings } from '../../index.ts'
+import { ruleoCommand, displayWidth, compareStrings } from '../../index.ts'
 
 type Style = 'bold' | 'cyan' | 'dim' | 'green' | 'red'
 type Paint = (style: Style, text: string) => string
@@ -243,13 +243,13 @@ export function formatList(data: ListData, extractable: number, style: UpdateSty
     updates.filter((update) => update.status === status)
   const compatible = pick('compatible')
   const hints = [
-    ...(compatible.length > 0 ? ['升级不跨大版本的：pnpm ruleo deps update --minor'] : []),
+    ...(compatible.length > 0 ? [`升级不跨大版本的：${ruleoCommand()} deps update --minor`] : []),
     ...(updates.some(({ status }) => status !== 'blocked')
-      ? ['升级其中几个：pnpm ruleo deps update <依赖名…>']
+      ? [`升级其中几个：${ruleoCommand()} deps update <依赖名…>`]
       : []),
     ...(extractable > 0
       ? [
-          `${String(extractable)} 个依赖在几个包里重复写了版本，可以提取到 catalog：pnpm ruleo deps catalog`,
+          `${String(extractable)} 个依赖在几个包里重复写了版本，可以提取到 catalog：${ruleoCommand()} deps catalog`,
         ]
       : []),
     ...(ignored.length > 0 ? [`没有查 ignoreDependencies 里的：${ignored.join('、')}`] : []),
@@ -277,7 +277,7 @@ export function formatUpdated(
   return [
     ...updateSection('升级了', updated, style),
     ...updateSection('跳过，暂时不能升', blocked, style),
-    ...(updated.length > 0 ? ['接着跑一遍检查：pnpm ruleo check'] : []),
+    ...(updated.length > 0 ? [`接着跑一遍检查：${ruleoCommand()} check`] : []),
   ].join('\n\n')
 }
 
@@ -310,7 +310,7 @@ export function formatCatalog(
   // 刚提取过的不再重复怎么提取：剩下的是使用者没选的，或版本不一致的
   const hints = [
     ...(extracted.length === 0 && consistent.length > 0
-      ? ['提取其中几个：pnpm ruleo deps catalog <依赖名…>；提取全部版本一致的：--all']
+      ? [`提取其中几个：${ruleoCommand()} deps catalog <依赖名…>；提取全部版本一致的：--all`]
       : []),
     ...(mixed.length > 0 ? ['版本不一致的，加 --highest 统一成最高的那个'] : []),
   ]

@@ -14,7 +14,7 @@ import { aiHome } from './state.ts'
 import { redact } from './redact.ts'
 import { editBlock } from './blocks.ts'
 import { tryReadText, writeFileSafely } from './files.ts'
-import { UsageError, unreachableHint } from '../../index.ts'
+import { UsageError, ruleoCommand, unreachableHint } from '../../index.ts'
 
 const execute = promisify(execFile)
 
@@ -299,7 +299,7 @@ export async function refreshTeamRepository(
   if (found === undefined) throw referenceNotFound(pin.ref)
   if (pin.commit !== undefined && found.commit !== pin.commit) {
     warnings.push(
-      `要用新的就重新运行 pnpm ruleo ai pin ${pin.ref}：${pin.ref} 指向了别的提交，现在还用固定时的 ${pin.commit.slice(0, 7)}。`,
+      `要用新的就重新运行 ${ruleoCommand()} ai pin ${pin.ref}：${pin.ref} 指向了别的提交，现在还用固定时的 ${pin.commit.slice(0, 7)}。`,
     )
   }
   await reset(directory, pin.commit ?? found.commit, context)

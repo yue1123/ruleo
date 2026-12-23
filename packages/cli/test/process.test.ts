@@ -532,7 +532,17 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
   ])('%s 管的是全局安装本身：不交', (_, argv) => {
     const { status, stdout } = runBin(project({ ...PROCESS_PROJECT, ...fakeRuleo() }), argv)
     expect(status).toBe(0)
-    expect(stdout).toContain('用法：pnpm ruleo')
+    // 正在运行的是全局的那份：提示里的命令也按它写
+    expect(stdout).toContain('用法：ruleo ')
+  })
+
+  it('提示里的命令：装在项目里的写 pnpm ruleo，只有全局安装的写 ruleo', () => {
+    const cwd = project(PROCESS_PROJECT)
+    const unknown = runBin(cwd, ['nope'])
+    expect(unknown.stderr).toContain('运行 ruleo --help 查看所有命令')
+    expect(unknown.stderr).not.toContain('pnpm ruleo')
+    linkRuleo(cwd, PACKAGE_ROOT)
+    expect(runBin(cwd, ['nope']).stderr).toContain('运行 pnpm ruleo --help 查看所有命令')
   })
 
   it('设了 RULEO_USE_GLOBAL：用正在运行的这一份', () => {
@@ -567,7 +577,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
       const cwd = withCommands(['check'])
       const { status, stdout, stderr } = runBin(cwd, ['info', '--help', '--debug'])
       expect(status).toBe(0)
-      expect(stdout).toContain('用法：pnpm ruleo info')
+      expect(stdout).toContain('用法：ruleo info')
       expect(stderr.split('\n', 1)[0]).toBe(
         `[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}）没有 info 这条命令`,
       )

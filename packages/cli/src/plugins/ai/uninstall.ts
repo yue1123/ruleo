@@ -22,9 +22,9 @@ import { hasUnresolved } from './plan.ts'
 import { emptyDesired } from './desired.ts'
 import { forgetApprovals } from './approvals.ts'
 import { TOOLS, TOOL_IDS, labelsOf } from './tools.ts'
-import { defineRun, UsageError } from '../../index.ts'
 import { ownersOf, ledgerFiles, splitLedger } from './ledger.ts'
 import { readState, otherScopes, removeScope } from './state.ts'
+import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
 import { activeTools, describeScope, selectedTools, connectedScopes } from './scopes.ts'
 
 interface Target extends ConnectedScope {
@@ -136,7 +136,7 @@ function requireConnected(tool: ToolId, targets: Target[]): void {
   const others = TOOL_IDS.filter((item) => targets.some(({ tools }) => tools.includes(item)))
   throw new UsageError(
     isExcluded
-      ? `不用再卸载：${label} 已经卸载过了，要装回来运行 pnpm ruleo ai install --tool ${tool}。`
+      ? `不用再卸载：${label} 已经卸载过了，要装回来运行 ${ruleoCommand()} ai install --tool ${tool}。`
       : `换成接入过的工具（${others.length === 0 ? '现在一个都没有' : others.join('、')}）：${label} 没有接入过，没有可以卸载的。`,
     { code: 'AI_TOOL_NOT_CONNECTED' },
   )

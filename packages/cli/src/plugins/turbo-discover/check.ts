@@ -7,8 +7,8 @@ import type { Result } from '../../index.ts'
 
 import { discover } from './discover.ts'
 import { isTurboRoot } from './turbo.ts'
-import { defineRun } from '../../index.ts'
 import { formatReport } from './report.ts'
+import { defineRun, ruleoCommand } from '../../index.ts'
 
 /**
  * 这些文件决定发现程序的结论：脚本、turbo 的配置、tsc 输出到哪里。
@@ -42,7 +42,7 @@ export const run = defineRun<CheckArguments>(async ({ args, root, signal, worksp
   return {
     ok: false,
     issues: suspicious.map((script) => ({
-      message: `按下面「配置可疑」的改法修改 turbo 配置（pnpm ruleo turbo-discover --patch 输出补丁）：${script.package}#${script.script} ${script.problem ?? ''}`,
+      message: `按下面「配置可疑」的改法修改 turbo 配置（${ruleoCommand()} turbo-discover --patch 输出补丁）：${script.package}#${script.script} ${script.problem ?? ''}`,
       rule: 'turbo-discover',
     })),
     data: result,

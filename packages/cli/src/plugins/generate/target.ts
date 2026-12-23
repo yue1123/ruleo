@@ -7,6 +7,7 @@ import type { newArguments } from './index.ts'
 import type { Context, Framework, WorkspacePackage } from '../../index.ts'
 
 import { generateError } from './errors.ts'
+import { ruleoCommand } from '../../index.ts'
 
 type NewContext = Context<typeof newArguments>
 
@@ -77,6 +78,6 @@ async function targetPackage({ args, cwd, workspace }: NewContext): Promise<Work
   if (found !== undefined) return found
   throw generateError(
     'UNKNOWN_PACKAGE',
-    `把 --package ${input} 换成仓库里的包名或相对根目录的目录：没有这个包，pnpm ruleo info 列出所有包。`,
+    `把 --package ${input} 换成仓库里的包名或相对根目录的目录：没有这个包，${ruleoCommand()} info 列出所有包。`,
   )
 }

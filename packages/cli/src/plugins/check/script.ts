@@ -26,7 +26,7 @@ import { isRecord, UsageError } from '../../index.ts'
 
 type CheckContext = Context<typeof checkArguments>
 
-/** 一个包里这个脚本跑得怎么样；`output` 只有失败时才带 */
+/** 一个包里这个脚本跑得怎么样；`output` 只有失败、或者通过但有警告时才带 */
 interface PackageRun {
   name: string
   dir: string
@@ -36,9 +36,24 @@ interface PackageRun {
   output?: string
 }
 
+interface ScriptOptions {
+  /**
+   * 这个脚本的工具会报警告、退出码却是 0（漏翻译、没人用的文件）：通过时也看输出，有警告就留下来。
+   * 其他脚本不看：警告已经算失败（lint），或输出里的字是项目自己打印的（test）
+   */
+  hasWarnings?: boolean
+}
+
+/** 工具汇总里的警告数：x18n 的 `8 warnings`、stylelint 和 dependency-cruiser 的 `(0 errors, 1 warnings)` */
+const WARNING_COUNT = /\b(?<count>[1-9]\d*) warnings?\b/u
+
 const TURBO_CONFIG_FILES = ['turbo.json', 'turbo.jsonc']
 
-export async function runScript(context: CheckContext, script: string): Promise<Result> {
+export async function runScript(
+  context: CheckContext,
+  script: string,
+  { hasWarnings = false }: ScriptOptions = {},
+): Promise<Result> {
   const { args, root, workspace } = context
   const all = await workspace.packages()
   const hasTurbo = TURBO_CONFIG_FILES.some((name) => existsSync(path.join(root, name)))
@@ -63,16 +78,21 @@ export async function runScript(context: CheckContext, script: string): Promise<
   if (targets.length + declaredOnly.length === 0) return nothingToRun()
   return exclusive(context, async () => {
     const viaTurbo = hasTurbo
-      ? await runWithTurbo(context, script, { all, wanted: [...declaredOnly, ...targets] })
+      ? await runWithTurbo(context, script, {
+          all,
+          wanted: [...declaredOnly, ...targets],
+          hasWarnings,
+        })
       : []
     const confirmed = new Set(
       viaTurbo.filter((item) => item.script === undefined).map((item) => item.dir),
     )
     const rest = targets.filter((target) => !confirmed.has(target.dir))
-    const runs = [...viaTurbo, ...(await runInEachPackage(context, script, rest))]
+    const runs = [...viaTurbo, ...(await runInEachPackage(context, script, rest, { hasWarnings }))]
     if (runs.length === 0) return nothingToRun()
     const runner = viaTurbo.length === 0 ? 'pnpm' : rest.length === 0 ? 'turbo' : 'mixed'
     const order = all.map((item) => item.dir)
+    warnAbout(context, script, runs)
     return toResult(
       script,
       runner,
@@ -122,6 +142,22 @@ function skipped(script: string, reason: string): Result {
   return { ok: true, text: `  跳过：${reason}`, data: { script, skipped: reason, packages: [] } }
 }
 
+/** 通过但有警告的包：打一条警告，状态行就是 ⚠ 而不是 ✓，退出码不变 */
+function warnAbout({ log }: CheckContext, script: string, runs: PackageRun[]): void {
+  for (const run of runs) {
+    if (!run.ok || run.output === undefined) continue
+    const count = WARNING_COUNT.exec(run.output)?.groups?.count ?? ''
+    log.warn(`${label(run)}的 ${run.script ?? script} 通过了，但有 ${count} 个警告`)
+  }
+}
+
+/** 通过的包：有警告时带上输出 */
+function passed(run: { name: string; dir: string }, output: string | undefined): PackageRun {
+  return output !== undefined && WARNING_COUNT.test(output)
+    ? { ...run, ok: true, output }
+    : { ...run, ok: true }
+}
+
 /** 这次是怎么跑的；`mixed` 是一部分包经 turbo、turbo 没有安排的包用 pnpm */
 type Runner = 'mixed' | 'pnpm' | 'turbo'
 
@@ -133,7 +169,8 @@ function toResult(script: string, runner: Runner, runs: PackageRun[]): Result {
       message: `按下面的输出修复 ${label(run)}的 ${run.script ?? script} 报错。`,
     })),
     data: { script, runner, packages: runs },
-    text: failed
+    text: runs
+      .filter((run) => run.output !== undefined)
       .map((run) => {
         const other = run.script === undefined ? '' : `的 ${run.script}`
         return `  ${label(run)}${other}：\n${indent(run.output ?? '')}`
@@ -200,12 +237,16 @@ function turboFailed(script: string, problem: string, output: string): UsageErro
 
 /**
  * 经 turbo 运行，只给出确实跑过的包，加上失败的其他任务；`wanted` 里 turbo 没有安排的不在结果里，由调用方处理。
- * `--output-logs=errors-only` 只打印失败任务的输出，`--log-prefix=task` 让每行带上 `包名:脚本: `，据此认出是哪个任务。
+ * `--output-logs=errors-only` 只打印失败任务的输出（要看警告时用 full，命中缓存的也会重放），`--log-prefix=task` 让每行带上 `包名:脚本: `，据此认出是哪个任务。
  */
 async function runWithTurbo(
   context: CheckContext,
   script: string,
-  { all, wanted }: { all: WorkspacePackage[]; wanted: WorkspacePackage[] },
+  {
+    all,
+    wanted,
+    hasWarnings,
+  }: { all: WorkspacePackage[]; wanted: WorkspacePackage[]; hasWarnings: boolean },
 ): Promise<PackageRun[]> {
   const { root, signal, progress } = context
   const binary = path.join(root, 'node_modules/.bin/turbo')
@@ -225,7 +266,7 @@ async function runWithTurbo(
     // 直接写任务的全名，不用 --filter 选：目录、包名里可能有 filter 语法认的字符
     ...selected.map((task) => task.id),
     '--continue',
-    '--output-logs=errors-only',
+    `--output-logs=${hasWarnings ? 'full' : 'errors-only'}`,
     '--log-prefix=task',
     '--log-order=grouped',
     // 设了 FORCE_COLOR 时前缀里会夹着颜色码，认不出来
@@ -235,9 +276,19 @@ async function runWithTurbo(
     `经 turbo 在 ${String(selected.length)} 个包里运行 ${script}`,
     () => capture(binary, parameters, { cwd: root, signal }),
   )
-  if (code === 0) {
-    return selected.map(({ id, dir }) => ({ name: nameOf(all, dir, id), dir, ok: true }))
+  const lines = stdout.split('\n')
+  const logOf = ({ id }: TurboTask): string => {
+    const prefix = `${id.replace('#', ':')}: `
+    return cleanTurboLog(
+      lines.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length)),
+    )
   }
+  const passedRun = (task: TurboTask): PackageRun =>
+    passed(
+      { name: nameOf(all, task.dir, task.id), dir: task.dir },
+      hasWarnings ? logOf(task) : undefined,
+    )
+  if (code === 0) return selected.map((task) => passedRun(task))
 
   // 哪些任务失败看 turbo 最后的汇总。没有汇总是没跑起来；数目对不上是中途被结束（内存不够等），
   // 没轮到的任务也不在失败的里面，不能说它们通过了
@@ -255,23 +306,17 @@ async function runWithTurbo(
     throw turboFailed(script, '没有跑完', output)
   }
 
-  const lines = stdout.split('\n')
-  const logOf = ({ id }: TurboTask): string[] => {
-    const prefix = `${id.replace('#', ':')}: `
-    return lines.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length))
-  }
   return planned
     .filter((task) => isWanted(task) || failed.includes(task))
     .map((task) => {
-      const { id, dir } = task
-      const run = {
-        name: nameOf(all, dir, id),
-        dir,
+      if (!failed.includes(task)) return passedRun(task)
+      return {
+        name: nameOf(all, task.dir, task.id),
+        dir: task.dir,
         ...(task.script !== script && { script: task.script }),
+        ok: false,
+        output: logOf(task),
       }
-      return failed.includes(task)
-        ? { ...run, ok: false, output: cleanTurboLog(logOf(task)) }
-        : { ...run, ok: true }
     })
 }
 
@@ -300,6 +345,7 @@ async function runInEachPackage(
   { signal, progress }: CheckContext,
   script: string,
   targets: WorkspacePackage[],
+  { hasWarnings = false }: ScriptOptions = {},
 ): Promise<PackageRun[]> {
   if (targets.length === 0) return []
   const runs = new Map<WorkspacePackage, PackageRun>()
@@ -321,7 +367,9 @@ async function runInEachPackage(
           : output
       runs.set(
         target,
-        code === 0 ? { name, dir, ok: true } : { name, dir, ok: false, output: explained },
+        code === 0
+          ? passed({ name, dir }, hasWarnings ? output : undefined)
+          : { name, dir, ok: false, output: explained },
       )
     }
   }

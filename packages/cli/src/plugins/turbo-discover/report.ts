@@ -4,6 +4,7 @@
 
 import type { Fix, Verdict, Category, ScriptReport, DiscoverResult } from './types.ts'
 
+import { ruleoCommand } from '../../index.ts'
 import { SETTINGS_KEY, OVERRIDE_HELP } from './settings.ts'
 
 const CATEGORY_LABELS: Record<Category, string> = {
@@ -50,7 +51,7 @@ export function formatReport(result: DiscoverResult, options: ReportOptions = {}
   if (result.fixes.some((fix) => fix.kind === 'turbo-json')) {
     lines.push(
       '',
-      '上面对 turbo.json 的改法可以直接拿到补丁：pnpm ruleo turbo-discover --patch > turbo.patch，再 git apply turbo.patch。',
+      `上面对 turbo.json 的改法可以直接拿到补丁：${ruleoCommand()} turbo-discover --patch > turbo.patch，再 git apply turbo.patch。`,
     )
   }
 

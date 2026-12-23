@@ -26,6 +26,12 @@ export type CreateErrorCode =
   | 'MANIFEST_INVALID'
   // 组合和写入：模板的层之间冲突、写不进去、没有 git
   | 'WRITE_FAILED'
+  // upgrade-template：没记下来源、记坏了、没记提交、工作区不干净、合并或写入失败
+  | 'NO_PROVENANCE'
+  | 'PROVENANCE_INVALID'
+  | 'NO_BASE'
+  | 'DIRTY'
+  | 'UPGRADE_FAILED'
 
 export function createError(code: CreateErrorCode, message: string, cause?: unknown): UsageError {
   return new UsageError(message, { code: `CREATE_${code}`, cause })
@@ -61,7 +67,7 @@ export async function asCreateError<Value>(
  * 写了参数、值却是空的：多半是脚本里的变量没有值。空的 ref 是远端的 HEAD、空的目录就是当前目录，都会悄悄弄错
  */
 export function rejectEmpty(
-  name: 'directory' | 'ref' | 'source' | 'template',
+  name: 'directory' | 'from' | 'ref' | 'source' | 'template',
   value: string | undefined,
 ): void {
   if (value?.trim() !== '') return

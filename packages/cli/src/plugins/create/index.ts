@@ -35,6 +35,24 @@ export const createArguments = defineArguments({
   },
 })
 
+export const upgradeArguments = defineArguments({
+  options: {
+    source: {
+      type: 'string',
+      description:
+        '模板仓库：git 地址或本地目录；不写时用 ruleo.config.ts 的 generate.source，再其次是创建项目时记下的',
+    },
+    ref: {
+      type: 'string',
+      description: '升级到模板仓库的哪个分支、tag 或 commit，默认是创建时用的 ref，其次 main',
+    },
+    from: {
+      type: 'string',
+      description: '项目现在对应模板仓库的哪个 commit，默认是创建时记下的；没记下时要写',
+    },
+  },
+})
+
 export const create = definePlugin({
   name: 'create',
   apiVersion: 1,
@@ -45,6 +63,11 @@ export const create = definePlugin({
       standalone: true,
       args: createArguments,
       run: () => import('./create.ts'),
+    },
+    'upgrade-template': {
+      description: '让已经创建的项目跟上新的模板：把模板的改动合并进来，两边都改过的报出来',
+      args: upgradeArguments,
+      run: () => import('./upgrade.ts'),
     },
   },
 })

@@ -23,10 +23,10 @@ import { literalVariables } from './mcp.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TRANSPORTS } from './tools.ts'
 import { holdSkills } from './skill-targets.ts'
-import { compareStrings } from '../../index.ts'
 import { requireTeamRepository } from './scopes.ts'
 import { hookToolOf, mergeLedgers } from './ledger.ts'
 import { readMaybe, relativeInside } from './files.ts'
+import { ruleoCommand, compareStrings } from '../../index.ts'
 import { applyPlan, keptDirectories } from './write-plan.ts'
 import { writeLauncher, removeLauncher } from './launcher.ts'
 import { writeState, otherScopes, writeConfig } from './state.ts'
@@ -43,7 +43,7 @@ export async function desiredOf(
   const team = await readTeam(requireTeamRepository(scope))
   const { content, missing, ...distribution } = distribute(team, scope.config.roles ?? [])
   for (const role of missing) {
-    log.warn(`运行 pnpm ruleo ai role 重新选：团队仓库里没有角色 ${role} 了，按没选它处理。`)
+    log.warn(`运行 ${ruleoCommand()} ai role 重新选：团队仓库里没有角色 ${role} 了，按没选它处理。`)
   }
   const { config, location } = scope
   const desired = desiredFor(content, tools, location)

@@ -57,20 +57,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   // 写完文件还要用 git：现在就确认，免得没装 git 时留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」
   await assertGitAvailable()
 
-  const { files, packageJsons } = composeTemplate(
-    options.templateRoot,
-    options.template,
-    options.templateFiles,
-  )
-  const output = new Map(files)
-  for (const [file, packageJson] of packageJsons) {
-    const finalized =
-      file === PACKAGE_JSON
-        ? withProvenance({ ...packageJson, name: projectName }, options.template, options.origin)
-        : packageJson
-    const json = JSON.stringify(normalizePackageJson(finalized), undefined, 2)
-    output.set(file, Buffer.from(`${json}\n`))
-  }
+  const output = renderTemplate({ ...options, projectName })
 
   try {
     mkdirSync(targetDirectory, { recursive: true })
@@ -92,6 +79,34 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     files: [...output].map(([file]) => file).toSorted(compareStrings),
     gitInitialized: !isInsideRepository,
   }
+}
+
+export interface RenderOptions extends Pick<
+  GenerateOptions,
+  'origin' | 'template' | 'templateFiles' | 'templateRoot'
+> {
+  /** 写进根目录 package.json 的 name */
+  projectName: string
+}
+
+/** 模板生成的项目有哪些文件、内容是什么，不写文件。键是相对项目根目录的路径（用 / 分隔） */
+export function renderTemplate(options: RenderOptions): Map<string, Buffer> {
+  const { templateRoot, template, templateFiles, projectName, origin } = options
+  const { files, packageJsons } = composeTemplate(templateRoot, template, templateFiles)
+  const output = new Map(files)
+  for (const [file, packageJson] of packageJsons) {
+    const finalized =
+      file === PACKAGE_JSON
+        ? withProvenance({ ...packageJson, name: projectName }, template, origin)
+        : packageJson
+    output.set(file, packageJsonContent(finalized))
+  }
+  return output
+}
+
+/** 写进文件的样子：name 在最前面，依赖排序，两格缩进 */
+export function packageJsonContent(packageJson: Record<string, unknown>): Buffer {
+  return Buffer.from(`${JSON.stringify(normalizePackageJson(packageJson), undefined, 2)}\n`)
 }
 
 export function validateProjectName(name: string): void {

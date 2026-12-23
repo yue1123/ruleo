@@ -20,6 +20,7 @@ import { visible } from './visible.ts'
 import { shellWord } from './shell.ts'
 import { AUTO_SYNC } from './hook-file.ts'
 import { describeScope } from './scopes.ts'
+import { ruleoCommand } from '../../index.ts'
 import { displayPath, teamRepositoryOf } from './state.ts'
 import { RULES_BLOCK_END, RULES_BLOCK_START } from './rules.ts'
 
@@ -84,7 +85,8 @@ export async function settingsResult(
 
 /** 这一处要人处理时的说明（第一句是改法）；不用处理时 undefined */
 function messageOf(change: AiChangeJson, action: AiJson['action']): string | undefined {
-  const retry = action === 'uninstall' ? 'pnpm ruleo ai uninstall' : 'pnpm ruleo ai pull'
+  const retry =
+    action === 'uninstall' ? `${ruleoCommand()} ai uninstall` : `${ruleoCommand()} ai pull`
   const isEntry = change.kind === 'mcp' || change.kind === 'hook'
   const label = change.kind === 'hook' ? 'hook' : 'MCP 条目'
   const entry = isEntry ? `${label} ${change.name ?? ''}` : '这个文件'
@@ -123,14 +125,14 @@ function messageOf(change: AiChangeJson, action: AiJson['action']): string | und
 /** 团队有、这次故意没写的：要使用者自己看过 */
 function heldMessage({ action, kind, name = '', outdated }: AiChangeJson): string {
   if (action === 'deferred') {
-    return `运行 pnpm ruleo ai pull 写进去：自动同步不写新增的、改过的本地 MCP 服务（${name}），它会在你的机器上执行命令。`
+    return `运行 ${ruleoCommand()} ai pull 写进去：自动同步不写新增的、改过的本地 MCP 服务（${name}），它会在你的机器上执行命令。`
   }
   if (kind === 'skill') {
     const state = outdated === true ? '内容变了，在用的还是原来的版本' : '你还没有同意，没有写'
-    return `运行 pnpm ruleo ai approve ${visible(shellWord(`skill:${name}`))} 看过内容再同意：团队的 skill ${visible(name)} 里有会自动执行的内容，${state}。`
+    return `运行 ${ruleoCommand()} ai approve ${visible(shellWord(`skill:${name}`))} 看过内容再同意：团队的 skill ${visible(name)} 里有会自动执行的内容，${state}。`
   }
   const state = outdated === true ? '内容变了，在用的还是你同意过的旧版本' : '你还没有同意'
-  return `运行 pnpm ruleo ai approve ${name} 看过内容再同意：团队的 hook ${name} ${state}。`
+  return `运行 ${ruleoCommand()} ai approve ${name} 看过内容再同意：团队的 hook ${name} ${state}。`
 }
 
 /** 改的是文件里的哪一部分：写明白，免得以为整个文件被新增或删掉；整个文件时是空的 */
@@ -148,11 +150,25 @@ function summaryVerb({ action, dryRun }: Report): string {
 }
 
 /** 只改 ruleo 自己的设置、不写工具文件的子命令：接下来做什么 */
-const NEXT_STEPS: Partial<Record<AiJson['action'], string>> = {
-  init: '接入了。运行 pnpm ruleo ai pull 把团队的内容写进上面这些工具。',
-  pin: '固定好了。运行 pnpm ruleo ai pull 换成这个版本的内容。',
-  role: '运行 pnpm ruleo ai pull 按选的角色同步。',
-  unpin: '解除了固定。运行 pnpm ruleo ai pull 换成默认分支的内容。',
+function nextStep(action: AiJson['action']): string | undefined {
+  const pull = `${ruleoCommand()} ai pull`
+  switch (action) {
+    case 'init': {
+      return `接入了。运行 ${pull} 把团队的内容写进上面这些工具。`
+    }
+    case 'pin': {
+      return `固定好了。运行 ${pull} 换成这个版本的内容。`
+    }
+    case 'role': {
+      return `运行 ${pull} 按选的角色同步。`
+    }
+    case 'unpin': {
+      return `解除了固定。运行 ${pull} 换成默认分支的内容。`
+    }
+    default: {
+      return undefined
+    }
+  }
 }
 
 /** 选了哪些角色；团队仓库里没有角色时不提。`isListing`（不带参数的 ai role）：选过了也列出还有哪些 */
@@ -165,7 +181,7 @@ function rolesText(
     return `${roles.join('、')}${others.length === 0 ? '' : `（还可以选 ${others.join('、')}）`}`
   }
   if (availableRoles.length === 0) return undefined
-  return `没选（有 ${availableRoles.join('、')}，运行 pnpm ruleo ai role <角色> 选）`
+  return `没选（有 ${availableRoles.join('、')}，运行 ${ruleoCommand()} ai role <角色> 选）`
 }
 
 const PIN_KINDS: Record<Pin['kind'], string> = { branch: '分支', commit: '提交', tag: 'tag' }
@@ -194,7 +210,7 @@ function scopeLines(scope: AiScopeJson, { action, dryRun }: Report, paint: Paint
   }
   if (scope.autoSyncInactive.length > 0) {
     lines.push(
-      `  自动同步没有生效 ${labelsOf(scope.autoSyncInactive)}（hook 没写进去，运行 pnpm ruleo ai pull 写入或看原因）`,
+      `  自动同步没有生效 ${labelsOf(scope.autoSyncInactive)}（hook 没写进去，运行 ${ruleoCommand()} ai pull 写入或看原因）`,
     )
   }
   const roles = rolesText(scope, action === 'role' && dryRun)
@@ -218,7 +234,7 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
     (report.action === 'role' && report.dryRun) ||
     (report.action === 'auto-sync' && changes.length === 0)
   if (isShown) return lines.join('\n')
-  const next = NEXT_STEPS[report.action]
+  const next = nextStep(report.action)
   if (next !== undefined) {
     lines.push('', next)
     return lines.join('\n')
@@ -239,7 +255,7 @@ function scopeText(scope: AiScopeJson, report: Report, mode: Mode): string {
       : `${summaryVerb(report)} ${String(pending.length)} 处${current > 0 ? `，${String(current)} 处已经是最新的` : ''}`
   lines.push(`  ${summary}`)
   if (report.action === 'status' && pending.length > 0)
-    lines.push('', '运行 pnpm ruleo ai pull 同步。')
+    lines.push('', `运行 ${ruleoCommand()} ai pull 同步。`)
   if (report.dryRun && report.action !== 'status') lines.push('', '（--dry-run：没有改任何文件）')
   return lines.join('\n')
 }

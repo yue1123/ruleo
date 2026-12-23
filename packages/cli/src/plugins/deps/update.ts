@@ -11,13 +11,13 @@ import type { Update, UpdateData } from './types.ts'
 import type { Result, Context } from '../../index.ts'
 
 import { applyEdits } from './files.ts'
-import { defineRun } from '../../index.ts'
 import { chooseNames } from './prompts.ts'
 import { readProject } from './project.ts'
 import { assess } from './compatibility.ts'
 import { dependencyError } from './errors.ts'
 import { matchNames } from './declarations.ts'
 import { isMinor, findOutdated } from './updates.ts'
+import { defineRun, ruleoCommand } from '../../index.ts'
 import {
   painter,
   formatUpdated,
@@ -42,7 +42,7 @@ export const run = defineRun<typeof updateArguments>(async (context) => {
   if (!isBatch && !canAsk && args.names.length === 0) {
     throw dependencyError(
       'NAMES_REQUIRED',
-      '写明升级哪些：pnpm ruleo deps update <依赖名…>，或 --minor（不跨大版本的）、--all（全部）。先用 pnpm ruleo deps 看有哪些可以升。',
+      `写明升级哪些：${ruleoCommand()} deps update <依赖名…>，或 --minor（不跨大版本的）、--all（全部）。先用 ${ruleoCommand()} deps 看有哪些可以升。`,
     )
   }
   const project = await readProject(context)

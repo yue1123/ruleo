@@ -91,14 +91,14 @@ describe('子命令', () => {
       argv: ['new'],
       code: 'MISSING_ARGUMENT',
       message:
-        '缺少位置参数 <generator>：pnpm ruleo generate new <generator> <name>（生成器名，pnpm ruleo generate list 列出全部）。',
+        '缺少位置参数 <generator>：pnpm ruleo generate new <generator> <name>（生成器名，generate list 列出全部）。',
     },
     {
       name: '没写名字',
       argv: ['new', 'page'],
       code: 'MISSING_ARGUMENT',
       message:
-        '缺少位置参数 <name>：pnpm ruleo generate new <generator> <name>（要生成的东西的名字，写法见 pnpm ruleo generate list 里的例子）。',
+        '缺少位置参数 <name>：pnpm ruleo generate new <generator> <name>（要生成的东西的名字，写法见 generate list 里的例子）。',
     },
     {
       name: '给 list 写了 new 的参数',

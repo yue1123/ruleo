@@ -6,7 +6,7 @@ import type { ScriptEntry } from './search.ts'
 import type { WorkspacePackage } from '../../index.ts'
 
 import { shortName } from './search.ts'
-import { suggestion, UsageError } from '../../index.ts'
+import { suggestion, UsageError, ruleoCommand } from '../../index.ts'
 
 /** 顺序同 `workspace.packages()`：根目录第一，其余按目录排序 */
 export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
@@ -55,7 +55,7 @@ export function resolvePackage(packages: WorkspacePackage[], input: string): Wor
   if (found !== undefined) return found
   if (input.trim() === '') {
     throw new UsageError(
-      '给 <包> 写上包名、相对仓库根目录的目录或 .：现在是空的，pnpm ruleo run --json 列出所有脚本。',
+      `给 <包> 写上包名、相对仓库根目录的目录或 .：现在是空的，${ruleoCommand()} run --json 列出所有脚本。`,
       { code: 'RUN_UNKNOWN_PACKAGE' },
     )
   }
@@ -68,7 +68,7 @@ export function resolvePackage(packages: WorkspacePackage[], input: string): Wor
   }
   const candidates = packages.flatMap(({ name, dir }) => [name, dir, shortName(name)])
   throw new UsageError(
-    `没有 ${input} 这个包${suggestion(input, candidates)}：写包名、相对仓库根目录的目录或 .，pnpm ruleo run --json 列出所有脚本。`,
+    `没有 ${input} 这个包${suggestion(input, candidates)}：写包名、相对仓库根目录的目录或 .，${ruleoCommand()} run --json 列出所有脚本。`,
     { code: 'RUN_UNKNOWN_PACKAGE' },
   )
 }
@@ -80,7 +80,7 @@ export function resolveEntry(owner: WorkspacePackage, script: string): ScriptEnt
   const names = Object.keys(owner.scripts)
   throw new UsageError(
     names.length === 0
-      ? `${owner.name} 的 package.json 里没有脚本：换一个包，pnpm ruleo run --json 列出所有脚本。`
+      ? `${owner.name} 的 package.json 里没有脚本：换一个包，${ruleoCommand()} run --json 列出所有脚本。`
       : `${owner.name} 没有 ${script} 这个脚本${suggestion(script, names)}：可以运行的有 ${names.join('、')}。`,
     { code: 'RUN_UNKNOWN_SCRIPT' },
   )

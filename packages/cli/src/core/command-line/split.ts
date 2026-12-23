@@ -14,6 +14,7 @@ import type { GlobalFlag, GlobalFlags } from '../reserved.ts'
 import { cliError } from '../errors.ts'
 import { GLOBAL_FLAGS } from '../reserved.ts'
 import { closest } from '../../api/suggest.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 
 /** 全局参数在命令行上的写法 → 名字 */
 const SPELLINGS = new Map<string, GlobalFlag>()
@@ -89,13 +90,13 @@ function beforeCommand(word: string, following: string[]): Error {
   if (similar === undefined && following.every((each) => each.startsWith('-'))) {
     return cliError(
       'OPTION_BEFORE_COMMAND',
-      `没有 ${name} 这个全局参数：运行 pnpm ruleo --help 查看所有命令和参数，${allowed}。`,
+      `没有 ${name} 这个全局参数：运行 ${ruleoCommand()} --help 查看所有命令和参数，${allowed}。`,
     )
   }
   return cliError(
     'OPTION_BEFORE_COMMAND',
     similar === undefined
-      ? `把 ${name} 写到命令名后面：pnpm ruleo <命令> ${name}，${allowed}。`
+      ? `把 ${name} 写到命令名后面：${ruleoCommand()} <命令> ${name}，${allowed}。`
       : `没有 ${name} 这个全局参数，你是不是想写 ${similar}：${allowed}。`,
   )
 }

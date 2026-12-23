@@ -13,20 +13,21 @@
 
 import { pathToFileURL } from 'node:url'
 
-import { isEnabled, decideLaunch, DELEGATED_FROM, describeLaunch } from './launch.ts'
+import { isEnabled, commandFor, decideLaunch, DELEGATED_FROM, describeLaunch } from './launch.ts'
 
 const entry = import.meta.filename
 const argv = process.argv.slice(2)
 const cwd = currentDirectory()
 const isDebug = argv.includes('--debug') || isEnabled(process.env.RULEO_DEBUG)
 
-const launch = decideLaunch({
+const input = {
   argv,
   env: process.env,
-  delegatedFrom: Reflect.get(globalThis, DELEGATED_FROM),
+  delegatedFrom: Reflect.get(globalThis, DELEGATED_FROM) as unknown,
   cwd,
   entry,
-})
+}
+const launch = decideLaunch(input)
 if (isDebug) process.stderr.write(describeLaunch(launch))
 
 if (launch.delegate) {
@@ -35,7 +36,13 @@ if (launch.delegate) {
 } else {
   const { start } = await import('./shell.ts')
   // 当前目录已经被删除时给空字符串，由内核报成一句能看懂的话
-  await start({ entry, argv, cwd: cwd ?? '', isDebug })
+  await start({
+    entry,
+    argv,
+    cwd: cwd ?? '',
+    isDebug,
+    command: commandFor(input, launch.current),
+  })
 }
 
 /** 当前目录已经被删除时 Node 会抛错：不交 */

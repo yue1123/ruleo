@@ -31,6 +31,10 @@ export const check = definePlugin({
           run: () => import('./typecheck.ts'),
         },
         lint: { description: 'lint：各包的 lint 脚本', run: () => import('./lint.ts') },
+        'lint:style': {
+          description: '样式检查：各包的 lint:style 脚本（stylelint）',
+          run: () => import('./style.ts'),
+        },
         depcheck: {
           description: '依赖方向和依赖卫生：各包的 depcheck 脚本',
           run: () => import('./depcheck.ts'),

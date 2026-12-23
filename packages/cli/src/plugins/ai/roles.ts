@@ -7,7 +7,7 @@ import type { McpServer } from './mcp.ts'
 import type { ShadowedJson } from './types.ts'
 import type { Team, TeamContent } from './team.ts'
 
-import { UsageError, compareStrings } from '../../index.ts'
+import { UsageError, ruleoCommand, compareStrings } from '../../index.ts'
 
 export interface Distribution {
   availableRoles: string[]
@@ -96,7 +96,7 @@ export function requireRoles(roles: string[], team: Team): void {
       ? '这个团队仓库没有分角色（没有 roles/ 目录）'
       : `换成团队仓库里有的角色：${names.join('、')}`
   throw new UsageError(
-    `${hint}。没有 ${unknown.join('、')}；刚加的角色先运行 pnpm ruleo ai pull 拉下来。`,
+    `${hint}。没有 ${unknown.join('、')}；刚加的角色先运行 ${ruleoCommand()} ai pull 拉下来。`,
     { code: 'AI_ROLE_NOT_FOUND' },
   )
 }

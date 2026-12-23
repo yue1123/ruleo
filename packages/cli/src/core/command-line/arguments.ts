@@ -21,6 +21,7 @@ import type {
 
 import { noFlags } from './split.ts'
 import { cliError } from '../errors.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
 import { closest, suggestion } from '../../api/suggest.ts'
 import { GLOBAL_FLAGS, isGlobalFlag } from '../reserved.ts'
@@ -231,7 +232,7 @@ export function readPositionals(command: Declared, tokens: WordToken[]): Argumen
     if (taken.length === 0 && positional.required === true) {
       throw cliError(
         'MISSING_ARGUMENT',
-        `缺少位置参数 ${placeholder(positional)}：pnpm ruleo ${command.name} ${requiredPositionals(declared)}（${positional.description}）。`,
+        `缺少位置参数 ${placeholder(positional)}：${ruleoCommand()} ${command.name} ${requiredPositionals(declared)}（${positional.description}）。`,
       )
     }
     values[positional.name] = positional.variadic === true ? taken : taken[0]
@@ -286,10 +287,10 @@ function isNumeric(option: OptionSpec, value: string): boolean {
 }
 
 function seeHelp(command: Declared): string {
-  return `运行 pnpm ruleo ${command.name} --help 查看用法。`
+  return `运行 ${ruleoCommand()} ${command.name} --help 查看用法。`
 }
 
 /** 一个参数的写法，如 `pnpm ruleo deploy --env <值>（部署到哪个环境）` */
 function optionUsage(command: Declared, name: string, option: OptionSpec): string {
-  return `pnpm ruleo ${command.name} ${optionSyntax(name, option)}（${option.description}）`
+  return `${ruleoCommand()} ${command.name} ${optionSyntax(name, option)}（${option.description}）`
 }

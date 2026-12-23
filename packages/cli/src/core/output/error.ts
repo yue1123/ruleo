@@ -9,7 +9,7 @@ import type { RuleoLinks } from '../../api/context.ts'
 
 import { EXIT_CODE } from './exit-code.ts'
 import { statusMark, createPaint } from '../status.ts'
-import { CliError, NO_LINKS, BUG_COMMAND, reportTarget, documentationUrl } from '../errors.ts'
+import { CliError, NO_LINKS, bugCommand, reportTarget, documentationUrl } from '../errors.ts'
 
 export interface ErrorFormat {
   json: boolean
@@ -65,7 +65,7 @@ export function errorExtras(error: unknown, links: RuleoLinks): ErrorExtras {
   const url = documentationUrl(known, links)
   const target = reportTarget(error)
   const report: ReportField | undefined =
-    target?.to === 'ruleo' ? { to: 'ruleo', command: BUG_COMMAND } : target
+    target?.to === 'ruleo' ? { to: 'ruleo', command: bugCommand() } : target
   return {
     lines: (paint) => [
       ...(report === undefined ? [] : [reportLine(report)]),

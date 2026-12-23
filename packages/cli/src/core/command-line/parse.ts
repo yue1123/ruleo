@@ -20,6 +20,7 @@ import type {
 import { cliError } from '../errors.ts'
 import { suggestion } from '../../api/suggest.ts'
 import { split, splitSubcommand } from './split.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { lookupCommand, lookupSubcommand } from '../registry/create.ts'
 import { tokenize, hasOption, readOptions, unknownOption, readPositionals } from './arguments.ts'
 
@@ -56,7 +57,7 @@ export function parseCommandLine(argv: string[], registry: Registry): Invocation
   if (command === undefined) {
     throw cliError(
       'UNKNOWN_COMMAND',
-      `没有 ${name} 这个命令${suggestion(name, registry.commands.keys())}：运行 pnpm ruleo --help 查看所有命令。`,
+      `没有 ${name} 这个命令${suggestion(name, registry.commands.keys())}：运行 ${ruleoCommand()} --help 查看所有命令。`,
     )
   }
   if (command.subcommands !== undefined) {
@@ -100,7 +101,7 @@ function passThrough(
     const fixed = [command.name, ...rest.slice(0, end), '--json', ...rest.slice(end)]
     throw cliError(
       'PASSTHROUGH_GLOBAL_FLAG',
-      `把 --json 写到 ${command.name} 后面：pnpm ruleo ${fixed.map((word) => quote(word)).join(' ')}。写在前面的是 ruleo 自己的参数，转不给 ${command.name} 调用的工具。`,
+      `把 --json 写到 ${command.name} 后面：${ruleoCommand()} ${fixed.map((word) => quote(word)).join(' ')}。写在前面的是 ruleo 自己的参数，转不给 ${command.name} 调用的工具。`,
     )
   }
   return { kind: 'run', command, selected: [command], args: { [positional]: rest }, flags }
@@ -224,7 +225,7 @@ function rejectMisplaced(command: ParentCommand, leading: Leading, rest: string[
     .join(' ')
   throw cliError(
     'OPTION_BEFORE_SUBCOMMAND',
-    `把子命令名 ${misplaced.value} 挪到 ${command.name} 后面、参数前面：pnpm ruleo ${fixed}。`,
+    `把子命令名 ${misplaced.value} 挪到 ${command.name} 后面、参数前面：${ruleoCommand()} ${fixed}。`,
   )
 }
 
@@ -240,7 +241,7 @@ function findSubcommand(command: ParentCommand, name: string): RegisteredSubcomm
   const available = names.length === 0 ? '' : `可以写 ${names.join('、')}，`
   throw cliError(
     'UNKNOWN_SUBCOMMAND',
-    `${command.name} 没有 ${name} 这个子命令${suggestion(name, names)}：${available}运行 pnpm ruleo ${command.name} --help 查看各自做什么。`,
+    `${command.name} 没有 ${name} 这个子命令${suggestion(name, names)}：${available}运行 ${ruleoCommand()} ${command.name} --help 查看各自做什么。`,
   )
 }
 
@@ -251,7 +252,7 @@ function missingSubcommand(command: ParentCommand): Error {
     .join('、')
   return cliError(
     'MISSING_SUBCOMMAND',
-    `${command.name} 后面要写子命令：pnpm ruleo ${command.name} <子命令>，可以写 ${names}；运行 pnpm ruleo ${command.name} --help 查看各自做什么。`,
+    `${command.name} 后面要写子命令：${ruleoCommand()} ${command.name} <子命令>，可以写 ${names}；运行 ${ruleoCommand()} ${command.name} --help 查看各自做什么。`,
   )
 }
 

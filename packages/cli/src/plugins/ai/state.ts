@@ -23,8 +23,8 @@ import { rm, readdir, readFile } from 'node:fs/promises'
 import type { Pin } from './git.ts'
 import type { Scope, ToolId } from './tools.ts'
 
-import { isRecord, UsageError } from '../../index.ts'
 import { sha, writeJson, relativeInside } from './files.ts'
+import { isRecord, UsageError, ruleoCommand } from '../../index.ts'
 
 export interface AiConfig {
   version: 1
@@ -123,7 +123,7 @@ export async function readJson(
 export async function readConfig(location: ScopeLocation): Promise<AiConfig | undefined> {
   const value = await readJson(
     path.join(location.directory, 'config.json'),
-    (file) => `删掉 ${file}，再到用它的项目里重新运行 pnpm ruleo ai init`,
+    (file) => `删掉 ${file}，再到用它的项目里重新运行 ${ruleoCommand()} ai init`,
   )
   return value as AiConfig | undefined
 }
@@ -163,7 +163,7 @@ export async function readState(location: ScopeLocation): Promise<AiState> {
   const value = (await readJson(
     path.join(location.directory, 'state.json'),
     (file) =>
-      `删掉 ${file}，再到用它的项目里运行 pnpm ruleo ai pull；以前写进去的不再算 ruleo 写的，确认自己没改过就加 --force 收回来`,
+      `删掉 ${file}，再到用它的项目里运行 ${ruleoCommand()} ai pull；以前写进去的不再算 ruleo 写的，确认自己没改过就加 --force 收回来`,
   )) as Partial<AiState> | undefined
   return {
     rev: value?.rev,

@@ -11,6 +11,10 @@ import { runCli } from '../../src/testing.ts'
 import { API, git, commitAll, workspace, packageJson } from '../helpers.ts'
 
 const PASS = `node -e "console.log('通过')"`
+/** 通过，打印几行（用 | 分开） */
+function say(message: string): string {
+  return `node -e "console.log('${message}'.split('|').join(String.fromCharCode(10)))"`
+}
 function fail(message: string): string {
   return `node -e "console.error('${message}'); process.exit(1)"`
 }
@@ -60,6 +64,8 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
         '  - 按下面的输出修复 packages/a（a）的 lint 报错。',
         '  packages/a（a）：',
         '    a 的 lint 报错',
+        '✓ check lint:style（check）',
+        '  跳过：没有包提供 lint:style 脚本',
         '✓ check depcheck（check）',
         '  跳过：没有包提供 depcheck 脚本',
         '✓ check knip（check）',
@@ -82,6 +88,7 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
     expect(items.map((item) => [item.name, item.plugin, item.status])).toEqual([
       ['check typecheck', 'check', 'ok'],
       ['check lint', 'check', 'issues'],
+      ['check lint:style', 'check', 'ok'],
       ['check depcheck', 'check', 'ok'],
       ['check knip', 'check', 'ok'],
       ['check test', 'check', 'issues'],
@@ -152,6 +159,80 @@ describe('没有 turbo 的 monorepo：逐包 pnpm run', () => {
     )
     const { ran } = await checkJson(root, 'i18n')
     expect(ran('i18n')).toEqual(['app'])
+  })
+
+  it.each(['pnpm', 'turbo'])('通过但有警告（经 %s）：状态是 ⚠，列出输出', async (runner) => {
+    // 三个工具汇总警告的写法各不相同
+    const root = workspace({
+      'turbo.json':
+        runner === 'turbo' ? { tasks: { i18n: {}, 'lint:style': {}, depcheck: {} } } : undefined,
+      'package.json': packageJson('root', {}, { packageManager: 'pnpm@10.18.1' }),
+      'packages/a/package.json': packageJson('a', {
+        i18n: say('app.title is missing in en.|⚠ 8 warnings  1 file'),
+        'lint:style': say('⚠ 1 problem (0 errors, 1 warning)'),
+        depcheck: say('x 2 dependency violations (0 errors, 2 warnings).'),
+      }),
+      'packages/b/package.json': packageJson('b', {
+        i18n: say('Found no errors.'),
+        'lint:style': say('0 warnings'),
+      }),
+    })
+    // 第二次命中 turbo 的缓存，警告照样要看得到
+    for (const round of [1, 2]) {
+      const { exitCode, stdout, stderr } = await runCli(
+        ['check', 'i18n', 'lint:style', 'depcheck'],
+        {
+          cwd: root,
+        },
+      )
+      expect(exitCode, `第 ${String(round)} 次`).toBe(0)
+      expect(stdout.match(/^\S+ check .+$/gmu)).toEqual([
+        '⚠ check i18n（check）',
+        '⚠ check lint:style（check）',
+        '⚠ check depcheck（check）',
+      ])
+      expect(stdout).toContain('    app.title is missing in en.\n    ⚠ 8 warnings  1 file')
+      expect(stdout).not.toContain('packages/b')
+      expect(stderr).toContain('packages/a（a）的 i18n 通过了，但有 8 个警告')
+    }
+    const { byName } = await checkJson(root, 'i18n')
+    expect(byName.i18n).toMatchObject({
+      status: 'ok',
+      data: {
+        packages: [
+          { name: 'a', ok: true },
+          { name: 'b', ok: true },
+        ],
+      },
+    })
+    expect(byName.i18n?.data?.packages.map((item) => item.output?.trim())).toEqual([
+      'app.title is missing in en.\n⚠ 8 warnings  1 file',
+      undefined,
+    ])
+  })
+
+  it('test 的输出里有 warnings 字样：是项目自己打印的，不算警告', async () => {
+    const root = workspace({
+      'turbo.json': undefined,
+      'package.json': packageJson('app', { test: say('3 warnings') }),
+    })
+    const { stdout } = await runCli(['check', 'test'], { cwd: root })
+    expect(stdout).toBe('✓ check test（check）\n')
+  })
+
+  it('lint:style：样式检查和 lint 分开算，lint 过了它没过也算失败', async () => {
+    const root = workspace({
+      'turbo.json': undefined,
+      'pnpm-workspace.yaml': 'engineStrict: true\n',
+      'package.json': packageJson('app', { lint: PASS, 'lint:style': fail('颜色写错了') }),
+    })
+    const { exitCode, byName } = await checkJson(root, 'lint', 'lint:style')
+    expect(exitCode).toBe(1)
+    expect(byName.lint?.status).toBe('ok')
+    expect(byName['lint:style']).toMatchObject({
+      status: 'issues',
+      data: { packages: [{ name: 'app', dir: '.', ok: false, output: '颜色写错了\n' }] },
+    })
   })
 
   it('不是 monorepo：跑根目录这一个包的脚本', async () => {

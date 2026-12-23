@@ -17,7 +17,7 @@ import { AUTO_SYNC } from './hook-file.ts'
 import { emptyDesired } from './desired.ts'
 import { addHooks } from './hook-targets.ts'
 import { TOOLS, TOOL_IDS } from './tools.ts'
-import { defineRun, UsageError } from '../../index.ts'
+import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
 import { activeTools, describeScope, selectedTools, connectedScopes } from './scopes.ts'
 
 export const run = defineRun<typeof autoSyncArguments>(async (context) => {
@@ -36,7 +36,7 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
   if (wanted !== 'on' && wanted !== 'off') {
     const flags = tools.map((tool) => ` --tool ${tool}`).join('')
     throw new UsageError(
-      `写明开还是关：pnpm ruleo ai auto-sync on${flags}，或者 pnpm ruleo ai auto-sync off${flags}。`,
+      `写明开还是关：${ruleoCommand()} ai auto-sync on${flags}，或者 ${ruleoCommand()} ai auto-sync off${flags}。`,
       { code: 'AI_AUTO_SYNC_STATE_REQUIRED' },
     )
   }
@@ -46,7 +46,7 @@ export const run = defineRun<typeof autoSyncArguments>(async (context) => {
     for (const tool of tools) {
       if (selected.has(tool)) continue
       throw new UsageError(
-        `先接入它：pnpm ruleo ai install --tool ${tool}（${TOOLS[tool].label} 没有接入，没有可以开关的）。`,
+        `先接入它：${ruleoCommand()} ai install --tool ${tool}（${TOOLS[tool].label} 没有接入，没有可以开关的）。`,
         { code: 'AI_TOOL_NOT_CONNECTED' },
       )
     }

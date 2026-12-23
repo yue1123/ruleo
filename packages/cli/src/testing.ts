@@ -54,6 +54,8 @@ export interface RunCliOptions {
   signal?: AbortSignal
   /** `context.self`，默认是当前的 Node 和空的脚本路径 */
   self?: Self
+  /** 提示里的命令前缀（`ruleoCommand()`），默认 `pnpm ruleo`；测只有全局安装时的提示，写 `ruleo` */
+  command?: string
   /**
    * ruleo 自己的地址：`homepage` 是文档站，报错的文档链接接在它后面；`issues` 是仓库地址，`ruleo bug` 用。
    * 默认都没有，和包里的 package.json 无关
@@ -73,6 +75,7 @@ export async function runCli(argv: string[], options: RunCliOptions = {}): Promi
   const io: Io = {
     ...testIo(options, stdout, stderr),
     terminal: options.terminal,
+    ...(options.command !== undefined && { command: options.command }),
     stdoutIsTTY: options.stdoutIsTTY ?? false,
     stderrTerminal: options.stderrTerminal,
     links: { ...NO_LINKS, ...options.links },

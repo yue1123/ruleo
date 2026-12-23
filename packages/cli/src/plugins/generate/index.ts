@@ -30,12 +30,12 @@ export const newArguments = defineArguments({
   positionals: [
     {
       name: 'generator',
-      description: '生成器名，pnpm ruleo generate list 列出全部',
+      description: '生成器名，generate list 列出全部',
       required: true,
     },
     {
       name: 'name',
-      description: '要生成的东西的名字，写法见 pnpm ruleo generate list 里的例子',
+      description: '要生成的东西的名字，写法见 generate list 里的例子',
       required: true,
     },
   ],

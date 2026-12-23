@@ -24,8 +24,8 @@ import {
 import type { createArguments } from './index.ts'
 import type { Result, Context, Terminal } from '../../index.ts'
 
-import { defineRun } from '../../index.ts'
 import { shellPath, shellQuote } from './shell.ts'
+import { defineRun, ruleoCommand } from '../../index.ts'
 import { askDirectory, chooseTemplate } from './prompts.ts'
 import { rethrowAs, rejectEmpty, createError, asCreateError, unreachableLead } from './errors.ts'
 
@@ -141,7 +141,7 @@ function warnIfInsideWorkspace({ cwd, log }: CreateContext, directory: string): 
   const workspace = findUp(path.dirname(path.resolve(cwd, directory)), 'pnpm-workspace.yaml')
   if (workspace === undefined) return
   log.warn(
-    `目标目录在 pnpm 工作区 ${workspace} 里，生成的会是一个独立的仓库。往已有的仓库里加包，用模板仓库的生成器：pnpm ruleo generate list。`,
+    `目标目录在 pnpm 工作区 ${workspace} 里，生成的会是一个独立的仓库。往已有的仓库里加包，用模板仓库的生成器：${ruleoCommand()} generate list。`,
   )
 }
 

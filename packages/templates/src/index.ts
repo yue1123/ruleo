@@ -1,6 +1,7 @@
 export type { ComposedTemplate } from './compose.ts'
 export type { Manifest, Template } from './manifest.ts'
 export type { TemplateProvenance } from './provenance.ts'
+export type { FileChange, UpgradeConflict } from './upgrade.ts'
 export type { GenerateResult, GenerateOptions } from './generate.ts'
 export type {
   FetchOptions,
@@ -14,5 +15,6 @@ export { assertGitAvailable } from './git.ts'
 export { readProvenance } from './provenance.ts'
 export { readManifest, MANIFEST_FILE, SCHEMA_VERSION } from './manifest.ts'
 export { PathRegistry, composeTemplate, listTemplateFiles } from './compose.ts'
-export { generate, validateProjectName, checkTargetDirectory } from './generate.ts'
 export { DEFAULT_REF, fetchSource, chooseSource, DEFAULT_SOURCE } from './source.ts'
+export { planUpgrade, applyUpgrade, upgradePatch, hasUncommittedChanges } from './upgrade.ts'
+export { generate, renderTemplate, validateProjectName, checkTargetDirectory } from './generate.ts'

@@ -61,7 +61,7 @@ export function readManifest(root: string): Manifest {
   const { schemaVersion } = raw
   if (typeof schemaVersion === 'number' && schemaVersion > SCHEMA_VERSION) {
     throw new TemplateError(
-      `升级 ruleo 后再运行（pnpm ruleo self-update）：模板仓库的 ${MANIFEST_FILE} 是第 ${schemaVersion} 版格式，这个版本只认识第 ${SCHEMA_VERSION} 版。`,
+      `升级 ruleo 后再运行（ruleo self-update）：模板仓库的 ${MANIFEST_FILE} 是第 ${schemaVersion} 版格式，这个版本只认识第 ${SCHEMA_VERSION} 版。`,
     )
   }
   if (schemaVersion !== SCHEMA_VERSION) {

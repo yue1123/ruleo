@@ -30,6 +30,7 @@ import { BUILTIN_PLUGINS } from './plugins/index.ts'
 import { createLogger } from './core/run/context.ts'
 import { COMPLETE_COMMAND } from './core/reserved.ts'
 import { ownPackage } from './core/updates/package.ts'
+import { setRuleoCommand } from './api/ruleo-command.ts'
 import { findRoot, loadConfig } from './core/config.ts'
 import { renderOutcomes } from './core/output/render.ts'
 import { withConsoleOnStderr } from './core/run/console.ts'
@@ -80,6 +81,7 @@ async function loadBugRecords(): Promise<BugRecords> {
 
 /** `argv` 不含 node 和脚本路径 */
 export async function run(argv: string[], io: Io): Promise<number> {
+  setRuleoCommand(io.command)
   if (argv[0] === COMPLETE_COMMAND) return completeCommandLine(argv.slice(1), io)
   // 报错和调试输出的格式要在解析之前就知道：配置文件写错时还没到解析参数
   const format = errorFormat(argv, io)

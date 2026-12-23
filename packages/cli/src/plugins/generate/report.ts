@@ -8,7 +8,7 @@ import { styleText } from 'node:util'
 import type { PlannedFile } from './plan.ts'
 import type { Generator, FileStatus } from './types.ts'
 
-import { displayWidth } from '../../index.ts'
+import { ruleoCommand, displayWidth } from '../../index.ts'
 
 type Paint = (text: string) => string
 
@@ -27,7 +27,9 @@ export function createStyle(isColored: boolean): Style {
   return { title: paint('bold'), muted: paint('dim'), good: paint('green') }
 }
 
-const CHECK_HINT = '接着运行 pnpm ruleo check --changed，检查生成的文件。'
+function checkHint(): string {
+  return `接着运行 ${ruleoCommand()} check --changed，检查生成的文件。`
+}
 
 export function formatList(generators: readonly Generator[], source: string, style: Style): string {
   const blocks = generators.map((generator) => formatUsage(generator, style).join('\n'))
@@ -73,7 +75,7 @@ function exampleCommand({ generator, name, options }: Generator): string {
   const required = Object.entries(options)
     .filter(([, option]) => option.required === true)
     .map(([key]) => ` --set ${key}=<值>`)
-  return `pnpm ruleo generate new ${generator} ${shellWord(name.example)}${required.join('')}`
+  return `${ruleoCommand()} generate new ${generator} ${shellWord(name.example)}${required.join('')}`
 }
 
 function target(generator: Generator): string {
@@ -102,5 +104,5 @@ export function formatFiles(files: readonly PlannedFile[], style: Style): string
     const padded = `${label}${' '.repeat(width - displayWidth(label))}`
     return `  ${file.status === 'create' ? style.good(padded) : style.muted(padded)}  ${file.path}`
   })
-  return ['', ...lines, '', `  ${CHECK_HINT}`].join('\n')
+  return ['', ...lines, '', `  ${checkHint()}`].join('\n')
 }

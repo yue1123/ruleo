@@ -47,9 +47,11 @@ interface Start {
   /** 当前目录已经被删除时是空字符串，由内核报成一句能看懂的话 */
   cwd: string
   isDebug: boolean
+  /** 提示里让人运行的 ruleo 怎么写 */
+  command: string
 }
 
-export async function start({ entry, argv, cwd, isDebug }: Start): Promise<void> {
+export async function start({ entry, argv, cwd, isDebug, command }: Start): Promise<void> {
   // 必须在加载内核之前，所以内核用动态 import。
   // 缓存的是编译结果（包括类型擦除后的 ruleo.config.ts 和插件）；收集覆盖率时不开，V8 对缓存出来的函数统计不准
   if (process.env.NODE_V8_COVERAGE === undefined) enableCompileCache()
@@ -84,6 +86,7 @@ export async function start({ entry, argv, cwd, isDebug }: Start): Promise<void>
     cwd,
     env: process.env,
     self: { node: process.execPath, script: entry },
+    command,
     terminal:
       process.stdin.isTTY === true && process.stdout.isTTY === true
         ? { input: process.stdin, output: process.stdout }

@@ -16,7 +16,7 @@ import { requireRoles } from './roles.ts'
 import { rejectEmpty } from './scopes.ts'
 import { settingsResult } from './report.ts'
 import { cloneTeamRepository } from './git.ts'
-import { defineRun, UsageError } from '../../index.ts'
+import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
 import { locate, readState, readConfig, writeConfig, teamRepositoryOf } from './state.ts'
 
 export const run = defineRun<typeof initArguments>((context) => {
@@ -28,7 +28,7 @@ export const run = defineRun<typeof initArguments>((context) => {
     const existing = await readConfig(location)
     if (existing !== undefined && args.force !== true) {
       throw new UsageError(
-        `要换成 ${redact(args.repo)} 就加上 --force 重新 init；要同步内容运行 pnpm ruleo ai pull：这里已经接入了 ${redact(existing.repo)}。`,
+        `要换成 ${redact(args.repo)} 就加上 --force 重新 init；要同步内容运行 ${ruleoCommand()} ai pull：这里已经接入了 ${redact(existing.repo)}。`,
         { code: 'AI_ALREADY_INITIALIZED' },
       )
     }

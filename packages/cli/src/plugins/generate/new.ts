@@ -21,12 +21,12 @@ import type { Generator, GenerateData } from './types.ts'
 import { renderFiles } from './plan.ts'
 import { createPatch } from './patch.ts'
 import { chooseTarget } from './target.ts'
-import { defineRun } from '../../index.ts'
 import { MANIFEST_FILE } from './manifest.ts'
 import { withGenerators } from './repository.ts'
 import { resolveVariables } from './variables.ts'
 import { planFile, writeNewFile } from './disk.ts'
 import { createStyle, formatFiles } from './report.ts'
+import { defineRun, ruleoCommand } from '../../index.ts'
 import { rethrowAs, rejectEmpty, generateError } from './errors.ts'
 
 type NewContext = Context<typeof newArguments>
@@ -95,7 +95,7 @@ function findGenerator(generators: Generator[], name: string): Generator {
   const names = generators.map((generator) => generator.generator)
   throw generateError(
     'UNKNOWN_GENERATOR',
-    `把 ${name} 换成 ${names.join('、')} 中的一个：模板仓库的 ${MANIFEST_FILE} 里没有这个生成器，pnpm ruleo generate list 列出全部生成器和用法。`,
+    `把 ${name} 换成 ${names.join('、')} 中的一个：模板仓库的 ${MANIFEST_FILE} 里没有这个生成器，${ruleoCommand()} generate list 列出全部生成器和用法。`,
   )
 }
 

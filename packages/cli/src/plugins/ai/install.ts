@@ -11,9 +11,9 @@ import { withLock } from './lock.ts'
 import { revisionOf } from './git.ts'
 import { toResult } from './report.ts'
 import { readState } from './state.ts'
-import { defineRun } from '../../index.ts'
 import { apply, desiredOf } from './apply.ts'
 import { ownersOf, splitLedger } from './ledger.ts'
+import { defineRun, ruleoCommand } from '../../index.ts'
 import {
   describeScope,
   selectedTools,
@@ -46,7 +46,7 @@ export const run = defineRun<typeof installArguments>((context) => {
       for (const tool of tools) {
         if (present.includes(tool)) continue
         log.warn(
-          `${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}）：记下了，装好以后运行 pnpm ruleo ai pull`,
+          `${TOOLS[tool].label} 没装（没有 ~/${TOOLS[tool].home}）：记下了，装好以后运行 ${ruleoCommand()} ai pull`,
         )
       }
       const state = await readState(location)

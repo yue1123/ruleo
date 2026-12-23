@@ -94,6 +94,22 @@ export function decideLaunch({ argv, env, delegatedFrom, cwd, entry }: LaunchInp
   return { delegate: true, target: { ...target, entry: target.entry }, current }
 }
 
+/**
+ * 提示里让人运行的 ruleo 怎么写：正在运行的这份就装在当前项目里（包括全局的那份交过来的）时是 `pnpm ruleo`，
+ * 只有全局安装时是 `ruleo`：那时 `pnpm ruleo` 会报找不到命令
+ */
+export function commandFor(
+  { delegatedFrom, cwd }: Pick<LaunchInput, 'cwd' | 'delegatedFrom'>,
+  current: Package | undefined,
+): string {
+  const isInProject =
+    typeof delegatedFrom === 'string' ||
+    (current !== undefined &&
+      cwd !== undefined &&
+      findInstalled(current.name, cwd) === current.directory)
+  return isInProject ? 'pnpm ruleo' : 'ruleo'
+}
+
 /** `--debug` 时 bin.ts 打的一行 */
 export function describeLaunch(launch: Launch): string {
   const name = (ruleo: Package): string => `${ruleo.version}（${ruleo.directory}）`

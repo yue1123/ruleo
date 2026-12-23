@@ -12,8 +12,8 @@ import type { ScriptEntry } from './search.ts'
 import type { Result, Context, Terminal } from '../../index.ts'
 
 import { pickScript } from './picker.ts'
-import { defineRun, UsageError } from '../../index.ts'
 import { readLastRun, recordLastRun } from './history.ts'
+import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
 import { toEntries, findPackage, resolveEntry, resolvePackage } from './entries.ts'
 
 type RunContext = Context<typeof runArguments>
@@ -70,7 +70,7 @@ async function rerun(context: RunContext): Promise<Result> {
   const last = await readLastRun(root)
   if (last === undefined) {
     throw new UsageError(
-      '先运行一次脚本：pnpm ruleo run 打开列表，或 pnpm ruleo run <包> <脚本>。这个仓库里还没有用 ruleo run 运行过，没有可以再运行的。',
+      `先运行一次脚本：${ruleoCommand()} run 打开列表，或 ${ruleoCommand()} run <包> <脚本>。这个仓库里还没有用 ruleo run 运行过，没有可以再运行的。`,
       { code: 'RUN_NO_HISTORY' },
     )
   }
@@ -115,8 +115,8 @@ async function refuseWithoutTerminal({ args, workspace }: RunContext): Promise<n
   const scripts = Object.keys(owner?.scripts ?? {})
   throw new UsageError(
     owner === undefined || scripts.length === 0
-      ? '写明要运行的包和脚本：pnpm ruleo run <包> <脚本>。没有终端（CI、agent、管道）时不能用选择列表，pnpm ruleo run --json 列出所有脚本。'
-      : `写上脚本名：pnpm ruleo run ${args.package ?? owner.dir} <脚本>，${owner.name} 的脚本有 ${scripts.join('、')}。`,
+      ? `写明要运行的包和脚本：${ruleoCommand()} run <包> <脚本>。没有终端（CI、agent、管道）时不能用选择列表，${ruleoCommand()} run --json 列出所有脚本。`
+      : `写上脚本名：${ruleoCommand()} run ${args.package ?? owner.dir} <脚本>，${owner.name} 的脚本有 ${scripts.join('、')}。`,
     { code: 'RUN_NO_TERMINAL' },
   )
 }
@@ -146,7 +146,7 @@ async function execute(
   try {
     await recordLastRun(root, { dir: owner.dir, script, args: scriptArguments })
   } catch (error) {
-    log.debug(`没记下这次运行，pnpm ruleo run - 用不了：${String(error)}`)
+    log.debug(`没记下这次运行，${ruleoCommand()} run - 用不了：${String(error)}`)
   }
   try {
     const code = await foreground('pnpm', ['run', script, ...scriptArguments], { cwd: owner.path })

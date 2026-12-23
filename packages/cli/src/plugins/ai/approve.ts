@@ -19,8 +19,8 @@ import { visible } from './visible.ts'
 import { shellWord } from './shell.ts'
 import { connectedScopes } from './scopes.ts'
 import { idOf, pendingOf } from './pending.ts'
-import { defineRun, UsageError } from '../../index.ts'
 import { subjectName, recordApproval } from './approvals.ts'
+import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
 
 export const run = defineRun<typeof approveArguments>(async (context) => {
   const { args, log, mode, terminal } = context
@@ -39,7 +39,7 @@ export const run = defineRun<typeof approveArguments>(async (context) => {
   if (asked.length === 0) return report([], mode)
   if (mode.agent) {
     throw new UsageError(
-      `请使用者自己在终端里运行 pnpm ruleo ai approve：下面这些会在使用者的机器上执行命令，agent 不能代为同意。\n\n${listOf(asked)}`,
+      `请使用者自己在终端里运行 ${ruleoCommand()} ai approve：下面这些会在使用者的机器上执行命令，agent 不能代为同意。\n\n${listOf(asked)}`,
       { code: 'AI_APPROVE_BY_USER' },
     )
   }
@@ -51,7 +51,7 @@ export const run = defineRun<typeof approveArguments>(async (context) => {
     } else if (terminal === undefined || mode.json) {
       const ids = asked.map(({ subject }) => visible(shellWord(idOf(subject))))
       throw new UsageError(
-        `写明要同意的版本：pnpm ruleo ai approve ${ids.join(' ')}。没有终端时不能提问。\n\n${listOf(asked)}`,
+        `写明要同意的版本：${ruleoCommand()} ai approve ${ids.join(' ')}。没有终端时不能提问。\n\n${listOf(asked)}`,
         { code: 'AI_APPROVE_VERSION_REQUIRED' },
       )
     } else {
@@ -123,7 +123,7 @@ function report(
     ({ subject, isApproved }) => `${isApproved ? '同意了' : '没有同意'} ${visible(idOf(subject))}`,
   )
   if (results.some(({ isApproved }) => isApproved)) {
-    lines.push('', '运行 pnpm ruleo ai pull 把同意了的写进工具。')
+    lines.push('', `运行 ${ruleoCommand()} ai pull 把同意了的写进工具。`)
   }
   return { ok: true, data, text: lines.join('\n') }
 }

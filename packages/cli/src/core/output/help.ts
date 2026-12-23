@@ -4,6 +4,7 @@ import type { OptionSpec, PositionalSpec } from '../../api/arguments.ts'
 import type { Registry, RegisteredCommand, RegisteredSubcommand } from '../registry/create.ts'
 
 import { GLOBAL_FLAGS } from '../reserved.ts'
+import { ruleoCommand } from '../../api/ruleo-command.ts'
 import { placeholder, optionSyntax } from '../usage.ts'
 import { displayWidth } from '../../api/display-width.ts'
 
@@ -84,7 +85,7 @@ const GLOBAL_USAGE = Object.keys(GLOBAL_FLAGS)
   .join(' ')
 
 function formatOverview(entries: HelpEntry[]): string {
-  const lines = [`用法：pnpm ruleo <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
+  const lines = [`用法：${ruleoCommand()} <命令> [参数] ${GLOBAL_USAGE}`, '', '命令：']
   for (const entry of entries) {
     lines.push(
       row(withAliases(entry.name, entry.aliases), `${entry.description}（${entry.plugin}）`),
@@ -101,7 +102,7 @@ function formatOverview(entries: HelpEntry[]): string {
   }
   lines.push(
     '',
-    '运行 pnpm ruleo <命令> --help 查看命令的参数，pnpm ruleo <命令> <子命令> --help 查看子命令的。',
+    `运行 ${ruleoCommand()} <命令> --help 查看命令的参数，${ruleoCommand()} <命令> <子命令> --help 查看子命令的。`,
   )
   return `${lines.join('\n')}\n`
 }
@@ -110,7 +111,7 @@ function formatCommand(entry: HelpEntry): string {
   const options = Object.entries(entry.args.options)
   const { positionals } = entry.args
   const usage = [
-    `pnpm ruleo ${entry.name}`,
+    `${ruleoCommand()} ${entry.name}`,
     ...subcommandUsage(entry),
     ...positionals.map((positional) =>
       positional.required === true ? placeholder(positional) : `[${placeholder(positional)}]`,
@@ -127,7 +128,7 @@ function formatCommand(entry: HelpEntry): string {
   if (entry.passthrough === true) {
     lines.push(
       '',
-      `命令名后面写的都原样转发，--help、--json 也一样；ruleo 的全局参数写在命令名前面，如 pnpm ruleo --help ${entry.name}。`,
+      `命令名后面写的都原样转发，--help、--json 也一样；ruleo 的全局参数写在命令名前面，如 ${ruleoCommand()} --help ${entry.name}。`,
     )
   }
 
@@ -179,7 +180,7 @@ function formatSubcommands(entry: HelpEntry, subcommands: HelpEntry[]): string[]
       ),
     ),
     '',
-    `运行 pnpm ruleo ${entry.name} <子命令> --help 查看子命令的参数。`,
+    `运行 ${ruleoCommand()} ${entry.name} <子命令> --help 查看子命令的参数。`,
   ]
 }
 

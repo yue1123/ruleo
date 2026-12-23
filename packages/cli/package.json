@@ -65,7 +65,8 @@
     "self-update",
     "td",
     "turbo-discover",
-    "up"
+    "up",
+    "upgrade-template"
   ],
   "turboDiscover": {
     "scripts": {
