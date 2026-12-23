@@ -7,12 +7,16 @@
 ## 1. 安装依赖 {#install}
 
 ```sh
-pnpm add -D lefthook @ruleo/lefthook-config
+pnpm add -D lefthook@~2.2.2 @ruleo/lefthook-config
 ```
 
 lint 和格式化的规则是装了哪个工具就跑哪个：项目里装了 `oxlint`、`eslint`、`stylelint`、`prettier` 中的哪几个，提交时就跑哪几条，没装的跳过。
 
 需要密钥扫描时再装 `secretlint`，见 [密钥扫描怎么打开](./faq#secrets)。
+
+::: info 为什么写死版本
+lefthook 要装 2.2.x：2.3.2 起失败时第一行固定是 `│ <规则名> › exit status 1`，VS Code 的弹窗只显示第一行，看不到原因，也没有选项能关掉。详见 [架构决策](/design/decisions/git-hooks)。
+:::
 
 ## 2. 引用共享配置 {#extends}
 

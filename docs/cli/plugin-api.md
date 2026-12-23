@@ -15,7 +15,7 @@
 |                     | `defineArguments`                                                                                 | [声明一条命令的参数](#arguments)                                 |
 |                     | `defineRun`                                                                                       | 写 [`run`](#run)，带上 `args` 和选项的类型                       |
 |                     | `UsageError`                                                                                      | [使用者能修的错](#usage-error)                                   |
-|                     | `suggestion`、`displayWidth`、`compareStrings`、`isRecord`、`unreachableHint`                     | [几个小工具](#helpers)，行为和内核一致                           |
+|                     | `suggestion`、`displayWidth`、`compareStrings`、`isRecord`、`unreachableHint`、`ruleoCommand`      | [几个小工具](#helpers)，行为和内核一致                           |
 |                     | 类型：`Context`、`Result`、`Issue`、`Plugin`、`Config`、`WorkspacePackage`、`Affected`、`Mode` 等 | 上面这些用到的类型                                               |
 | `@ruleo/cli/testing` | `runCommand`、`runCli`                                                                            | [测试入口](#testing)：在当前进程里跑，不起 ruleo 的进程           |
 
@@ -482,14 +482,15 @@ export const run = defineRun<CheckArguments>(async ({ args, workspace }) => {
 
 内核和内置插件都在用的几个函数，行为要和内核一致的地方用它们，不要另写一份：
 
-| 导出                           | 做什么                                                                                                  | 例子                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `suggestion(写的, 可选的名字)` | 名字写错时拼进报错的那半句，没有相近的是空字符串                                                        | `suggestion('typechek', ['typecheck', 'lint'])` → `'，你是不是想写 typecheck'` |
-| `displayWidth(text)`           | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列。不能带颜色码                                   | `displayWidth('中文ab')` → `6`                                                 |
-| `compareStrings(left, right)`  | 按码点比较字符串，排序结果不随机器的语言环境变                                                          | `['b', 'a', 'B'].sort(compareStrings)` → `['B', 'a', 'b']`                     |
-| `isRecord(value)`              | 是不是能按键取值的普通对象（数组和 `null` 不算），读 `manifest`、解析出来的 JSON 时用                   | `isRecord([])` → `false`                                                       |
-| `findSecrets(text)`            | 找格式明确的密钥（厂商的 token、私钥、JWT、带密码的连接串），给出种类和行号；内容只能拿来比较，不能输出 | `findSecrets('t=ghp_…')` → `[{ kind: 'GitHub token', line: 1, text }]`         |
-| `unreachableHint(原文, 选项?)` | 联网失败是连不上时，给出报错的第一行（检查网络和 VPN）；别的失败是 `undefined`                          | 见下                                                                           |
+| 导出                           | 做什么                                                                                                                                           | 例子                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `suggestion(写的, 可选的名字)` | 名字写错时拼进报错的那半句，没有相近的是空字符串                                                                                                 | `suggestion('typechek', ['typecheck', 'lint'])` → `'，你是不是想写 typecheck'` |
+| `displayWidth(text)`           | 文字在终端里占几列：中日韩文字、全角符号和 emoji 占两列。不能带颜色码                                                                            | `displayWidth('中文ab')` → `6`                                                 |
+| `compareStrings(left, right)`  | 按码点比较字符串，排序结果不随机器的语言环境变                                                                                                   | `['b', 'a', 'B'].sort(compareStrings)` → `['B', 'a', 'b']`                     |
+| `isRecord(value)`              | 是不是能按键取值的普通对象（数组和 `null` 不算），读 `manifest`、解析出来的 JSON 时用                                                            | `isRecord([])` → `false`                                                       |
+| `findSecrets(text)`            | 找格式明确的密钥（厂商的 token、私钥、JWT、带密码的连接串），给出种类和行号；内容只能拿来比较，不能输出                                          | `findSecrets('t=ghp_…')` → `[{ kind: 'GitHub token', line: 1, text }]`         |
+| `ruleoCommand()`                | 提示里让人运行的 ruleo 怎么写：装在项目里是 `pnpm ruleo`，只有全局安装时是 `ruleo`。在 `run` 里调用，声明里（模块顶层）取到的总是默认的 `pnpm ruleo` | `` `运行 ${ruleoCommand()} check` ``                                            |
+| `unreachableHint(原文, 选项?)` | 联网失败是连不上时，给出报错的第一行（检查网络和 VPN）；别的失败是 `undefined`                                                                   | 见下                                                                           |
 
 `unreachableHint` 认 git（curl、ssh）、包管理器和 Node 报错的英文原文：域名解析不了、连接被拒、超时、网络不可达、握手时连接断了；鉴权失败、地址写错、源里没有这个包都不算。插件要联网（git、包管理器）时，把它们的输出交给它，返回不是 `undefined` 就当报错的第一行，原来的说明和原文接在后面：
 
@@ -544,6 +545,7 @@ unreachableHint('Command failed: …', { isTimedOut: true, target: '团队仓库
 | `cwd`            | 当前进程的 cwd | 从这里往上找 `ruleo.config.ts`                                                  |
 | `env`            | 空的           | 环境变量：不受运行测试的环境影响（CI、agent 的变量）                           |
 | `terminal`       | 没有           | 测「接着终端」的情况时传一对流                                                 |
+| `command`        | `pnpm ruleo`    | `ruleoCommand()` 的返回值；测只有全局安装时的提示，写 `ruleo`                    |
 | `stdoutIsTTY`    | `false`        | `true` 时文字输出带颜色（`mode.color`）                                        |
 | `stderrTerminal` | 没有           | `{ columns, rows }`：当作 stderr 接着这么大的终端，`stderr` 里会有运行中的显示 |
 | `links`          | 都没有         | ruleo 自己的地址 `{ homepage, issues }`：文档站、仓库，和包里写没写无关         |

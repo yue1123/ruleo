@@ -19,9 +19,18 @@
 改 `.env`、`.env.development` 和它们的 `.local` 会让 Vite 自动重启，类型随之更新。改 `.env.production` 这类其他模式的文件不会重启，要手动重新运行。
 :::
 
-### `.env.local` 里的变量没有类型 {#env-local}
+### 报错「Property 'VITE_X' does not exist on type 'ImportMetaEnv'」 {#env-local}
 
-`*.local` 不提交，所以它的变量不写进要提交的类型文件。需要类型时，在 `.env.example`（或 `.env`）里写一行示例值，比如 `VITE_DEBUG_TOKEN=`。
+先看名字有没有写错：代码里只能用要提交的 `.env` 文件里有的变量。名字没错时，是这个变量不在这些文件里：
+
+- **写在 `.env.local` 里的**：`*.local` 不提交，它的变量不写进要提交的类型文件。在 `.env.example`（或 `.env`）里写一行示例值，比如 `VITE_DEBUG_TOKEN=`
+- **只由 CI 或插件给的**（如 `@vitejs/plugin-legacy` 的 `import.meta.env.LEGACY`）：在 `src/` 下自己建一个 `.d.ts` 补上，不要改生成的文件：
+
+```ts
+interface ImportMetaEnv {
+  readonly VITE_COMMIT_SHA: string
+}
+```
 
 ### 测试里 `import.meta.env` 的值是字符串，或者 `vi.stubEnv` 不生效 {#env-vitest}
 

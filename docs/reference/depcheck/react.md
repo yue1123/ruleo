@@ -90,7 +90,7 @@ pages/
 **api、stores、types、utils 只放纯 TS 逻辑，不碰 JSX。** 这两条规则从两个方向保证这一点：
 
 - `logic-not-to-jsx`：这几层不能引用任何 `.tsx` / `.jsx` 文件，包括 `App.tsx`
-- `no-jsx-in-logic-layers`：这几层的目录里不能放 `.tsx` / `.jsx` 文件
+- `no-jsx-in-logic-layers`：这几层的目录里不能放 `.tsx` / `.jsx` 文件。只看文件放在哪，还没人引用的也报；要放过的文件写在 `exclude.to` 里
 
 这几层保持纯 TS，才能脱离 React 单独测试和复用。
 

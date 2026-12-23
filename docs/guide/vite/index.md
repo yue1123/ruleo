@@ -84,6 +84,12 @@ interface ImportMetaEnv {
   /** 列表每页条数 */
   readonly VITE_PAGE_SIZE: number
 }
+
+// 只认上面写出来的变量，名字写错时类型检查报错。不在 .env 里的变量，在自己的 .d.ts 里补进 ImportMetaEnv
+// prettier-ignore
+interface ViteTypeOptions {
+  strictImportMetaEnv: unknown
+}
 ```
 
 :::

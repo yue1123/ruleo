@@ -66,7 +66,7 @@ git ls-remote <模板仓库地址>
 
 ### 模板更新以后 {#after-update}
 
-模板以后的改动只影响新建的项目，已有的项目不用重新生成：规则的更新靠升级 `@ruleo/*` 包的版本拿到，其他依赖由项目自己升级。
+模板以后的改动不会自动进到已有的项目里。规则的更新靠升级 `@ruleo/*` 包的版本拿到；模板自己的文件（脚本、配置文件、`AGENTS.md`）改了，用 [`ruleo upgrade-template`](#upgrade) 合并进来。
 
 ### 项目记下了自己从哪来 {#provenance}
 
@@ -79,6 +79,26 @@ git ls-remote <模板仓库地址>
 ```
 
 之后在项目里运行 [`pnpm ruleo generate`](/cli/reference#generate) 时，不用再写 `--source`：没有别的配置时，它从这里记下的模板仓库拉生成器。用本地目录创建的项目不记地址（换一台机器就不对了），地址里带着密码时也不记。这一段由工具维护，不要手改，字段见 [参考](/reference/create#provenance)。
+
+## 跟上新的模板 {#upgrade}
+
+在项目根目录运行，工作区要先提交干净：
+
+```sh
+ruleo upgrade-template            # 装在项目里的写 pnpm ruleo upgrade-template
+ruleo upgrade-template --patch    # 只看改法，不改文件
+```
+
+它拿创建时的模板、新的模板和项目现在的文件三方合并，和 `git merge` 一个道理：
+
+- 只动模板改过的文件，项目自己加的、模板没改的都不碰
+- 模板改了、项目没改的，换成模板的；两边改了不同的地方，都保留
+- 两边改了同一处，报出来并以退出码 1 结束：文本文件里写上 `<<<<<<<` 冲突标记，`package.json` 留着项目的值
+- 项目里删掉的文件不会加回来
+
+完成后用 `git diff` 看一遍，处理冲突，再 `pnpm install`、跑一次检查。它只改文件，不安装、不提交；不想要了用 `git restore .` 撤回。
+
+项目没有记下模板提交时（从本地目录创建、又没写 `--ref`），要用 `--from <提交>` 告诉它项目是从哪一版创建的。没记下仓库地址的加上 `--source`。完整的规则见 [参考](/reference/create#upgrade)。
 
 ## 目标目录 {#target}
 
@@ -125,10 +145,10 @@ cd my-app
 
 ```sh
 REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(6)).join(' ')")
-mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/packages/$n && pnpm pack --pack-destination /tmp/fe-tgz); done
+mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/configs/$n 2>/dev/null || cd $W/packages/$n; pnpm pack --pack-destination /tmp/fe-tgz); done
 ```
 
-列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步。
+配置预设在 `configs/` 下，运行时的包在 `packages/` 下，两处都找。列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步。
 
 **3. 用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
 

@@ -37,7 +37,7 @@ A 引用 B、B 又引用 A（或者经过更多文件绕回来），就是循环
 
 ### `not-to-unresolvable` {#not-to-unresolvable}
 
-**引用的路径必须能解析到真实文件。** 通常是拼写错误、文件被移动或删除了、路径别名没有写进 tsconfig。
+**引用的路径必须能解析到真实文件。** 通常是拼写错误、文件被移动或删除了、路径别名没有写进 tsconfig，或者引用了 npm 包却忘了 `pnpm add`（pnpm 下没声明的包一般解析不到，报的是这一条，不是上面的 `no-non-package-json`）。
 
 构建插件提供的「虚拟模块」在磁盘上不存在，已经默认放过：`virtual:*`（Vite 插件常用，如 `virtual:uno.css`）、`~icons/*`（unplugin-icons）、`vue-router/auto-routes`（vue-router 5 的约定式路由，原 unplugin-vue-router）。用到别的虚拟模块时加一个例外，比如 Nuxt 的 `#imports`：
 

@@ -9,6 +9,7 @@
   check               跑所有检查，汇总结果（check）
     check typecheck   类型检查：各包的 typecheck 脚本（check）
     check lint        lint：各包的 lint 脚本（check）
+    check lint:style  样式检查：各包的 lint:style 脚本（stylelint）（check）
     check depcheck    依赖方向和依赖卫生：各包的 depcheck 脚本（check）
     check knip        没人用的文件、导出和依赖：根目录的 knip 脚本（check）
     check test        测试：各包的 test 脚本（check）
@@ -19,6 +20,7 @@
   turbo-discover, td  扫描所有包的脚本，报告哪些该放进 turbo、哪些配错了（turbo-discover）
   run, r              列出各包的脚本，搜索、选一个运行（run）
   create              从模板仓库创建项目，lint、检查、hooks、测试都已配好（create）
+  upgrade-template    让已经创建的项目跟上新的模板：把模板的改动合并进来，两边都改过的报出来（create）
   generate, g         按模板仓库里的生成器生成页面、组件等常用代码（generate）
     generate list     列出生成器，每个带一条能直接运行的用法（generate）
     generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
@@ -213,15 +215,16 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 ### 子命令 {#check-items}
 
-| 子命令            | 来自           | 跑什么                                                                          | 跳过的情况                                                                                                         |
-| ----------------- | -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `check typecheck` | check          | 各包的 `typecheck` 脚本                                                         | 没有包有这个脚本                                                                                                   |
-| `check lint`      | check          | 各包的 `lint` 脚本                                                              | 同上                                                                                                               |
-| `check depcheck`  | check          | 各包的 `depcheck` 脚本                                                          | 同上                                                                                                               |
-| `check knip`      | check          | 根目录的 `knip` 脚本，只跑一次                                                  | 根目录没有这个脚本；`--changed` 时没有包受影响                                                                     |
-| `check test`      | check          | 各包的 `test` 脚本                                                              | 没有包有这个脚本                                                                                                   |
-| `check i18n`      | check          | 各包的 `i18n` 脚本（模板里写的是 `x18n check`）                                 | 同上：没用 i18n 的包没有这个脚本                                                                                   |
-| `check turbo`     | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断，只看仓库根目录的 `turbo.json` | 没有 `turbo.json`；`--changed` 时改动没碰任何 JSON 文件（`package.json`、`turbo.json`、`tsconfig` 和它继承的配置） |
+| 子命令             | 来自           | 跑什么                                                                          | 跳过的情况                                                                                                         |
+| ------------------ | -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `check typecheck`  | check          | 各包的 `typecheck` 脚本                                                         | 没有包有这个脚本                                                                                                   |
+| `check lint`       | check          | 各包的 `lint` 脚本                                                              | 同上                                                                                                               |
+| `check lint:style` | check          | 各包的 `lint:style` 脚本（stylelint）                                           | 同上：没有样式的包没有这个脚本                                                                                     |
+| `check depcheck`   | check          | 各包的 `depcheck` 脚本                                                          | 同上                                                                                                               |
+| `check knip`       | check          | 根目录的 `knip` 脚本，只跑一次                                                  | 根目录没有这个脚本；`--changed` 时没有包受影响                                                                     |
+| `check test`       | check          | 各包的 `test` 脚本                                                              | 没有包有这个脚本                                                                                                   |
+| `check i18n`       | check          | 各包的 `i18n` 脚本（模板里写的是 `x18n check`）                                 | 同上：没用 i18n 的包没有这个脚本                                                                                   |
+| `check turbo`      | turbo-discover | 和 `pnpm ruleo turbo-discover --check` 同一套判断，只看仓库根目录的 `turbo.json` | 没有 `turbo.json`；`--changed` 时改动没碰任何 JSON 文件（`package.json`、`turbo.json`、`tsconfig` 和它继承的配置） |
 
 脚本怎么运行：
 
@@ -232,6 +235,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 没有 turbo                                                                                    | 在每个有这个脚本的包里 `pnpm run <脚本>`，同时最多 4 个包                              |
 
 - monorepo 的根目录不算一个包，它的同名脚本不跑。例外：没有 turbo，而且根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包（根目录本身是应用）；或者 `turbo.json` 里声明了 `//#脚本名`（`turbo run` 也会跑它）
+- `i18n`、`lint:style`、`depcheck` 通过但有警告时（漏翻译、没写减弱动态效果、没人用的文件），状态是 `⚠`，正文列出工具的输出，退出码仍然是 `0`。`lint` 的警告本来就算失败，`test` 的输出不看
 - 失败却没有任何输出时（被信号杀死，或 Node 版本不对、pnpm 自己拒绝运行），`output` 里写明怎么结束的、到哪里看原因
 - 不是 monorepo 时，跑的就是根目录这一个包的脚本
 - 内置的子命令一个接一个跑，所以排在后面的，`durationMs` 里包含等前面的时间
@@ -261,7 +265,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 | 开头 | 意思                                                         |
 | ---- | ------------------------------------------------------------ |
 | `✓`  | 通过，或跳过（下一行写了原因）                               |
-| `⚠`  | 通过，但有警告（写在 stderr）                                |
+| `⚠`  | 通过，但有警告（写在 stderr，工具的输出在正文里）            |
 | `✗`  | 发现了问题                                                   |
 | `!`  | 这条子命令自己出错了（工具没装、turbo 跑不起来），其他的照常 |
 
@@ -288,19 +292,19 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 }
 ```
 
-| 字段                    | 含义                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ok`                    | 全部通过                                                                                                                                         |
-| `items[].name`          | 全名：`check 子命令`                                                                                                                             |
-| `items[].plugin`        | 来自哪个插件                                                                                                                                     |
-| `items[].status`        | `ok` 通过、`issues` 发现问题、`error` 这条子命令自己出错了（此时带 `error`，没有 `data`）                                                        |
-| `items[].durationMs`    | 耗时（毫秒），包含排队等前面几条的时间                                                                                                           |
-| `items[].issues`        | 每个出错的包一条；任务的 `dependsOn` 带进来的别的脚本失败时，也各有一条                                                                          |
-| `items[].data.script`   | 跑的是哪个脚本                                                                                                                                   |
-| `items[].data.runner`   | 这次是怎么跑的：`turbo`、`pnpm`，或者 `mixed`（一部分包经 turbo，turbo 没有安排的用 pnpm）                                                       |
-| `items[].data.packages` | 查了哪些包：`name`、`dir`（相对仓库根目录，根目录是 `.`）、`ok`，失败的带 `output`；失败的是 `dependsOn` 带进来的别的脚本时，`script` 是它的名字 |
-| `items[].text`          | 文字输出里的那段正文；通过、没有要说的时是空字符串或没有                                                                                         |
-| `items[].data.skipped`  | 跳过时才有，写着原因                                                                                                                             |
+| 字段                    | 含义                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok`                    | 全部通过                                                                                                                                                   |
+| `items[].name`          | 全名：`check 子命令`                                                                                                                                       |
+| `items[].plugin`        | 来自哪个插件                                                                                                                                               |
+| `items[].status`        | `ok` 通过、`issues` 发现问题、`error` 这条子命令自己出错了（此时带 `error`，没有 `data`）                                                                  |
+| `items[].durationMs`    | 耗时（毫秒），包含排队等前面几条的时间                                                                                                                     |
+| `items[].issues`        | 每个出错的包一条；任务的 `dependsOn` 带进来的别的脚本失败时，也各有一条                                                                                    |
+| `items[].data.script`   | 跑的是哪个脚本                                                                                                                                             |
+| `items[].data.runner`   | 这次是怎么跑的：`turbo`、`pnpm`，或者 `mixed`（一部分包经 turbo，turbo 没有安排的用 pnpm）                                                                 |
+| `items[].data.packages` | 查了哪些包：`name`、`dir`（相对仓库根目录，根目录是 `.`）、`ok`，失败的、有警告的带 `output`；失败的是 `dependsOn` 带进来的别的脚本时，`script` 是它的名字 |
+| `items[].text`          | 文字输出里的那段正文；通过、没有要说的时是空字符串或没有                                                                                                   |
+| `items[].data.skipped`  | 跳过时才有，写着原因                                                                                                                                       |
 
 现在的 `issues` 是每个包一条，问题的细节在 `output` 里，是工具的原始输出。以后会解析成每个问题一条（文件、行号、规则名）。
 
@@ -691,6 +695,14 @@ pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
 ```
 
 从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并在根目录 `package.json` 的 `ruleo.template` 记下模板和来源。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](/reference/create)。
+
+## upgrade-template {#upgrade-template}
+
+```
+用法：pnpm ruleo upgrade-template [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
+```
+
+让用 `ruleo create` 创建的项目跟上新的模板：以创建时记下的提交为基准三方合并。规则、`--json` 的字段和报错见 [创建项目的参考](/reference/create#upgrade)。
 
 ## generate {#generate}
 
@@ -1537,7 +1549,7 @@ ruleo bug --last   # 直接用最近的一条
 | `AI_PUSH_CONFIRM_REQUIRED`                                               | `ai push`：没有终端又没写 `--yes`                                                                                                                                                                          |
 | `AI_PUSH_DENIED`、`AI_PUSH_FAILED`                                       | `ai push`：没有写权限；提交或推送失败                                                                                                                                                                      |
 | `AI_GIT_NOT_FOUND`                                                       | `ai`：没装 git                                                                                                                                                                                             |
-| `CREATE_*`                                                               | `create`：见 [创建项目的参考](/reference/create#errors)                                                                                                                                                    |
+| `CREATE_*`                                                               | `create`、`upgrade-template`：见 [创建项目的参考](/reference/create#errors)                                                                                                                                |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
 | `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                                |

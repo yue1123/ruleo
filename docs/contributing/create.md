@@ -23,6 +23,7 @@ packages/templates/
 │   ├── generate.ts    # 检查目标目录、写入、改 name、记下来源、排序依赖、git init
 │   ├── provenance.ts  # 根目录 package.json 的 ruleo.template：写什么、怎么读
 │   ├── git.ts         # 运行 git：去掉 GIT_DIR 等变量，不受外层仓库影响
+│   ├── upgrade.ts     # 三方合并：算出要改哪些文件、写入、输出补丁
 │   ├── errors.ts      # TemplateError
 │   ├── json.ts        # isRecord
 │   └── index.ts       # 对外导出
@@ -31,6 +32,7 @@ packages/templates/
 packages/cli/src/plugins/create/
 ├── index.ts           # 声明：参数
 ├── create.ts          # 执行：检查目录 → 确认 git → 拉取 → 选模板 → 生成 → 输出
+├── upgrade.ts         # upgrade-template 的执行：读记下的来源 → 拉取新旧两版 → 合并 → 输出
 ├── prompts.ts         # 没写目录、模板时在终端里问（@clack/prompts）
 └── errors.ts          # CREATE_* 的 code，TemplateError 按步骤换成带 code 的报错
 

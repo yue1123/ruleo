@@ -156,9 +156,16 @@ interface ImportMetaEnv {
   /** 列表每页条数 */
   readonly VITE_PAGE_SIZE: number
 }
+
+// 只认上面写出来的变量，名字写错时类型检查报错。不在 .env 里的变量，在自己的 .d.ts 里补进 ImportMetaEnv
+// prettier-ignore
+interface ViteTypeOptions {
+  strictImportMetaEnv: unknown
+}
 ```
 
 - **变量上方的 `#` 注释**会成为类型的说明，编辑器里悬停能看到
+- **名字写错会报错**：`import.meta.env.VITE_PAGESIZE` 会被类型检查拦下，并提示是不是想写 `VITE_PAGE_SIZE`。Vite 默认把没声明的变量当成 `any`，生成的文件里打开了 Vite 的 `strictImportMetaEnv`。只由 CI 或 `*.local` 给的变量，见 [常见问题](/guide/vite/faq#env-local)
 - **读所有要提交的 `.env` 文件**：`.env`、`.env.development`、`.env.production`、`.env.example` 等，所以 `VITE_API` 虽然只在 production 里有，类型里也有它
 - **不读 `*.local`**：`.env.local` 是个人的本地配置，不提交，它的变量不会进入要提交的类型文件。需要类型时，在 `.env.example` 里写一个示例值
 - **同一个变量在不同文件里类型不同**时生成联合类型，比如 `.env` 里是数字、`.env.staging` 里是字符串，得到 `number | string`

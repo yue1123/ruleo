@@ -26,6 +26,8 @@ Node 22.22.2+、24.15+ 或 26+（不支持 23、25），pnpm。装法见 [快速
 | 在项目外能不能用 | 不能                                                   | 能：`ruleo create`、`ruleo ai --scope user` |
 | 适合             | 检查要进 CI、项目有 `ruleo.config.ts` 和插件            | 创建项目、给自己所有项目同步 AI 配置      |
 
+ruleo 的报错、帮助里给出的命令按正在运行的是哪一份写：项目里的写 `pnpm ruleo …`，全局的写 `ruleo …`，照着复制就能运行。文档统一写 `pnpm ruleo`，只有全局安装时去掉 `pnpm`。
+
 两种可以同时装：在装了 ruleo 的项目里，`pnpm ruleo` 和全局的 `ruleo` 跑的都是项目里的那份，见 [两种都装了](#both)。
 
 ### 装在项目里 {#project}

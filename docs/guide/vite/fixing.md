@@ -110,10 +110,10 @@ ConventionsError: conventions() 被添加了不止一次：plugins 里只保留�
 ```
 failed to load config from <项目>/vite.config.ts
 error during build:
-ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths、env、metadata、i18nImages、chunkReload、legacy、compression、analyze、fileRoutes
+ConventionsError: conventions() 没有选项 "lagecy"：可用的选项是 paths、env、metadata、i18nImages、chunkReload、testing、legacy、compression、analyze、fileRoutes
 ```
 
-选项名拼错了。给只接受开关的 `paths`、`metadata` 传了对象时是另一条：
+选项名拼错了。给只接受开关的 `paths`、`metadata`、`chunkReload`、`testing` 传了对象时是另一条：
 
 ```
 ConventionsError: conventions({ paths }) 只接受 true / false

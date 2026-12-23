@@ -129,7 +129,7 @@ pages/
 **`.vue` 文件只属于 UI 层**（views、components）。这两条规则从两个方向保证这一点：
 
 - `logic-not-to-vue`：composables、stores、api、types、utils 不能引用任何 `.vue` 文件，包括 `App.vue`
-- `no-vue-in-logic-layers`：`.vue` 文件不能放在上面这几个目录里
+- `no-vue-in-logic-layers`：`.vue` 文件不能放在上面这几个目录里。只看文件放在哪，还没人引用的也报；要放过的文件写在 `exclude.to` 里
 
 逻辑层保持纯 TS，才能在不渲染组件的情况下测试，也不会和某个具体的组件绑在一起。
 

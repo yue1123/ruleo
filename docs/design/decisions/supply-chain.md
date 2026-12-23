@@ -48,5 +48,6 @@ ignoredBuiltDependencies:
 ## 代价与约束
 
 - 新依赖带安装脚本时 `pnpm install` 会失败，要人看过脚本再决定放进哪个列表
+- 手动把包加进 `ignoredBuiltDependencies` 后，直接 `pnpm install` 仍会报 `ERR_PNPM_IGNORED_BUILDS`（pnpm 10.18.1）：上次的结果记在 `node_modules/.modules.yaml` 里，要删掉 `node_modules` 再装
 - 想用刚发布的版本要等一天，或者临时排除它
 - 不检查「新增依赖」本身：agent 正常加依赖很频繁，每次都要人确认代价太大。被抢注的包名几乎都是新发布的，已经被 `minimumReleaseAge` 挡住

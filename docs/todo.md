@@ -9,9 +9,7 @@ outline: [2, 3]
 ```pele
 kanban
   todo[TODO]
-    ci[远端 CI]
     e2e[E2E 与视觉回归]
-    templatevite[模板同步 testing 选项]
     generators[模板仓库加生成器]
   agent[待评估：agent 协作]
     split[CLAUDE.md 按包拆分]
@@ -23,7 +21,6 @@ kanban
   infra[待评估：工程成熟度]
     contract[API 契约层]
     release[发版流程收进 CLI]
-    upgrade[模板升级]
     budget[体积与性能预算]
     mutation[变异测试]
     tokens[设计 token]
@@ -34,10 +31,6 @@ kanban
 ```
 
 ## TODO {#marked}
-
-### 远端 CI {#ci}
-
-本地 hooks 只检查增量，完整检查（`pnpm verify`）目前只能手动跑，还没有远端兜底。CI 里只调用 `pnpm verify`，逻辑不写进 CI 配置，以后从 GitHub 迁到 GitLab 时只换外壳。
 
 ### E2E 与视觉回归 {#e2e}
 
@@ -55,7 +48,7 @@ kanban
 
 ### 落地 cli-skills 决策 {#cli-skills}
 
-[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/cli/roadmap) 分阶段实现：`check` 和 `turbo-discover` 已经收进去了，另外加了给人用的 `run`，`explain`、`info`、`sync` 和 skill 还没做。
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/cli/roadmap) 分阶段实现：`check`、`turbo-discover`、`info` 已经做完，`sync` 由 `ai` 取代，`explain` 和 skill 还没做。
 
 ### 模板预置 modern-web-guidance {#modern-web-guidance}
 
@@ -71,7 +64,7 @@ kanban
 
 ### 路由约定抽成团队技能 {#routing-skill}
 
-模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定暂时写在模板的 `AGENTS.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、路由名是大驼峰（`users/index.vue` 是 `Users`，2026-12-10 从文件路径名 `'/users/'` 改过来，模板的 `AGENTS.md` 要跟着改）、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
+模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定暂时写在模板的 `AGENTS.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、路由名是大驼峰（`users/index.vue` 是 `Users`，2026-12-10 从文件路径名 `'/users/'` 改过来）、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
 
 问题是 `AGENTS.md` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
 
@@ -94,10 +87,6 @@ kanban
 
 打算做成 [ruleo CLI](/design/decisions/ruleo-cli) 的一个内置插件（`pnpm ruleo release`），流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
 
-### 模板升级 {#template-upgrade}
-
-已经生成的项目怎么跟上新的约定，比如 `create-ruleo upgrade` 或 codemod。生成的项目多了以后一定会遇到。
-
 ### 体积与性能预算 {#budget}
 
 用 size-limit、Lighthouse CI 给产物体积和性能设上限，agent 引入大依赖时能被拦下。
@@ -106,7 +95,7 @@ kanban
 
 故意往源码里改出 bug（`>=` 改成 `>`、返回值改成常量），看测试能不能发现。agent 写的测试常常只是在重复实现，覆盖率高却没测到东西，变异测试能把这类测试找出来。
 
-**结论：不急，排在远端 CI 和发版命令之后。** 常规业务项目很少用它（慢、门槛高），所以模板不默认带；本仓库的包是给别人装的基础设施，测试又多由 agent 写，值得做，但只用轻量的做法：
+**结论：不急，排在发版命令之后。** 常规业务项目很少用它（慢、门槛高），所以模板不默认带；本仓库的包是给别人装的基础设施，测试又多由 agent 写，值得做，但只用轻量的做法：
 
 - **工具**：[StrykerJS](https://stryker-mutator.io/)（`@stryker-mutator/core` + `vitest-runner` + `typescript-checker`），JS/TS 里基本是唯一还在维护的选择
 - **什么时候跑**：放进发版命令，只对上次发版以来改过的文件跑；有了远端 CI 后再加每月一次全量。不按周定时跑：没有 CI 就没地方跑，报告也没人看

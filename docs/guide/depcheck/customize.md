@@ -23,7 +23,7 @@ export default defineConfig({
 - `from`：箭头左边，写 `import` 的那个文件
 - `to`：箭头右边，被引用的文件或包。`no-unused-files` 的报错只有一个文件名，例外写在 `to`
 
-内置规则两侧都能加。`forbidden` 里追加的「被依赖次数」类规则（用 `module` 而不是 `to` 写被依赖的一侧）没有 `to`，给它写 `exclude.to` 会直接报错。
+内置规则两侧都能加，例外是 `no-vue-in-logic-layers` / `no-jsx-in-logic-layers`：它们只看文件放在哪，只能写 `exclude.to`，写 `exclude.from` 会直接报错。`forbidden` 里追加的「被依赖次数」类规则用 `module` 写被依赖的一侧，`exclude.to` 加到 `module` 上。
 
 例外是正则，匹配相对项目根目录的路径（如 `src/modules/order.ts`）或 import 里写的模块名（如 `#imports`）。用 `^` 锁定开头，点要转义（`'\\.vue$'`）。正则写错会直接报错。
 

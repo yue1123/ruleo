@@ -133,13 +133,13 @@ export default defineConfig({
 
 ```
 motion/inside.css
-  3:5  ✖  ".toast" 的 animation 写在 @media (prefers-reduced-motion: reduce) 里，是在给要求减弱动态效果的用户加动画：这里应当设为 none，动画移到 @media (prefers-reduced-motion: no-preference) 里  ruleo/media-prefers-reduced-motion
+  3:5  ⚠  ".toast" 的 animation 写在 @media (prefers-reduced-motion: reduce) 里，是在给要求减弱动态效果的用户加动画：这里应当设为 none，动画移到 @media (prefers-reduced-motion: no-preference) 里  ruleo/media-prefers-reduced-motion
 
-✖ 1 problem (1 error, 0 warnings)
-  1 error potentially fixable with the "--fix" option.
+⚠ 1 problem (0 errors, 1 warning)
+  1 warning potentially fixable with the "--fix" option.
 ```
 
-这种报错**不会自动修复**，要手动把媒体查询改成 `no-preference`。末尾的「potentially fixable」是 stylelint 按规则统计的：这条规则的其他报错能修，它就把这条规则的报错都算作可修复。
+和这条规则的其他报错一样是警告，不会让检查失败。它**不会自动修复**，要手动把媒体查询改成 `no-preference`。末尾的「potentially fixable」是 stylelint 按规则统计的：这条规则的其他报错能修，它就把这条规则的报错都算作可修复。
 
 ## 不检查的地方 {#skipped}
 

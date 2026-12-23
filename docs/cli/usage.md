@@ -9,7 +9,7 @@
 另一个命令 `pnpm ruleo run` 是给人用的：搜索、运行任何一个包的脚本，见 [运行某个包的脚本](#run)。团队的 AI 规则、skill 和 MCP 用 `pnpm ruleo ai` 同步进各个 AI 工具，见 [同步团队的 AI 配置](#ai)。
 
 ::: tip 生成的项目里还没有带
-`create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`，见 [安装](./install#install)。下面的例子都按装在项目里写（`pnpm ruleo`）；全局安装的去掉前面的 `pnpm`。
+`create-ruleo` 生成的项目暂时没有这个命令，要用先装 `@ruleo/cli`，见 [安装](./install#install)。下面的例子都按装在项目里写（`pnpm ruleo`）；全局安装的去掉前面的 `pnpm`，ruleo 自己输出的提示会按你的安装方式写。
 :::
 
 ## 跑一次 {#check}
@@ -107,7 +107,7 @@ pnpm ruleo check typecheck lint --changed
 名字写错时会提示相近的：
 
 ```
-check 没有 typechek 这个子命令，你是不是想写 typecheck：可以写 typecheck、lint、depcheck、knip、test、i18n、turbo，运行 pnpm ruleo check --help 查看各自做什么。
+check 没有 typechek 这个子命令，你是不是想写 typecheck：可以写 typecheck、lint、lint:style、depcheck、knip、test、i18n、turbo，运行 pnpm ruleo check --help 查看各自做什么。
 ```
 
 ## 给程序读 {#json}

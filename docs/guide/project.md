@@ -86,7 +86,8 @@ my-app/
     "eslint.config.ts",
     "stylelint.config.ts",
     ".dependency-cruiser.ts",
-    "knip.config.ts"
+    "knip.config.ts",
+    "ruleo.config.ts"
   ]
 }
 ```
@@ -174,6 +175,8 @@ export default defineConfig({
 
 import type { KnipConfig } from 'knip'
 
+import { existsSync } from 'node:fs'
+
 const config: KnipConfig = {
   workspaces: {
     // 根目录的应用；packages/ 下的本地包按默认规则检查（package.json 的入口、测试文件），不用另外配置
@@ -181,6 +184,8 @@ const config: KnipConfig = {
       entry: [
         // @ruleo/vite-config 的 conventions()（testing 选项）默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
         'src/test-setup.ts',
+        // ruleo 的配置文件，由 ruleo 自己加载。用到时才有，没有时不写：Knip 会提示这个入口找不到
+        ...(existsSync('ruleo.config.ts') ? ['ruleo.config.ts'] : []),
       ],
       // @ruleo/stylelint-config 把预设和插件解析成它自己 node_modules 里的路径，Knip 执行配置后会当成本项目引用了这些包；
       // 只把 stylelint.config.ts 当普通入口，分析它的 import
@@ -309,7 +314,7 @@ ignoredBuiltDependencies:
 
 :::
 
-根目录是应用，`packages/` 下是它用的本地包（现在只有请求层），应用在 `package.json` 里用 `"@local/http": "workspace:*"` 引用。Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](./getting-started#requirements)。刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`。
+根目录是应用，`packages/` 下是它用的本地包（现在只有请求层），应用在 `package.json` 里用 `"@local/http": "workspace:*"` 引用。Node 版本不对时 `pnpm install` 直接失败，见 [快速开始：准备](./getting-started#requirements)。刚发布不到一天的版本装不上；新加的依赖带安装脚本时 `pnpm install` 会失败，看过脚本后用 `pnpm approve-builds` 允许，或者加进 `ignoredBuiltDependencies`（手动加的要删掉 `node_modules` 再装，不然 pnpm 按上次的结果继续报错）。
 
 ::: info 为什么要等一天
 被投毒的版本通常几个小时内就会被发现、撤下，中招的是这段时间里安装的人。agent 加依赖很随意，包名还可能是编出来的，而抢注这类名字的包几乎都是新发布的。详见 [架构决策：依赖的供应链防护](/design/decisions/supply-chain)。

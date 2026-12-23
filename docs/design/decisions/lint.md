@@ -71,6 +71,10 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 修订记录
 
+**2026-12-23：默认导出和 lodash 的其他写法也拦下。** `unicorn/no-named-default` 会把 `export { x as default }` 自动改成 `export default`，方向和「只用命名导出」相反，关掉，改由 `no-restricted-syntax` 直接拦；`import { default as x }` 仍由 `import/no-named-default` 检查。`no-restricted-imports` 看不到动态导入，`import('lodash')` 也用 `no-restricted-syntax` 拦。
+
+**2026-12-23：没写 `type` 的 `<input>` 也检查有没有标签。** 插件的 `form-control-has-label` 遇到没有 `type` 的 `<input>` 就跳过，而 `<input v-model="x" />` 是最常见的写法。在本包包一层（`src/rules/implicit-text-input.ts`），按 `type="text"` 交给插件判断，报错不变；不自己重写规则。上游修好后可以去掉。
+
 **2026-12-09：Vue 开启无障碍规则（eslint-plugin-vuejs-accessibility），React 暂不做。**
 
 此前规则集里没有任何无障碍检查，只打算在 E2E 阶段用 axe 查。axe 查的是渲染出来的页面，要先有用例覆盖到那个页面；图片没写 `alt`、给 `<div>` 绑 `@click` 这类问题在模板里一眼就能看出来，静态检查在写代码时就能拦下，两者互补。

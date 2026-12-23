@@ -69,6 +69,8 @@
   - 为什么提交时就要拦下 `.only`：它会让同一文件里的其他用例被跳过。调试时加上、忘了删是常见失误；之后 CI 显示「通过」，其实只跑了一部分，被跳过的用例可能正好覆盖重要逻辑
 - **放行 `.env`，只拦 `.local`（2026-11-29 修订）**：`forbidden-files` 原先拦下 `.env`、`.env.*`（`.env.example` 除外），和 Vite「`.env`、`.env.<环境>` 提交，`.local` 不提交」的约定冲突：`@ruleo/vite-config` 按提交的 `.env` 文件生成环境变量的类型，模板的 `msw` 层放 mock 开关的 `.env`、`.env.development` 也提交不了。现在只拦 `.env.local`、`.env.*.local` 和 `dist/`。代价是写进 `.env` 的密钥只能靠 `secrets` 按内容扫描，所以模板的 base 层改为默认安装 secretlint；它只认得出 AWS、GitHub、私钥这类有固定格式的密钥，`DB_PASSWORD=…` 这种普通键值拦不住，文档里写明密钥放 `.env.local`
 - **输出为什么是 `output: [failure]`**：VS Code 的 Git 扩展提交失败时，弹窗只显示错误输出的第一个非空行。默认输出的第一行是带颜色码的标题框（弹窗里是乱码）；保留 summary 时，commit-msg 失败前已经通过的 pre-commit 会先打印一段 summary。只保留 failure 后第一行就是失败规则的说明，非终端环境下也没有颜色码，原先只为给 agent 去掉颜色和噪音而存在的 `agent.yml`、`lefthook-agent.yml`、`LEFTHOOK_CONFIG` 一并删掉
+- **lefthook 固定在 2.2.x（2026-12-23 修订）**：实测新项目按 `^2.2.2` 装到 2.3.3，失败时第一行变成 `│ conventional-commits › exit status 1`，说明落到第二行。这一行是 2.3.2 加的，在代码里写死，`output` 的各个选项都去不掉；`follow: true` 能避开，但要打开所有 job 的输出，通过的规则也会打印。所以 peer、本仓库和模板都写 `~2.2.2`。上游提供选项后再升
+- **merge、rebase 由脚本判断，不用 lefthook 的 `skip`（2026-12-23 修订）**：写了 `skip: merge` 时 lefthook 每次都运行 `git show` 看 HEAD，新仓库第一次提交还没有 HEAD，提交成功却打印一段 git 的「致命错误」。改为脚本看 git 目录里的 `MERGE_HEAD`、`rebase-merge`、`rebase-apply`
 - **用环境变量区分 agent 的行为**：另给 agent 一份叠加 `exclude_tags` 的配置会覆盖使用方自己的 `exclude_tags`
 - **一条规则一个文件**：每个文件开头说明做什么、依赖什么，读一个文件就能理解一条规则；新增、删除规则只动一个文件和入口的一行；tag 与文件同名，使用方可以按需关闭
 

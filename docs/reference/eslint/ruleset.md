@@ -22,7 +22,7 @@
 | 无障碍         | eslint-plugin-vuejs-accessibility recommended         | 图片的替代文本、表单控件的标签、可点击的元素支持键盘等，`vue: true` 时开启，见 [下文](#a11y)                                                                          |
 | Tailwind       | eslint-plugin-better-tailwindcss、本包的 `ruleo/` 规则 | 热区类名写错、拼接的类名、重复的类名、v3 旧类名、规范写法、热区和 `after:` 冲突，`tailwind: { entryPoint }` 时开启，见 [用 ESLint 检查类名](/guide/tailwind#lint)     |
 | TanStack Query | @tanstack/eslint-plugin-query recommended             | `queryFn` 用到的变量要写进 `queryKey` 等，`tanstackQuery: true` 时开启，见 [下文](#tanstack-query)                                                                    |
-| 项目约定       | `no-restricted-syntax`、`no-restricted-imports`       | 只用命名导出、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等）                                                                                              |
+| 项目约定       | `no-restricted-syntax`、`no-restricted-imports`       | 只用命名导出（`export { x as default }` 也算默认导出）、不用 `const enum`、工具函数用 es-toolkit（拦下 lodash 等，包括 `import('lodash')`）                           |
 
 ### 规则名保留社区前缀 {#prefix}
 
@@ -74,10 +74,11 @@
 
 `vue: true` 时开启 [eslint-plugin-vuejs-accessibility](https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/) 的 recommended 规则，检查模板里读屏软件和只用键盘的人用不了的写法：图片没有 `alt`、输入框没有标签、给 `<div>` 绑定 `@click`、`tabindex` 写正数等。规则只看模板，全部由 ESLint 执行。
 
-和 recommended 不同的两处：
+和 recommended 不同的三处：
 
 - `label-has-for`：recommended 要求 `<label>` 既包住控件、又写 `for`。HTML 里这两种写法各自都能把标签和控件关联起来，所以改成满足其一即可
 - `anchor-has-content`：`<RouterLink>` 渲染出来就是 `<a>`，也检查它有没有内容
+- `form-control-has-label`：没写 `type` 的 `<input>` 也检查（浏览器把它当成文本框，插件会跳过）；带 `v-bind="对象"` 的不检查，`type` 和标签可能在对象里
 
 规则看不到组件内部，有两种情况要知道：
 

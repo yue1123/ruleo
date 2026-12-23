@@ -4,16 +4,17 @@
 
 ## 常用命令（在仓库根目录执行）
 
-- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。
+- `pnpm verify`：**改完代码必须跑**。并行执行 typecheck + lint + depcheck + knip + test + turbo:check，失败时也会跑完所有任务，只输出错误。同时跑几个任务由 `turbo.json` 的 `concurrency` 定（3 个，再多测试会互相拖到超时，原因写在那里）。
 - `pnpm knip`：找没人用的文件、导出和依赖（Knip，根目录一次分析所有包，约 1 秒）
 - `pnpm ruleo turbo-discover`：**新增或改了 package.json 脚本后跑**，报告哪些脚本该进 turbo、怎么配（`--verbose` 看每个脚本的判断依据，`--patch` 把对 turbo.json 的改法输出成 git diff）。根目录的 `pnpm turbo:discover` / `turbo:check` 是它的别名
 - `pnpm ruleo info`：项目结构（仓库形态、每个包的框架和脚本、分层表、目录约定），`--json` 给程序读，`pnpm ruleo info layers` 只看分层
-- `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / depcheck / knip / test / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的子命令。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
+- `pnpm ruleo check`：和 `pnpm verify` 查的是同一批（typecheck / lint / lint:style / depcheck / knip / test / i18n / turbo），结果统一成一种格式、能 `--json`；`--changed` 只查这次改动影响到的包，`pnpm ruleo check lint test` 只跑写了名字的子命令。**不要写成 `pnpm repo`**：pnpm 会把它转给 `npm repo`
 - `pnpm ruleo ai [init <团队仓库> | pull | status | push | approve | auto-sync | role | pin | unpin | install | uninstall]`：把团队仓库里的 rules、skills、MCP、hooks 按各 AI 工具的格式同步进 Claude Code、Cursor、Copilot、Codex、Antigravity（参考 teamai-cli，数据在 `~/.ruleo/ai/`）
 - `pnpm ruleo deps [list | update <依赖名…> | catalog <依赖名…>]`：列出可以升级的依赖（不能升的写明原因）、升级（含 catalog）、把几个包共用的依赖提取到 `pnpm-workspace.yaml` 的 catalog；`--patch` 只输出 git diff
 - `pnpm ruleo i18n <x18n 的命令和参数>`：原样转给项目里装的 x18n（i18n 文案的查询、改名、补齐、翻译），`--help`、`--json` 也是它的；检查进 `pnpm ruleo check i18n`（各包的 `i18n` 脚本）
 - `pnpm ruleo bug`：ruleo 自己出错时（报错里会提示）把最近的报错整理成 issue：终端里复制内容、打开预填好的新建 issue 页面，agent 里只输出
 - `pnpm ruleo run <包> <脚本> [-- 参数]`：从任何目录运行某个包的脚本（等同于 `cd 包目录 && pnpm run`）；`pnpm ruleo run --json` 列出全部脚本。不写全包和脚本时打开给人用的选择列表，agent 里会直接报错
+- `pnpm ruleo upgrade-template [--from <提交>]`：让用 `ruleo create` 创建的项目跟上新的模板（三方合并，给使用方项目用），`--patch` 只看改法
 - `pnpm ruleo generate [list | new <生成器> <名字>]`：列出模板仓库里的生成器，按它新建页面、组件等代码（给使用方项目用，本仓库没有配置 `generate.source`）
 - `pnpm dev`：启动开发服务器（playground/react，Vite）
 - `pnpm build`：构建所有包
@@ -37,7 +38,7 @@ packages/tailwind-utilities/ # Tailwind CSS v4 工具类（纯 CSS，@utility �
 packages/frame/      # @ruleo/frame：逐帧执行的调度器（运行时包，使用方放 dependencies），接口和 Motion 的 frame 一致
 packages/templates/  # @ruleo/templates：模板仓库的读取和组合（拉取、按层组合、写入、记下来源），ruleo 的 create 和 generate 共用（模板不在本仓库）
 packages/create/     # @ruleo/create：`pnpm create @ruleo`，只把参数转给 `ruleo create`
-packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`generate`、`ai`、`self-update`、`completion` 和 `bug`，后面的阶段见 `docs/cli/roadmap.md`）
+packages/cli/         # @ruleo/cli：命令 `ruleo`，常用的检查和说明收进一个命令，内置功能和团队命令都是插件（现有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`upgrade-template`、`generate`、`ai`、`self-update`、`completion` 和 `bug`，后面的阶段见 `docs/cli/roadmap.md`）
 docs/                # 文档站（VitePress）：guide/ 指南、reference/ 参考、design/ 设计（design/decisions/ 记录架构选型原因）、contributing/ 贡献
 .oxlintrc.json       # oxlint 配置：extends configs/eslint-config/oxlintrc.json，只补 env / ignorePatterns
 knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略，每条写原因
@@ -68,12 +69,12 @@ knip.config.ts       # Knip 配置：只写插件识别不到的入口和忽略�
 - 本包自己写的规则在 `src/rules/`，由 `src/rules/index.ts` 注册成 `ruleo/` 前缀的插件（与 stylelint 的自定义规则一致）；每条规则配 `test/` 下的单元测试和 `fixtures/` 样例。`ruleo/router-view-in-parent-route`（`vue: true` 时对 `src/{pages,views}/` 下的 `.vue` 开启）要看文件系统里有没有同名目录，样例按真实目录结构放在 `fixtures/src/pages/`
 - Tailwind 项目传 `tailwind: { entryPoint: 'src/style.css' }`（相对 `tsconfigRootDir`，文件不存在直接报错）：开启 better-tailwindcss 的 `no-unknown-classes`（用 `ignore` 正则**只查本仓库提供的 `hit-*` 和 `bg-i18n-*`**：查全部类名会误报 Vue `<style>` 里定义的类，见决策的修订）/ `no-concatenated-classes` / `no-duplicate-classes` / `no-deprecated-classes`（v3 旧类名）/ `enforce-canonical-classes`（规范写法，可自动修复）/ `no-unnecessary-whitespace`（清掉合并类名后留下的空格）/ `enforce-consistent-class-order`（类名排序，和官方 Prettier 插件同一个顺序；不装 Prettier 插件，原因见决策的修订）和 `ruleo/no-hit-area-after`。`no-unknown-classes` 包了一层（`src/rules/unknown-class-message.ts`），热区和多语言图片类名的报错换成具体的中文提示；它依赖插件报错里的 `data.className`，升级插件后 `unknown-class-message.test.ts` 失败就是格式变了（`src/frameworks/tailwind.ts`）。不开 `no-conflicting-classes`：它把 `hit-x-* hit-y-*` 误报成冲突。`tailwindcss` 是可选 peer。插件设置里必须传 `cwd: tsconfigRootDir`：插件默认从 ESLint 的运行目录找 tailwindcss，从仓库根目录跑（Git hooks）时找不到，所有规则只打警告就关掉（`test/tailwind-cwd.test.ts` 守着）。哪些类名要检查由 `src/rules/class-names.ts` 的 `isHitAreaClass` / `isI18nImageClass` / `NOT_CHECKED` 统一判断（项目自己的 `hit-count` 不算）。测试用的入口是 `test/fixtures/tailwind.css`（引入了模拟生成结果的 `fixtures/tailwind/i18n-images.css`）
 - `tanstackQuery: true` 开启 `@tanstack/eslint-plugin-query` 的 recommended（`src/frameworks/query.ts`），关掉了要类型信息的 `no-void-query-fn`；插件只看 import 的模块名，本包不依赖 TanStack Query，样例里用到的第三方模块在 `test/fixtures/modules.d.ts` 里声明类型
-- 工具函数库统一用 es-toolkit：`src/configs/project.ts` 的 `no-restricted-imports` 默认拦下 lodash / lodash-es / underscore / ramda 和 `es-toolkit/compat`。为什么见 `docs/design/decisions/data-libraries.md`
+- 工具函数库统一用 es-toolkit：`src/configs/project.ts` 的 `no-restricted-imports` 默认拦下 lodash / lodash-es / underscore / ramda 和 `es-toolkit/compat`。动态导入 `import('lodash')` 由 `no-restricted-syntax` 拦（`RESTRICTED_DYNAMIC_IMPORTS`，两处范围要一致）。为什么见 `docs/design/decisions/data-libraries.md`
 - 框架按包开启：React 项目 `defineConfig({ tsconfigRootDir: import.meta.dirname, react: true })`，Vue 项目同理传 `vue: true`
   - oxlint 只检查 `.vue` 的 `<script>` 部分，`<template>` 规则只能由 ESLint 执行
   - `.vue` 的解析由 Vue 官方的 `@vue/eslint-config-typescript` 处理（create-vue 同款），`<script>` 必须写 `lang="ts"`（`vue/block-lang`）；允许 `export default`，但 `vue/component-api-style` 要求 `<script setup>` / Composition API
   - `defineConfigWithVueTs` 只包住 Vue 自己的配置（见 `src/frameworks/vue.ts`），不要包整份配置：它会把 `consistent-type-imports` 视为类型感知规则，对所有 `.ts` 开启 projectService，lint 变慢且不在 tsconfig 中的文件会解析失败
-  - `vue: true` 同时开启 eslint-plugin-vuejs-accessibility 的 recommended（`src/frameworks/vue.ts` 的 `a11y()`，只取规则，不用它 flat 配置里的全局变量和解析器）；调整的规则写在 `a11y()` 里并注明原因（放在 `configs/project.ts` 会在没开 `vue` 时找不到插件）。React 的无障碍规则等 eslint-plugin-jsx-a11y 支持 ESLint 10（`docs/todo.md`）
+  - `vue: true` 同时开启 eslint-plugin-vuejs-accessibility 的 recommended（`src/frameworks/vue.ts` 的 `a11y()`，只取规则，不用它 flat 配置里的全局变量和解析器）；`form-control-has-label` 包了一层（`src/rules/implicit-text-input.ts`），没写 `type` 的 `<input>` 也检查；调整的规则写在 `a11y()` 里并注明原因（放在 `configs/project.ts` 会在没开 `vue` 时找不到插件）。React 的无障碍规则等 eslint-plugin-jsx-a11y 支持 ESLint 10（`docs/todo.md`）
   - 注意：oxlint 配置是全仓库共用的，oxlint 侧的 React 规则作用于所有 `.tsx`、Vue 规则作用于所有 `.vue`，不受各包的 `react` / `vue` 开关影响
 - 格式化由 Prettier 负责，lint 中不含格式类规则
 - 编辑器：`.vscode/` 推荐了 oxc、ESLint、Prettier、Vue、Vitest 扩展，保存时格式化并应用自动修复，使用项目固定的 TypeScript 版本
@@ -139,7 +140,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 ### 依赖检查的共享包（`configs/depcruise-config/`）
 
-- 每个框架一套预设，`defineConfig({ framework })` 全开；`rules` 按规则名调整：写级别字符串（`'off'` / `'warn'` …），或写对象 `{ severity?, exclude?: { from?, to? } }`，`exclude` 的正则追加到内置规则的 `pathNot` 后面（`src/rule-settings.ts`）；规则名写错、正则写错都会报错。改规则的匹配条件本身才在 `forbidden` 里写同名规则整条替换；存量违规用 dependency-cruiser 的 baseline（`--ignore-known`）
+- 每个框架一套预设，`defineConfig({ framework })` 全开；`rules` 按规则名调整：写级别字符串（`'off'` / `'warn'` …），或写对象 `{ severity?, exclude?: { from?, to? } }`，`exclude` 的正则追加到内置规则的 `pathNot` 后面（`src/rule-settings.ts`）；规则名写错、正则写错都会报错。`no-vue-in-logic-layers` / `no-jsx-in-logic-layers` 只看文件放在哪（`logicFileRule`，用 `module` 而不是 `to`），例外只能写 `exclude.to`。改规则的匹配条件本身才在 `forbidden` 里写同名规则整条替换；存量违规用 dependency-cruiser 的 baseline（`--ignore-known`）
 - `src/frameworks/` 每个框架一个文件：分层（层、目录、禁止的依赖、报错文字）+ 框架特有的规则 + 选用哪些通用规则；`src/rules/` 放与框架无关的规则（`layers.ts` 把分层定义转成规则、`circular.ts`、`hygiene.ts` 依赖卫生）；共用的路径正则在 `src/patterns.ts`，解析选项在 `src/options.ts`
 - Vue 预设：分层 `router → views → components → composables → stores → api → types / utils`（`views/`、`pages/` 都算页面层，`composables/`、`hooks/` 都算逻辑层，Pinia store 可以调用 api）+ 依赖卫生 + Vue 特有约束；页面目录按约定式路由（vue-router 5 内置，原 unplugin-vue-router）组织：不在 `components/` 里的 `.vue` 都是页面，只能被路由表引用（`views-only-in-router`），`no-unused-files` 也把它们当入口
 - React 预设（面向 Vite + React Router + TanStack Query + zustand 的单页应用）：分层 `router → pages → components → hooks → api / stores → types / utils`（`services/`、`store/`、`lib/` 分别算 api、stores、utils 层；zustand store 不能调 api）+ 依赖卫生 + React 特有约束（页面之间不互相引用、api / stores / types / utils 不碰 JSX 文件但 hooks 可以是 .tsx、请求库只在 api 层）
@@ -165,7 +166,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 报错用 `ConventionsError`，第一行是一句完整的修改方法
 - 路径别名只在 tsconfig 的 `paths` 写（Vite 8 原生 `resolve.tsconfigPaths`），`vite.config.ts` 里写重复的 `resolve.alias` 会报错
 - 生成文件共用的工具在 `src/shared/files.ts`（`writeGeneratedFile` 只在内容变化时写、写失败报 `ConventionsError`，`compareStrings` 按码点排序，`toPosix`），新功能生成文件时用它们
-- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `playground/react` 放几个 `.env` 实际生成一次再检查。属性名照 `.env` 里的变量名和 JSON 键名原样写、注释照抄，文件第二行自带 `/* eslint 规则: "off" */` 关掉查它们的两条规则（不能写成 `eslint-disable`：没有可拦的报错时它自己会被报成多余的禁用注释；第一行必须还是 `HEADER`，旧文件靠它认）；`@ruleo/eslint-config` 另外对所有 `.d.ts` 不查属性名的格式（`src/configs/disables.ts`），实际生成的样例在它的 `test/fixtures/src/environment.d.ts`，改了模板要重新生成一份。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
+- `env` 是本包自己的实现（`src/features/environment/`），生成的 `src/environment.d.ts` 打开 Vite 的 `strictImportMetaEnv`（变量名写错时类型检查报错），带 `// prettier-ignore`，必须能直接通过 lint 和 depcheck：改打印逻辑后在 `playground/react` 放几个 `.env` 实际生成一次再检查。属性名照 `.env` 里的变量名和 JSON 键名原样写、注释照抄，文件第二行自带 `/* eslint 规则: "off" */` 关掉查它们的两条规则（不能写成 `eslint-disable`：没有可拦的报错时它自己会被报成多余的禁用注释；第一行必须还是 `HEADER`，旧文件靠它认）；`@ruleo/eslint-config` 另外对所有 `.d.ts` 不查属性名的格式（`src/configs/disables.ts`），实际生成的样例在它的 `test/fixtures/src/environment.d.ts`，改了模板要重新生成一份。类型按 `loadEnv` 的顺序合并 `.env` / `.env.<mode>` 并用 dotenv-expand 展开 `${VAR}`，但不读 `process.env` 和 `*.local`（生成文件要提交，不能随机器变）。Vitest 会把 define 挪进 `process.env`（值变成字符串），所以 Vitest 下由 `src/features/environment/vitest.ts` 的 post transform 把 `import.meta.env.X` 换成字面量；它依赖 Vitest 改写后的代码形状，升级 Vitest 后端到端用例失败就是形状变了
 - `i18nImages`（`src/features/i18n-images/`）：扫描 `src/assets/i18n/<语言>/`，生成要提交的 `src/i18n-images.css`（`:root:lang()` 切换的 CSS 变量 + 每张图一个 `@utility bg-i18n-<名字>`）和 `src/i18n-images.ts`（类型化的 `i18nImage(名字, 语言)`）。dev 启动和 build 时各扫描一次，dev 运行中经 `server.watcher` 监听图片目录、有改动就重新生成（50ms 合并，出错时打印并推到浏览器错误浮层，不让 dev 退出）；`defaultLang` 默认 `zh`（没写和写了要区分：明确写了而目录不存在时才报错）；默认语言缺图报错，其他语言缺图警告并回退。生成的 TS 每条语句带 `// prettier-ignore`，`<img>` 的地址用 `import.meta.glob(…, { query: '?url' })` 取（`new URL(…, import.meta.url)` 在 SSR 里是 `file://`，逐个 `import` 会受排序规则影响）；图片删光后旧生成文件还在时报错，语言目录只差大小写时报错。改生成逻辑后在 `playground/vue` 跑一次 lint。为什么见 `docs/design/decisions/i18n-images.md`
 - 只在跑测试时才做的检查放进 Vitest 的 `configureVitest` 钩子，不要用 `mode === 'test'` 判断（`vite build --mode test` 也是这个 mode）
 - 打包后的类型声明里不能引用 `vitest`（可选 peer，没装的项目类型检查会失败，`package.test.ts` 守着）：源码里不写引用 vitest 的三斜线指令，导出的类型里不用 Vitest 的类型；注释里也不写三斜线指令的原文，tsdown 打包类型声明时会把整段注释提到产物开头。`src/features/testing/index.ts` 从 `vitest/config` 引入具体类型（不能写 `import type {} from`，`lint:fix` 会删掉），只为本包自己的类型检查带上 `test` 字段和 `configureVitest` 钩子的扩充
@@ -201,9 +202,9 @@ router → pages → components → hooks → api / stores → types / utils
 ## ruleo CLI（`packages/cli/`，命令 `ruleo`）
 
 - 实施方案的阶段 0～2 已完成（内核、`turbo-discover`、`check`），阶段 3 做完了 `info`，阶段 4 的 `sync` 由 `ai` 取代并已完成，另外加了 `run` 和 `generate`；剩下的（`explain`、skill、插件 API 对外）还没做。文档都在文档站的「CLI」栏目（`docs/cli/`）：实施方案 `roadmap.md`，包结构、怎么加内置命令和测试的写法 `development.md`，插件 API `plugin-api.md` 和教程 `plugins.md`（改了 `src/api/`、`src/testing.ts` 要同步这两页），用法 `usage.md`、`reference.md`，安装、卸载和更新 `install.md`，新增命令要加进 `index.md` 的命令一览；为什么这样设计见 `docs/design/decisions/ruleo-cli.md` 的修订
-- 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档、帮助和报错里一律写 `pnpm ruleo <命令>`
+- 命令叫 `ruleo` 而不是 `repo`：pnpm 把 `repo` 当成自己的命令转给 `npm repo`，`pnpm repo <命令>` 跑不到我们的 CLI。包名（`@ruleo/cli`）、配置文件（`ruleo.config.ts`）和环境变量（`RULEO_DEBUG`）没有跟着改。文档里一律写 `pnpm ruleo <命令>`；代码里的帮助、报错和提示用 `ruleoCommand()`（`src/index.ts` 导出，内核里从 `src/api/ruleo-command.ts` 引用）拼，不写死：只有全局安装时它是 `ruleo`（`test/ruleo-command.test.ts` 守着）。它只能在执行时调用，插件声明里的说明文字不写命令前缀
 - 内置插件在 `src/plugins/<名字>/`，彼此不互相引用（本包 `eslint.config.ts` 按目录生成的规则守着，`test/boundaries.test.ts` 故意越界来确认规则会报）：一个插件要用另一个的功能时，由那个插件往命令里加子命令（`check turbo` 是 turbo-discover 插件加的）
-- `check` 的内置子命令（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 先问 turbo 会安排哪些包（`--dry=json`）再经 turbo 跑（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有 turbo 或 turbo 没安排的包逐包 `pnpm run`，**不能确认跑过的包不算通过**；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）或 turbo.json 声明了 `//#脚本名`。几条一个一个跑、不同时起。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
+- `check` 的内置子命令（`src/plugins/check/`）按脚本名调用各包的同名脚本（`script.ts`）：有 turbo.json 先问 turbo 会安排哪些包（`--dry=json`）再经 turbo 跑（吃缓存，按 `包名:脚本: ` 的前缀认出失败的包），没有 turbo 或 turbo 没安排的包逐包 `pnpm run`，**不能确认跑过的包不算通过**；monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则）或 turbo.json 声明了 `//#脚本名`。几条一个一个跑、不同时起。`i18n`、`lint:style`、`depcheck` 通过但有警告时标 `⚠` 并留下输出（按工具汇总里的警告数认，`WARNING_COUNT`）。现在只给出通过 / 失败、出错的包和工具的原始输出，解析成逐条 `Issue` 还没做
 - `check --changed` 的范围由内核服务 `workspace.affected()` 算（`src/core/services/affected.ts`），几条子命令共用一份：改动 = 当前分支从主分支（origin/HEAD，其次 main、master）分叉后的提交 + 未提交的改动 + 未跟踪的文件；影响到的包 = 改动所在的包 + 依赖它们的包；不属于任何子包的文件改了算所有包受影响，只有 `*.md` 例外。改规则时先改 `test/affected.test.ts`
 - 内核服务抛的 `CliError` 经插件的 `run` 原样往外传（`core/run/invoke.ts`），不算插件出错
 - 要把终端交给子进程时用上下文的 `foreground(命令, 参数, { cwd })`，不要自己 `spawn` 再 `stdio: 'inherit'`：子进程运行期间进程外壳不理 SIGINT（由子进程收尾）、把 SIGTERM 转给它；要按子进程的退出码退出就返回 `Result.exitCode`（`multiple` 的命令里的子命令不能设）。上下文的 `terminal` 只在接着终端、且不是 CI 和 agent 时才有
@@ -260,6 +261,7 @@ router → pages → components → hooks → api / stores → types / utils
 - 生成的项目在根目录 `package.json` 的 `ruleo.template` 记下模板名、层，按 git 拉取时还有地址、ref、提交（`src/provenance.ts`）；只在本机有效的（本地目录、bundle 文件、`file://`、绝对路径）、带密码的地址不记地址和 ref。不写进 `ruleo.config.ts`：模板的 Knip 会报它没人用、tsconfig 也不包含它。改字段时同步 `docs/reference/create.md#provenance`，旧项目没有新字段也要能读
 - 库里报错用 `TemplateError`（第一行是一句完整的修改方法）；create 插件按出错的步骤换成 `CREATE_*` 的 `UsageError`（`errors.ts`），新 code 同步 `docs/reference/create.md#errors`。库里的路径按传进去的 `cwd` 解析，不用进程的 cwd；运行 git 读 `process.env`，ruleo 的测试里用 `vi.stubEnv`
 - 端到端测试在 `packages/cli/test/create/`（进程内 `runCli`，临时模板仓库，真实拉取和 git init）；`packages/create/test/` 只确认转发
+- `upgrade-template`（`src/plugins/create/upgrade.ts`，合并在 `packages/templates/src/upgrade.ts`）：以 `ruleo.template.commit` 为基准三方合并。先算完全部改动再写；项目删掉的不加回来，冲突时 `package.json` 留项目的值、文本写标记。改规则时先在 `packages/cli/test/create/upgrade.test.ts` 加用例，同步 `docs/reference/create.md#upgrade`
 - 模板仓库还没有确定地址，`packages/templates/src/source.ts` 的 `DEFAULT_SOURCE` 为空，运行时要写 `--source` 或配 `ruleo.config.ts` 的 `generate.source`
 
 ## 代码约定
@@ -288,11 +290,11 @@ router → pages → components → hooks → api / stores → types / utils
 ## Git hooks（lefthook，试验中）
 
 - 通用规则在 `configs/lefthook-config/`：每条规则一个文件，按 hook 放在 `src/` 下的同名目录（`src/pre-commit/`、`src/commit-msg/`），入口 `lefthook.yml` 按顺序组合，每个文件做什么见该包的 `README.md`
-- 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI
+- 本地 hooks 只检查这次提交的增量（暂存的文件、受影响的包），没有 pre-push；完整检查（`pnpm verify`）靠手动运行和远端 CI（`.github/workflows/verify.yml`，只准备环境再跑 `pnpm verify`，检查逻辑不写进去）
 - 根目录 `lefthook.yml` 只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`；本仓库特有的 job 也写在这里，合并后根目录的 job 先执行
 - pre-commit 依次是：只读检查（禁止文件、密钥、关键路径、lockfile）→ oxlint / ESLint / stylelint / Prettier（自动修复并重新暂存，跳过压缩产物）→ typecheck（只查暂存改动所在的包和依赖它们的包，经 turbo 执行各包的 `typecheck` 脚本，新包要提供这个脚本；这些包里有未暂存的改动或未跟踪的文件时会报错，先 `git add` 或 stash）
 - typecheck 默认不查 monorepo 根目录的文件；没有 turbo 的 pnpm monorepo 里根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包时（只在 devDependencies 里用的工具型根目录不算）（模板生成的项目：根目录是应用，`packages/http` 是请求层），根目录本身算一个包，加 `--include-workspace-root` 检查
-- 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明
+- 输出只有失败的 job（入口的 `output: [failure]`），全部通过时不输出。VS Code 的 Git 弹窗只显示错误输出的第一行，所以脚本失败时第一行必须是一句完整的说明；lefthook 因此固定在 `~2.2.2`（2.3.2 起会在前面多打一行，关不掉），升级前看 e2e 测试过不过
 - 规则自动识别 agent（看 agent 工具设的环境变量，清单在 `risky-paths.sh` 的 `is_agent` 和 `packages/cli/src/core/io.ts` 的 `AGENT_VARIABLES`，两边要一起改，新增的要有来源，见 `docs/guide/git-hooks/ai-agents.md#detect`）：`risky-paths`（改关键配置）对 agent 是阻断。被拦住时先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**
 - 有判定逻辑的规则写成 `src/scripts/<规则名>.sh`（POSIX sh，可单独运行测试），yml 里只调用；只调用一个工具的规则保持内联
 - 测试在 `configs/lefthook-config/test/`（随 `pnpm verify` 运行）：配置结构 / 脚本 / 端到端（临时仓库里真实的 `git commit`）三层。改规则行为时先加用例，新规则至少一个「拦下」和一个「放行」的端到端用例

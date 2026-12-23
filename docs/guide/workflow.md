@@ -103,16 +103,42 @@ const user = await fetchUser('1')
 
 ## 每道关卡跑什么 {#matrix}
 
-| 在哪里        | 范围       | 跑什么                                                 | 会改文件吗             |
-| ------------- | ---------- | ------------------------------------------------------ | ---------------------- |
-| 编辑器        | 当前文件   | lint、样式检查、类型检查，实时提示                     | 保存时自动修复、格式化 |
-| `git commit`  | 暂存的文件 | lint、样式检查、格式化、提交信息等；类型检查查整个项目 | 修复后直接进入这次提交 |
-| `pnpm verify` | 整个项目   | 类型检查、lint、样式检查、依赖检查、未使用代码、测试   | 不改，只检查           |
-| CI            | 整个项目   | 和 `pnpm verify` 相同                                  | 不改，只检查           |
+| 在哪里        | 范围       | 跑什么                                                         | 会改文件吗             |
+| ------------- | ---------- | -------------------------------------------------------------- | ---------------------- |
+| 编辑器        | 当前文件   | lint、样式检查、类型检查，实时提示                             | 保存时自动修复、格式化 |
+| `git commit`  | 暂存的文件 | lint、样式检查、格式化、提交信息等；类型检查查整个项目         | 修复后直接进入这次提交 |
+| `pnpm verify` | 整个项目   | 类型检查、lint、样式检查、依赖检查、未使用代码、界面文案、测试 | 不改，只检查           |
+| CI            | 整个项目   | 和 `pnpm verify` 相同                                          | 不改，只检查           |
 
 只暂存了一部分文件时，提交会要求先处理其余的改动，见 [Git hooks：日常使用](./git-hooks/daily-use#partial)。
 
-模板不带 CI 配置。最后一道关卡要你在自己的流水线里加一步 `pnpm verify`。
+模板不带 CI 配置：各团队用的平台不一样。最后一道关卡要你在自己的流水线里加一步 `pnpm verify`，GitHub Actions 这样写：
+
+```yaml
+# .github/workflows/verify.yml
+name: verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm 的版本读 package.json 的 packageManager
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+```
+
+别的平台也是这几步：装好 pnpm 和 `.nvmrc` 写的 Node，再运行最后两条命令。检查的内容都在 `pnpm verify` 里，不要写进流水线，本地和 CI 才不会跑出两种结果。
 
 ::: info 为什么提交时只查增量
 提交时的检查要在几秒内完成，大家才愿意每次都跑。所以 lint 和格式化只看这次暂存的文件，依赖检查、未使用代码检查和测试不在提交时跑，交给 `pnpm verify` 和 CI。详见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)。
@@ -154,7 +180,7 @@ const user = await fetchUser('1')
 ```json
 {
   "scripts": {
-    "verify": "turbo run typecheck lint lint:style depcheck knip test --continue --output-logs=errors-only"
+    "verify": "turbo run typecheck lint lint:style depcheck knip i18n test --continue --output-logs=errors-only"
   }
 }
 ```

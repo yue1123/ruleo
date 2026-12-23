@@ -26,10 +26,11 @@ pnpm add -D typescript@~6.0 @types/node @ruleo/ts-config \
   stylelint @ruleo/stylelint-config \
   dependency-cruiser @ruleo/depcruise-config \
   vite vitest jsdom @testing-library/jest-dom @ruleo/vite-config \
-  lefthook prettier @ruleo/lefthook-config
+  knip \
+  lefthook@~2.2.2 prettier secretlint @ruleo/lefthook-config
 ```
 
-Vue 项目再装 `vue-tsc`，用它代替 `tsc` 检查 `.vue` 文件。各个插件、预设都是共享包自己的依赖，不用另外装。
+Vue 项目再装 `vue-tsc`，用它代替 `tsc` 检查 `.vue` 文件。各个插件、预设都是共享包自己的依赖，不用另外装。`secretlint` 给提交时的密钥扫描用，**不装时这一项直接跳过，不会报错**，见 [密钥扫描怎么打开](./git-hooks/faq#secrets)。
 
 ## 2. 写配置文件 {#configs}
 
@@ -64,7 +65,13 @@ Vue 项目再装 `vue-tsc`，用它代替 `tsc` 检查 `.vue` 文件。各个插
 ```json [tsconfig.node.json]
 {
   "extends": "@ruleo/ts-config/node.json",
-  "include": ["vite.config.ts", "eslint.config.ts", "stylelint.config.ts", ".dependency-cruiser.ts"]
+  "include": [
+    "vite.config.ts",
+    "eslint.config.ts",
+    "stylelint.config.ts",
+    ".dependency-cruiser.ts",
+    "knip.config.ts"
+  ]
 }
 ```
 
@@ -142,6 +149,26 @@ export default defineConfig({
 
 详见 [接入 Vite](./vite/setup)。
 
+### Knip {#knip}
+
+```ts
+// knip.config.ts
+import type { KnipConfig } from 'knip'
+
+const config: KnipConfig = {
+  // 测试的 setup 文件由 conventions() 加进 Vitest，Knip 看不到；没有这个文件就去掉这一行
+  entry: ['src/test-setup.ts'],
+  // 共享包把预设解析成自己 node_modules 里的路径，Knip 执行配置后会误判，只当普通入口分析
+  stylelint: { config: [], entry: ['stylelint.config.ts'] },
+  // lefthook.yml 的 extends、共享 hooks 的脚本里用到，Knip 看不到
+  ignoreDependencies: ['@ruleo/lefthook-config', 'secretlint'],
+}
+
+export default config
+```
+
+找出没人用的文件、导出和依赖。报出来的先确认真的没人用再删，见 [认识生成的项目：Knip](./project#knip)。
+
 ### Git hooks {#git-hooks}
 
 ```yaml
@@ -163,13 +190,15 @@ extends:
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
+    "format": "prettier --write .",
     "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:style": "stylelint \"src/**/*.{css,scss,vue}\"",
     "depcheck": "depcruise src --config .dependency-cruiser.ts --output-type err-long",
+    "knip": "knip",
     "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm test"
+    "verify": "pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm test"
   }
 }
 ```
