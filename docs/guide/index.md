@@ -65,6 +65,7 @@ error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
 
 ## 从哪里开始 {#where-to-start}
 
+- **先看全貌**：[地图](/map) 把创建项目、命令行、薄配置和共享包画成一张思维导图，点开能看到它们之间的关系
 - **新建项目**：[快速开始](./getting-started)，几分钟创建并跑起一个项目
 - **给已有的项目接入**：[接入已有项目](./existing-project)
 - **在已接入的项目里写代码**：[日常开发流程](./workflow)。想查某条规则，到 [参考](/reference/) 里按名字找

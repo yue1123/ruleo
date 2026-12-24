@@ -124,6 +124,7 @@ pnpm ruleo turbo-discover
   - 贡献 `docs/contributing/<包>.md`：维护本包
 - 在 `docs/.vitepress/config.ts` 的侧边栏里加上这些页面：概览和日常使用的页面放进「工具」，接入页放进「进阶 → 接入已有项目」
 - 模板带上了这个包的话，在 [简介](/guide/#thin-config) 的薄配置表里加一行，并在 [认识生成的项目](/guide/project#configs) 里展示它的配置文件
+- 在 [地图](/map) 上加一个节点和它的关系，否则文档站构建失败，见 [更新地图](./docs#map)
 - **架构决策**：为什么要有这个包、为什么这样设计，写一篇 `docs/design/decisions/xxx.md`，写法见 [写一篇架构决策](./docs#decisions)
 
 ## 8. 收尾 {#finish}

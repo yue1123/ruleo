@@ -122,10 +122,12 @@ const FIGURE_STYLE = `
  * 导航按读者的任务分成四类，具体的包放在各类的侧边栏分组里：
  * 指南（入门和日常使用）、参考（规则、预设、选项）、设计（原理和架构决策）、贡献（维护者）。
  * 例外是 CLI：命令行 ruleo 的使用、参考、写插件和开发都收在自己的栏目里（docs/cli/），不拆进四类。
+ * 「地图」只有一页（docs/map.md），用一张可以展开的思维导图呈现全部内容和它们的关系，数据在 .vitepress/map/。
  * 一页该放哪一类的判断标准见 docs/contributing/docs.md
  */
 const NAV: DefaultTheme.NavItem[] = [
   { text: '指南', link: '/guide/', activeMatch: '^/guide/' },
+  { text: '地图', link: '/map', activeMatch: '^/map' },
   {
     text: '参考',
     activeMatch: '^/reference/',
