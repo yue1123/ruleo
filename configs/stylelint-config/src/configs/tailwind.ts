@@ -9,8 +9,11 @@ import type { Config } from 'stylelint'
 
 import { VUE_FILES, SCSS_FILES } from '../globs.ts'
 
-/** Tailwind 的 `@` 规则：v4 的指令，加上 v3 的 `@tailwind`、`@screen`、`@config` */
-const TAILWIND_AT_RULES: readonly string[] = [
+/**
+ * Tailwind 的 `@` 规则：v4 的指令，加上 v3 的 `@tailwind`、`@screen`、`@config`。
+ * 导出给测试用：`test/expectations.test.ts` 要求每个名字在 `test/fixtures/tailwind.css` 里都有写法
+ */
+export const TAILWIND_AT_RULES: readonly string[] = [
   'tailwind',
   'apply',
   'theme',

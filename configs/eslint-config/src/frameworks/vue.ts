@@ -151,7 +151,8 @@ const a11yPlugin = {
  * - 只取规则：插件的 flat/recommended 还会给所有文件加上浏览器全局变量、给 `.vue` 换解析器，
  *   这两件事分别由 configs/javascript.ts 和 withVueTs() 负责，不让插件覆盖
  * - 规则都在模板上，oxlint 不解析 `<template>`，全部由 ESLint 执行
- * - 下面调整的几条，每条写明原因；其余保持 recommended 的设置
+ * - 下面调整的几条，每条写明原因；其余保持 recommended 的设置。调整只写在这里，不写进 configs/project.ts：
+ *   那里对所有项目生效，没开 `vue` 的项目里没有这个插件，ESLint 加载配置就报 could not find plugin
  */
 function a11y(): Config {
   const recommended = pluginVueA11y.configs['flat/recommended'].flatMap((config) =>

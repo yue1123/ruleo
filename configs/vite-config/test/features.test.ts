@@ -115,7 +115,10 @@ describe('env', () => {
       ].join('\n'),
     })
     const { status, output } = runVitest(root)
-    expect(output).toContain('2 passed')
+    expect(
+      output,
+      '升级 Vitest 后才失败的话，多半是它改写 import.meta.env 的形状变了：对照 src/features/environment/vitest.ts 的 isVitestMetaEnvironment 改',
+    ).toContain('2 passed')
     expect(status).toBe(0)
   })
 

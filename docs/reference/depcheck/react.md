@@ -12,7 +12,7 @@
 
 后三组和框架无关，写在 [通用规则](./common) 里。除了 `no-unused-files` 是警告，其余都是错误。每条规则都可以单独关闭、调整级别或加例外，见 [定制规则](/guide/depcheck/customize)。
 
-这套预设面向**单页应用**：Vite + React Router + TanStack Query + zustand，这也是本仓库 `playground/react` 的技术栈。Next.js 这类由框架决定目录结构的项目（`app/` 目录、服务端组件），分层方式差别很大，不适合直接套用。
+这套预设面向**单页应用**：Vite + React Router + TanStack Query + zustand。Next.js 这类由框架决定目录结构的项目（`app/` 目录、服务端组件），分层方式差别很大，不适合直接套用。
 
 ## 分层 {#layers}
 

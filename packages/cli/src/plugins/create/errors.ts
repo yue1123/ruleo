@@ -8,30 +8,34 @@ import { TemplateError } from '@ruleo/templates'
 
 import { UsageError, unreachableHint } from '../../index.ts'
 
-export type CreateErrorCode =
+/** 每个 code 都要列在 docs/reference/create.md 的报错表里，test/create/errors.test.ts 两边对照 */
+export const CREATE_ERROR_CODES = [
   // 命令行
-  | 'EMPTY_OPTION'
-  | 'PATCH_UNSUPPORTED'
-  | 'DIRECTORY_REQUIRED'
-  | 'TEMPLATE_REQUIRED'
-  | 'UNKNOWN_TEMPLATE'
+  'EMPTY_OPTION',
+  'PATCH_UNSUPPORTED',
+  'DIRECTORY_REQUIRED',
+  'TEMPLATE_REQUIRED',
+  'UNKNOWN_TEMPLATE',
   // 目标目录：名字不能做包名、已存在且不是空目录
-  | 'INVALID_NAME'
-  | 'TARGET_UNAVAILABLE'
+  'INVALID_NAME',
+  'TARGET_UNAVAILABLE',
   // 本机没装 git：拉取、读工作区、git init 都要用
-  | 'GIT_MISSING'
+  'GIT_MISSING',
   // 模板仓库：没配、拉不下来、templates.json 写错了
-  | 'NO_SOURCE'
-  | 'FETCH_FAILED'
-  | 'MANIFEST_INVALID'
+  'NO_SOURCE',
+  'FETCH_FAILED',
+  'MANIFEST_INVALID',
   // 组合和写入：模板的层之间冲突、写不进去、没有 git
-  | 'WRITE_FAILED'
+  'WRITE_FAILED',
   // upgrade-template：没记下来源、记坏了、没记提交、工作区不干净、合并或写入失败
-  | 'NO_PROVENANCE'
-  | 'PROVENANCE_INVALID'
-  | 'NO_BASE'
-  | 'DIRTY'
-  | 'UPGRADE_FAILED'
+  'NO_PROVENANCE',
+  'PROVENANCE_INVALID',
+  'NO_BASE',
+  'DIRTY',
+  'UPGRADE_FAILED',
+] as const
+
+export type CreateErrorCode = (typeof CREATE_ERROR_CODES)[number]
 
 export function createError(code: CreateErrorCode, message: string, cause?: unknown): UsageError {
   return new UsageError(message, { code: `CREATE_${code}`, cause })

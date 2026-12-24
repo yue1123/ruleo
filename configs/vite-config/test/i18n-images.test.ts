@@ -99,6 +99,13 @@ describe('生成', () => {
     expect(module).toContain("    'zh-tw': URLS['./assets/i18n/zh-TW/banner.png'],")
     expect(module).toContain("], { eager: true, query: '?url', import: 'default' })")
     expect(module).toContain("  return urls['zh'] ?? ''")
+    // 每条语句前面一行都是 // prettier-ignore
+    const statements = module.match(/^(?:const|export) /gm) ?? []
+    expect(statements.length).toBeGreaterThan(0)
+    expect(
+      module.match(/^\/\/ prettier-ignore\n(?:const|export) /gm) ?? [],
+      '生成的 TS 每条语句前都要有 // prettier-ignore：这个文件要提交，不带的话使用方的 Prettier 会按自己的配置改写它，下次生成又改回来',
+    ).toHaveLength(statements.length)
   })
 
   it('i18nImage 按 :lang() 的规则匹配：先完整的语言，再逐级去掉后缀，最后回退到默认语言（在 SSR 里运行）', async () => {

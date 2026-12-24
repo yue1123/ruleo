@@ -3,16 +3,20 @@ import { existsSync } from 'node:fs'
 
 import type { Config, TailwindOptions } from '../types.ts'
 
-import { stylesheetDigest } from '../cache-digest.ts'
 import { pluginCustomRules } from '../rules/index.ts'
 import { NOT_CHECKED } from '../rules/class-names.ts'
 import { pluginBetterTailwindcss } from '../modules.ts'
 import { GLOB_DTS, GLOB_VUE, GLOB_SOURCES } from '../globs.ts'
+import { PACKAGE_DIGEST, stylesheetDigest } from '../cache-digest.ts'
 import { withClassMessages } from '../rules/unknown-class-message.ts'
 
-/** better-tailwindcss 的副本：no-unknown-classes 换成热区报错更具体的版本，原插件对象不动 */
+/**
+ * better-tailwindcss 的副本：no-unknown-classes 换成热区报错更具体的版本，原插件对象不动。
+ * 包的那一层是本包的代码，version 换成本包代码的摘要，改了报错文字 ESLint 的缓存才会失效（见 cache-digest.ts）
+ */
 const pluginTailwind = {
   ...pluginBetterTailwindcss,
+  meta: { ...pluginBetterTailwindcss.meta, version: PACKAGE_DIGEST },
   rules: {
     ...pluginBetterTailwindcss.rules,
     'no-unknown-classes': withClassMessages(pluginBetterTailwindcss.rules['no-unknown-classes']),

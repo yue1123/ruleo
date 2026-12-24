@@ -95,7 +95,8 @@ packages/cli/
 │   │   │   ├── service.ts      # 上下文的 updates：现在的版本、装在哪、最新版本、更新日志
 │   │   │   ├── notice.ts       # 命令结果后面的提示：什么时候查、什么时候说
 │   │   │   ├── box.ts          # 提示的圆角框，样子照 pnpm
-│   │   │   ├── pnpm.ts         # 问 pnpm：最新版本，正在运行的是不是它全局安装的
+│   │   │   ├── install.ts      # 全局安装的是哪个包管理器装的：按安装路径认，各家怎么查最新版本、怎么更新
+│   │   │   ├── latest.ts       # 查最新版本：运行 install.ts 给出的命令
 │   │   │   ├── changelog.ts    # 读随包发布的 CHANGELOG.md
 │   │   │   ├── package.ts      # 包自己的 package.json：版本，文档站和仓库的地址
 │   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
@@ -180,7 +181,7 @@ packages/cli/
 argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation → execute → Outcome[] → render → { stdout, stderr, 退出码 }
 ```
 
-- **只有 `bin.ts` 和进程外壳 `shell.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程
+- **只有 `bin.ts` 和进程外壳 `shell.ts` 碰 process**。内核拿到的是 `Io`（cwd、环境变量、怎么写 stdout / stderr、中断信号、终端、把终端交给子进程的 `foreground`），返回退出码；测试里把 `Io` 接到内存里的字符串上，`foreground` 改成用管道起子进程，不用起 ruleo 的进程。有 lint 守着：`bin.ts`、`shell.ts` 和测试入口 `testing.ts` 以外用到 `process` 就报，只有 `process.platform`、`process.version(s)` 可以读（它们不随这次运行变）
 - **失败是数据**。几条子命令一起执行时，一条出错只记在它自己的 `Outcome` 上，其他的照常给出结果；每种报错有稳定的 `code`（`core/errors.ts` 的 `ERROR_KINDS`），测试按 `code` 断言
 - **stdout 只放内核输出的那一份结果**，整个运行只写一次；日志、调试信息走 stderr
 - **执行期间写 stderr 都经过 `display.write`**：运行中的状态画在最下面，直接写会和它叠在一起。`Io` 进 `dispatch` 之前 `stderr` 已经换成它，之后的代码照常写 `io.stderr`
@@ -193,7 +194,14 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - `test/boundaries.test.ts` 故意写出越界的引用，确认上面每条规则真的会报（规则的路径写错时 lint 不会有任何提示）
 - `bin.ts`、`main.ts`、`testing.ts` 是把各阶段串起来的入口，内核和插件都不能反过来引用它们
 - `node:util` 的 `parseArgs` 只能在 `core/command-line/` 里用（`@typescript-eslint/no-restricted-imports`；不用 `no-restricted-imports`，免得覆盖共享配置里的同名规则）
-- 新增内核模块时在 `CORE_DEPENDENCIES` 里加一行
+- 新增内核模块时在 `CORE_DEPENDENCIES` 里加一行（没登记的模块引用谁都不受限，`test/restrictions.test.ts` 会报漏掉的）
+
+同一个文件里还有几条对整个 `src/` 都适用的限制（`cli/` 开头的规则），报错写了改法，`test/restrictions.test.ts` 故意违反来确认它们会报：
+
+- 不碰 `process`（见上）
+- 不同步起子进程（`spawnSync`、`execFileSync`、`execSync`）：事件循环卡住，运行中的状态画不出来，Ctrl+C 也收不到
+- `styleText` 要带 `{ validateStream: false }`：要不要上色内核已经判断过了，不带的话 Node 会再去看 `process.stdout`
+- `bin.ts` 不静态 import 本包的模块（只有 `launch.ts` 例外，原因见下一节）。`test/process.test.ts` 另外数一遍默认缓存目录里的文件，顺序反了会报
 
 ### 入口和进程外壳 {#bin}
 
@@ -216,7 +224,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 2. **注册**：在 `src/plugins/index.ts` 的 `BUILTIN_PLUGINS` 里加一项。顺序就是帮助里命令的顺序。命令名和别名按字母顺序加进本包 `package.json` 的 `ruleoCommands`：全局的 ruleo 靠它知道项目里的版本有没有这条命令（`test/launch.test.ts` 守着）
 3. **报错**：使用者能修的抛 `UsageError`，带上插件自己的 `code`（`名字_*`），第一行写改法
 4. **测试**放在 `test/<名字>/`，用 `runCli` 在临时项目里真实运行；`test/cli.test.ts` 里有两处写了内置命令的清单和数量（`--help --json`、`--debug`），要跟着改
-5. **文档**：[命令一览](./#commands)、[使用](./usage)、[命令参考](./reference)（参数、`--json` 的字段、报错表里的 code）、包里的 README、仓库根目录的 `CLAUDE.md`
+5. **文档**：[命令一览](./#commands)、[使用](./usage)、[命令参考](./reference)（参数、`--json` 的字段、报错表里的 code）、包里的 README
 
 几条容易踩的：
 
@@ -229,21 +237,62 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | 把参数原样转给别的工具        | 声明 `passthrough: true`（`i18n`），用项目里装的那个工具，见 [插件 API](./plugin-api#passthrough)                                               |
 | 用到重的依赖                  | 运行时要用的库放 `dependencies`，只在用到的 `run` 里动态 import；入口顶层不引（`test/process.test.ts` 的加载测试守着 `--help`）                 |
 | 要调用 ESLint、turbo 这类工具 | 不放进 `dependencies`，用项目里装的                                                                                                             |
-| 要联网、起子进程              | 用上下文的 `progress` 包上；把终端交给子进程用 `foreground`，不要自己 `spawn` 再 `stdio: 'inherit'`                                             |
+| 要联网、起子进程              | 用上下文的 `progress` 包上；把终端交给子进程用 `foreground`，不要自己 `spawn` 再 `stdio: 'inherit'`（lint 会报）                                |
 
 ## 改内核 {#core}
 
-| 改什么                                              | 一起改什么                                                                                                          |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 新增内核模块（`src/core/` 下）                      | 本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES` 加一行，写明它能引用谁                                               |
-| 新增一种报错                                        | `src/core/errors.ts` 的 `ERROR_KINDS` 登记 `code`；`test/cli.test.ts` 的报错表加一行；[报错表](./reference#errors)  |
-| 改 `src/bin.ts`、`launch.ts`、`shell.ts`            | `test/process.test.ts` 加用例：退出码、信号、管道、懒加载、编译缓存、交给项目里的 ruleo，进程内测不到               |
-| 改插件 API（`src/api/`）                            | `test/types.test.ts`；同步 [插件 API](./plugin-api)。往 `src/index.ts` 加导出要慎重：对外是 API                     |
-| 改文字输出、运行中的状态                            | `test/output.test.ts`、`test/display.test.ts`；[使用](./usage) 里的例子重新跑一次                                   |
-| 改参数解析                                          | 只在 `src/core/command-line/` 里改；不要依赖 Node 报错的文字                                                        |
-| 改补全的候选（`src/core/command-line/complete.ts`） | `test/completion/complete.test.ts`；它和解析共用分词，声明里加了新字段（如 `choices` 这类限定取值的）时补全也要认得 |
+| 改什么                                                 | 一起改什么                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 新增内核模块（`src/core/` 下）                         | 本包 `eslint.config.ts` 的 `CORE_DEPENDENCIES` 加一行，写明它能引用谁                                                          |
+| 新增一种报错                                           | `src/core/errors.ts` 的 `ERROR_KINDS` 登记 `code`；`test/cli.test.ts` 的报错表加一行；[报错表](./reference#errors)             |
+| 改 `src/bin.ts`、`launch.ts`、`shell.ts`               | `test/process.test.ts` 加用例：退出码、信号、管道、懒加载、编译缓存、交给项目里的 ruleo，进程内测不到                          |
+| 改插件 API（`src/api/`）、测试入口（`src/testing.ts`） | `test/types.test.ts`；同步 [插件 API](./plugin-api) 和教程 [写一个插件](./plugins)。往 `src/index.ts` 加导出要慎重：对外是 API |
+| 改文字输出、运行中的状态                               | `test/output.test.ts`、`test/display.test.ts`；[使用](./usage) 里的例子重新跑一次                                              |
+| 改参数解析                                             | 只在 `src/core/command-line/` 里改；不要依赖 Node 报错的文字                                                                   |
+| 改补全的候选（`src/core/command-line/complete.ts`）    | `test/completion/complete.test.ts`；它和解析共用分词，声明里加了新字段（如 `choices` 这类限定取值的）时补全也要认得            |
 
-报错用 `cliError(code, message)`，第一行是一句完整的改法。执行期间写 stderr 只经 `io.stderr`。更细的约定写在仓库根目录 `CLAUDE.md` 的「ruleo CLI」一节，改之前先读。
+还有几条没有检查守着，要自己记住：
+
+- 报错用 `cliError(code, message)`，第一行是一句完整的改法
+- 不为某一条命令在内核里加分支：两种带子命令的声明走同一套注册、解析、执行，新需求先看能不能写成声明（[为什么](/design/decisions/ruleo-cli#revision-multiple)）
+- 上下文只放内核本来就知道、或几条子命令要共用一份的东西，不提供运行工具和 git 的服务；往上下文加字段和往 `src/index.ts` 加导出一样，对外是 API
+- `mode.color` 是 `false` 时 `text` 里不能有颜色码：只有 `info` 有用例，别的命令要自己守
+- 状态的符号和颜色只写在 `src/core/status.ts`，别处用 `statusMark`
+- `self-update` 运行 `pnpm add --global` 以后不能再动态 import：旧版本的文件可能已经删了；也不加参数绕过使用者设的 `minimumReleaseAge`
+- `progress` 的任务里不能提问：画面会叠在一起，提问放在两次 `progress` 之间
+- 帮助、报错和提示里的命令用 `ruleoCommand()` 拼，不写死：只有全局安装时它是 `ruleo`。它只能在执行时调用，插件声明里的说明文字不写命令前缀。文档里一律写 `pnpm ruleo <命令>`，简称 `ru` 只在安装页提一次
+- 按名字匹配声明的地方（如 `main.ts` 的 `standaloneCommand`）也要认别名：经 `registry/create.ts` 的 `lookupCommand` / `lookupSubcommand` 找
+
+## 改内置插件 {#builtin-plugins}
+
+`ai`、`generate`、`completion` 的目录下各有一份 `CLAUDE.md`，只写检查不了的告诫（会在使用者机器上执行什么、会改使用者的哪些文件），改之前先读。流程上要一起改的：
+
+| 改什么                                       | 一起改什么                                                                                                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` 里根目录算不算一个包                 | 和 `configs/lefthook-config/src/scripts/typecheck.sh` 是同一条规则，各写了一份：改一边要改另一边                                                                            |
+| `turbo-discover` 读任务配置                  | 生效的配置只从 turbo 拿（`turbo query`、`--dry=json`），不自己合并 `extends` 和包级 turbo.json                                                                              |
+| `turbo-discover` 认新工具                    | `tools.ts` 的 `TOOLS` 加一条；`test/turbo-discover/tools.test.ts` 加用例                                                                                                    |
+| `run` 的搜索打分                             | 先跑 `test/run/search.test.ts`：里面是写打分函数之前定的期望，和写完以后才补的留出组                                                                                        |
+| `deps` 的冲突判断（`conflicts.ts`）          | 先在 `test/deps/conflicts.test.ts` 加用例。写文件不用 `pnpm update`（它会清掉 `pnpm-workspace.yaml` 的注释），改动都在原文上做                                              |
+| `deps` 调 pnpm 的参数                        | 端到端用例用的是假的 pnpm（`test/deps/helpers.ts`），不联网：改了参数要在临时 monorepo 里用真的跑一次                                                                       |
+| `deps` 的 `--json` 字段                      | `types.ts`；[命令参考](./reference#deps)                                                                                                                                    |
+| `i18n`、新增转发别的工具的命令               | 只转发（声明里写 `passthrough: true`），不自己实现那个工具的检查，也不把它放进 `dependencies`：版本由模板固定                                                               |
+| `generate` 的清单格式、变量、报错 code       | [generators.json](./reference#generators-json)；`test/generate/errors.test.ts` 的报错表                                                                                     |
+| `generate` 多了一种会让写入中途失败的情况    | 在 `disk.ts` 的 `planFile` 里提前算成冲突；`test/generate/generate.test.ts` 加「一个文件都不写」的用例                                                                      |
+| `ai` 新增工具                                | `tools.ts` 的 `TOOLS` 加一条；`test/ai/ai.test.ts` 的 `WRITTEN` 和 `test/ai/hooks.test.ts` 的期望表按 `ToolId` 列全，少一项类型检查会报；[写到哪里](./reference#ai-targets) |
+| `ai` 的归属规则、hook 的合并                 | 先改 `test/ai/` 的用例。Claude Code、Codex 的 hook 写在主检出里、几个 worktree 共用，合并时要看别的范围的账本                                                               |
+| `ai` 认哪些内容会自动执行（`executions.ts`） | 先查各工具的官方文档，依据和核对日期记在文件开头；`test/ai/executions.test.ts` 里「会」「不会」两边都加用例                                                                 |
+| `ai` 的自动同步入口（`launcher.ts`）         | 脚本是 POSIX sh：`test/ai/auto-sync.test.ts` 用 dash 再跑一遍「hook 触发」，机器上没有 dash 时这一组跳过，装上再跑。写进工具的那句命令不改，有用例逐字比较                  |
+| `ai` 的规则怎么渲染（`renderRule`）          | `restore.ts` 是它反过来的那一半，一起改；`test/ai/restore.test.ts` 每种格式渲染再还原                                                                                       |
+| `ai` 的 `--json` 字段                        | `types.ts`；[命令参考](./reference#ai)                                                                                                                                      |
+| `completion` 的补全脚本（`scripts.ts`）      | `test/completion/install.test.ts` 在真的 bash、zsh、fish 里跑（机器上没有的跳过）。`~/.ruleorc` 两个 shell 共用，两边都要能解析；要兼容 macOS 自带的 bash 3.2 和 BSD 的工具 |
+| 测试里要写密钥、带密码的地址                 | 拼接着写（`['ghp', '…'].join('_')`）：整个写出来过不了提交前的密钥检查                                                                                                      |
+
+内置插件里另有三条 lint 规则，写在本包 `eslint.config.ts`（`cli/` 开头），报错里有改法，`test/boundaries.test.ts` 确认它们真的会报：
+
+- `cli/no-stdio-inherit`：插件里不自己 `spawn` 再 `stdio: 'inherit'`，用上下文的 `foreground`
+- `cli/ai-no-child-process`：`ai` 插件里只有 `git.ts` 能起子进程，运行 git 都经过它的 `git` / `gitBytes`
+- `cli/ai-no-write-file`：`ai` 插件里各工具的配置和账本用 `files.ts` 的 `writeFileSafely` 写；临时文件、占锁这类要直接写的，在 `eslint-disable` 里写原因
 
 ## 测试的写法 {#tests}
 
@@ -253,7 +302,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | -------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 纯函数   | `command-line.test.ts`、`registry.test.ts`、`output.test.ts`、`display-width.test.ts`                                           | 分词和校验、声明检查和重名、三种输出格式、退出码、报错                                                                                                                                                                    | 直接调用，表格式用例，按 `code` 断言                                                                                                                                                                |
 | 服务     | `workspace.test.ts`、`affected.test.ts`                                                                                         | 读 `pnpm-workspace.yaml` 的各种写法、找包、文件属于哪个包；改动影响到哪些包                                                                                                                                               | 临时目录里摆出真实的目录结构；临时的 git 仓库里真实提交、改文件                                                                                                                                     |
-| 边界     | `boundaries.test.ts`                                                                                                            | 依赖方向的 lint 规则真的会报                                                                                                                                                                                              | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
+| 边界     | `boundaries.test.ts`、`restrictions.test.ts`                                                                                    | 依赖方向和本包自己的 lint 规则真的会报；内核模块都登记过                                                                                                                                                                  | 用 ESLint 的接口检查一段故意越界的代码，文件不落盘                                                                                                                                                  |
 | 进程内   | `cli.test.ts`                                                                                                                   | 读配置、加载 `.ts` 插件、帮助、执行、上下文、两种子命令、每种报错的第一行和 `code`                                                                                                                                        | `runCli(argv, { cwd })`，临时项目里真实 import                                                                                                                                                      |
 | 进程     | `process.test.ts`                                                                                                               | 退出码、大输出接管道、`\| head`、信号、没接住的异常、懒加载、编译缓存、交给项目里的 ruleo、留下的子进程                                                                                                                   | 真实运行 `src/bin.ts`；懒加载用 Node 的加载钩子记下实际加载了哪些文件；项目里的 ruleo 是临时项目 `node_modules` 里的假包，或复制一份 `src/`                                                         |
 | 类型     | `types.test.ts`                                                                                                                 | `args` 和选项的类型推导；声明和 `run` 对不上时编译失败                                                                                                                                                                    | `expectTypeOf` 和 `@ts-expect-error`，由 `pnpm typecheck` 检查                                                                                                                                      |
@@ -265,10 +314,11 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - 临时项目在仓库外，引用 `@ruleo/cli` 时直接写本包 `src/index.ts` 的文件地址（`test/helpers.ts` 的 `API`）
 - 内核的用例用测试插件自己的命令（`HELLO_PROJECT` 的 `hello:all` 和 `hello:sub`），不用内置的 `check`：内置的子命令增减时内核的用例不用跟着改。例外是 `cli.test.ts` 里两处写了内置命令的清单和数量（`--help --json`、`--debug`），新增内置插件时要改
 - `test/info/` 的临时项目要装 `@ruleo/depcruise-config`：`test/info/helpers.ts` 的 `projectWithDepcruise` 把本仓库的那个包链接进临时项目的 `node_modules`，配置文件和 CLI 都从那里找到它
-- 要按键、看画面的用例用 `test/terminal.ts` 的假终端，不起进程
+- 要按键、看画面的用例用 `test/terminal.ts` 的假终端，不起进程；运行中的状态这类靠移动光标画出来的，用同一个文件的 `screenOf` 把写出的内容还原成屏幕再断言
+- `test/ai/` 的用例读写家目录：`test/ai/setup.ts`（`vitest.config.ts` 的 `setupFiles`）在每个文件开始前把 `HOME` 指到临时目录，`useHome()` 再给每个用例换一个新的。漏了 `useHome()` 也写不到真的家目录，`test/ai/home.test.ts` 守着
 - `test/generate/`、`test/create/` 在临时目录里造一个模板仓库（部分用例是 git 仓库，测 `ref`），经 `@ruleo/templates` 真实拉取，不 mock。`@ruleo/templates` 运行 git 时读 `process.env`，和环境变量有关的用例用 `vi.stubEnv`
-- 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）
-- `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell
+- 新增一种报错：在 `core/errors.ts` 的 `ERROR_KINDS` 加 `code`，在 `cli.test.ts` 的报错表里加一行（文字和 `--json` 两种输出都会检查）；进程内走不到的在别的测试文件里按 `code` 断言，再写进表后面的 `TESTED_ELSEWHERE`。哪个 `code` 都没有用例时，同一个文件里的用例会报
+- `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell。`self-update`、`changelog` 两条命令的用例也在这里，和内核的更新提示放在一起（没有 `test/self-update/`）。让 ruleo 认得一个新的包管理器时，除了 `src/core/updates/install.ts` 的 `RULES`，`install.test.ts` 会要它的安装路径
 - 改了 `bin.ts`、`launch.ts`、`shell.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到。要「人在终端前」的用例（提醒只给人看）用 `--import` 把 `isTTY` 装成 true，环境变量用 `test/terminal.ts` 的 `humanEnvironment()`：测试本身可能是 agent 跑的
 - 会让 ruleo 出 `INTERNAL`、内置命令 `PLUGIN_*` 的用例会往 `~/.ruleo/bugs/` 记报错：用 `useHome()` 把家目录指到临时目录（`test/bugs.test.ts`），起进程的给 `scratchHome()`
 - 还没有的：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查。见 [实施方案：阶段 5](./roadmap#phase-5)

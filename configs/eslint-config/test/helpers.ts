@@ -405,6 +405,7 @@ export function normalizeEntry(entry: RuleEntry): { severity: string; options: u
 
 interface RuleDefinition {
   meta?: {
+    type?: string
     defaultOptions?: unknown[]
     docs?: { url?: string; description?: string }
     fixable?: string
@@ -446,6 +447,11 @@ export function ruleMeta(rule: string): RuleMeta {
     hasSuggestions: Boolean(meta?.hasSuggestions),
     deprecated: Boolean(meta?.deprecated),
   }
+}
+
+/** 是不是格式类规则（`meta.type: 'layout'`）；读不到定义的规则（只由 oxlint 执行的）不算 */
+export function isLayoutRule(rule: string): boolean {
+  return RULE_INDEX.get(rule)?.meta?.type === 'layout'
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

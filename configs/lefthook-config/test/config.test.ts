@@ -4,6 +4,7 @@
  * - 规则目录（pre-commit/、commit-msg/、pre-push/）下每个文件都被入口引用；规则所在目录 = 它挂的 hook；
  *   每条规则的 job 名 = tag = 文件名，并写了 fail_text
  * - 规则里引用的文件都存在；每个规则脚本都有规则在用；README 的表格列出了每条规则
+ * - 本仓库根目录的 lefthook.yml（使用方的写法）也能通过 lefthook validate
  */
 
 import path from 'node:path'
@@ -99,6 +100,20 @@ describe('入口 lefthook.yml', () => {
   })
 })
 
+describe('本仓库根目录的 lefthook.yml', () => {
+  // 使用方的配置里写了只有部分字段的同名 job 时，lefthook 照常运行，只有 validate 报错：没人跑 validate 就一直发现不了
+  it('通过 lefthook validate', async () => {
+    const config = readFileSync(path.join(PKG_DIR, '../../lefthook.yml'), 'utf8')
+    const repository = await TemporaryRepository.create({ config })
+    const result = await repository.lefthook('validate')
+    expect(
+      result.status,
+      `仓库根目录的 lefthook.yml 过不了 lefthook validate。关闭共享规则用 hook 级别的 exclude_tags，` +
+        `不要写一个只有部分字段的同名 job 去覆盖它；自己加的 job 要有 run：\n${result.output}`,
+    ).toBe(0)
+  })
+})
+
 describe.each(rules)('规则 $file', ({ file, hook, name: rule }: Rule) => {
   it('只挂在所在目录对应的 hook 上，只有一个 job，名字和 tag 与文件名相同，写了 fail_text，引用的文件都存在', async () => {
     const config = await dump(await TemporaryRepository.create({ config: extendsOnly(file) }))
@@ -121,7 +136,7 @@ describe.each(rules)('规则 $file', ({ file, hook, name: rule }: Rule) => {
     expect(missing).toEqual([])
   })
 
-  it('有端到端用例（CLAUDE.md 约定：至少一个「拦下」和一个「放行」）', () => {
+  it('有端到端用例（docs/contributing/git-hooks.md 的约定：至少一个「拦下」和一个「放行」）', () => {
     expect(readPackage('test/e2e.test.ts'), `test/e2e.test.ts 里没有出现 '${rule}'`).toContain(
       `'${rule}'`,
     )

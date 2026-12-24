@@ -15,62 +15,79 @@ import {
 
 const PACKAGE = '@ruleo/cli'
 
+/** 各包管理器全局安装时包目录的位置 */
+const GLOBAL_PATHS: [title: string, directory: string, manager: GlobalManager | undefined][] = [
+  [
+    'pnpm 10',
+    `/Users/a/Library/pnpm/global/5/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
+    'pnpm',
+  ],
+  [
+    'pnpm，Linux',
+    `/home/a/.local/share/pnpm/global/5/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
+    'pnpm',
+  ],
+  [
+    'pnpm，Windows',
+    String.raw`C:\Users\a\AppData\Local\pnpm\global\5\.pnpm\x\node_modules\@ruleo\cli`,
+    'pnpm',
+  ],
+  [
+    '项目里用 pnpm 装的（路径里也有 .pnpm）：不算 pnpm 全局',
+    `/Users/a/app/node_modules/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
+    undefined,
+  ],
+  ['npm', `/usr/local/lib/node_modules/${PACKAGE}`, 'npm'],
+  ['npm，Homebrew 装的 Node', `/opt/homebrew/lib/node_modules/${PACKAGE}`, 'npm'],
+  [
+    'npm，fnm 装的 Node',
+    `/Users/a/.local/share/fnm/node-versions/v24.15.0/installation/lib/node_modules/${PACKAGE}`,
+    'npm',
+  ],
+  ['npm，Windows', String.raw`C:\Users\a\AppData\Roaming\npm\node_modules\@ruleo\cli`, 'npm'],
+  [
+    'npm，Windows 上前缀是 Node 的安装目录',
+    String.raw`C:\Program Files\nodejs\node_modules\@ruleo\cli`,
+    'npm',
+  ],
+  [
+    'npm，nvm-windows',
+    String.raw`C:\Users\a\AppData\Roaming\nvm\v20.11.0\node_modules\@ruleo\cli`,
+    'npm',
+  ],
+  ['yarn', `/Users/a/.config/yarn/global/node_modules/${PACKAGE}`, 'yarn'],
+  [
+    'yarn，Windows',
+    String.raw`C:\Users\a\AppData\Local\Yarn\Data\global\node_modules\@ruleo\cli`,
+    'yarn',
+  ],
+  ['bun', `/Users/a/.bun/install/global/node_modules/${PACKAGE}`, 'bun'],
+  ['volta', `/Users/a/.volta/tools/image/packages/${PACKAGE}/lib/node_modules/${PACKAGE}`, 'volta'],
+  ['Homebrew', `/opt/homebrew/Cellar/ruleo/1.2.0/libexec/lib/node_modules/${PACKAGE}`, 'brew'],
+  ['认不出来', `/opt/tools/ruleo/node_modules/${PACKAGE}`, undefined],
+]
+
+/** 认得出的包管理器。写成 Record：GlobalManager 加了一个而这里没写，类型检查会报；写了而上面没有它的路径，下面的用例会报 */
+const MANAGERS: Record<GlobalManager, true> = {
+  pnpm: true,
+  npm: true,
+  yarn: true,
+  bun: true,
+  volta: true,
+  brew: true,
+}
+
 describe('认出包管理器', () => {
-  it.each<[string, string, GlobalManager | undefined]>([
-    [
-      'pnpm 10',
-      `/Users/a/Library/pnpm/global/5/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
-      'pnpm',
-    ],
-    [
-      'pnpm，Linux',
-      `/home/a/.local/share/pnpm/global/5/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
-      'pnpm',
-    ],
-    [
-      'pnpm，Windows',
-      String.raw`C:\Users\a\AppData\Local\pnpm\global\5\.pnpm\x\node_modules\@ruleo\cli`,
-      'pnpm',
-    ],
-    [
-      '项目里用 pnpm 装的（路径里也有 .pnpm）：不算 pnpm 全局',
-      `/Users/a/app/node_modules/.pnpm/@ruleo+cli@1.2.0/node_modules/${PACKAGE}`,
-      undefined,
-    ],
-    ['npm', `/usr/local/lib/node_modules/${PACKAGE}`, 'npm'],
-    ['npm，Homebrew 装的 Node', `/opt/homebrew/lib/node_modules/${PACKAGE}`, 'npm'],
-    [
-      'npm，fnm 装的 Node',
-      `/Users/a/.local/share/fnm/node-versions/v24.15.0/installation/lib/node_modules/${PACKAGE}`,
-      'npm',
-    ],
-    ['npm，Windows', String.raw`C:\Users\a\AppData\Roaming\npm\node_modules\@ruleo\cli`, 'npm'],
-    [
-      'npm，Windows 上前缀是 Node 的安装目录',
-      String.raw`C:\Program Files\nodejs\node_modules\@ruleo\cli`,
-      'npm',
-    ],
-    [
-      'npm，nvm-windows',
-      String.raw`C:\Users\a\AppData\Roaming\nvm\v20.11.0\node_modules\@ruleo\cli`,
-      'npm',
-    ],
-    ['yarn', `/Users/a/.config/yarn/global/node_modules/${PACKAGE}`, 'yarn'],
-    [
-      'yarn，Windows',
-      String.raw`C:\Users\a\AppData\Local\Yarn\Data\global\node_modules\@ruleo\cli`,
-      'yarn',
-    ],
-    ['bun', `/Users/a/.bun/install/global/node_modules/${PACKAGE}`, 'bun'],
-    [
-      'volta',
-      `/Users/a/.volta/tools/image/packages/${PACKAGE}/lib/node_modules/${PACKAGE}`,
-      'volta',
-    ],
-    ['Homebrew', `/opt/homebrew/Cellar/ruleo/1.2.0/libexec/lib/node_modules/${PACKAGE}`, 'brew'],
-    ['认不出来', `/opt/tools/ruleo/node_modules/${PACKAGE}`, undefined],
-  ])('%s', (_, directory, manager) => {
+  it.each(GLOBAL_PATHS)('%s', (_, directory, manager) => {
     expect(globalInstall(directory)).toEqual({ install: 'global', manager })
+  })
+
+  it('每个包管理器都有路径', () => {
+    const covered = new Set(GLOBAL_PATHS.map((row) => row[2]))
+    expect(
+      Object.keys(MANAGERS).filter((manager) => !covered.has(manager as GlobalManager)),
+      '在 GLOBAL_PATHS 里给这几个包管理器各加一个全局安装的路径（Windows 上不一样的也加）',
+    ).toEqual([])
   })
 
   it.each([

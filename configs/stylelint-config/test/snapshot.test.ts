@@ -3,9 +3,11 @@
  * 先看 diff 确认变化合理，再 `pnpm --filter @ruleo/stylelint-config test -u` 更新。
  */
 
+import path from 'node:path'
 import { it, expect } from 'vitest'
 
-import { resolvedRules, REPRESENTATIVE_FILES } from './helpers.ts'
+import { defineConfig } from '../src/index.ts'
+import { ownConfigs, resolvedRules, REPRESENTATIVE_FILES } from './helpers.ts'
 
 it.each(Object.entries(REPRESENTATIVE_FILES))('%s', async (kind, file) => {
   const rules = await resolvedRules(file)
@@ -21,4 +23,18 @@ it.each(Object.entries(REPRESENTATIVE_FILES))('%s', async (kind, file) => {
     })
     .toSorted((a, b) => a.localeCompare(b))
   await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot(`__snapshots__/rules.${kind}.txt`)
+})
+
+it('本包按文件类型区分的设置（overrides 的 files）都有代表文件', () => {
+  const representatives = Object.values(REPRESENTATIVE_FILES)
+  const uncovered = ownConfigs(defineConfig())
+    .flatMap((config) => config.overrides ?? [])
+    .map((override) => [override.files].flat())
+    .filter((globs) =>
+      globs.every((glob) => representatives.every((file) => !path.matchesGlob(file, glob))),
+    )
+  expect(
+    uncovered,
+    '这些 files 没有代表文件，规则快照覆盖不到：在 test/helpers.ts 的 REPRESENTATIVE_FILES 里各加一个',
+  ).toEqual([])
 })

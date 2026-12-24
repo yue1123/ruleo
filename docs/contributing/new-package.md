@@ -61,9 +61,12 @@ configs/xxx-config/
 - 不用在包里放 LICENSE：`pnpm pack` 会把根目录的那份带进去
 - `exports` 指向源码，仓库里不构建；`publishConfig.exports` 在发布时换成 tsdown 的产物。原因和发布方式见 [在仓库里开发：共享包的共性约束](/contributing/#constraints)
 - 运行时要用的包放 `dependencies`；包要检查的工具本身（如 `eslint`、`stylelint`）是 `peerDependencies`，同时在 `devDependencies` 里装一份给自己的测试用
-- `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)；只在浏览器里运行或只有 CSS 的包不写，免得限制使用方的 Node 版本
+- `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)；只在浏览器里运行或只有 CSS 的包不写，免得限制使用方的 Node 版本（不写的包要加进 `packages/cli/test/repository.test.ts` 的 `NOT_ON_NODE`，否则那个测试会要求写上）
+- `devDependencies` 里 `typescript` 的版本和根目录写成一样的（`~6.0`，typescript-eslint 还不支持 TS 7）
 - `devDependencies` 里用 `workspace:*` 引用 `@ruleo/eslint-config` 和 `@ruleo/ts-config`
-- `typecheck`、`lint`、`test` 这三个脚本名不要改：根目录的 `turbo.json` 按这些名字定义任务，`pnpm verify` 才会跑到；提交时的 Git hooks 也要求包提供 `typecheck` 脚本（见 [Git hooks 规则参考](/reference/git-hooks/rules)）
+- `typecheck`、`lint`、`test` 这三个脚本名不要改：根目录的 `turbo.json` 按这些名字定义任务，`pnpm verify` 才会跑到；提交时的 Git hooks 也按 `typecheck` 这个名字找，没有的包会被悄悄跳过（见 [Git hooks 规则参考](/reference/git-hooks/rules)）
+
+上面三条（`engines.node`、`typescript` 的版本、`typecheck` 脚本）由 `packages/cli/test/repository.test.ts` 检查，漏了 `pnpm verify` 会失败。
 
 ## 3. 工具配置 {#tool-configs}
 
@@ -125,5 +128,5 @@ pnpm ruleo turbo-discover
 
 ## 8. 收尾 {#finish}
 
-- 在仓库根目录的 `CLAUDE.md` 的目录结构里加一行，有需要 agent 遵守的约定时写进去
+- 需要 agent 遵守的约定：能做成检查的做成检查，报错里写清怎么改；做不成的写进这个包的维护页（`docs/contributing/`）。不给包单独写 `CLAUDE.md`：对照实验里它没有让 agent 做得更好（只有会在使用者机器上执行东西、改使用者文件的 `ai`、`generate`、`completion` 插件留着安全告诫）。根目录的 `CLAUDE.md` 只放对所有包都适用、检查又查不出来的
 - 运行 `pnpm verify`，全部通过

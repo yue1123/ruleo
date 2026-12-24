@@ -40,7 +40,8 @@ function relaxPatternProperties(schema: unknown): unknown {
 /**
  * 复制插件，去掉格式类规则并处理规则的 schema，不改动原插件对象。
  *
- * 格式类规则（`meta.type: 'layout'`）不生成类型：格式交给 Prettier，本包不启用它们。
+ * 格式类规则（`meta.type: 'layout'`）不生成类型：格式交给 Prettier，本包只启用登记过的少数几条
+ * （test/rule-catalog.test.ts 的 LAYOUT_RULES_ALLOWED）。这几条因此也没有类型，使用方照样能写，只是没有补全和选项检查。
  */
 function prepareForTypegen(plugin: ESLint.Plugin): ESLint.Plugin {
   const entries = Object.entries(plugin.rules ?? {}) as [string, Rule.RuleModule][]

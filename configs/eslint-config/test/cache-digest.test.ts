@@ -1,5 +1,7 @@
 /**
- * 要读其他文件的规则和 ESLint 缓存：那些文件变了，被检查的文件没变，缓存也要失效（见 src/cache-digest.ts）。
+ * ESLint 缓存看不到的两种变化（见 src/cache-digest.ts）：
+ * - 规则读到的其他文件变了，被检查的文件没变
+ * - 规则的实现变了（判断逻辑、报错文字），配置没变
  */
 
 import path from 'node:path'
@@ -10,7 +12,9 @@ import { rmSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 
 import type { Config } from '../src/index.ts'
 
+import { PKG_ROOT } from './full-config.ts'
 import { defineConfig } from '../src/index.ts'
+import { sourceDigest, PACKAGE_DIGEST } from '../src/cache-digest.ts'
 
 const PARENT_PAGE = [
   '<script setup lang="ts"></script>',
@@ -73,5 +77,86 @@ describe('ESLint 缓存', () => {
     expect(settings()).toEqual(before)
     write('src/generated/images.css', '@utility bg-i18n-logo { color: red; }\n')
     expect(settings()).not.toEqual(before)
+  })
+
+  /** 开着缓存检查 src/sample.js，规则来自一个临时插件：`version` 是插件的版本号，`message` 是规则这一版的报错 */
+  async function lintWithPlugin(version: string, message: string): Promise<string[]> {
+    const eslint = new ESLint({
+      cwd: directory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          plugins: {
+            sample: {
+              meta: { name: 'sample', version },
+              rules: {
+                report: {
+                  create: (context) => ({ Program: (node) => context.report({ node, message }) }),
+                },
+              },
+            },
+          },
+          rules: { 'sample/report': 'error' },
+        },
+      ],
+      cache: true,
+      cacheLocation: path.join(directory, '.eslintcache'),
+      cacheStrategy: 'content',
+    })
+    const [result] = await eslint.lintFiles(['src/sample.js'])
+    return (result?.messages ?? []).map((m) => m.message)
+  }
+
+  // 本包靠这一点让缓存失效：ESLint 升级后不再把 meta.version 算进缓存的 hash 时，这里会失败
+  it('ESLint 把插件的 meta.version 算进缓存：只改规则的实现给旧结果，版本号跟着变才重新检查', async () => {
+    write('src/sample.js', 'export const one = 1\n')
+    expect(await lintWithPlugin('1', '第一版')).toEqual(['第一版'])
+    expect(await lintWithPlugin('1', '第二版')).toEqual(['第一版'])
+    expect(await lintWithPlugin('2', '第二版')).toEqual(['第二版'])
+  })
+
+  it('代码的摘要跟着文件内容变，类型声明不算', () => {
+    write('rules/sample.ts', 'export const one = 1\n')
+    write('generated/types.d.ts', 'export type One = 1\n')
+    const before = sourceDigest(directory)
+
+    write('generated/types.d.ts', 'export type One = 2\n')
+    expect(sourceDigest(directory)).toBe(before)
+    write('rules/sample.ts', 'export const one = 2\n')
+    expect(sourceDigest(directory)).not.toBe(before)
+  })
+
+  it('本包的插件和 processor 都拿本包代码的摘要当版本号', () => {
+    expect(PACKAGE_DIGEST).toBe(sourceDigest(path.join(PKG_ROOT, 'src')))
+
+    write('src/style.css', "@import 'tailwindcss';\n")
+    const configs = defineConfig({
+      tsconfigRootDir: directory,
+      vue: true,
+      tailwind: { entryPoint: 'src/style.css' },
+      oxlint: path.join(PKG_ROOT, 'oxlintrc.json'),
+    })
+    const versions = configs.flatMap((config) => [
+      ...Object.entries(config.plugins ?? {})
+        .filter(([namespace]) => ['ruleo', 'better-tailwindcss'].includes(namespace))
+        .map(([namespace, plugin]) => [namespace, plugin.meta?.version]),
+      ...(typeof config.processor === 'object' && config.name?.startsWith('ruleo/oxlint/')
+        ? [[config.name, config.processor.meta?.version]]
+        : []),
+    ])
+    expect(new Set(versions.map(([name]) => name))).toEqual(
+      new Set([
+        'ruleo',
+        'better-tailwindcss',
+        'ruleo/oxlint/directives',
+        'ruleo/oxlint/directives-vue',
+      ]),
+    )
+    for (const [name, version] of versions) {
+      expect(
+        version,
+        `${name} 的 meta.version 用 PACKAGE_DIGEST（src/cache-digest.ts），否则只改它的实现时 ESLint 缓存继续给旧结果`,
+      ).toBe(PACKAGE_DIGEST)
+    }
   })
 })

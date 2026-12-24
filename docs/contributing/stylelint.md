@@ -49,15 +49,16 @@ configs/stylelint-config/
 
 ### 为什么预设要解析成绝对路径 {#modules}
 
-stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSyntax` 里写的包名。使用方用 pnpm 时，本包的依赖不会提升到项目根目录，写包名就找不到。所以 `src/modules.ts` 用 `import.meta.resolve` 从本包的位置把它们解析成绝对路径，其他文件只引用这些路径。
+stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSyntax` 里写的包名。使用方用 pnpm 时，本包的依赖不会提升到项目根目录，写包名就找不到。所以 `src/modules.ts` 用 `import.meta.resolve` 从本包的位置把它们解析成绝对路径，其他文件只引用这些路径。新增预设或插件时在这里加一条；别处直接写包名，`define-config.test.ts` 会失败。
 
 被继承的预设里再引用的包名（比如 recommended-scss 里的 `stylelint-scss`），stylelint 会从那个预设文件的位置解析，所以它们也要是本包的 `dependencies`。`stylelint-config-recommended-vue` 的 peer 依赖同理。
 
 ## 改规则 {#change-rule}
 
-- **调整官方预设的规则**：写在 `src/configs/project.ts` 的 `rules` 里，不要改 `base.ts` 的继承关系
-- **Tailwind 的写法**：放行列表在 `src/configs/tailwind.ts`。它把几条核心规则写在顶层，又在 `.scss` / `.vue` 的 `overrides` 里重新关掉，因为 SCSS 预设本来就关着它们，写在顶层会被重新打开。改列表后在 `test/fixtures/tailwind.css`、`tailwind.scss` 里补对应的写法
-- **按文件类型调整**：在 `base.ts` 里加 `overrides`，再在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加这类文件的代表路径，快照才会覆盖它
+- **调整官方预设的规则**：写在 `src/configs/project.ts` 的 `rules` 里，不要改 `base.ts` 的继承关系。同时在 [规则集：对官方规则的调整](/reference/stylelint/ruleset#adjustments) 的表里加一行，写调整和原因（`documentation.test.ts` 会比较两边的规则名）
+- **规则带自动修复时，先看修复会不会改变样式的行为**：提交时 Git hooks 带 `--fix` 运行并重新暂存，修复结果不经过人看。修复会改变兼容性或表现的（比如把写法换成要求更高浏览器版本的），给规则加 `disableFix: true`，只报错不修复，并在 `test/autofix.test.ts` 加一个用例，确认修复后代码不变。升级官方预设后新出现的可修复规则也要这样看一遍。已经接受的例外见 [架构决策：代价与约束](/design/decisions/stylelint#代价与约束)
+- **Tailwind 的写法**：放行列表在 `src/configs/tailwind.ts`。它把几条核心规则写在顶层，又在 `.scss` / `.vue` 的 `overrides` 里重新关掉，因为 SCSS 预设本来就关着它们，写在顶层会被重新打开。改列表后在 `test/fixtures/tailwind.css`、`tailwind.scss` 里补对应的写法（列表里的 `@` 规则在 `tailwind.css` 里没有写法时，`expectations.test.ts` 会失败）
+- **按文件类型调整**：在 `base.ts` 里加 `overrides`，再在 `test/helpers.ts` 的 `REPRESENTATIVE_FILES` 里加这类文件的代表路径，快照才会覆盖它（漏了 `snapshot.test.ts` 会失败）
 - **改了之后**：运行测试，快照测试会失败并显示 diff，确认变化是你想要的，再 `test -u` 更新
 
 新增关键的检查时，在 `test/fixtures/` 里加一个违规样例（见 [样例](#fixtures)）。
@@ -82,13 +83,15 @@ stylelint 按配置文件所在的目录解析 `extends`、`plugins`、`customSy
 
 测试在 `test/` 下，随 `pnpm verify` 运行，都是真实运行 stylelint：
 
-| 文件                                   | 检查什么                                                                      |
-| -------------------------------------- | ----------------------------------------------------------------------------- |
-| `expectations.test.ts` + `fixtures/`   | 每个 `expect: 规则名` 标记恰好报一次，且没有多余的报错；每类文件至少一个样例  |
-| `snapshot.test.ts` + `__snapshots__/`  | 每类文件实际生效的规则和选项                                                  |
-| `media-prefers-reduced-motion.test.ts` | 自定义规则的拦下、放行、自动修复                                              |
-| `define-config.test.ts`                | `defineConfig` 的选项按 stylelint 原生的含义生效                              |
-| `package.test.ts`                      | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据） |
+| 文件                                   | 检查什么                                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `expectations.test.ts` + `fixtures/`   | 每个 `expect: 规则名` 标记恰好报一次，且没有多余的报错；每类文件至少一个样例；Tailwind 放行的每个 `@` 规则都有写法 |
+| `snapshot.test.ts` + `__snapshots__/`  | 每类文件实际生效的规则和选项；本包每个 `overrides` 的 `files` 都有代表文件                                         |
+| `media-prefers-reduced-motion.test.ts` | 自定义规则的拦下、放行、自动修复                                                                                   |
+| `autofix.test.ts`                      | 自动修复不改变样式的行为：不该修复的规则只报错，成对属性排序后保持先后                                             |
+| `define-config.test.ts`                | `defineConfig` 的选项按 stylelint 原生的含义生效；预设、插件、语法都写成绝对路径                                   |
+| `documentation.test.ts`                | 文档站「对官方规则的调整」表里的规则和 `project.ts` 一致                                                           |
+| `package.test.ts`                      | 打包后装进临时项目，用 `.mjs` 和 `.ts` 配置真实跑一次（需要联网拿依赖元数据）                                      |
 
 ### 样例 {#fixtures}
 

@@ -7,7 +7,8 @@ import type { RuleoLinks } from '../api/context.ts'
 
 import { ruleoCommand } from '../api/ruleo-command.ts'
 
-const ERROR_KINDS = {
+/** 新增一个 code 要有按它断言的用例：test/cli.test.ts 的报错表会对着这张表查 */
+export const ERROR_KINDS = {
   /** 当前目录已经被删除 */
   CWD_NOT_FOUND: 'usage',
   OPTION_BEFORE_COMMAND: 'usage',

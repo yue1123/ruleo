@@ -6,7 +6,7 @@
 import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { styleText, stripVTControlCharacters } from 'node:util'
-import { mkdirSync, renameSync, symlinkSync, readFileSync } from 'node:fs'
+import { mkdirSync, existsSync, renameSync, symlinkSync, readFileSync } from 'node:fs'
 
 import type { Io } from '../../src/core/io.ts'
 
@@ -126,6 +126,12 @@ describe('什么时候查', () => {
   ])('%s', async (_, checkedAt, expected) => {
     const { checks } = await ruleo({ state: { checkedAt, seen: '1.2.0' } })
     expect(checks).toEqual(expected)
+  })
+
+  it('不能起后台进程（测试里的 runCli 就是这样）：不查，也不往家目录写状态', async () => {
+    const { checks, stderr } = await ruleo({ io: { background: undefined } })
+    expect({ checks, stderr }).toEqual({ checks: [], stderr: '' })
+    expect(existsSync(path.join(home.current, '.ruleo'))).toBe(false)
   })
 
   it('状态文件坏了：当成第一次运行', async () => {

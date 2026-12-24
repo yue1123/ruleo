@@ -12,7 +12,6 @@ kanban
     e2e[E2E 与视觉回归]
     generators[模板仓库加生成器]
   agent[待评估：agent 协作]
-    split[CLAUDE.md 按包拆分]
     skills[落地 cli-skills 决策]
     mwg[模板预置 modern-web-guidance]
     hook[编辑后即时 lint]
@@ -41,10 +40,6 @@ kanban
 `ruleo generate` 已经能用，但模板仓库（不在本仓库）里还没有生成器。要在它的根目录加 [`generators.json`](/cli/reference#generators-json) 和 Vue 的 `page`、`component`、`composable`、`store`、`api` 几个生成器；CI 里把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`；模板的 `ruleo.config.ts` 写上 `generate`，`AGENTS.md` 写明新建页面、组件时先用 `pnpm ruleo generate list --json` 查有哪些生成器。
 
 ## 待评估：agent 协作 {#agent}
-
-### CLAUDE.md 按包拆分 {#split-claude-md}
-
-根目录的 `CLAUDE.md` 每次对话都整份加载，已经两百多行。各包的内容挪到 `packages/*/CLAUDE.md`，agent 读到那个目录时才加载，根目录只留全局约定和索引。
 
 ### 落地 cli-skills 决策 {#cli-skills}
 

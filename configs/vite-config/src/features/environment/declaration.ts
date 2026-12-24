@@ -14,7 +14,7 @@ import { ConventionsError } from '../../shared/errors.ts'
 import { toPosix, compareStrings } from '../../shared/files.ts'
 import { IDENTIFIER, parseValue, assertVariableName } from './parse.ts'
 
-/** 生成文件的第一行，也用来认出旧的生成文件 */
+/** 生成文件的第一行，也用来认出旧的生成文件（`assertNotStale`）：不要改这句话，改了以后已有项目里的旧文件就认不出来了 */
 const HEADER =
   '// 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新'
 

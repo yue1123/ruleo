@@ -1,0 +1,17 @@
+{
+  "$schema": "https://v2-11-11.turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/reference/vite/conventions.md",
+        "$TURBO_ROOT$/configs/eslint-config/test/fixtures/src/environment.d.ts",
+        "$TURBO_ROOT$/playground/vue/.env*",
+        "$TURBO_ROOT$/playground/vue/src/environment.d.ts",
+        "$TURBO_ROOT$/playground/vue/src/i18n-images.*",
+        "$TURBO_ROOT$/playground/vue/src/assets/i18n/**"
+      ]
+    }
+  }
+}

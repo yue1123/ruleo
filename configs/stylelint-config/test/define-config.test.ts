@@ -2,10 +2,11 @@
  * defineConfig 的选项：与 stylelint 原生字段含义一致。
  */
 
+import path from 'node:path'
 import { it, expect } from 'vitest'
 
 import { defineConfig } from '../src/index.ts'
-import { lint, resolvedRules } from './helpers.ts'
+import { lint, ownConfigs, resolvedRules } from './helpers.ts'
 
 const CODE = '.a {\n  color: red;\n  display: block;\n}\n'
 
@@ -36,4 +37,14 @@ it('默认配置下 .css 不开启任何 scss/ 规则', async () => {
     ([rule, setting]) => rule.startsWith('scss/') && setting !== null,
   )
   expect(enabled).toEqual([])
+})
+
+it('预设、插件、语法都写成绝对路径：使用方用 pnpm 时写包名找不到', () => {
+  const names = ownConfigs(defineConfig())
+    .flatMap((config) => [config.extends, config.plugins, config.customSyntax].flat())
+    .filter((entry) => typeof entry === 'string')
+  expect(
+    names.filter((name) => !path.isAbsolute(name)),
+    '这些预设 / 插件 / 语法写的是包名：在 src/modules.ts 里用 import.meta.resolve 解析成绝对路径，再引用那个常量',
+  ).toEqual([])
 })

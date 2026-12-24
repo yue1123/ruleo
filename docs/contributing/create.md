@@ -37,6 +37,7 @@ packages/cli/src/plugins/create/
 └── errors.ts          # CREATE_* 的 code，TemplateError 按步骤换成带 code 的报错
 
 packages/cli/test/create/  # 端到端：进程内运行 ruleo create，临时模板仓库，真实拉取和 git init
+└── errors.test.ts         # code 和参考页的报错表对照；插件的文字里不出现命令名
 
 packages/create/
 ├── src/bin.ts         # 把 create 插到参数最前面，加载 @ruleo/cli/bin
@@ -49,9 +50,9 @@ packages/create/
 
 **不加关闭质量工具的开关。** 用哪些工具由模板的 `layers` 决定。将来要加创建选项，只加业务上的选择（路由、状态管理、CSS 方案），实现方式是在 `templates.json` 里为模板声明可选的层。原因见 [架构决策：创建项目](/design/decisions/create)。
 
-**`@ruleo/create` 里不放任何逻辑。** 它在加载 ruleo 的 bin 之前把 `create` 插进 `process.argv`，不另起进程：编译缓存、信号、退出码、后台检查更新都由 ruleo 的 bin 按它自己的位置处理。要改行为就改 `create` 插件，两种写法自然一致。所以 `create` 插件的报错和提示里**只写参数，不写命令名**（「加上 --template <模板>」，而不是「pnpm ruleo create … --template」）；内核自己报的参数错误写的是 `pnpm ruleo create`，这一点接受。
+**`@ruleo/create` 里不放任何逻辑。** 它在加载 ruleo 的 bin 之前把 `create` 插进 `process.argv`，不另起进程：编译缓存、信号、退出码、后台检查更新都由 ruleo 的 bin 按它自己的位置处理。要改行为就改 `create` 插件，两种写法自然一致。所以 `create` 插件的报错和提示里**只写参数，不写命令名**（「加上 --template <模板>」，而不是「pnpm ruleo create … --template」）；内核自己报的参数错误写的是 `pnpm ruleo create`，这一点接受。`test/create/errors.test.ts` 会扫一遍插件的源码（注释除外），出现 `ruleo create`、`pnpm create`、`create-ruleo` 就失败。
 
-**报错第一行是一句完整的修改方法。** 库里用 `TemplateError`，只有 `message`。`create` 插件按出错的步骤换成带 `CREATE_*` code 的 `UsageError`（`asCreateError` / `rethrowAs`），原文不改；新增一种报错时在 `errors.ts` 的 `CreateErrorCode` 加一个，并同步 [参考里的报错表](/reference/create#errors)。
+**报错第一行是一句完整的修改方法。** 库里用 `TemplateError`，只有 `message`。`create` 插件按出错的步骤换成带 `CREATE_*` code 的 `UsageError`（`asCreateError` / `rethrowAs`），原文不改；新增一种报错时在 `errors.ts` 的 `CREATE_ERROR_CODES` 加一个，并在 [参考里的报错表](/reference/create#errors) 加一行；两边对不上时 `test/create/errors.test.ts` 会失败。
 
 **不依赖模板仓库的检查放在拉取之前。** 目录名、目标目录、有没有 git 都先查，写错时不用白等一次拉取。
 
@@ -63,7 +64,7 @@ packages/create/
 
 **用 git 拉取，不下载 tarball。** 私有仓库直接用开发者已有的 git 凭据。拉取用 `git init` + `git fetch --depth 1` + `checkout FETCH_HEAD`，ref 才能是 commit。
 
-**相对路径按调用方给的 cwd 解析。** `fetchSource`、`generate`、`checkTargetDirectory` 都接受 `cwd`：ruleo 的 `context.cwd` 不一定是进程的 cwd（测试里就不是）。本地目录在输出里一律写成绝对路径。
+**相对路径按调用方给的 cwd 解析。** `fetchSource`、`generate`、`checkTargetDirectory` 都接受 `cwd`：ruleo 的 `context.cwd` 不一定是进程的 cwd（测试里就不是）。本地目录在输出里一律写成绝对路径。这一条没有检查守着，库里新写的函数不要用 `process.cwd()`（`assertGitAvailable` 只跑 `git --version`，在哪个目录都一样，是唯一的例外）。
 
 **记下的来源只能是别人也拉得到的。** `ruleo.template` 里的 `source` 只记 git 地址：本地目录换一台机器就不对了；地址里带密码时原样记会把密码提交进项目，记成 `***` 又拉不下来，所以都不记，`ref` 跟着不记（不然会被套到默认仓库上）。`commit` 只要是按 git 拉的就记。改字段时同时改 `readProvenance` 的校验和 [参考](/reference/create#provenance)；以后加字段，旧项目里没有它也要能读。
 
@@ -72,6 +73,7 @@ packages/create/
 - `pnpm --filter @ruleo/templates test`：改组合规则先在 `compose.test.ts` 加用例；改清单格式同时改 `manifest.test.ts`，结构有不兼容的变化时 `SCHEMA_VERSION` 加一；来源相关的在 `provenance.test.ts`
 - `pnpm --filter @ruleo/cli test`：命令行行为、报错文字在 `test/create/create.test.ts`（没有终端的情况）；询问目录、选模板、取消在 `test/create/interactive.test.ts`，用 `test/terminal.ts` 的假终端驱动，真终端里的画面改了还要手动看一眼；`ruleo generate` 怎么用记下的来源在 `test/generate/generate.test.ts` 的「来源」
 - `pnpm --filter @ruleo/create test`：只确认转发
+- 改 `upgrade-template` 的合并规则（以记下的提交为基准三方合并，先算完全部改动再写）：先在 `packages/cli/test/create/upgrade.test.ts` 加用例，同步 [参考](/reference/create#upgrade)
 - 改了报错文字，同步更新 [参考](/reference/create#errors) 和 [创建项目](/guide/create/#faq) 里的例子，例子要实际运行得到
 
 ## 待办

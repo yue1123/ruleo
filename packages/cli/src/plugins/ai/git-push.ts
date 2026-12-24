@@ -91,9 +91,11 @@ export async function merge(
   if (mine.equals(base)) return theirs
   const directory = await mkdtemp(path.join(tmpdir(), 'ruleo-merge-'))
   try {
+    /* eslint-disable cli/ai-no-write-file -- 刚建的临时目录，合并完就删：没有要保住的旧内容 */
     await writeFile(path.join(directory, 'mine'), mine)
     await writeFile(path.join(directory, 'base'), base)
     await writeFile(path.join(directory, 'theirs'), theirs)
+    /* eslint-enable cli/ai-no-write-file -- 只放开上面三行 */
     const parameters = ['merge-file', '-p', 'mine', 'base', 'theirs']
     return await attempt(gitBytes(directory, parameters, context), context)
   } finally {

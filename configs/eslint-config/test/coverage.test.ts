@@ -47,8 +47,15 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
       (rule) => !Object.hasOwn(eslint, rule) && !coveredByOxlint.has(rule),
     )
 
-    expect(duplicated, '两个工具重复执行的规则').toEqual([])
-    expect(missing, '分工后丢失的规则（两个工具都没执行）').toEqual([])
+    expect(
+      duplicated,
+      '两个工具重复执行的规则。oxlint 新支持的插件规则名写法和 ESLint 一侧不同时，在 src/rule-identity.ts 的 eslintNamesOf 里补上换算',
+    ).toEqual([])
+    expect(
+      missing,
+      '分工后丢失的规则（两个工具都没执行）。在 oxlintrc.json 的 overrides 里关 typescript-eslint / react-hooks 的规则要用 ESLint 一侧的名字（@typescript-eslint/xxx、react-hooks/xxx），' +
+        '写成 oxlint 的名字（xxx、typescript/xxx、react/xxx）时 ESLint 不会接手；名字没写错的话，是 src/rule-identity.ts 的 eslintNamesOf 缺这个插件的换算',
+    ).toEqual([])
   })
 
   it('oxlint 执行的 react 规则都核对过 @eslint-react 里有没有重复', () => {
@@ -82,7 +89,7 @@ describe.each(Object.entries(REPRESENTATIVE_FILES))('%s（%s）', (_kind, file) 
     }
     expect(
       mismatched,
-      '级别或选项与 ESLint 配置不一致，在 oxlintrc.json 里设为 "off" 交给 ESLint',
+      '级别或选项与 ESLint 配置不一致，在 oxlintrc.json 里设为 "off" 交给 ESLint；oxlintrc.json 里带着选项交给 oxlint 的规则，把选项改成和 ESLint 配置一样',
     ).toEqual([])
     expect(
       disabledInSource,

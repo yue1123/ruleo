@@ -90,35 +90,39 @@ describe.each(['workspace', 'user'] as const)('按各工具的格式写（%s）'
       '[ -z "$CURSOR_VERSION$COPILOT_PROJECT_DIR" ] || exit 0; export',
     )
     const contentOf = (tool: ToolId) => JSON.parse(read(base, hookFileOf(tool, scope))) as unknown
-    expect(contentOf('claude')).toEqual({
-      hooks: {
-        PreToolUse: [
-          { matcher: 'Bash', hooks: [{ type: 'command', command: claude, timeout: 15 }] },
-        ],
+    // 按 ToolId 列全：新增工具时这里少一项，类型检查就会报，补上它的 hook 写成什么样
+    const expected: Record<ToolId, unknown> = {
+      claude: {
+        hooks: {
+          PreToolUse: [
+            { matcher: 'Bash', hooks: [{ type: 'command', command: claude, timeout: 15 }] },
+          ],
+        },
       },
-    })
-    expect(contentOf('codex')).toEqual({
-      hooks: {
-        PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command, timeout: 15 }] }],
+      codex: {
+        hooks: {
+          PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command, timeout: 15 }] }],
+        },
       },
-    })
-    expect(contentOf('cursor')).toEqual({
-      version: 1,
-      hooks: { preToolUse: [{ command, matcher: 'Shell', timeout: 15 }] },
-    })
-    expect(contentOf('copilot')).toEqual({
-      version: 1,
-      hooks: {
-        preToolUse: [{ type: 'command', bash: command, matcher: 'bash', timeoutSec: 15 }],
+      cursor: {
+        version: 1,
+        hooks: { preToolUse: [{ command, matcher: 'Shell', timeout: 15 }] },
       },
-    })
-    expect(contentOf('antigravity')).toEqual({
-      ruleo: {
-        PreToolUse: [
-          { matcher: 'run_command', hooks: [{ type: 'command', command, timeout: 15 }] },
-        ],
+      copilot: {
+        version: 1,
+        hooks: {
+          preToolUse: [{ type: 'command', bash: command, matcher: 'bash', timeoutSec: 15 }],
+        },
       },
-    })
+      antigravity: {
+        ruleo: {
+          PreToolUse: [
+            { matcher: 'run_command', hooks: [{ type: 'command', command, timeout: 15 }] },
+          ],
+        },
+      },
+    }
+    for (const tool of TOOL_IDS) expect(contentOf(tool), tool).toEqual(expected[tool])
     // 命令真的能跑；Claude 的那份在 Cursor、Copilot 里什么都不做
     const shell = (text: string, variables: Record<string, string> = {}) =>
       execFileSync('sh', ['-c', text], {

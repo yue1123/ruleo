@@ -66,15 +66,21 @@ const REACT = [
   'query-only-in-hooks',
 ] as const
 
+/** 运行时的规则名和清单对不上时怎么办 */
+const HOW_TO_FIX =
+  'ruleNames() 和清单不一致。加了、删了、改名了规则：同步改这个文件里的清单和 docs/reference/depcheck/ 的文档；要写选项才有的规则：让 src/index.ts 的 ruleNames() 打开那个选项，名字照样列出来'
+
+// 下面两处 expectTypeOf 在 typecheck 时报错（类型不相等）：清单没同步；
+// 或者规则名的类型退化成了 string，因为新规则没用 src/rules/define.ts 的 defineRules 定义、预设没写 as const satisfies FrameworkPreset
 describe('规则名', () => {
   it('Vue：类型和运行时都与期望一致', () => {
     expectTypeOf<RuleName<'vue'>>().toEqualTypeOf<(typeof VUE)[number]>()
-    expect(ruleNames('vue')).toEqual(VUE)
+    expect(ruleNames('vue'), HOW_TO_FIX).toEqual(VUE)
   })
 
   it('React：类型和运行时都与期望一致', () => {
     expectTypeOf<RuleName<'react'>>().toEqualTypeOf<(typeof REACT)[number]>()
-    expect(ruleNames('react')).toEqual(REACT)
+    expect(ruleNames('react'), HOW_TO_FIX).toEqual(REACT)
   })
 })
 

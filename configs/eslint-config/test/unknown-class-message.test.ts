@@ -10,6 +10,9 @@ import { it, expect, describe } from 'vitest'
 import { runEslint } from './helpers.ts'
 import { hitAreaMessage, i18nImageMessage } from '../src/rules/unknown-class-message.ts'
 
+const FORMAT_CHANGED =
+  '报错退回成了插件原来的英文提示：better-tailwindcss 报错时带的 data.className 变了，照新的格式改 src/rules/unknown-class-message.ts 的 withClassMessages'
+
 const VALUE_HINT = '数值的写法同 padding / margin（p-*、m-*）'
 
 describe('hitAreaMessage', () => {
@@ -35,7 +38,9 @@ describe('真实运行：热区类名的报错换成了中文提示', () => {
     const diagnostics = await runEslint(file)
     const unknown = diagnostics.filter((d) => d.rule === 'better-tailwindcss/no-unknown-classes')
     expect(unknown.length).toBeGreaterThan(0)
-    for (const diagnostic of unknown) expect(diagnostic.message).toMatch(/^热区类名 \S+ 无效：/)
+    for (const diagnostic of unknown) {
+      expect(diagnostic.message, FORMAT_CHANGED).toMatch(/^热区类名 \S+ 无效：/)
+    }
   })
 })
 
@@ -43,6 +48,9 @@ describe('真实运行：多语言图片类名的报错换成了中文提示', (
   it('tailwind/i18n-image.tsx', async () => {
     const diagnostics = await runEslint('tailwind/i18n-image.tsx')
     const unknown = diagnostics.filter((d) => d.rule === 'better-tailwindcss/no-unknown-classes')
-    expect(unknown.map((d) => d.message)).toEqual([i18nImageMessage('bg-i18n-baner')])
+    expect(
+      unknown.map((d) => d.message),
+      FORMAT_CHANGED,
+    ).toEqual([i18nImageMessage('bg-i18n-baner')])
   })
 })

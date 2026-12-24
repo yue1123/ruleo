@@ -11,7 +11,7 @@ import { afterAll } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { build, createServer, resolveConfig } from 'vite'
-import { rmSync, mkdirSync, symlinkSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { rmSync, mkdirSync, existsSync, symlinkSync, mkdtempSync, writeFileSync } from 'node:fs'
 
 export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -19,6 +19,12 @@ const temporaryDirectories: string[] = []
 
 afterAll(() => {
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
+  // 约定式路由的插件不读 Vite 的 root，没传 root 时以运行测试的目录（本包）为根目录，把类型文件写进本包的 src/
+  if (existsSync(path.join(PKG_ROOT, 'src/route-map.d.ts'))) {
+    throw new Error(
+      '测试把路由的类型文件写进了本包：删掉 configs/vite-config/src/route-map.d.ts，并给开了 fileRoutes 的用例传临时项目的根目录（fileRoutes: { root }）',
+    )
+  }
 })
 
 /** 默认的项目文件：package.json 带版本号，tsconfig 写了 `@/*` 路径别名 */

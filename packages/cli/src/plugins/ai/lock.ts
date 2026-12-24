@@ -83,6 +83,7 @@ async function acquire(): Promise<string | undefined> {
 
 async function isPlaced(token: string): Promise<boolean> {
   try {
+    // eslint-disable-next-line cli/ai-no-write-file -- 占锁靠 wx：已经有这个文件就失败，先写旁边再改名会盖掉别人的锁
     await writeFile(lockFile(), token, { flag: 'wx' })
     return true
   } catch (error) {

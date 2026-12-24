@@ -55,6 +55,7 @@ describe.each(['vue', 'react'] as const)('describeConfig：%s 预设', (framewor
         layer.directories.map((directory) => directory.replace(/^src\//, '')),
         layer.canImport,
       ]),
+      'describeConfig 讲出来的分层表和 TABLES 不一致。有意改了分层：同步改这里的 TABLES、layers.test.ts 的 EXPECTATIONS 和 docs/reference/depcheck/ 预设页的分层表；没想改分层：src/frameworks/ 里的 layers / rules 写错了',
     ).toEqual(TABLES[framework])
     for (const layer of layers) {
       expect(layer.directories.every((directory) => directory.startsWith('src/'))).toBe(true)
@@ -70,7 +71,10 @@ describe.each(['vue', 'react'] as const)('describeConfig：%s 预设', (framewor
     for (const convention of conventions) {
       expect(convention.paths.length).toBeGreaterThan(0)
       expect(convention.description).not.toBe('')
-      expect(convention.rules.filter((name) => !names.has(name))).toEqual([])
+      expect(
+        convention.rules.filter((name) => !names.has(name)),
+        '约定的 rules 里写了这个预设没有的规则名：改成检查这条约定的规则（预设文件的 conventions，或 src/conventions.ts）',
+      ).toEqual([])
     }
     expect(conventions.flatMap((convention) => convention.rules)).not.toContain(
       'http-package-only-in-api',

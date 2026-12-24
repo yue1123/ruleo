@@ -13,6 +13,7 @@ import type { Config } from './types.ts'
 
 import { Minimatch } from './modules.ts'
 import { ruleIdentity } from './rule-identity.ts'
+import { PACKAGE_DIGEST } from './cache-digest.ts'
 import { GLOB_VUE, GLOB_SOURCES } from './globs.ts'
 
 /**
@@ -193,9 +194,10 @@ export function oxlintDirectives(
   }
 
   const processor = (inner?: Linter.Processor): Linter.Processor => ({
-    // ESLint 的缓存要求 processor 带 meta（用来计算配置的 hash）
+    // ESLint 的缓存要求 processor 带 meta（用来计算配置的 hash）；version 让改了这里的实现后缓存失效（见 cache-digest.ts）
     meta: {
       name: `@ruleo/eslint-config/oxlint-directives${inner?.meta?.name ? `+${inner.meta.name}` : ''}`,
+      version: PACKAGE_DIGEST,
     },
     supportsAutofix: !inner || inner.supportsAutofix === true,
     preprocess: (text, filename) => (inner?.preprocess ? inner.preprocess(text, filename) : [text]),

@@ -39,7 +39,8 @@ describe('发布产物', () => {
     mkdirSync(cache, { recursive: true })
     const directory = mkdtempSync(path.join(cache, 'package-test-'))
     unpacked.directory = directory
-    // pnpm pack 会先执行 prepack（构建），并按 publishConfig 改写 exports
+    // pnpm pack 会先执行 prepack（构建），并按 publishConfig 改写 exports。
+    // 构建在这里失败、报某个包「not included in deps.onlyBundle」时：它放在了 devDependencies，挪到 dependencies（见 tsdown.config.ts）
     execFileSync('pnpm', ['pack', '--pack-destination', directory], {
       cwd: PKG_ROOT,
       stdio: 'pipe',
@@ -155,9 +156,15 @@ describe('发布产物', () => {
       for (const file of declarations) {
         const content = readFileSync(path.join(distribution, file), 'utf8')
         // import / export … from、import()、三斜线指令里出现的 vitest（注释里的说明文字不算）
-        expect(content).not.toMatch(/(?:from\s*|import\s*\(\s*|types=)["']vitest/)
+        expect(
+          content,
+          `${file} 引用了 vitest：导出的类型里不要用 Vitest 的类型，源码里不要写引用它的三斜线指令（vitest 是可选 peer，没装的项目类型检查会失败）`,
+        ).not.toMatch(/(?:from\s*|import\s*\(\s*|types=)["']vitest/)
         // 注释里写出三斜线指令的原文时，打包类型声明会把整段注释提到文件开头
-        expect(content).not.toContain('/// <reference')
+        expect(
+          content,
+          `${file} 里有三斜线指令：源码的注释里不要写出指令的原文（打包类型声明时整段注释会被提到文件开头），改成「引用 vitest/config 的三斜线指令」这样的说法`,
+        ).not.toContain('/// <reference')
       }
     })
   }, 60_000)

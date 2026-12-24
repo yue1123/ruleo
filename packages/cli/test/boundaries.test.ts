@@ -98,3 +98,91 @@ describe('依赖方向', () => {
     expect(await violations(file, specifier)).toEqual([])
   })
 })
+
+/** `file` 里写了这段代码时，本包自己的规则（eslint.config.ts 里 `cli/` 开头的）报了哪几条 */
+async function restricted(file: string, code: string): Promise<string[]> {
+  const results = await linter.eslint?.lintText(`${code}\n`, {
+    filePath: path.join(PACKAGE_ROOT, file),
+  })
+  const messages = results?.[0]?.messages ?? []
+  expect(messages.filter((message) => message.fatal === true)).toEqual([])
+  return messages.flatMap(({ ruleId }) => (ruleId?.startsWith('cli/') === true ? [ruleId] : []))
+}
+
+describe('内置插件里只能在某处做的事', () => {
+  const SPAWN = "import { spawn } from 'node:child_process'\n\n"
+  const WRITE = "import { writeFile } from 'node:fs/promises'\n\nawait writeFile('a', 'b')"
+
+  it.each([
+    [
+      "插件里自己起子进程又 stdio: 'inherit'",
+      'src/plugins/check/probe.ts',
+      `${SPAWN}spawn('pnpm', [], { stdio: 'inherit' })`,
+      ['cli/no-stdio-inherit'],
+    ],
+    [
+      'stdio 写成数组也一样',
+      'src/plugins/run/probe.ts',
+      `${SPAWN}spawn('pnpm', [], { stdio: ['inherit', 'pipe', 'pipe'] })`,
+      ['cli/no-stdio-inherit'],
+    ],
+    [
+      'ai 插件在 git.ts 以外起子进程',
+      'src/plugins/ai/probe.ts',
+      `${SPAWN}spawn('git', ['status'])`,
+      ['cli/ai-no-child-process'],
+    ],
+    [
+      '动态 import 也一样',
+      'src/plugins/ai/probe.ts',
+      "const { execFile } = await import('node:child_process')\n\nexecFile('git')",
+      ['cli/ai-no-child-process'],
+    ],
+    ['ai 插件直接 writeFile', 'src/plugins/ai/probe.ts', WRITE, ['cli/ai-no-write-file']],
+    [
+      '经命名空间调用也一样',
+      'src/plugins/ai/probe.ts',
+      "import * as fs from 'node:fs'\n\nfs.writeFileSync('a', 'b')",
+      ['cli/ai-no-write-file'],
+    ],
+  ])('%s：报错', async (_, file, code, rules) => {
+    expect(await restricted(file, code)).toEqual(rules)
+  })
+
+  it.each([
+    [
+      '收下子进程的输出（管道）',
+      'src/plugins/check/probe.ts',
+      `${SPAWN}spawn('pnpm', [], { stdio: ['ignore', 'pipe', 'pipe'] })`,
+    ],
+    ['git.ts 自己起 git', 'src/plugins/ai/git.ts', `${SPAWN}spawn('git', ['status'])`],
+    ['files.ts 自己写文件', 'src/plugins/ai/files.ts', WRITE],
+    ['别的插件写文件', 'src/plugins/generate/probe.ts', WRITE],
+    ['别的插件起子进程', 'src/plugins/turbo-discover/probe.ts', `${SPAWN}spawn('turbo', [])`],
+    ['进程外壳把终端交给子进程', 'src/bin.ts', `${SPAWN}spawn('pnpm', [], { stdio: 'inherit' })`],
+  ])('%s：放行', async (_, file, code) => {
+    expect(await restricted(file, code)).toEqual([])
+  })
+
+  it.each([
+    [
+      'cli/no-stdio-inherit',
+      'src/plugins/check/probe.ts',
+      `${SPAWN}spawn('pnpm', [], { stdio: 'inherit' })`,
+      'foreground(',
+    ],
+    [
+      'cli/ai-no-child-process',
+      'src/plugins/ai/probe.ts',
+      `${SPAWN}spawn('git')`,
+      'git.ts 的 git / gitBytes',
+    ],
+    ['cli/ai-no-write-file', 'src/plugins/ai/probe.ts', WRITE, 'writeFileSafely'],
+  ])('%s 的报错写了改法', async (rule, file, code, remedy) => {
+    const results = await linter.eslint?.lintText(`${code}\n`, {
+      filePath: path.join(PACKAGE_ROOT, file),
+    })
+    const message = results?.[0]?.messages.find(({ ruleId }) => ruleId === rule)
+    expect(message?.message).toContain(remedy)
+  })
+})

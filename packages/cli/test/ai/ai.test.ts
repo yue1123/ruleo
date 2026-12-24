@@ -9,11 +9,13 @@ import path from 'node:path'
 import { it, expect, describe } from 'vitest'
 import { rmSync, chmodSync, readdirSync } from 'node:fs'
 
+import type { ToolId } from '../../src/plugins/ai/tools.ts'
 import type { AiState } from '../../src/plugins/ai/state.ts'
 
 import { git, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
 import { hashOf } from '../../src/plugins/ai/ledger.ts'
+import { TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 import {
   ai,
   MCP,
@@ -46,6 +48,30 @@ const CODEX_TOML = [
   'TOKEN = "${DOCS_TOKEN}"',
   '',
 ].join('\n')
+
+/**
+ * 每个工具把团队的规则、skill、MCP 写到项目里的哪个文件（`undefined`：这个工具没有这一类）。
+ * 按 ToolId 列全：新增工具时这里少一项，类型检查就会报，补上以后在下面的用例里加它写成什么样
+ */
+const WRITTEN: Record<ToolId, Record<'mcp' | 'rule' | 'skill', string | undefined>> = {
+  claude: {
+    rule: '.claude/rules/commit.md',
+    skill: '.claude/skills/deploy/SKILL.md',
+    mcp: '.mcp.json',
+  },
+  cursor: { rule: '.cursor/rules/commit.mdc', skill: undefined, mcp: '.cursor/mcp.json' },
+  copilot: {
+    rule: '.github/instructions/commit.instructions.md',
+    skill: '.github/skills/deploy/SKILL.md',
+    mcp: '.github/mcp.json',
+  },
+  codex: { rule: 'AGENTS.md', skill: '.agents/skills/deploy/SKILL.md', mcp: '.codex/config.toml' },
+  antigravity: {
+    rule: '.agents/rules/commit.md',
+    skill: '.agents/skills/deploy/SKILL.md',
+    mcp: '.agents/mcp_config.json',
+  },
+}
 
 /** 接入并同步一次，返回项目和团队仓库 */
 async function pulled(options: { team?: string; files?: Record<string, string> } = {}) {
@@ -237,6 +263,11 @@ describe('pull：写进各工具的项目目录', () => {
   it('规则、skills、MCP 按每个工具的格式写好', async () => {
     install(home.current)
     const { cwd, pull } = await pulled()
+
+    for (const tool of TOOL_IDS) {
+      const files = Object.values(WRITTEN[tool]).filter((file) => file !== undefined)
+      for (const file of files) expect(hasFile(cwd, file), `${tool}：${file}`).toBe(true)
+    }
 
     // 规则
     expect(read(cwd, '.claude/rules/style.md')).toBe(STYLE_RULE)

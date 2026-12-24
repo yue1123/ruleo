@@ -39,12 +39,15 @@ configs/depcruise-config/
 │       ├── layers.ts       把分层定义转成规则
 │       ├── circular.ts     循环依赖
 │       ├── hygiene.ts      依赖卫生
-│       ├── pages.ts        页面之间不互相引用（传入页面目录和报错文字）
+│       ├── mocks.ts        接口 mock（src/mocks/）和业务代码互不越界
+│       ├── pages.ts        页面文件只在路由表里、页面之间不互相引用（传入页面目录和报错文字）
+│       ├── logic.ts        组件文件不进逻辑层（传入逻辑层和组件的扩展名）
+│       ├── query.ts        查询库只在逻辑层（传入逻辑层和包名）
 │       └── http-client.ts  请求库只在 api 层（传入 api 层和允许的封装文件）；写了 httpPackage 时请求库只在请求包里、请求包只在 api 层
 └── test/                   都会真实运行 depcruise，见下文
 ```
 
-分工的原则：**和某个框架有关的，放 `frameworks/`；和框架无关的，放 `rules/`**。两个框架都有、只是目录名和报错文字不同的规则（页面之间不互相引用、请求库只在 api 层），写成 `rules/` 下的构造函数，由各预设传入自己的参数。每个预设在自己的文件里组合「分层 + 通用规则 + 特有规则」。
+分工的原则：**和某个框架有关的，放 `frameworks/`；和框架无关的，放 `rules/`**。两个框架都有、只是目录名和报错文字不同的规则（`pages.ts`、`logic.ts`、`query.ts`、`http-client.ts`），写成 `rules/` 下的构造函数，由各预设传入自己的参数。每个预设在自己的文件里组合「分层 + 通用规则 + 特有规则」。
 
 ## 修改分层 {#layers}
 
@@ -75,11 +78,11 @@ rules: [
 
 `describeConfig` 把配置讲成数据，`pnpm ruleo info` 靠它拿分层表。它读预设里的三样东西，改预设时一起维护：
 
-| 数据       | 写在哪                                                      | 要和什么保持一致                                                         |
-| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 层的说明   | `layers` 里每一层的 `description`                           | 预设页分层表的「放什么」一列（两份都是手写的）                           |
-| 可以引用谁 | 从 `rules` 算：没有被生效的分层规则禁止的层                 | 不用单独维护                                                             |
-| 目录约定   | 预设的 `conventions`，两个预设都有的在 `src/conventions.ts` | 每条的 `rules` 写检查它的规则名；改了规则管的路径，这里的 `paths` 跟着改 |
+| 数据       | 写在哪                                                      | 要和什么保持一致                                                               |
+| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 层的说明   | `layers` 里每一层的 `description`                           | 预设页分层表的「放什么」一列（两份都是手写的，`documentation.test.ts` 会比较） |
+| 可以引用谁 | 从 `rules` 算：没有被生效的分层规则禁止的层                 | 不用单独维护                                                                   |
+| 目录约定   | 预设的 `conventions`，两个预设都有的在 `src/conventions.ts` | 每条的 `rules` 写检查它的规则名；改了规则管的路径，这里的 `paths` 跟着改       |
 
 - 约定是把几条规则合起来讲成一句话，路径是给人看的写法（`src/mocks/`），不是规则里的正则
 - `defineConfig` 用到的选项和预设原样的规则记在全局的 WeakMap 里（`src/describe.ts` 开头写了为什么不是模块里的变量），所以只认 `defineConfig` 的返回值本身。哪条规则关了、改过、是另加的，不另外记：`describeConfig` 拿配置里现在的规则和预设原样的比出来
@@ -104,27 +107,30 @@ rules: [
 
    `defineRules` 原样返回规则，作用是保留 `name` 的字面量类型。直接写 `IForbiddenRuleType[]` 的话，规则名会退化成 `string`，使用方在 `rules` 里就没有补全了。同理，预设要保持 `as const satisfies FrameworkPreset` 的写法
 
-3. **写好 `comment`**：它就是报错时显示的说明，人和 AI 都会照着它改代码。写清楚为什么不行、有几种改法，而不是只说「不允许」
-4. **加测试**：至少一个「该报」和一个「不该报」的用例。规则里的每个例外（`pathNot`、`dependencyTypesNot` 等）都要有一个用例覆盖：去掉这个例外，测试应当失败
-5. **更新规则名清单**：`test/rule-names.test.ts` 里也有一份独立手写的规则名清单，加上新规则的名字
-6. **更新文档**：在 [Vue 预设](/reference/depcheck/vue)、[React 预设](/reference/depcheck/react) 或 [通用规则](/reference/depcheck/common) 里写清楚这条规则管什么、为什么、怎么改
+3. **写好 `comment`**：它就是报错时显示的说明，人和 AI 都会照着它改代码。写清楚为什么不行、有几种改法，而不是只说「不允许」。没写时 `define-config.test.ts` 会失败
+4. **规则要写了某个选项才有时**（像 `httpPackage` 的 `http-package-only-in-api`）：没写选项时构造函数返回空数组，不生成规则，但规则名照样要存在，使用方没写选项时在 `rules` 里调整它才不会报「不存在的规则」。做法是让 `src/index.ts` 的 `ruleNames()` 打开这个选项（它给 `builtInRules` 传了 `'packages/http'`），`defineConfig` 用 `ruleNames()` 的结果校验规则名。规则名的类型从构造函数的返回类型推导，本来就带着这个名字；`ruleNames()` 漏了它，`rule-names.test.ts` 会失败
+5. **加测试**：至少一个「该报」和一个「不该报」的用例。规则里的每个例外（`pathNot`、`dependencyTypesNot` 等）都要有一个用例覆盖：去掉这个例外，测试应当失败
+6. **更新规则名清单**：`test/rule-names.test.ts` 里也有一份独立手写的规则名清单，加上新规则的名字
+7. **更新文档**：在 [Vue 预设](/reference/depcheck/vue)、[React 预设](/reference/depcheck/react) 或 [通用规则](/reference/depcheck/common) 里写清楚这条规则管什么、为什么、怎么改；预设页开头的「共 N 条」、分组表的规则数和 README 预设表的条数跟着改（`documentation.test.ts` 会和 `ruleNames()` 比）
 
 ## 测试 {#tests}
 
 测试全部真实运行 depcruise 命令行：每个用例在系统临时目录里建一个小项目（源码、tsconfig、生成的配置，需要时还有 `package.json` 和 `node_modules` 里的假包），运行检查，比较报出的违规，最后删掉临时目录。公共的部分在 `test/helpers.ts`。
 
-| 文件                       | 检查什么                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `layers.test.ts`           | 分层矩阵：每对目录之间的引用，报出的恰好是期望表禁止的                                    |
-| `dependency-kinds.test.ts` | 各种引用写法（`import type`、`export from`、动态 import、`.vue`）都能查到；测试文件不检查 |
-| `circular.test.ts`         | 循环依赖；含类型引用的环不报                                                              |
-| `hygiene.test.ts`          | 依赖卫生的五条规则                                                                        |
-| `vue-rules.test.ts`        | Vue 特有的四条规则                                                                        |
-| `react-rules.test.ts`      | React 特有的四条规则                                                                      |
-| `define-config.test.ts`    | 各个选项：`rules`（含对象写法和 `exclude`）、`forbidden`、`options`、`tsConfig`           |
-| `rule-names.test.ts`       | 规则名的类型和运行时都与清单一致；写错时报类型错误                                        |
-| `describe.test.ts`         | `describeConfig`：分层表与手写的期望一致，按生效的配置给（源码目录、关掉和替换的规则）    |
-| `package.test.ts`          | 打包后的产物能直接 import，结果与源码一致                                                 |
+| 文件                       | 检查什么                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `layers.test.ts`           | 分层矩阵：每对目录之间的引用，报出的恰好是期望表禁止的                                                                       |
+| `dependency-kinds.test.ts` | 各种引用写法（`import type`、`export from`、动态 import、`.vue`）都能查到；测试文件不检查                                    |
+| `circular.test.ts`         | 循环依赖；含类型引用的环不报                                                                                                 |
+| `hygiene.test.ts`          | 依赖卫生的五条规则                                                                                                           |
+| `mocks.test.ts`            | 接口 mock 的四条规则                                                                                                         |
+| `vue-rules.test.ts`        | Vue 特有的规则                                                                                                               |
+| `react-rules.test.ts`      | React 特有的规则                                                                                                             |
+| `define-config.test.ts`    | 各个选项：`rules`（含对象写法和 `exclude`）、`forbidden`、`options`、`tsConfig`、`httpPackage`；每条内置规则都写了 `comment` |
+| `rule-names.test.ts`       | 规则名的类型和运行时都与清单一致；写错时报类型错误                                                                           |
+| `describe.test.ts`         | `describeConfig`：分层表与手写的期望一致，按生效的配置给（源码目录、关掉和替换的规则）                                       |
+| `documentation.test.ts`    | 预设页和 README 写的规则条数、预设页分层表的「放什么」一列与预设一致                                                         |
+| `package.test.ts`          | 打包后的产物能直接 import，结果与源码一致                                                                                    |
 
 不用内存文件系统（比如 Vitest 文档里的 memfs），是因为 dependency-cruiser 在子进程里运行，背后读文件的 TypeScript 编译器、`@vue/compiler-sfc` 都拦不住；而且只有真实的文件系统，测试才能覆盖使用方实际走的那条路径。
 

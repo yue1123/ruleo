@@ -22,6 +22,17 @@ export const REPRESENTATIVE_FILES = {
   html: 'src/a.html',
 } as const
 
+/**
+ * 本包自己写的配置对象：`config`、它 `extends` 里的对象（写成路径的官方预设不算）和每一层的 `overrides`。
+ * 检查「本包的配置里写了什么」时用，不展开官方预设
+ */
+export function ownConfigs(config: Config): Config[] {
+  const nested = [config.extends ?? [], config.overrides ?? []]
+    .flat()
+    .filter((entry) => typeof entry === 'object')
+  return [config, ...nested.flatMap((entry) => ownConfigs(entry))]
+}
+
 export interface LintResult {
   /** `行号 规则名`，按行号排序 */
   warnings: string[]

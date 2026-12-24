@@ -173,6 +173,7 @@ export async function deliverScripts(hooks: Iterable<TeamHook>): Promise<void> {
     for (const [relative, { content, isExecutable }] of files) {
       const file = path.join(incoming, ...relative.split('/'))
       await mkdir(path.dirname(file), { recursive: true })
+      // eslint-disable-next-line cli/ai-no-write-file -- 写在 .incoming 目录里，写完整个目录改名：读的人看不到写了一半的
       await writeFile(file, content, { mode: isExecutable ? 0o755 : 0o644 })
     }
     await rename(incoming, directory)

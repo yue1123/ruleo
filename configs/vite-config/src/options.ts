@@ -8,8 +8,8 @@ import { isPlainObject } from './shared/defaults.ts'
 import { ConventionsError } from './shared/errors.ts'
 import { assertKnownOptions } from './shared/options.ts'
 
-/** 每个选项的默认开关，也是合法选项名的清单 */
-const ENABLED_BY_DEFAULT = {
+/** 每个选项的默认开关，也是合法选项名的清单；文档和 README 的选项表要和它一致（test/options.test.ts 守着） */
+export const ENABLED_BY_DEFAULT = {
   paths: true,
   env: true,
   metadata: true,

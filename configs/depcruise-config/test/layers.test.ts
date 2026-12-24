@@ -108,6 +108,10 @@ function matrix({ directories, allowed, uiFiles, isolatedLayers }: Expectation, 
  */
 const ONLY_LAYERS = { rules: { 'no-unused-files': 'off' } } as const
 
+/** 分层矩阵对不上时怎么办：期望表是独立手写的，不会跟着预设变 */
+const HOW_TO_FIX =
+  '报出的违规和 EXPECTATIONS 不一致。有意改了分层：同步改这里的 EXPECTATIONS、describe.test.ts 的 TABLES 和 docs/reference/depcheck/ 预设页的分层表；没想改分层：src/frameworks/ 里的 layers / rules 写错了'
+
 /** 去掉规则名，只比较 from -> to */
 const withoutRule = (violation: string): string => violation.replace(/ \(.*\)$/, '')
 
@@ -117,12 +121,18 @@ describe.each(Object.keys(EXPECTATIONS) as Framework[])('%s 分层', (framework)
   it('只拦下分层表禁止的引用', () => {
     const { files, forbidden } = matrix(expectation, 'src')
     const violations = cruise(files, { framework, ...ONLY_LAYERS })
-    expect(violations.map((violation) => withoutRule(violation))).toEqual(forbidden)
+    expect(
+      violations.map((violation) => withoutRule(violation)),
+      HOW_TO_FIX,
+    ).toEqual(forbidden)
   })
 
   it('sourceDirectory 可以改成其他目录', () => {
     const { files, forbidden } = matrix(expectation, 'app')
     const violations = cruise(files, { framework, sourceDirectory: 'app', ...ONLY_LAYERS })
-    expect(violations.map((violation) => withoutRule(violation))).toEqual(forbidden)
+    expect(
+      violations.map((violation) => withoutRule(violation)),
+      HOW_TO_FIX,
+    ).toEqual(forbidden)
   })
 })

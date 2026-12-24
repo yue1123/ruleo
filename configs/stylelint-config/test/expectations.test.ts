@@ -10,6 +10,7 @@ import { it, expect, describe } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 
 import { lint, REPRESENTATIVE_FILES } from './helpers.ts'
+import { TAILWIND_AT_RULES } from '../src/configs/tailwind.ts'
 
 const FIXTURES = 'test/fixtures'
 const FIXTURES_DIRECTORY = path.resolve(import.meta.dirname, '..', FIXTURES)
@@ -39,6 +40,17 @@ describe('fixtures', () => {
       const extension = path.extname(file)
       expect(extensions).toContain(extension)
     }
+  })
+
+  it('Tailwind 放行的每个 @ 规则在 tailwind.css 里都有写法', () => {
+    const code = readFileSync(path.join(FIXTURES_DIRECTORY, 'tailwind.css'), 'utf8')
+    const missing = TAILWIND_AT_RULES.filter(
+      (name) => !new RegExp(String.raw`^\s*@${name}(?![\w-])`, 'm').test(code),
+    )
+    expect(
+      missing,
+      '放行列表（src/configs/tailwind.ts）里的这些 @ 规则没有样例：在 test/fixtures/tailwind.css 里各补一个写法，.scss 里也会写的在 tailwind.scss 也补',
+    ).toEqual([])
   })
 
   it.each(fixtures)('%s', async (file) => {

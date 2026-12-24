@@ -109,6 +109,8 @@ it('插件工厂的参数是各个 run 要求的选项', () => {
   expectTypeOf(simple).parameters.toEqualTypeOf<[]>()
 })
 
+// 下面的 @ts-expect-error 报「Unused '@ts-expect-error' directive」时，不要删指令：是对不上的 run 不再报错了。
+// 多半是 src/api/command.ts 的类型改成了按参数的声明参数化（见那个文件开头的说明），改回按 args 的类型
 it('声明和 run 对不上时编译失败，报错落在 run 上', () => {
   const otherArguments = defineArguments({
     options: { all: { type: 'boolean', description: '全部' } },

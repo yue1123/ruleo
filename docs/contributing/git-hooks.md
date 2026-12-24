@@ -8,7 +8,7 @@
 
 `@ruleo/lefthook-config` 在 ruleo 仓库的 `configs/lefthook-config/` 下开发，使用方从 npm 安装它。ruleo 仓库自己也接入了这套 hooks，方式和使用方一样，区别只是包来自 workspace 链接而不是 npm：
 
-- 根目录 `lefthook.yml` 只有一行 `extends`，引用 `node_modules/@ruleo/lefthook-config/lefthook.yml`
+- 根目录 `lefthook.yml` 用 `extends` 引用 `node_modules/@ruleo/lefthook-config/lefthook.yml`，另外只排除了故意违规的 `configs/eslint-config/test/fixtures/**`。本仓库特有的规则也写在这里，写法和使用方一样（见 [配置与定制](/guide/git-hooks/configuration)）；第 1 层测试会对它跑一次 `lefthook validate`
 - 根 `package.json` 的 `prepare` 会在 `pnpm install` 后安装 hooks。所以改了规则后，下一次提交就会用上新规则，相当于自己先当一回使用方
 - 根目录 `.gitattributes` 固定 `*.sh` 为 LF：Windows 上 `core.autocrlf=true` 会把脚本检出成 CRLF，`sh` 执行时报 `$'\r': command not found`。从 npm 安装的包不经过 git 检出，使用方不受影响
 
@@ -66,7 +66,9 @@ configs/lefthook-config/
 5. 加到包的 README 的规则表格
 6. 运行 `pnpm --filter @ruleo/lefthook-config test`
 
-第 1 层测试会检查第 2～5 步有没有漏：命名约定、入口和 README 是否同步、是否有端到端用例。
+本地 hooks 只查这次提交的增量（暂存的文件、受影响的包、要推送的提交），不要往里加慢的检查，pre-push 尤其如此；完整检查靠 `pnpm verify` 和远端 CI。
+
+第 1 层测试会检查第 2～5 步有没有漏：命名约定、入口和 README 是否同步、是否有端到端用例。它只看 `test/e2e.test.ts` 里有没有出现规则名，分不出「拦下」和「放行」，两种用例都要有还得自己留意。
 
 ::: warning extends 的路径
 `extends` 中的路径相对于**仓库根目录**，不是相对于当前文件；写错时 lefthook 会静默忽略。所以入口里写的是 `node_modules/@ruleo/lefthook-config/src/pre-commit/...`。
@@ -80,12 +82,18 @@ configs/lefthook-config/
 
 - 开头注释说明用法和参数；`set -eu`
 - 只用 POSIX sh：Windows 上由 Git for Windows 自带的 sh 执行，不能用 bash 专有语法。它自带的 `grep`、`sed`、`awk` 等 GNU 工具可以用
-- 失败时第一行是一句完整的说明，因为 Git 客户端的弹窗只显示这一行（端到端测试用 `firstLine` 检查）。后面再列具体哪里不符合（文件、行号、当前内容），`fail_text` 说怎么修
+- 失败时第一行是一句完整的说明，因为 Git 客户端的弹窗只显示这一行（端到端测试用 `firstLine` 检查，每个脚本的断言要自己写，漏了不会有测试提醒）。后面再列具体哪里不符合（文件、行号、当前内容），`fail_text` 说怎么修
 - 用 `sh <路径>` 调用，不依赖可执行权限位
 - 用 LF 换行：CRLF 的脚本在 sh 里会报 `$'\r': command not found`
 - 变量紧挨中文时加花括号（`${tool}，`）：UTF-8 locale 下，macOS 自带的 bash 3.2 会把中文字符当成变量名的一部分，报 unbound variable。C locale 下反而正常，所以只在 C 下测试发现不了
 - 参数只传 `{staged_files}`、`{1}` 这类一定存在的值；不要依赖可能缺失的参数模板
 - 调用外部工具时，先用 `tool.sh` 的 `require_tool` 判断装没装，再用 `run_tool` 执行（它负责失败时先打印一行说明）
+
+## 识别 agent 的环境变量 {#agent-variables}
+
+清单有三份，要一起改：`src/scripts/risky-paths.sh` 的 `is_agent`、本包 `test/helpers.ts` 的 `AGENT_VARIABLES`（测试靠它清掉当前会话的标识）、`@ruleo/cli` 的 `packages/cli/src/core/io.ts`。后两份各有一条测试拿它和脚本对照，漏改会失败。
+
+测试查不了的是来源：新加一个变量，要有官方文档或源码能证明「agent 运行命令时有、人在同一个终端里自己敲命令时没有」，把链接写进 `io.ts` 的注释和 [怎么知道提交者是 agent](/guide/git-hooks/ai-agents#detect) 的表里；查过不能用的也记在那一页。
 
 ## 测试
 
@@ -93,7 +101,7 @@ configs/lefthook-config/
 pnpm --filter @ruleo/lefthook-config test
 ```
 
-随 `pnpm verify` 一起运行。测试并发执行，一次端到端提交约 3 秒，整套约 25 秒；Turborepo 缓存命中时不重跑。
+随 `pnpm verify` 一起运行。远端 CI 跑的也是 `pnpm verify`。测试并发执行，一次端到端提交约 3 秒，整套约 25 秒；Turborepo 缓存命中时不重跑。
 
 ### 为什么一直测到端到端
 
@@ -108,11 +116,11 @@ hooks 的问题大多出在各部分拼接的地方，比如：
 
 ### 三层测试
 
-| 层       | 文件                   | 检查什么                                                                                                    |
-| -------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1 配置   | `test/config.test.ts`  | 入口通过 `lefthook validate`、合并后的 job 顺序、命名约定、`fail_text`、README 同步、每条规则都有端到端用例 |
-| 2 脚本   | `test/scripts.test.ts` | 直接运行 `src/scripts/*.sh`，用表格覆盖判定的边界情况；静态检查（`sh -n`、LF、POSIX、中文旁的花括号）       |
-| 3 端到端 | `test/e2e.test.ts`     | 真实的 `git commit`、`git push`：拦下或放行、修复进入提交、人 / agent 两种行为、approve 流程                |
+| 层       | 文件                   | 检查什么                                                                                                                                    |
+| -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 配置   | `test/config.test.ts`  | 入口和本仓库根目录的 `lefthook.yml` 通过 `lefthook validate`、合并后的 job 顺序、命名约定、`fail_text`、README 同步、每条规则都有端到端用例 |
+| 2 脚本   | `test/scripts.test.ts` | 直接运行 `src/scripts/*.sh`，用表格覆盖判定的边界情况；静态检查（`sh -n`、LF、POSIX、中文旁的花括号）                                       |
+| 3 端到端 | `test/e2e.test.ts`     | 真实的 `git commit`、`git push`：拦下或放行、修复进入提交、人 / agent 两种行为、approve 流程                                                |
 
 端到端用例的临时仓库长这样：
 

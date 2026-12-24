@@ -439,6 +439,29 @@ registerHooks({
     // 内核有二十多个模块，加上临时项目里的两个
     expect(entries.length).toBeGreaterThan(20)
   })
+
+  it('内核在编译缓存打开以后才加载：没指定缓存目录时，内核的编译结果也进了默认的缓存', () => {
+    const cwd = project(HELLO_PROJECT)
+    // 默认的缓存目录在系统的临时目录下：指到这次的临时项目里，才数得出这一次写了多少
+    const temporary = path.join(cwd, 'temporary')
+    mkdirSync(temporary)
+    // 不能带 NODE_COMPILE_CACHE：有它时 Node 一启动就开了缓存，bin.ts 先加载内核也照样有缓存，上一条用例守不住顺序。
+    // 收集覆盖率时 bin.ts 不开缓存，也去掉
+    const inherited = Object.entries(process.env).filter(
+      ([name]) => !['NODE_COMPILE_CACHE', 'NODE_V8_COVERAGE'].includes(name),
+    )
+    const { status } = spawnSync(process.execPath, [BIN, '--help'], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...Object.fromEntries(inherited), TMPDIR: temporary, TEMP: temporary, TMP: temporary },
+    })
+    expect(status).toBe(0)
+    const entries = readdirSync(temporary, { recursive: true })
+    expect(
+      entries.length,
+      'src/bin.ts 要先 enableCompileCache() 再用 await import() 加载内核：静态 import 先于它执行，内核的编译结果进不了缓存',
+    ).toBeGreaterThan(20)
+  })
 })
 
 /**
@@ -707,7 +730,10 @@ export default {}
         },
       },
     )
-    expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
+    expect(
+      { status, stdout },
+      '前台的命令不能等查版本（要联网，只在后台进程里做）：status 是 null 就是等到超时了',
+    ).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
     // unref 过的后台进程不算插件留下的子进程
     expect(stderr).not.toContain('子进程')
     expect(existsSync(started)).toBe(false)

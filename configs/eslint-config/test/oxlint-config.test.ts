@@ -7,7 +7,7 @@ import { ESLint } from 'eslint'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
-import { rmSync, mkdirSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { rmSync, mkdirSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { PKG_ROOT, OXLINT_BIN } from './helpers.ts'
 import { defineConfig, findOxlintConfig, OXLINT_CONFIG_PATH } from '../src/index.ts'
@@ -62,6 +62,21 @@ describe('oxlint 配置', () => {
   it('包自带的配置位于包内，随包发布', () => {
     expect(path.relative(PKG_ROOT, OXLINT_CONFIG_PATH)).toBe('oxlintrc.json')
     expect(existsSync(OXLINT_CONFIG_PATH)).toBe(true)
+  })
+
+  // eslint-plugin-oxlint 和 oxlint 同步发版，按同一版 oxlint 的规则列表在 ESLint 里关规则（它的 peer 写的是 oxlint ~同一个小版本）
+  it('oxlint 和 eslint-plugin-oxlint 是同一个小版本', () => {
+    const installed = (name: string): string => {
+      const file = path.join(PKG_ROOT, 'node_modules', name, 'package.json')
+      return (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version
+    }
+    const minor = (version: string): string => version.split('.').slice(0, 2).join('.')
+    const oxlint = installed('oxlint')
+    const plugin = installed('eslint-plugin-oxlint')
+    expect(
+      minor(plugin),
+      `装的是 oxlint ${oxlint}、eslint-plugin-oxlint ${plugin}，两个要一起升级到同一个小版本（package.json 里 dependencies 的 eslint-plugin-oxlint，peerDependencies 和 devDependencies 的 oxlint）：错开以后会有规则两个工具都执行，或者都不执行`,
+    ).toBe(minor(oxlint))
   })
 
   it('从 tsconfigRootDir 向上找到最近的 .oxlintrc.json', () => {

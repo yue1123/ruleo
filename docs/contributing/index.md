@@ -31,7 +31,9 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 
 和使用方一样：Node 24 + Corepack，装法和支持的版本见 [快速开始：准备](/guide/getting-started#requirements)。仓库根目录有 `.nvmrc`，fnm 开了 `--use-on-cd` 时进目录自动切换；`pnpm-workspace.yaml` 开了 `engineStrict`，Node 版本不对时 `pnpm install` 直接失败。
 
-`engines.node` 照抄依赖要求的交集，现在是 `^22.22.2 || ^24.15.0 || >=26`，由 stylelint、jsdom 等决定。升级依赖后如果 `pnpm install` 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE`，说明这个范围变了：根目录和每个共享包（`frame`、`tailwind-utilities` 不在 Node 里运行，没写）的 `engines.node` 要一起改，再同步模板仓库 base 层的 `package.json` 和文档里写的版本。
+`engines.node` 照抄依赖要求的交集，现在是 `^22.22.2 || ^24.15.0 || >=26`，由 stylelint、jsdom 等决定。升级依赖后如果 `pnpm install` 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE`，说明这个范围变了：根目录和每个共享包（`frame`、`tailwind-utilities` 不在 Node 里运行，没写）的 `engines.node` 要一起改，再同步模板仓库 base 层的 `package.json` 和文档里写的版本（[快速开始](/guide/getting-started#requirements)、本页、[新增一个共享包](./new-package#package-json)）。
+
+各包之间有没有写成一样的，由 `packages/cli/test/repository.test.ts` 检查：`engines.node`、`typescript` 的版本、有 tsconfig 的包都有 `typecheck` 脚本、`@ruleo/ts-config` 各预设的 `tsBuildInfoFile` 不重名，以及上面三页文档里的 Node 范围。模板仓库不在本仓库，它那一份只能手动同步。
 
 ## 常用命令 {#commands}
 
@@ -49,6 +51,8 @@ pnpm --filter @ruleo/eslint-config test # 只跑一个包的某个脚本
 
 `pnpm verify` 并行执行所有任务，某个任务失败也会跑完其余的，只输出错误。它只检查、不改文件，修复用 `lint:fix`。
 
+提交时的 Git hooks 只查这次提交的增量，完整的检查只有这条命令，改完代码要自己跑；远端 CI（`.github/workflows/verify.yml`）跑的也是它，只准备环境，检查逻辑不写进去。
+
 ## 共享包的共性约束 {#constraints}
 
 ### 在仓库里不构建 {#no-build}
@@ -58,7 +62,15 @@ pnpm --filter @ruleo/eslint-config test # 只跑一个包的某个脚本
 - 相对导入必须带 `.ts` 后缀
 - 只能用可擦除的语法：不能用 `enum`、`namespace`、构造函数的参数属性
 
+这两条都有检查：后缀由 ESLint 的 `import/extensions` 查（各包的 `eslint.config.ts` 用 `requireImportExtensions: ['src/**']` 打开），语法由 `@ruleo/ts-config/node.json` 的 `erasableSyntaxOnly` 在类型检查时查。`frame` 由使用方打包、不由 Node 直接运行，不开，相对导入也不带后缀（见 [维护 @ruleo/frame](./frame)）。
+
 只有发布时才用 tsdown 构建到 `dist/`，见下一节。
+
+### tsconfig 的个数 {#tsconfigs}
+
+在 Node 上运行的包（配置预设、CLI、库）只有一个 `tsconfig.json`，继承 `@ruleo/ts-config/node.json`，源码、测试和配置文件都在里面。有浏览器代码的（`packages/frame`、`playground/*`、`docs`）才分成两个：`tsconfig.json` 管 `src/`（没有 Node 类型，误用 `process`、`fs` 会报错），`tsconfig.node.json` 管配置文件。写法见 [新增一个共享包](./new-package#tool-configs)。
+
+tsconfig 里不要写 `baseUrl`：TypeScript 6 会报 `TS5101`，报错建议的是加 `ignoreDeprecations` 压掉它，不要照做，去掉 `baseUrl`、`paths` 写成相对路径 `./src/*`。
 
 ### 发布 {#publish}
 
@@ -79,7 +91,17 @@ pnpm --filter @ruleo/xxx-config publish
 - **独立手写的期望值**：分层的期望依赖表、规则名清单这类期望值不从源码推导，否则规则写错了测试也发现不了
 - **每个例外都有用例**：新规则至少一个「拦下」和一个「放行」的用例，规则里的每个例外都要有用例覆盖，去掉例外时测试应当失败
 
+测试文件放哪：`configs/*`、`packages/*` 的测试都在各包的 `test/` 目录下；`playground/` 里的应用按模板的约定，测试和源文件放在一起（`Xxx.tsx` 旁边放 `Xxx.test.tsx`，`@ruleo/vite-config` 默认只收 `src/**/*.test.{ts,tsx}`）。
+
 各包的测试细节见各自的维护页面：[ESLint](./eslint)、[Stylelint](./stylelint)、[依赖检查](./depcheck)、[Vite](./vite)、[Git hooks](./git-hooks)。
+
+## 改了共享包，仓库外面和文档里要跟着改的 {#sync}
+
+这几处没有检查能发现，改的时候自己记着：
+
+- **模板仓库的 `AGENTS.md`**：每个模板带一份给 agent 的说明（模板的 `CLAUDE.md` 只写 `@AGENTS.md`），创建项目时复制进去。共享包改了分层、报错的处理方式、Git hooks 的行为时，同步改它
+- **原样展示模板配置的页面**：[认识生成的项目](/guide/project) 和各工具的概览页贴的是模板仓库里的 `tsconfig.json`、`eslint.config.ts` 等文件。模板改了这些文件，或者共享包改了入口的写法（选项名、导入路径），这些页面要一起更新
+- **模板仓库 base 层的 `package.json`**：Node 范围变了要同步，见 [环境准备](#setup)
 
 ## 接着读 {#next}
 

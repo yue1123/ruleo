@@ -3,6 +3,8 @@
  * 用例里链接的是本仓库的那个包（见 helpers.ts）。
  */
 
+import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 import { styleText, stripVTControlCharacters } from 'node:util'
 
@@ -13,8 +15,8 @@ import type {
   PackageLayers,
 } from '../../src/plugins/info/types.ts'
 
-import { API, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
+import { API, project, PACKAGE_ROOT } from '../helpers.ts'
 import {
   EMPTY,
   displayWidth,
@@ -766,4 +768,16 @@ export default defineConfig({ plugins: [team()] })
       '给插件「team」的子命令 info layers 换个名字：ruleo 的内置子命令已经叫这个名字。',
     )
   })
+})
+
+it('本包不把 @ruleo/depcruise-config 放进 dependencies：分层表要来自项目自己装的那一份', () => {
+  const manifest = JSON.parse(
+    readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+  ) as Record<string, Record<string, string> | undefined>
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    expect(
+      Object.keys(manifest[field] ?? {}),
+      `把 @ruleo/depcruise-config 从 packages/cli/package.json 的 ${field} 挪回 devDependencies：info 从项目的配置文件旁边找它（src/plugins/info/depcruise.ts），自己带一份的话版本会和项目用的对不上`,
+    ).not.toContain('@ruleo/depcruise-config')
+  }
 })

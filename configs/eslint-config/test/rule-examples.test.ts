@@ -17,7 +17,10 @@ describe('规则正反例', () => {
     const directories = readdirSync(EXAMPLES_DIR, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-    expect(directories.toSorted(byText)).toEqual(ids.toSorted(byText))
+    expect(
+      directories.toSorted(byText),
+      '多出来的目录在 test/rule-examples.ts 的 RULE_EXAMPLES 里登记（id 是目录名），少了的目录补上或删掉登记',
+    ).toEqual(ids.toSorted(byText))
   })
 
   it.each(ids)('%s：有反例和正例，反例带 expect 标记', (id) => {

@@ -14,7 +14,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "depcheck": "turbo run depcheck",
-    "knip": "knip",
+    "knip": "knip --treat-config-hints-as-errors",
     "turbo:check": "ruleo turbo-discover --check",
     "turbo:discover": "ruleo turbo-discover",
     "verify": "turbo run typecheck lint depcheck knip test turbo:check --continue --output-logs=errors-only",

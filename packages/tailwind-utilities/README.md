@@ -2,7 +2,7 @@
 
 Tailwind CSS v4 的项目通用工具类，React、Vue 项目通用。目前提供热区：`hit-x-*`、`hit-y-*`、`hit-*`。
 
-本文只是速查。完整的文档在文档站的「Tailwind」，源文件在仓库的 [`docs/guide/tailwind.md`](../../docs/guide/tailwind.md)，本地用 `pnpm docs:dev` 查看。为什么这么设计，见 [Tailwind 工具类决策](../../docs/design/decisions/tailwind-utilities.md)。
+本文只是速查。完整的文档在文档站的「Tailwind 工具类」，源文件在仓库的 [`docs/guide/tailwind.md`](../../docs/guide/tailwind.md)，本地用 `pnpm docs:dev` 查看。为什么这么设计，见 [Tailwind 工具类决策](../../docs/design/decisions/tailwind-utilities.md)。
 
 ## 使用
 

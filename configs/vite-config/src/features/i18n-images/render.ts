@@ -3,7 +3,8 @@
  *
  * - CSS：每张图一个变量 `--i18n-<名字>`，`:root` 上是默认语言的图，`:root:lang(<语言>)` 覆盖成该语言的图；
  *   再给每张图一个固定的工具类 `bg-i18n-<名字>`。切换语言只改 `<html lang>`，浏览器只下载当前语言的图
- * - TS：`i18nImage(名字, 语言)` 返回 `<img src>` 用的地址，名字有字面量类型
+ * - TS：`i18nImage(名字, 语言)` 返回 `<img src>` 用的地址，名字有字面量类型。每条语句前都带 `// prettier-ignore`：
+ *   文件要提交，不带的话使用方的 Prettier 会按自己的配置改写它，下次生成又改回来（test/i18n-images.test.ts 守着）
  */
 
 import type { LangImages, I18nImageSet } from './scan.ts'

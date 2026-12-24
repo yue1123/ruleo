@@ -8,6 +8,7 @@
  * 3. 正反例里出现的规则都在目录中。
  * 4. 每条规则都有中文说明，且翻译时的英文原文与插件当前的说明一致。
  *    插件没写英文说明的规则，由 ESLint 执行的也要有中文说明（只由 oxlint 执行的规则 ESLint 读不到元数据，不要求）。
+ * 5. 格式类规则只有登记过的那几条（格式交给 Prettier）。
  */
 
 import { it, expect, describe } from 'vitest'
@@ -18,10 +19,40 @@ import { buildRuleExamples } from './rule-examples.ts'
 import { buildRuleCatalog, readDescriptionTranslations } from './rule-catalog.ts'
 import {
   byText,
+  isLayoutRule,
   REPRESENTATIVE_FILES,
   effectiveRulesForFile,
   sampleFilesForConfigGlobs,
 } from './helpers.ts'
+
+/**
+ * 格式交给 Prettier，lint 里不开格式类规则（规则的 `meta.type` 是 `layout`）：两个工具管同一件事，
+ * 改一处要两边对齐，格式问题还会混在真正的报错里。下面是例外，每条写明为什么 Prettier 代替不了它。
+ */
+const LAYOUT_RULES_ALLOWED: Record<string, string> = {
+  'antfu/consistent-chaining': '一条链式调用里的换行要一致；Prettier 排出来的结果满足它，不会打架',
+  'import/newline-after-import': 'import 和后面的代码之间空一行：Prettier 不增加空行',
+  'jsdoc/check-alignment': 'JSDoc 每行的星号对齐：Prettier 不改注释的内容',
+  'unicorn/no-leading-empty-lines':
+    'unicorn recommended 自带：文件开头不留空行，和 Prettier 的结果一致',
+  'unicorn/switch-case-braces': 'case 子句加不加花括号：增删的是语法结构，Prettier 不做',
+  'unicorn/switch-case-break-position':
+    'break 写在 case 的花括号里面还是外面：挪的是语句，Prettier 不做',
+  'vue/define-macros-order': 'defineProps、defineEmits 等的先后顺序：Prettier 不调整语句顺序',
+  'vue/first-attribute-linebreak':
+    'eslint-plugin-vue recommended 自带（warn），Prettier 排出来的结果满足它的默认选项，不会打架',
+  'vue/html-comment-content-newline': '模板注释里的换行：Prettier 不改注释的内容',
+  'vue/html-comment-content-spacing': '模板注释里的空格：Prettier 不改注释的内容',
+  'vue/padding-line-between-blocks':
+    '<script>、<template>、<style> 之间空一行：Prettier 不增加空行',
+  'vue/v-for-delimiter-style': 'v-for 统一写 in：Prettier 不改关键字',
+  // 下面五条改的是类名字符串的内容，Prettier 不改字符串（没有装 Tailwind 的 Prettier 插件，原因见 src/frameworks/tailwind.ts）
+  'better-tailwindcss/enforce-canonical-classes': '类名统一成规范写法',
+  'better-tailwindcss/enforce-consistent-class-order': '类名排序',
+  'better-tailwindcss/no-deprecated-classes': 'v3 的旧类名',
+  'better-tailwindcss/no-duplicate-classes': '重复的类名',
+  'better-tailwindcss/no-unnecessary-whitespace': '类名之间多余的空格',
+}
 
 function variantKey(rule: EffectiveRule) {
   return `${rule.rule}  ${rule.tool}  ${rule.severity}  ${JSON.stringify(rule.options)}`
@@ -112,6 +143,20 @@ describe('规则目录与配置同步', () => {
     expect(
       extra,
       '这些翻译对应的规则已不在规则集中，请从 test/rule-descriptions.zh.json 删除',
+    ).toEqual([])
+  })
+
+  it('格式类规则只有登记过的这些', async () => {
+    const catalog = await buildRuleCatalog()
+    const enabled = catalog.rules.map((rule) => rule.name).filter((name) => isLayoutRule(name))
+    const allowed = Object.keys(LAYOUT_RULES_ALLOWED)
+    expect(
+      enabled.filter((name) => !allowed.includes(name)),
+      '这些是格式类规则（meta.type 是 layout），格式交给 Prettier：在 src/ 里关掉它们。Prettier 代替不了、确实要开的，登记进本文件的 LAYOUT_RULES_ALLOWED 并写原因',
+    ).toEqual([])
+    expect(
+      allowed.filter((name) => !enabled.includes(name)),
+      '这些规则已经不在规则集里（或不再是格式类），从 LAYOUT_RULES_ALLOWED 删掉',
     ).toEqual([])
   })
 })

@@ -157,6 +157,7 @@ async function write(context: AiContext, worktree: string, prepared: Prepared[])
     const file = path.join(worktree, edit.origin)
     await rejectLinks(worktree, edit.origin)
     await mkdir(path.dirname(file), { recursive: true })
+    // eslint-disable-next-line cli/ai-no-write-file -- 写进临时 worktree，推完就删；写坏了重新推一次
     await writeFile(file, content)
     // 已有的保持团队那份的权限
     if (theirs === undefined && edit.isExecutable) await chmod(file, 0o755)

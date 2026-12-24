@@ -74,6 +74,16 @@ describe('defineConfig', () => {
       expect(new Set(names).size).toBe(names.length)
     }
   })
+
+  it.each(['vue', 'react'] as const)('%s：每条内置规则都写了 comment', (framework) => {
+    // 打开 httpPackage，要写选项才有的规则也查到
+    const config = defineConfig({ framework, httpPackage: 'packages/http' })
+    const silent = config.forbidden!.filter((rule) => !rule.comment?.trim())
+    expect(
+      silent.map((rule) => rule.name),
+      '给这些规则写 comment：它就是违规时的报错，要写明为什么不行、应该怎么改',
+    ).toEqual([])
+  })
 })
 
 describe('rules：按规则名关闭或调整级别', () => {

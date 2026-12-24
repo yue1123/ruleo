@@ -4,16 +4,18 @@
  */
 
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 import { styleText, stripVTControlCharacters } from 'node:util'
 
 import type { Terminal } from '../src/index.ts'
-import type { CliError } from '../src/core/errors.ts'
 import type { Runnable } from '../src/core/registry/create.ts'
+import type { CliError, ErrorCode } from '../src/core/errors.ts'
 
 import { runCli } from '../src/testing.ts'
 import { invoke } from '../src/core/run/invoke.ts'
 import { createTrace } from '../src/core/trace.ts'
+import { ERROR_KINDS } from '../src/core/errors.ts'
 import { AGENT_VARIABLES } from '../src/core/io.ts'
 import { createRegistry } from '../src/core/registry/create.ts'
 import { API, project, failureOf, HELLO_PROJECT } from './helpers.ts'
@@ -1096,6 +1098,22 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         '先运行 pnpm build。',
       ],
       [
+        'run 抛出的 UsageError 没写 code',
+        PLUGIN(
+          `commands: { go: { description: 'x', run: run(() => { throw new UsageError('先运行 pnpm build。') }) } }`,
+        ),
+        ['go'],
+        'PLUGIN_USAGE',
+        '先运行 pnpm build。',
+      ],
+      [
+        'run 指向的模块加载不了',
+        PLUGIN(`commands: { go: { description: 'x', run: () => import('./missing.ts') } }`),
+        ['go'],
+        'PLUGIN_LOAD_FAILED',
+        '插件「p」的 go 出错了，修复插件或从 ruleo.config.ts 里去掉它：Cannot find module',
+      ],
+      [
         '内核服务报的错原样输出，不算插件出错',
         PLUGIN(
           `commands: { go: { description: 'x', run: run(async ({ workspace }) => ({ ok: true, data: await workspace.affected() })) } }`,
@@ -1167,6 +1185,39 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
     expect(json.exitCode).toBe(2)
     expect(json).toMatchObject({ ok: false, error: { code } })
     expect(json.error?.message).toContain(message)
+  })
+
+  /** 不在上面的表里的 code，在哪个文件里按它断言（进程外壳才报的、要 git 仓库的、只有直接调用才走得到的） */
+  const TESTED_ELSEWHERE: Partial<Record<ErrorCode, string>> = {
+    CWD_NOT_FOUND: 'cli.test.ts',
+    AFFECTED_NO_BASE: 'affected.test.ts',
+    WORKSPACE_INVALID: 'workspace.test.ts',
+    PLUGIN_INVALID: 'registry.test.ts',
+    PLUGIN_UNFINISHED: 'process.test.ts',
+    UNCAUGHT: 'process.test.ts',
+    INTERNAL: 'output.test.ts',
+  }
+
+  it('内核的每个 code 都有按它断言的用例', () => {
+    const inTable = new Set<string>(CASES.map(({ code }) => code))
+    const codes = Object.keys(ERROR_KINDS) as ErrorCode[]
+    const elsewhere = codes.filter((code) => !inTable.has(code))
+    expect(
+      elsewhere.filter((code) => TESTED_ELSEWHERE[code] === undefined),
+      '给这几个 code 在上面的 CASES 里各加一行；进程内走不到的，在别的测试文件里按 code 断言，再写进 TESTED_ELSEWHERE',
+    ).toEqual([])
+    const missing = elsewhere.filter(
+      (code) =>
+        !readFileSync(
+          path.join(import.meta.dirname, TESTED_ELSEWHERE[code] ?? ''),
+          'utf8',
+        ).includes(`'${code}'`),
+    )
+    expect(missing, 'TESTED_ELSEWHERE 写的文件里没有按这几个 code 断言').toEqual([])
+    expect(
+      Object.keys(TESTED_ELSEWHERE).filter((code) => inTable.has(code)),
+      '这几个 code 已经在 CASES 里：从 TESTED_ELSEWHERE 里去掉',
+    ).toEqual([])
   })
 
   it('当前目录已经被删除', async () => {

@@ -1,10 +1,13 @@
+import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { it, expect, describe } from 'vitest'
 
 import type { AnalyzeOptions } from '../src/index.ts'
 
+import { PKG_ROOT } from './helpers.ts'
 import { conventions } from '../src/index.ts'
-import { resolveFeature } from '../src/options.ts'
 import { missingDefaults } from '../src/shared/defaults.ts'
+import { resolveFeature, ENABLED_BY_DEFAULT } from '../src/options.ts'
 
 describe('选项校验', () => {
   it.each([
@@ -83,5 +86,24 @@ describe('missingDefaults：只补用户没写的字段', () => {
     expect(
       missingDefaults({ resolve: { tsconfigPaths: false } }, { resolve: { tsconfigPaths: true } }),
     ).toBeUndefined()
+  })
+})
+
+// 读了本包以外的文档，所以列进了本包 turbo.json 的 test.inputs
+describe('选项表和代码一致', () => {
+  /** Markdown 表格里「| `选项` | 开启 / 关闭 | …」这样的行（选项名可以带链接），按出现的顺序 */
+  function optionsTable(file: string): [name: string, enabled: boolean][] {
+    const text = readFileSync(path.join(PKG_ROOT, file), 'utf8')
+    return Array.from(
+      text.matchAll(/^\| \[?`(\w+)`\]?(?:\(#[\w-]+\))? +\| (开启|关闭) +\|/gm),
+      ([, name = '', state]) => [name, state === '开启'],
+    )
+  }
+
+  it.each(['../../docs/reference/vite/conventions.md', 'README.md'])('%s', (file) => {
+    expect(
+      optionsTable(file),
+      `${file} 的选项表和 src/options.ts 的 ENABLED_BY_DEFAULT 对不上：新增、删除选项或改了默认开关后，把表格（和它上面讲「几个开启、几个关闭」的那句话）一起改掉`,
+    ).toEqual(Object.entries(ENABLED_BY_DEFAULT))
   })
 })

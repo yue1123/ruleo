@@ -1,15 +1,16 @@
 /** 自动同步：会话开始的 hook 在后台 pull。不能拖慢、弄坏会话，找不到 ruleo 时安静退出，几个会话同时启动只拉一次 */
 
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { it, vi, expect, describe, beforeEach } from 'vitest'
-import { rmSync, statSync, chmodSync, renameSync, utimesSync } from 'node:fs'
+import { rmSync, statSync, chmodSync, renameSync, utimesSync, symlinkSync } from 'node:fs'
 
 import { git, project } from '../helpers.ts'
 import { runCli } from '../../src/testing.ts'
 import { withLock } from '../../src/plugins/ai/lock.ts'
 import { TOOL_IDS } from '../../src/plugins/ai/tools.ts'
 import { appendLog } from '../../src/plugins/ai/sync-log.ts'
+import { launcherCommand } from '../../src/plugins/ai/launcher.ts'
 import {
   ai,
   MCP,
@@ -62,29 +63,45 @@ function commandIn(base: string, scope: Location = 'workspace'): string {
   return content.hooks.sessionStart[0]?.command ?? ''
 }
 
-/** 像工具那样运行 hook：从标准输入给出 cwd，返回输出、退出码和用了多久 */
-async function runHook(
-  command: string,
-  { input, variables = {} }: { input?: string; variables?: Record<string, string> } = {},
-) {
-  const started = Date.now()
-  const child = spawn('sh', ['-c', command], {
-    cwd: home.current,
-    env: { PATH: '/usr/bin:/bin', HOME: home.current, ...variables },
-  })
-  let output = ''
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk: Buffer) => {
-      output += chunk.toString()
+/** dash 在哪；这台机器上没有时 undefined。Debian、Ubuntu 的 /bin/sh 就是它，不认 bash 才有的写法（macOS 的 sh 是 bash） */
+const DASH = (() => {
+  const { status, stdout } = spawnSync('sh', ['-c', 'command -v dash'], { encoding: 'utf8' })
+  return status === 0 && stdout.trim() !== '' ? stdout.trim() : undefined
+})()
+
+type HookRunner = ReturnType<typeof hookRunner>
+
+/**
+ * 像工具那样运行 hook：从标准输入给出 cwd，返回输出、退出码和用了多久。
+ * 给了 `dash` 时，hook 的命令和它里面的 `sh auto-sync.sh` 都由 dash 运行：PATH 最前面是一个只放着 sh → dash 链接的目录
+ */
+function hookRunner(dash?: string) {
+  const shells = dash === undefined ? undefined : project({})
+  if (shells !== undefined && dash !== undefined) symlinkSync(dash, path.join(shells, 'sh'))
+  return async function runHook(
+    command: string,
+    { input, variables = {} }: { input?: string; variables?: Record<string, string> } = {},
+  ) {
+    const started = Date.now()
+    const { PATH = '/usr/bin:/bin', ...rest } = variables
+    const child = spawn(dash ?? 'sh', ['-c', command], {
+      cwd: home.current,
+      env: { PATH: shells === undefined ? PATH : `${shells}:${PATH}`, HOME: home.current, ...rest },
     })
+    let output = ''
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', (chunk: Buffer) => {
+        output += chunk.toString()
+      })
+    }
+    child.stdin.on('error', () => {})
+    // input 是 undefined：工具一直不关标准输入
+    if (input !== undefined) child.stdin.end(input)
+    const exitCode = await new Promise((resolve) => {
+      child.once('close', resolve)
+    })
+    return { exitCode, output, elapsed: Date.now() - started }
   }
-  child.stdin.on('error', () => {})
-  // input 是 undefined：工具一直不关标准输入
-  if (input !== undefined) child.stdin.end(input)
-  const exitCode = await new Promise((resolve) => {
-    child.once('close', resolve)
-  })
-  return { exitCode, output, elapsed: Date.now() - started }
 }
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: 15_000, interval: 50 })
@@ -219,7 +236,8 @@ describe('按工具开关', () => {
   })
 })
 
-describe('hook 触发', () => {
+/** hook 触发时的用例，用机器上的 sh 和 dash 各跑一遍 */
+function hookTriggers(runHook: HookRunner) {
   it('马上返回、什么都不输出，后台把团队的新内容写进来', async () => {
     const { cwd, team } = await connect()
     await ai(cwd, 'auto-sync', 'on')
@@ -300,6 +318,34 @@ describe('hook 触发', () => {
     rmSync(path.join(home.current, '.ruleo'), { recursive: true })
     expect(await runHook(command, { input })).toMatchObject({ exitCode: 0, output: '' })
     expect(hasFile(home.current, '.ruleo')).toBe(false)
+  })
+}
+
+describe('hook 触发', () => {
+  hookTriggers(hookRunner())
+})
+
+describe.skipIf(DASH === undefined)('hook 触发：入口脚本由 dash 运行（需要 dash）', () => {
+  const runHook = hookRunner(DASH)
+
+  it('hook 里的 sh 就是 dash', async () => {
+    // macOS 的 sh 是 bash，会打出版本号；dash 没有这个变量
+    const { output } = await runHook('command -v sh; sh -c \'echo "bash=$BASH_VERSION"\'')
+    expect(output).toMatch(/\/sh\nbash=\n$/u)
+  })
+
+  hookTriggers(runHook)
+})
+
+describe('写进工具的命令', () => {
+  it.each([
+    ['workspace', 'sh "$HOME/.ruleo/ai/auto-sync.sh" workspace 2>/dev/null; exit 0'],
+    ['user', 'sh "$HOME/.ruleo/ai/auto-sync.sh" user 2>/dev/null; exit 0'],
+  ] as const)('%s：一个字都不变', (scope, command) => {
+    expect(
+      launcherCommand(scope),
+      '不要改 launcherCommand：这一句已经写进使用者的工具配置，Codex 按内容信任，一改所有 Codex 使用者都要重新信任。会变的放进 auto-sync.sh 和 ruleo-path；确实要改，先和用户确认，再改这里的期望。',
+    ).toBe(command)
   })
 })
 
