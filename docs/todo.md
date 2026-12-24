@@ -27,6 +27,7 @@ kanban
   blocked[等外部条件]
     source[填模板仓库地址]
     publish[删除发布前试用说明]
+    pacer[模板预置 Pacer（等 1.0）]
 ```
 
 ## TODO {#marked}
@@ -112,3 +113,22 @@ Vue 已经随 `vue: true` 开启了无障碍规则（见 [架构决策](/design/
 
 - 模板仓库地址确定后，填进 `src/source.ts` 的 `DEFAULT_SOURCE`，同步更新 `--help` 和文档里「暂无，必填」的说明
 - `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
+
+### 模板预置 TanStack Pacer {#pacer}
+
+[TanStack Pacer](https://tanstack.com/pacer/latest/docs/overview) 管函数什么时候执行，覆盖防抖、节流、限流、队列、批处理五种模式。每种都有同步和异步版本，状态可以订阅（`isPending`、`executionCount` 等），还提供 React / Vue 等框架的 hooks。它和模板里的 TanStack Query 是同一个生态：Query 负责取数据，Pacer 负责什么时候触发，比如防抖后的搜索词再放进 `queryKey`。
+
+**打算：模板预置 Pacer，项目里的防抖、节流统一用它。等 1.0 再做。** 统一的好处是同一个项目里不会同时出现手写 `setTimeout`、lodash、VueUse 等多种写法，卸载清理、类型和 `isPending` 状态都由库处理，以后的上传队列、批量上报也用同一套 API。
+
+为什么等（2026-11 的情况）：
+
+- 还是 beta，官方说 API 还会变。React 适配器半年内从 0.21 升到 0.24，0.x 的 minor 也可能不兼容；生成的项目各自锁版本，[`upgrade-template`](/guide/create/#upgrade) 只合并模板的改动，项目自己写的用法每次升级都要逐个迁移
+- agent 不熟：Pacer 很新，0.x 期间 API 还改过名字，agent 容易写出不存在的 hook。到 1.0 时 API 稳定，模型也更熟
+- Vue 适配器 `@tanstack/vue-pacer` 的 composable 已经和 React 版对齐（`useDebouncedValue`、`useThrottler` 等），但 2026-10 才首次发布，还没经过实际使用（README 里的 "needs a contributor" 是旧的）
+- 官方 devtools（`@tanstack/pacer-devtools`）只是状态检查器，能看实例列表、当前 State / Options，也能手动 Flush / Cancel；没有调用、执行、拒绝的时间轴，要看时序得自己在回调里记
+
+1.0 后落地时要配齐三件事，缺一件都只是多了一个依赖：
+
+- **模板仓库**：依赖锁精确版本；`AGENTS.md` 写一段速查（防抖、节流用哪几个 hook / composable，附正确示例，不要手写、不要引 lodash）
+- **eslint-config**：用 `no-restricted-imports` 拦下 lodash 的 `debounce` / `throttle`、`throttle-debounce`、VueUse 的 `useDebounceFn` 等，报错写明改用哪个 hook（思路同 depcruise 的「请求库只在 api 层」）；放默认配置还是做成开关，届时再定。手写 `setTimeout` 防抖拦不住，只能靠 `AGENTS.md`
+- **范围写准**：规则是「需要防抖、节流时用 Pacer」，不是到处加；React 里渲染慢优先 `useDeferredValue`，请求去重、重试交给 TanStack Query
