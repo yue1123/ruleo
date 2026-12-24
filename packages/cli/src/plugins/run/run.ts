@@ -14,7 +14,7 @@ import type { Result, Context, Terminal } from '../../index.ts'
 import { pickScript } from './picker.ts'
 import { readLastRun, recordLastRun } from './history.ts'
 import { defineRun, UsageError, ruleoCommand } from '../../index.ts'
-import { toEntries, findPackage, resolveEntry, resolvePackage } from './entries.ts'
+import { toEntries, findPackage, resolveEntry, resolvePackage, toPickerEntries } from './entries.ts'
 
 type RunContext = Context<typeof runArguments>
 
@@ -86,7 +86,7 @@ async function pick(context: RunContext, terminal: Terminal): Promise<Result> {
   const { args, cwd, log, mode, signal, workspace } = context
   const packages = await workspace.packages()
   const current = await workspace.packageOf(cwd)
-  const chosen = await pickScript(toEntries(packages), {
+  const chosen = await pickScript(toPickerEntries(packages), {
     terminal,
     query: args.package ?? '',
     color: mode.color,

@@ -262,10 +262,10 @@ monorepo 里，`info project` 列出所有的包，`info layers` 给每个配了
 pnpm ruleo run
 ```
 
-在终端里打开一个列表，列出根目录和每个包 `package.json` 里的脚本。输入几个字搜索，回车运行：
+在终端里打开一个列表，列出根目录和每个包 `package.json` 里的脚本（不含 `prepare`、`prepack` 这类由包管理器自动执行的）。输入几个字搜索，回车运行：
 
 ```
-❯ cli t█                           28 / 89 scripts
+❯ cli t█                           28 / 81 scripts
 
 ┃ ◉  cli cwd                  typecheck    tsc -p tsconfig.json
 │                             test

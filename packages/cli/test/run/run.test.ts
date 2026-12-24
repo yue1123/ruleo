@@ -225,6 +225,61 @@ describe('从选择列表里选出来的：先补一行不用选的 ruleo 命令
   })
 })
 
+describe('包管理器自动执行的脚本', () => {
+  const HOOKS = {
+    'package.json': packageJson(
+      'root',
+      { prepare: 'echo 装钩子', postinstall: 'echo 装完', knip: 'knip' },
+      { packageManager: 'pnpm@10.18.1', private: true },
+    ),
+    'packages/web/package.json': packageJson('web', {
+      build: 'tsc',
+      prebuild: 'echo 构建前',
+      postbuild: 'echo 构建后',
+      prepack: 'echo 打包前',
+      // 没有 view、test 这两个脚本：不是谁的钩子
+      preview: 'vite preview',
+      posttest: 'echo 单独的',
+      version: 'changeset version',
+    }),
+  }
+
+  it('选择列表里没有生命周期脚本和 pre / post 钩子，名字像钩子的照常列出', async () => {
+    const root = workspace(HOOKS)
+    const { exitCode, screen } = await inFakeTerminal(
+      (terminal) => runCli(['run'], { cwd: root, terminal }),
+      [{ until: 'esc exit', keys: [KEYS.escape] }],
+    )
+    expect(exitCode).toBe(130)
+    expect(screen).toContain('5 scripts')
+    for (const script of ['knip', 'build', 'preview', 'posttest', 'version']) {
+      expect(screen).toContain(script)
+    }
+    expect(screen).not.toMatch(/prepare|postinstall|prebuild|postbuild|prepack/u)
+  })
+
+  it('只有这类脚本时打开的是空列表，不出错', async () => {
+    const root = workspace({ 'package.json': packageJson('root', { prepare: 'echo 装钩子' }) })
+    const { exitCode, screen } = await inFakeTerminal(
+      (terminal) => runCli(['run'], { cwd: root, terminal }),
+      [{ until: 'esc exit', keys: [KEYS.escape] }],
+    )
+    expect(exitCode).toBe(130)
+    expect(screen).toContain('0 scripts')
+  })
+
+  it('--json 照样列出，写全包和脚本照样能运行', async () => {
+    const root = workspace(HOOKS)
+    const scripts = await listed(root)
+    expect(scripts.map(({ script }) => script)).toEqual(
+      expect.arrayContaining(['prepare', 'postinstall', 'prebuild', 'postbuild', 'prepack']),
+    )
+    const { exitCode, stdout } = await runCli(['run', 'web', 'prepack'], { cwd: root })
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain('打包前')
+  })
+})
+
 describe('- 或 _：再运行一次上一次的', () => {
   it('从仓库里哪个目录都能再运行：同一个脚本、同样的参数，等价命令也一样', async () => {
     const root = workspace(FILES)

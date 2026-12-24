@@ -8,6 +8,40 @@ import type { WorkspacePackage } from '../../index.ts'
 import { shortName } from './search.ts'
 import { suggestion, UsageError, ruleoCommand } from '../../index.ts'
 
+/**
+ * 包管理器在安装、打包、发布时自动执行的脚本。`version`、`publish` 也会被自动执行，但常有人当普通脚本手动跑
+ * （如 `"version": "changeset version"`），不算在内。
+ * @see https://docs.npmjs.com/cli/using-npm/scripts#life-cycle-scripts
+ */
+const LIFECYCLE_HOOKS = new Set([
+  'dependencies',
+  'install',
+  'postinstall',
+  'postpack',
+  'postpublish',
+  'postversion',
+  'preinstall',
+  'prepack',
+  'prepare',
+  'prepublish',
+  'prepublishOnly',
+  'preversion',
+])
+
+/** 选择列表里的脚本：去掉由包管理器自动执行的，它们不用手动选（写全包和脚本时照样能运行） */
+export function toPickerEntries(packages: WorkspacePackage[]): ScriptEntry[] {
+  return packages.flatMap((owner) =>
+    toEntries([owner]).filter(({ script }) => !isHook(script, owner.scripts)),
+  )
+}
+
+/** `pre<脚本>`、`post<脚本>` 只在同一个包里有那个脚本时才是钩子：`preview` 不是 `view` 的钩子 */
+function isHook(script: string, scripts: Record<string, string>): boolean {
+  if (LIFECYCLE_HOOKS.has(script)) return true
+  const target = /^(?:pre|post)(?<target>.+)$/u.exec(script)?.groups?.target
+  return target !== undefined && Object.hasOwn(scripts, target)
+}
+
 /** 顺序同 `workspace.packages()`：根目录第一，其余按目录排序 */
 export function toEntries(packages: WorkspacePackage[]): ScriptEntry[] {
   return packages.flatMap(({ name, dir, path: directory, manifest, scripts, scriptInfo }) => {
