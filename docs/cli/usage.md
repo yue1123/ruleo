@@ -196,8 +196,8 @@ pnpm ruleo info
     components   src/components/（还没建）                 可复用的组件，数据通过 props 传入
     composables  src/composables/ 或 src/hooks/（还没建）  组合式函数，业务逻辑
     stores       src/stores/（还没建）                     Pinia store
-    api          src/api/                                  请求函数，DTO → 领域模型的转换
-    types        src/types/（还没建）                      领域模型的类型
+    api          src/api/                                  请求函数，需要时处理后端数据
+    types        src/types/（还没建）                      各层共用的类型，包括接口数据
     utils        src/utils/（还没建）                      纯函数
 
   可以引用

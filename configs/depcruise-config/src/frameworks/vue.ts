@@ -116,8 +116,8 @@ export const vue = {
       description: '组合式函数，业务逻辑',
     },
     { name: 'stores', directories: ['stores'], description: 'Pinia store' },
-    { name: 'api', directories: ['api'], description: '请求函数，DTO → 领域模型的转换' },
-    { name: 'types', directories: ['types'], description: '领域模型的类型' },
+    { name: 'api', directories: ['api'], description: '请求函数，需要时处理后端数据' },
+    { name: 'types', directories: ['types'], description: '各层共用的类型，包括接口数据' },
     { name: 'utils', directories: ['utils'], description: '纯函数' },
   ],
   rules: [
@@ -155,7 +155,7 @@ export const vue = {
       from: 'api',
       to: ['views', 'router', 'components', 'composables', 'stores'],
       comment:
-        'api 只做请求和 DTO → 领域模型转换，只能依赖 types / utils。要用的值由调用方当参数传进来（如从 store 读 token 的代码留在 composables/ 或 stores/）；共用的类型挪到 types/，纯函数挪到 utils/。',
+        'api 只做请求和必要的数据处理，只能依赖 types / utils。要用的值由调用方当参数传进来（如从 store 读 token 的代码留在 composables/ 或 stores/）；共用的类型挪到 types/，纯函数挪到 utils/。',
     },
     {
       from: 'utils',

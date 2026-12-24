@@ -15,6 +15,10 @@ import { rmSync, mkdirSync, existsSync, symlinkSync, mkdtempSync, writeFileSync 
 
 export const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
+// 用例在 Vitest 的进程里直接调用 Vite，测的是 dev / build：去掉这个变量，插件才不会当成「跑测试时只检查、不写文件」。
+// 跑测试时的行为由 runVitest 在子进程里测
+delete process.env.VITEST
+
 const temporaryDirectories: string[] = []
 
 afterAll(() => {

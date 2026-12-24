@@ -44,7 +44,8 @@ export function javascript(): Config[] {
         'no-constant-condition': ['error', { checkLoops: false }],
         'no-constructor-return': 'error',
         'no-control-regex': 'off',
-        'no-empty': ['error', { allowEmptyCatch: true }],
+        // 空的 catch 也算：错误被悄悄吞掉，出了问题没有任何线索。确实可以忽略的，在里面写一行注释说明原因就不报
+        'no-empty': 'error',
         'no-eq-null': 'error',
         'no-eval': 'error',
         'no-extend-native': 'error',

@@ -15,6 +15,8 @@ export const GLOB_DTS = '**/*.d.{ts,mts,cts}'
 export const GLOB_CJS = '**/*.cjs'
 export const GLOB_SCRIPTS_DIR = '**/scripts/**'
 export const GLOB_TESTS = ['**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}', '**/__tests__/**']
+/** 接口 mock（与 @ruleo/depcruise-config 的 mocks 规则一致：源码目录下的 mocks/） */
+export const GLOB_MOCKS = '**/src/mocks/**'
 /**
  * 运行在 Node 环境的文件：构建配置（含 VitePress 的 .vitepress/config.ts、数据加载器和动态路由的 paths 加载器、
  * dependency-cruiser 配置）、脚本、CJS

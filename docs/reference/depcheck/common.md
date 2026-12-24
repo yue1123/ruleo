@@ -139,9 +139,9 @@ if (import.meta.env.DEV) {
 
 ### `mocks-only-to-api-types-utils` {#mocks-only-to-api-types-utils}
 
-**`src/mocks/` 只能引用 `api/`、`types/`、`utils/`。** mock 模拟的是后端，返回的数据要和真实接口一致：按 `api/` 里的 DTO 类型来写，接口字段一改，mock 就报类型错误。引用组件、composables、store 说明 mock 在做业务逻辑。
+**`src/mocks/` 只能引用 `api/`、`types/`、`utils/`。** mock 模拟的是后端，返回的数据要和真实接口一致：按接口数据的类型来写，接口字段一改，mock 就报类型错误。引用组件、composables、store 说明 mock 在做业务逻辑。
 
-**怎么改**：mock 里只造数据，用到的类型从 `api/`（DTO）或 `types/` 引用。
+**怎么改**：mock 里只造数据，用到的类型从 `types/` 引用；要转换的接口，后端原样的类型在 `api/` 里。
 
 ## 检查的范围 {#scope}
 

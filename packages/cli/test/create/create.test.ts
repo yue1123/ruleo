@@ -289,6 +289,20 @@ describe('ruleo create', () => {
     )
   })
 
+  it.each(['../fe-templates', './fe-templates'])(
+    '本地目录 %s 不存在时，说的是目录找不到，不是拉取失败',
+    async (source) => {
+      const cwd = emptyDirectory()
+      const stderr = await expectError(
+        cwd,
+        ['app', '-t', 'app', '--source', source],
+        'FETCH_FAILED',
+        `检查模板仓库的本地目录写对了没有：找不到 ${path.resolve(cwd, source)}（写的是 ${source}，相对 ${cwd}）。`,
+      )
+      expect(stderr).not.toContain('git ls-remote')
+    },
+  )
+
   it('地址里的密码和 token 不写进输出、报错和生成的项目', async () => {
     const source = templateRepository(BASIC_REPO, true)
     // 拼接着写：整个写在地址里过不了提交前的密钥检查

@@ -11,7 +11,7 @@ import { lint, ownConfigs, resolvedRules } from './helpers.ts'
 const CODE = '.a {\n  color: red;\n  display: block;\n}\n'
 
 it('extends 可以传配置对象，排在内置配置之后', async () => {
-  // eslint-disable-next-line unicorn/no-null -- stylelint 用 null 关闭规则
+  // stylelint 用 null 关闭规则
   const config = defineConfig({ extends: [{ rules: { 'order/properties-order': null } }] })
   const [builtIn, extended] = await Promise.all([
     lint(CODE, 'src/a.css'),

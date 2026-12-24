@@ -38,6 +38,7 @@ const FILE_KIND_LABELS: Record<FileKindId, string> = {
   dts: '.d.ts',
   cjs: 'CJS',
   test: '测试',
+  mock: '接口 mock',
   config: '工具配置',
   stylelintConfig: 'Stylelint 配置',
   vitepress: 'VitePress 配置',

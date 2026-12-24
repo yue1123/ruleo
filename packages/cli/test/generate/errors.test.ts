@@ -47,11 +47,10 @@ const CASES: Case[] = [
       "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：还没有配置从哪个模板仓库拉取生成器。",
   },
   {
-    name: '拉取失败',
+    name: '本地目录不存在',
     argv: ['list', '--source', '/nonexistent/templates', '--ref', 'main'],
     code: 'GENERATE_FETCH_FAILED',
-    message:
-      '拉取模板仓库 /nonexistent/templates 的 main 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /nonexistent/templates）。',
+    message: '检查模板仓库的本地目录写对了没有：找不到 /nonexistent/templates。',
   },
   {
     name: '拉取时连不上：先说检查网络和 VPN，地址里的密码不写出来',

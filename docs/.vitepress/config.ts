@@ -328,6 +328,8 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '样式检查：stylelint', link: '/design/decisions/stylelint' },
       { text: '依赖检查：dependency-cruiser', link: '/design/decisions/depcheck' },
       { text: '未使用代码：Knip', link: '/design/decisions/knip' },
+      { text: '真实浏览器冒烟测试：Playwright', link: '/design/decisions/e2e' },
+      { text: '改动过的测试重复跑', link: '/design/decisions/repeat-tests' },
       { text: 'Git hooks：lefthook', link: '/design/decisions/git-hooks' },
     ],
   },

@@ -137,7 +137,7 @@ Vitest 不按 `define` 替换 `import.meta.env.*`，而是把这些 `define` 挪
 
 ### 类型自动生成
 
-`pnpm dev`、`pnpm build`、`pnpm test` 时，会根据 `.env` 文件生成 `src/environment.d.ts`。上面两个文件生成的是（实际运行得到）：
+`pnpm dev`、`pnpm build` 时，会根据 `.env` 文件生成 `src/environment.d.ts`；`pnpm test` 不改写它，内容过期时报错（见 [处理报错](/guide/vite/fixing#generated-stale)）。上面两个文件生成的是（实际运行得到）：
 
 ```ts
 // 由 @ruleo/vite-config 根据 .env 文件生成，不要手改：改了 .env 后运行 pnpm dev 或 pnpm build 更新
@@ -482,6 +482,17 @@ ConventionsError: 找不到测试的 setup 文件 ./src/test-setup.ts：新建�
 
 这个检查只在 Vitest 里进行。`pnpm dev`、`pnpm build` 不检查，用 `vite build --mode test` 构建测试环境时也不会报这个错。
 
+### 测试里上传文件 {#testing-form-data}
+
+jsdom 的 `FormData` 和 Node 的 `fetch` 不兼容：测试里上传文件会报 `RequestContentLengthMismatchError`、`Premature close`，在 MSW 的 mock 里读 `request.formData()` 也会失败。真实浏览器里没有这个问题。在 setup 文件里引入一行就能照常测：
+
+```ts
+// src/test-setup.ts
+import '@ruleo/vite-config/jsdom-form-data'
+```
+
+之后 `fetch`、ky、`XMLHttpRequest` 都能上传 `FormData`，mock 里读得到文件名和内容。只在 jsdom 环境里起作用。生成的项目已经引入了。
+
 ## `legacy`：兼容旧浏览器 {#legacy}
 
 基于 [@vitejs/plugin-legacy](https://github.com/vitejs/vite/tree/main/packages/plugin-legacy)。构建时额外产出一份旧浏览器能运行的代码和 polyfill，不支持 ES 模块的浏览器会自动加载它。
@@ -560,7 +571,7 @@ if (import.meta.hot) handleHotUpdate(router)
 - **要求项目装了 vue-router 5**。vue-router 是本包的可选 peer 依赖，pnpm 会把它解析到项目自己装的那一份，生成路由的插件和运行时的路由库一定是同一个版本。没装时报错：`conventions({ fileRoutes }) 需要 vue-router 5：运行 pnpm add vue-router@^5，或去掉 fileRoutes 选项`
 - **写在 `vue()` 后面也没关系**：插件自己声明了 `enforce: 'pre'`，总是先于 Vue 插件执行
 - **根目录是运行 vite 的目录**（插件自己的默认值，不读 Vite 的 `root`）。在项目目录里运行 `pnpm dev` / `pnpm build` 时不用管；从别的目录运行时传 `fileRoutes: { root: ... }`
-- `route-map.d.ts` 只在 dev 和 build 时更新。增删页面后先跑一次 `pnpm build`（或开着 `pnpm dev`）再做类型检查，否则会报找不到新的路由名
+- `route-map.d.ts` 只在 dev 和 build 时更新。增删页面后先跑一次 `pnpm build`（或开着 `pnpm dev`）再做类型检查，否则会报找不到新的路由名。跑测试时不改写它，和 `src/pages/` 对不上就 [报错](/guide/vite/fixing#generated-stale)；开了实验中的 `experimental.paramParsers` 时不做这项检查
 
 写成对象时和上面的默认值浅合并，其余选项见 [vue-router 的配置说明](https://router.vuejs.org/file-based-routing/configuration)。写了 `exclude` 会整个替换默认值，要保留 `components/` 的排除就一起写上：
 

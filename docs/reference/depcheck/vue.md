@@ -22,8 +22,8 @@ flowchart TD
   views --> components[components/<br/>可复用组件]
   components --> composables[composables/ · hooks/<br/>逻辑]
   composables --> stores[stores/<br/>Pinia]
-  stores --> api[api/<br/>请求与数据转换]
-  api --> types[types/<br/>领域模型类型]
+  stores --> api[api/<br/>请求]
+  api --> types[types/<br/>共用的类型]
   api --> utils[utils/<br/>纯函数]
   utils --> types
 ```
@@ -37,9 +37,9 @@ flowchart TD
 | `components/`            | 可复用的组件，数据通过 props 传入 | composables、stores、types、utils                  | views、router、**api**                                                               |
 | `composables/`、`hooks/` | 组合式函数，业务逻辑              | stores、api、types、utils                          | views、router、components                                                            |
 | `stores/`                | Pinia store                       | api、types、utils                                  | views、router、components、composables                                               |
-| `api/`                   | 请求函数，DTO → 领域模型的转换    | types、utils                                       | 其余所有层                                                                           |
+| `api/`                   | 请求函数，需要时处理后端数据      | types、utils                                       | 其余所有层                                                                           |
 | `utils/`                 | 纯函数                            | types                                              | 其余所有层                                                                           |
-| `types/`                 | 领域模型的类型                    | —                                                  | 其余所有层                                                                           |
+| `types/`                 | 各层共用的类型，包括接口数据      | —                                                  | 其余所有层                                                                           |
 
 几点说明：
 
@@ -149,7 +149,7 @@ export function useConfirm() {
 
 **请求库只能在 `api/` 和 `utils/http` 里使用。** 包括 axios、ofetch、ky、redaxios、wretch、up-fetch、alova。
 
-请求统一经过 `api/`，接口地址、请求头、错误处理、DTO 到领域模型的转换就都只有一处。散落在组件和 composables 里的 `axios.get`，后端一改接口就要满世界找。
+请求统一经过 `api/`，接口地址、请求头、错误处理、必要的数据处理就都只有一处。散落在组件和 composables 里的 `axios.get`，后端一改接口就要满世界找。
 
 `utils/http.ts`（或 `utils/http/` 目录）留给封装请求客户端用，比如创建带拦截器的 axios 实例。
 
@@ -167,14 +167,10 @@ import type { User } from '@/types/user'
 
 import { http } from '@/utils/http'
 
-interface UserDto {
-  user_id: string
-  nick_name: string
-}
-
+// User 在 types/ 里定义，字段名和后端一致
 export async function fetchUser(id: string): Promise<User> {
-  const { data } = await http.get<UserDto>(`/users/${id}`)
-  return { id: data.user_id, name: data.nick_name }
+  const { data } = await http.get<User>(`/users/${id}`)
+  return data
 }
 ```
 

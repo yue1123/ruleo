@@ -60,6 +60,10 @@ describe('发布产物', () => {
     }
     expect(packageJson.exports).toEqual({
       '.': { types: './dist/index.d.mts', default: './dist/index.mjs' },
+      './jsdom-form-data': {
+        types: './dist/jsdom-form-data.d.mts',
+        default: './dist/jsdom-form-data.mjs',
+      },
       './client': { types: './client.d.ts' },
     })
     for (const entry of Object.values(packageJson.exports)) {

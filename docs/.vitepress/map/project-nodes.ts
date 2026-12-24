@@ -45,7 +45,7 @@ export const PROJECT_NODES: NodeView[] = [
     label: 'src/api/',
     caption: '请求函数',
     summary:
-      '接口函数放在这里，把后端的数据转换成业务用的类型。http.ts 是本项目的请求实例：接口前缀、token 和解包。只有这一层能引用请求层。',
+      '接口函数放在这里，默认直接返回后端的数据，需要时处理。http.ts 是本项目的请求实例：接口前缀、token 和解包。只有这一层能引用请求层。',
     links: [
       { text: '接口数据和 mock', href: '/guide/project#data' },
       { text: '请求层', href: '/guide/project#http' },
@@ -65,12 +65,22 @@ export const PROJECT_NODES: NodeView[] = [
     ],
   },
   {
+    id: 'src-composables',
+    shape: 'file',
+    icon: 'folder',
+    label: 'src/composables/',
+    caption: '组合式函数，业务逻辑',
+    summary:
+      '服务端数据在这里用 TanStack Query 封装成 useXxx。模板自带的 useToast.ts 用来显示错误提示。',
+    links: [{ text: '每一层能引用谁', href: '/reference/depcheck/vue#layers' }],
+  },
+  {
     id: 'src-components',
     shape: 'file',
     icon: 'folder',
     label: 'src/components/',
     caption: '可复用的组件',
-    summary: '数据通过 props 传入。不能直接调用 api/，要经过 hooks/。',
+    summary: '数据通过 props 传入。不能直接调用 api/，要经过 hooks/（Vue 是 composables/）。',
     links: [{ text: '每一层能引用谁', href: '/reference/depcheck/react#layers' }],
   },
   {
@@ -97,7 +107,7 @@ export const PROJECT_NODES: NodeView[] = [
     shape: 'file',
     icon: 'folder',
     label: 'src/types/',
-    caption: '领域模型的类型',
+    caption: '各层共用的类型，包括接口数据',
     summary: '哪一层都能引用它，它不引用任何一层。',
     links: [{ text: '每一层能引用谁', href: '/reference/depcheck/react#layers' }],
   },
@@ -188,6 +198,27 @@ export const PROJECT_NODES: NodeView[] = [
       text: '{\n  "extends": ["./node_modules/@ruleo/eslint-config/oxlintrc.json"],\n  "env": { "builtin": true, "es2026": true, "browser": true },\n  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]\n}',
     },
     links: [{ text: '与 oxlint 分工', href: '/guide/eslint/oxlint' }],
+  },
+  {
+    id: 'playwright',
+    shape: 'file',
+    icon: 'settings',
+    label: 'playwright.config.ts',
+    caption: '真实浏览器测试的配置',
+    summary: '先构建，再用机器上的 Chrome 打开构建出来的应用。',
+    links: [{ text: '用真实浏览器检查', href: '/guide/project#e2e' }],
+  },
+  {
+    id: 'e2e',
+    shape: 'file',
+    icon: 'folder',
+    label: 'e2e/',
+    caption: '用真实浏览器跑的测试',
+    summary: 'smoke.test.ts 打开每个不带参数的页面，确认有内容、没有未处理的错误。',
+    links: [
+      { text: '用真实浏览器检查', href: '/guide/project#e2e' },
+      { text: '为什么需要它', href: '/design/decisions/e2e' },
+    ],
   },
   {
     id: 'vscode',

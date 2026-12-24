@@ -99,7 +99,6 @@ function baseEnvironment(home: string): NodeJS.ProcessEnv {
     LEFTHOOK_BIN,
     TURBO_NO_UPDATE_NOTIFIER: '1',
     // pnpm 有新版本时会打印提示框，让快照随 pnpm 发版而变
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- 环境变量名由 pnpm 规定
     npm_config_update_notifier: 'false',
     TURBO_TELEMETRY_DISABLED: '1',
   }
@@ -601,7 +600,6 @@ export async function outputOf(pending: Promise<Result>): Promise<string> {
 
 /** lefthook 合并后的配置（`lefthook dump --format json`） */
 interface DumpedJob {
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- 字段名来自 lefthook dump 的 JSON 输出
   fail_text?: string
   name: string
   run: string

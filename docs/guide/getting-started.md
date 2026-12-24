@@ -92,7 +92,7 @@ pnpm dev
 pnpm verify
 ```
 
-它依次跑七项检查，有一项失败就停下：
+它依次跑八项检查，有一项失败就停下：
 
 | 检查       | 脚本              | 规则来自                             |
 | ---------- | ----------------- | ------------------------------------ |
@@ -103,8 +103,9 @@ pnpm verify
 | 未使用代码 | `pnpm knip`       | [Knip](./project#knip)               |
 | 界面文案   | `pnpm i18n`       | [x18n](./project#i18n)               |
 | 测试       | `pnpm test`       | [Vite](./vite/) 里的 Vitest 默认配置 |
+| 打开页面   | `pnpm test:e2e`   | [用真实浏览器检查](./project#e2e)    |
 
-刚生成的项目应该全部通过。以后每次改完代码都跑一次。
+最后一项要用到 Chrome，没装时先跑 `pnpm exec playwright install chrome`。刚生成的项目应该全部通过。以后每次改完代码都跑一次。
 
 ## 4. 做第一次提交 {#commit}
 

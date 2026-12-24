@@ -94,7 +94,7 @@ interface ViteTypeOptions {
 
 :::
 
-刚生成的项目里没有 `.env`。加了变量后运行 `pnpm dev`、`pnpm build` 或 `pnpm test`，`src/environment.d.ts` 随之生成，这个文件要提交。解析规则见 [conventions() 选项：env](/reference/vite/conventions#env)。
+刚生成的项目里没有 `.env`。加了变量后运行 `pnpm dev` 或 `pnpm build`，`src/environment.d.ts` 随之生成，这个文件要提交。解析规则见 [conventions() 选项：env](/reference/vite/conventions#env)。
 
 ::: warning 提交 `.env` 会被 Git hooks 拦下
 `.env` 和 `.env.*`（`.env.example` 除外）里常有密钥，提交时会被拦下。确实要提交时见 [Git hooks 常见问题](../git-hooks/faq#env)。

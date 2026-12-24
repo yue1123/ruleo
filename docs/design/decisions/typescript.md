@@ -1,7 +1,7 @@
 # TypeScript 配置
 
 - 状态：已采纳
-- 日期：2026-11-04（2026-11-08 修订：开启 `incremental`；2026-11-18 修订：包名改为 `@ruleo/ts-config`，新增 Vue 配置）
+- 日期：2026-11-04（2026-11-08 修订：开启 `incremental`；2026-11-18 修订：包名改为 `@ruleo/ts-config`，新增 Vue 配置；2026-12-25 修订：`target`、`lib` 升到 ES2023）
 
 ## 背景
 
@@ -23,7 +23,8 @@
 ## 原因
 
 - **包名 `@ruleo/ts-config`**：与其他共享包的 `@ruleo/xxx-config` 命名一致。
-- **Vue 配置自己写，不继承 `@vue/tsconfig`**：create-vue 生成的 `tsconfig.app.json` 继承 `@vue/tsconfig/tsconfig.dom.json`，但其中 Vue 必需的只有 `jsx: "preserve"` 和 `jsxImportSource: "vue"`，其余是通用选项，而且多数在 TS 6 里已是默认值（`libReplacement: false`、`esModuleInterop`、`forceConsistentCasingInFileNames`；`noImplicitThis` 包含在 `strict` 里）。继承它会让同一个选项由两份配置共同决定、生效与否取决于 `extends` 的顺序，所以只继承我们自己的 `base.json`，与 React 配置写法对称。从中吸收了 `moduleDetection: "force"`：没有 import / export 的文件也按模块处理，避免 `Cannot redeclare block-scoped variable` 这类跨文件冲突。`target` 保持 `ES2022`，与 `lib` 一致
+- **Vue 配置自己写，不继承 `@vue/tsconfig`**：create-vue 生成的 `tsconfig.app.json` 继承 `@vue/tsconfig/tsconfig.dom.json`，但其中 Vue 必需的只有 `jsx: "preserve"` 和 `jsxImportSource: "vue"`，其余是通用选项，而且多数在 TS 6 里已是默认值（`libReplacement: false`、`esModuleInterop`、`forceConsistentCasingInFileNames`；`noImplicitThis` 包含在 `strict` 里）。继承它会让同一个选项由两份配置共同决定、生效与否取决于 `extends` 的顺序，所以只继承我们自己的 `base.json`，与 React 配置写法对称。从中吸收了 `moduleDetection: "force"`：没有 import / export 的文件也按模块处理，避免 `Cannot redeclare block-scoped variable` 这类跨文件冲突。`target` 与 `lib` 一致
+- **`target`、`lib` 用 ES2023**：lint 要求用 `toSorted()`、`toReversed()` 代替会改动原数组的 `sort()`、`reverse()`，原先的 ES2022 里没有它们，两项检查互相矛盾，怎么写都过不去。ES2023 的 API 从 Chrome 110 起支持，在 [浏览器档位](./browser-tiers) 现代档的范围内。ES2024 以上的（`Object.groupBy`、`Promise.withResolvers`、`Set` 的交并差、`Iterator` 的方法）要 Chrome 117 到 122，超出范围，所以反过来关掉了 lint 里要求用它们的规则。以后升级 `lib` 时，两边一起改
 - **`noUncheckedIndexedAccess`**：数组下标、Record 取值的结果带上 `undefined`，逼着代码处理"取不到"的情况，这是运行时错误的常见来源。
 - **`verbatimModuleSyntax`**：类型导入必须写 `import type`，编译结果可预测，也和 Node 类型擦除、各类单文件转译器兼容。
 - **浏览器 / Node 分开两个 tsconfig**：`src/` 里误用 `process`、`fs` 等 Node API 会直接报类型错误。

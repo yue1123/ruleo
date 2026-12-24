@@ -22,3 +22,14 @@ export const flags = {
   // expect: @typescript-eslint/naming-convention
   __private: 1,
 }
+
+// 接口数据直接用后端的字段名：属性名可以是 snake_case，变量名不行
+export interface Product {
+  product_id: number
+  sale_status: string
+}
+
+export const product: Product = { product_id: 1, sale_status: 'on_sale' }
+
+// expect: @typescript-eslint/naming-convention
+export const sale_status = product.sale_status

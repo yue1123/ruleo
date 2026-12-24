@@ -43,4 +43,8 @@ export default defineConfig({
 
 `false` 关闭，`true` 用默认值开启，对象传给对应插件（`env` 只有 `dts` 一个选项；`i18nImages` 有 `defaultLang`（默认 `zh`）、`dir`、`css`、`ts`）。`testing` 没有子选项，改默认值直接写原生的 `test` 字段。
 
+跑测试时不改写生成的文件（`environment.d.ts`、`route-map.d.ts`、多语言图片），过期了就报错，运行 `pnpm build` 更新。
+
+测试里要上传 `FormData`、在 MSW 里读 `request.formData()` 时，在 `src/test-setup.ts` 里加一行 `import '@ruleo/vite-config/jsdom-form-data'`。
+
 `chunkReload` 的做法来自 [Vite 官方文档](https://cn.vite.dev/guide/build#load-error-handling)，部署时 `index.html` 要配 `Cache-Control: no-cache`。

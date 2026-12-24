@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { rmSync, statSync, existsSync, mkdtempSync } from 'node:fs'
 
+import { TemplateError } from './errors.ts'
 import { runGitOrThrow, isInsideWorkTree } from './git.ts'
 
 /** 模板仓库的默认地址。仓库地址确定后填在这里；在那之前用 --source 指定 */
@@ -117,6 +118,13 @@ export async function fetchSource(
       cleanup: () => {},
     }
   }
+  // 交给 git 的话，报错说的是「能否访问这个仓库」，看不出是目录写错了
+  if (!isOnDisk && isLocalPath(source)) {
+    const resolved = source === localDirectory ? '' : `（写的是 ${source}，相对 ${cwd}）`
+    throw new TemplateError(
+      `检查模板仓库的本地目录写对了没有：找不到 ${localDirectory}${resolved}。`,
+    )
+  }
   // 本地仓库也走 file:// 协议，--depth 才生效，行为和远端仓库一致；本机的文件给绝对路径：git 在临时目录里运行
   const url = isLocal ? pathToFileURL(localDirectory).href : isOnDisk ? localDirectory : source
   const resolvedReference = reference ?? DEFAULT_REF
@@ -143,6 +151,11 @@ export async function fetchSource(
     cleanup()
     throw error
   }
+}
+
+/** 写法就是本机的路径：绝对路径，或 `./`、`../` 开头。`fe-templates` 这样的分不清是目录还是别的，仍然交给 git */
+function isLocalPath(source: string): boolean {
+  return path.isAbsolute(source) || /^\.{1,2}(?:[/\\]|$)/u.test(source)
 }
 
 /** 只在这台机器上有效的来源：本机的路径（目录、bundle 文件）、file:// 地址、绝对路径 */

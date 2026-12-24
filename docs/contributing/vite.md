@@ -10,6 +10,7 @@ configs/vite-config/
 │   ├── index.ts           # conventions()：按选项决定开哪些插件，把选项传进去
 │   ├── options.ts         # 选项校验、每个选项默认开不开
 │   ├── types.ts           # conventions() 的选项类型
+│   ├── jsdom-form-data.ts # 单独的入口：修补 jsdom 的 FormData，由使用方在测试的 setup 文件里引入
 │   ├── shared/            # 跨插件共用：ConventionsError、missingDefaults、生成文件的工具、第三方插件的加载
 │   └── features/          # 每个插件一个目录，index.ts 是插件本体
 │       ├── paths/         # 别名：打开 tsconfigPaths + 检查重复的 alias + .vue 的 include
@@ -18,7 +19,7 @@ configs/vite-config/
 │       ├── i18n-images/   # 多语言图片：扫描 + 生成 CSS / TS + dev 时监听
 │       ├── chunk-reload/  # 旧 chunk 加载失败时刷新：往 index.html 注入内联脚本
 │       ├── third-party/   # legacy / compression / analyze 的动态加载
-│       ├── file-routes/   # 约定式路由：vue-router 的插件 + 默认值 + 路由名重名检查
+│       ├── file-routes/   # 约定式路由：vue-router 的插件 + 默认值 + 路由名重名检查 + 跑测试时查类型文件过期
 │       ├── checks/        # 重复插件、重复 conventions() 的检查
 │       └── testing/       # Vitest 默认值 + 跑测试时检查 setup 文件
 ├── client.d.ts            # __APP_METADATA__ 的类型
@@ -45,9 +46,11 @@ configs/vite-config/
 
 **只在跑测试时才做的事放进 `configureVitest` 钩子。** 这个钩子只有 Vitest 会调用。不要判断 `mode === 'test'`：`vite build --mode test`（构建测试环境）也是这个 mode，会把只该在测试里做的检查带进构建。
 
+唯一的例外是生成文件：插件写文件比 `configureVitest` 早，所以用 `src/shared/files.ts` 的 `isLoadedByVitest`（看 Vitest 设的环境变量 `VITEST`）判断。本包的用例在 Vitest 进程里直接调用 Vite，`test/helpers.ts` 去掉了这个变量，要测「跑测试时」的行为用 `runVitest`。
+
 **生成文件用 `src/shared/files.ts` 的工具。** 生成的文件要提交，在每台机器上都要一样、没变化时不能重写：
 
-- `writeGeneratedFile`：内容没变时不写（不触发多余的热更新），目录不存在时创建，写失败报 `ConventionsError`
+- `writeGeneratedFile`：内容没变时不写（不触发多余的热更新），目录不存在时创建，写失败报 `ConventionsError`。跑测试时不写，只比较，过期了就报错
 - `compareStrings`：按码点排序。`localeCompare` 的结果随系统语言变化
 - `toPosix`：写进生成文件和报错里的路径统一用 `/`
 
@@ -79,6 +82,13 @@ pnpm --filter @ruleo/vite-config test
 - `committed.test.ts` 比对仓库里提交的生成结果和现在会生成的内容：`@ruleo/eslint-config` 的样例 `test/fixtures/src/environment.d.ts`、`playground/vue` 的 `src/environment.d.ts` 和 `src/i18n-images.{css,ts}`。见下面两节
 - **开了 `fileRoutes` 的用例要传临时项目的根目录**（`fileRoutes: { root }`）：vue-router 的插件不读 Vite 的 `root`，没传时以运行测试的目录为根目录，把 `route-map.d.ts` 写进本包的 `src/`。`test/helpers.ts` 在每个测试文件结束时检查这个文件，有就失败
 - 测试读了本包以外的文件（文档、别的包）时，把路径加进本包 `turbo.json` 的 `test.inputs`，否则那边改了、这边的测试还是用缓存的结果
+
+## 修补 jsdom 的 FormData {#jsdom-form-data}
+
+`src/jsdom-form-data.ts` 绕开的是上游的问题，原因写在文件开头。它依赖 Node 判断 `File` 的方式和 Vitest 的 jsdom 环境，升级后 `test/jsdom-form-data.test.ts` 失败时：
+
+- 「对照」用例失败：上游修好了，删掉这个文件、`package.json` 里的入口和模板里的那行 import
+- 其他用例失败：上游的实现变了，照文件开头的说明重新对一遍
 
 ## 改环境变量的类型生成
 

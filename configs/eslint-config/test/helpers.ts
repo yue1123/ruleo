@@ -200,7 +200,6 @@ interface OxlintRuleInfo {
   value: string
   category: string
   /** 需要类型信息：只有加 `--type-aware` 才会执行，我们没有开启 */
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- 字段名来自 oxlint --rules 的 JSON 输出
   type_aware: boolean
 }
 
@@ -353,6 +352,7 @@ export const REPRESENTATIVE_FILES = {
   dts: 'src/example.d.ts',
   cjs: 'example.cjs',
   test: 'src/example.test.ts',
+  mock: 'src/mocks/example.ts',
   config: 'vite.config.ts',
   stylelintConfig: 'stylelint.config.ts',
   vitepress: '.vitepress/config.ts',

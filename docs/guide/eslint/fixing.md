@@ -62,22 +62,23 @@ oxlint 报错时 ESLint 不会运行（`lint` 脚本是 `oxlint && eslint`），
 
 import 的顺序、没写 `import type`、没用到的 import、`.vue` 里块的顺序，`lint:fix` 都会直接修好。下面这些要手动改：
 
-| 规则                                                    | 怎么改                                                |
-| ------------------------------------------------------- | ----------------------------------------------------- |
-| `no-restricted-syntax`（提示「使用命名导出」）          | `export default` 改成命名导出；配置文件和 `.vue` 除外 |
-| `@typescript-eslint/naming-convention`                  | 按提示改名                                            |
-| `@typescript-eslint/no-explicit-any`                    | `any` 换成具体类型，或用 `unknown` 再收窄             |
-| `no-console`                                            | 删掉 `console.log`                                    |
-| `unicorn/no-null`                                       | `null` 改用 `undefined`，如 `ref<HTMLElement>()`      |
-| `vitest/no-focused-tests`、`vitest/no-disabled-tests`   | 删掉测试里的 `.only`、`.skip`；失败的测试要修好       |
-| `@eslint-community/eslint-comments/require-description` | 给 `eslint-disable` 补上原因，见 [下文](#disable)     |
-| `vue/block-lang`                                        | `<script>` 加上 `lang="ts"`；`<style>` 用 scss        |
-| `vue/require-v-for-key`                                 | 给 `v-for` 加上 `:key`                                |
-| `vue/define-props-declaration`                          | 改成类型写法 `defineProps<{ title: string }>()`       |
-| `vue/require-prop-comment`                              | 在 prop 上面写一行 `/** 说明 */`                      |
-| `vuejs-accessibility/alt-text`                          | `<img>` 写 `alt`：有内容的写说明，纯装饰的写 `alt=""` |
-| `vuejs-accessibility/click-events-have-key-events`      | 可点击的 `<div>`、`<span>` 换成 `<button>` 或 `<a>`   |
-| `vuejs-accessibility/form-control-has-label`            | 用 `<label>` 包住输入框，或写 `aria-label`            |
+| 规则                                                    | 怎么改                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `no-restricted-syntax`（提示「使用命名导出」）          | `export default` 改成命名导出；配置文件和 `.vue` 除外                        |
+| `@typescript-eslint/naming-convention`                  | 按提示改名；属性名可以照后端写成 `snake_case`，变量名不行                    |
+| `@typescript-eslint/no-explicit-any`                    | `any` 换成具体类型，或用 `unknown` 再收窄                                    |
+| `no-console`                                            | 删掉 `console.log`                                                           |
+| `no-empty`                                              | 空的 `catch {}` 里处理错误；确实可以忽略的，写一行注释说明原因               |
+| `unicorn/no-null`                                       | `null` 改用 `undefined`，如 `ref<HTMLElement>()`；测试和 `src/mocks/` 里不查 |
+| `vitest/no-focused-tests`、`vitest/no-disabled-tests`   | 删掉测试里的 `.only`、`.skip`；失败的测试要修好                              |
+| `@eslint-community/eslint-comments/require-description` | 给 `eslint-disable` 补上原因，见 [下文](#disable)                            |
+| `vue/block-lang`                                        | `<script>` 加上 `lang="ts"`；`<style>` 用 scss                               |
+| `vue/require-v-for-key`                                 | 给 `v-for` 加上 `:key`                                                       |
+| `vue/define-props-declaration`                          | 改成类型写法 `defineProps<{ title: string }>()`                              |
+| `vue/require-prop-comment`                              | 在 prop 上面写一行 `/** 说明 */`                                             |
+| `vuejs-accessibility/alt-text`                          | `<img>` 写 `alt`：有内容的写说明，纯装饰的写 `alt=""`                        |
+| `vuejs-accessibility/click-events-have-key-events`      | 可点击的 `<div>`、`<span>` 换成 `<button>` 或 `<a>`                          |
+| `vuejs-accessibility/form-control-has-label`            | 用 `<label>` 包住输入框，或写 `aria-label`                                   |
 
 `.vue` 文件报的是没有规则名的语法错误时，见 [ESLint 常见问题](./faq#vue-parsing-error)。
 

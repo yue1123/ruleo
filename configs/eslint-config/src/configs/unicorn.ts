@@ -33,6 +33,18 @@ export function unicorn(): Config[] {
         // import { default as x } 由 import/no-named-default 检查
         'unicorn/no-named-default': 'off',
         'unicorn/prefer-top-level-await': 'off',
+        // 要求改用 ES2023 之后才有的 API（Object.groupBy、Promise.withResolvers、Set 的交并差、Iterator 的方法等）：
+        // @ruleo/ts-config 的 lib 是 ES2023，照着改类型检查就报错。lib 升级时，已经支持的从这里去掉
+        'unicorn/prefer-array-from-async': 'off',
+        'unicorn/prefer-get-or-insert-computed': 'off',
+        'unicorn/prefer-group-by': 'off',
+        'unicorn/prefer-iterator-helpers': 'off',
+        'unicorn/prefer-iterator-to-array': 'off',
+        'unicorn/prefer-iterator-to-array-at-end': 'off',
+        'unicorn/prefer-iterator-zip': 'off',
+        'unicorn/prefer-promise-try': 'off',
+        'unicorn/prefer-promise-with-resolvers': 'off',
+        'unicorn/prefer-set-methods': 'off',
         'unicorn/single-line-block-comment-style': 'off',
         'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
         // 交给 Prettier

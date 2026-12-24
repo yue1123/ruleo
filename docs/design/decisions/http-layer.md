@@ -1,7 +1,7 @@
 # 请求层：项目内的本地包 packages/http
 
 - 状态：已采纳
-- 日期：2026-12-08
+- 日期：2026-12-08（2026-12-25 修订：加上带进度的上传，提示文案由应用翻译，见[修订记录](#修订记录)）
 
 ## 背景
 
@@ -33,9 +33,10 @@ my-app/                  根目录仍然是 Vue 应用
 | `RequestError`：`kind` 区分 network / timeout / aborted / http / business / parse       | `unwrap`：后端统一返回 `{ code, message, data }` 时的解包函数                   |
 | `toRequestError`：把 ky 的 HTTPError / TimeoutError / NetworkError、AbortError 等转过来 | `getToken`：取 token                                                            |
 | 401 回调、错误上报回调的调用时机                                                        | `onUnauthorized`（跳登录页，要用 router，在 `main.ts` 注入）、`onError`（上报） |
+| `createUpload(http)`：带进度的上传，只发一个请求                                        | 分片、并发、暂停、重试、断点续传（`composables/`）                              |
 | `shouldRetry`：给 TanStack Query 的 retry 判断，只重试 network 和 5xx，最多 2 次        | QueryClient 的默认值、全局错误提示（`main.ts`）                                 |
 
-接口函数的写法保持 ky 原生：`http.get('users', { signal }).json<UserDto[]>()`，没有另外发明签名不同的 `request` 函数。
+接口函数的写法保持 ky 原生：`http.get('users', { signal }).json<User[]>()`，没有另外发明签名不同的 `request` 函数。
 
 用工具把边界固定下来：
 
@@ -51,7 +52,7 @@ my-app/                  根目录仍然是 Vue 应用
 - 依赖隔离：ky 只写在包的 `package.json` 里，应用的 `package.json` 里没有它。在应用里写 `import ky from 'ky'` 直接解析失败，加上依赖检查的规则，绕不过去
 - 机制有自己的测试：包里用 MSW（node）覆盖超时、401、网络错误、4xx / 5xx、业务错误解包、取消、重试判断，测试就是这个包的用法说明
 
-**为什么不是 ruleo 发布的 npm 包**（比如 `@ruleo/http`）：请求层是业务代码天天调用、常常要按项目微调的东西（加上传进度、换 token 的写法、处理某个后端的特殊响应）。做成 npm 包，agent 在 `node_modules` 里看到的是构建产物，想改只能提需求等发版。代码随模板复制进项目，项目和 agent 都可以直接读、直接改；代价是不随 ruleo 升级，这里有意接受（见下面的代价）。
+**为什么不是 ruleo 发布的 npm 包**（比如 `@ruleo/http`）：请求层是业务代码天天调用、常常要按项目微调的东西（换 token 的写法、处理某个后端的特殊响应）。做成 npm 包，agent 在 `node_modules` 里看到的是构建产物，想改只能提需求等发版。代码随模板复制进项目，项目和 agent 都可以直接读、直接改；代价是不随 ruleo 升级，这里有意接受（见下面的代价）。
 
 **包里只放机制**：baseURL、响应格式、token、401 之后的行为、错误提示的组件，每个项目都不同。写进包里就得加开关，越加越像一个框架；由应用注入，包保持小，模板生成的项目第一天就能用。
 
@@ -74,3 +75,22 @@ my-app/                  根目录仍然是 Vue 应用
 - **只有 Vue 模板**：React 预设的依赖检查同样支持 `httpPackage`，但还没有 React 模板
 - **`fetch` 还能直接调用**：依赖检查只管 import，代码里直接写 `fetch('/api/users')` 拦不住。ESLint 的 `no-restricted-globals` 能拦，但不能按 `vue: true` 开启（文档站、playground/vue 都有合法的 `fetch`），要另加选项，还没有做
 - **ky 2 刚发布不久**（`prefixUrl` 改名为 `prefix`、新增 `NetworkError`），升级时看 changelog；包里的测试覆盖了依赖 ky 行为的地方（哪些错误经过 `beforeError`、`parseJson` 在什么时候被调用）
+
+## 修订记录
+
+### 2026-12-25：带进度的上传 {#upload}
+
+原先规定只用 `http` 发请求，没说上传进度怎么做，agent 就用了 ky 的 `onUploadProgress`。它靠流式请求体计算进度，Chromium 只允许在 HTTP/2 以上这样发，HTTP/1.1 下请求直接失败。jsdom 和 MSW 都测不出来，要接上真后端才会坏：实测 10 个由 agent 写的上传页里 8 个用了它，HTTP/1.1 下没有一个完全正常。
+
+- **`createUpload(http)` 返回 `upload(url, options)`**，用法和 `http.post()` 一样，多一个 `onProgress`
+- **只换「怎么发」这一步**：ky 有 `fetch` 选项，`upload` 传进去一个用 `XMLHttpRequest` 实现的。地址前缀、token、401、解包、超时、取消、错误类型都由传入的 `http` 处理，没有第二套实现，返回值也同样是 ky 的 `ResponsePromise`
+- **不做分片、并发、暂停、重试、断点续传**：上传的业务差别很大，写进来就要加开关，越加越死。等几个项目写出了同样的逻辑再考虑抽出来
+- **默认不限时长**：大文件传几分钟很正常，要限时的自己写 `timeout`
+- **直传云存储用 `createUpload(createHttp())`**：不带配置的实例没有 token、不解包，所以不需要「关掉 token」「关掉解包」这类选项
+- **`http` 遇到 `onUploadProgress` 直接报错**，写明改用 `upload`。没有做成 ESLint 规则：axios 也有同名的选项，而且它用 `XMLHttpRequest`，是正常的；放在共享配置里会误报
+
+考虑过的替代方案：所有环境都上 HTTP/2（前端管不到每个项目的服务器）、传完一片加一次进度（小文件会跳着走）、用 axios 或 Uppy（多一个请求库，错误和 token 要再写一套）。云厂商的 SDK 有自己的发送方式，确实要用时放在 `api/` 层。
+
+### 2026-12-25：提示文案由应用翻译 {#messages}
+
+`RequestError` 的默认 `message` 原先是中文提示，`main.ts` 直接拿来显示，应用切到英文后提示仍是中文。包里只放机制，不该有界面文案：默认 `message` 改成给日志和错误上报看的简短英文（`HTTP 503`、`Request timed out`），给用户看的由模板的 `src/composables/error-message.ts` 按 `kind` 从语言文件里取。`business` 不变，显示后端给的提示。

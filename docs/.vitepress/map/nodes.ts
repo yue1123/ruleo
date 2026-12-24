@@ -48,7 +48,18 @@ export const NODES: NodeView[] = [
     facts: [
       {
         label: 'vue-app 用到的层',
-        items: ['base', 'eslint', 'stylelint', 'depcheck', 'knip', 'i18n', 'vitest', 'msw', 'http'],
+        items: [
+          'base',
+          'eslint',
+          'stylelint',
+          'depcheck',
+          'knip',
+          'i18n',
+          'vitest',
+          'msw',
+          'http',
+          'e2e',
+        ],
       },
     ],
     links: [
@@ -308,7 +319,7 @@ export const NODES: NodeView[] = [
     facts: [
       {
         label: '生成的项目里依次跑',
-        items: ['typecheck', 'lint', 'lint:style', 'depcheck', 'knip', 'i18n', 'test'],
+        items: ['typecheck', 'lint', 'lint:style', 'depcheck', 'knip', 'i18n', 'test', 'test:e2e'],
       },
     ],
     code: { title: '终端', text: 'pnpm verify' },

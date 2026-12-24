@@ -144,7 +144,7 @@ cd my-app
 **2. 把项目用到的共享包打成 tarball：**
 
 ```sh
-REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(6)).join(' ')")
+REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(7)).join(' ')")
 mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/configs/$n 2>/dev/null || cd $W/packages/$n; pnpm pack --pack-destination /tmp/fe-tgz); done
 ```
 
@@ -187,6 +187,12 @@ my-app 不是空目录，换一个目录名或先清空它。
 ```
 
 第二行起是 git 自己的报错。常见原因：`--ref` 写的分支或 tag 不存在、commit 没写全、地址写错、本机没有这个仓库的权限。按提示运行 `git ls-remote`，能列出分支就说明地址和权限没问题。
+
+`--source` 写的是本地目录（`./`、`../` 开头或绝对路径）而目录不存在时，报的是另一句，括号里写明相对路径是从哪里算起的：
+
+```
+检查模板仓库的本地目录写对了没有：找不到 /Users/me/work/fe-templates（写的是 ./fe-templates，相对 /Users/me/work）。
+```
 
 ## 下一步 {#next}
 

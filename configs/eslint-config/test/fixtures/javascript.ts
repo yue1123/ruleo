@@ -22,3 +22,18 @@ export function log(): void {
   // expect: no-console
   console.log('debug')
 }
+
+export function swallow(run: () => void): void {
+  try {
+    run()
+    // expect: no-empty
+  } catch {}
+}
+
+export function ignore(run: () => void): void {
+  try {
+    run()
+  } catch {
+    // 写明原因就不报：失败了不影响结果
+  }
+}

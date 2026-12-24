@@ -1,7 +1,7 @@
 # Vite 共享配置：做成插件 `conventions()`，不包装 `defineConfig`
 
 - 状态：已采纳
-- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本。2026-12-10 修订：`fileRoutes` 的路由名改成大驼峰并检查重名。2026-12-11 修订：`testing()` 并进 `conventions()`，作为默认开启的 `testing` 选项）
+- 日期：2026-11-15（2026-12-08 修订：新增 `fileRoutes`，vue-router 作为可选 peer；新增 `chunkReload`，往 `index.html` 注入内联脚本。2026-12-10 修订：`fileRoutes` 的路由名改成大驼峰并检查重名。2026-12-11 修订：`testing()` 并进 `conventions()`，作为默认开启的 `testing` 选项。2026-12-25 修订：跑测试时不改写生成的文件，过期就报错；新增入口 `jsdom-form-data`）
 
 ## 背景
 
@@ -46,6 +46,9 @@ export default defineConfig({ plugins: [react(), conventions()] })
   - **不放进 tsconfig 的 `types`**：`types` 数组是整体覆盖的，项目写了 `types` 就要记得把它也写上；它对 tsconfig 覆盖的所有文件生效，不只是 `vite.config.ts`；读 `vite.config.ts` 的人也看不出 `test` 字段的类型从哪来。写在文件第一行，来源一眼可见
   - **不建议另建 `vitest.config.ts`**：Vitest 找到它时不再读 `vite.config.ts`，`conventions()` 的约定（别名、环境变量）在测试里失效
   - 项目删掉 Vitest 时，类型检查会对这一行报 `Cannot find type definition file for 'vitest/config'`，提示一起删掉；Knip 报的是没人提供的 `vitest` 命令和测试文件，不会指向这一行
+
+- **2026-12-25 修订**：跑测试时不再改写生成的文件，和现在会生成的内容不一致就报错。原来 `pnpm verify` 跑到测试时会悄悄改写 `route-map.d.ts`，提交了过期的类型文件也是绿的。检查放在测试启动时，不另加一条命令：`verify` 本来就要跑测试，而且排在 `test:e2e` 的构建（会改写这些文件）前面。代价是增删页面后要先 `pnpm build` 或开着 `pnpm dev`，才能跑测试
+- **2026-12-25 修订**：新增单独的入口 `@ruleo/vite-config/jsdom-form-data`，在测试的 setup 文件里引入后能上传 `FormData`、在 mock 里读 `request.formData()`。根源是 jsdom 的 `File` 和 Node 的 `fetch` 互不认识，[Vitest 认为不归它管](https://github.com/vitest-dev/vitest/issues/5672)。没有采用「把全局的 Blob、File、FormData 换成 Node 的」（`jest-fixed-jsdom` 的做法）：实测 `FileReader`、`new FormData(form)` 和 `XMLHttpRequest` 会跟着坏掉。做成要自己引入的一行而不是由 `testing` 自动加上，是因为它改的是全局的类，应当看得见、去得掉
 
 ## 原因
 

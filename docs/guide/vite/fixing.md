@@ -128,6 +128,17 @@ ConventionsError: conventions({ env: { dts } }) 要写成非空字符串（类�
 
 **怎么改**：照报错列出的名字改。每个选项能写什么，见 [conventions() 选项](/reference/vite/conventions)。
 
+### 生成的文件过期了 {#generated-stale}
+
+```
+ConventionsError: 生成的文件 src/route-map.d.ts 不存在或者过期了：运行 pnpm build 重新生成，和这次改动一起提交
+跑测试时只检查生成的文件，不改写它们
+```
+
+路由类型、环境变量的类型、多语言图片的 CSS 和 TS 都由 `pnpm dev` / `pnpm build` 生成，要提交。增删了页面、改了 `.env` 或图片，没有重新生成就跑测试时报这个错。
+
+**怎么改**：运行 `pnpm build`，把变了的文件一起提交。
+
 ### 类型文件写不进去 {#environment-dts}
 
 ```

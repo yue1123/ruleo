@@ -281,7 +281,7 @@ describe('放行', () => {
   })
 
   it('使用方关闭后不检查', async () => {
-    // eslint-disable-next-line unicorn/no-null -- stylelint 用 null 关闭规则
+    // stylelint 用 null 关闭规则
     const config = defineConfig({ rules: { [ruleName]: null } })
     expect(await reported('.a {\n  transition: color 1s;\n}\n', 'src/a.css', config)).toEqual([])
   })

@@ -79,7 +79,7 @@ type FakeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 function createStorage(): FakeStorage {
   const map = new Map<string, string>()
   return {
-    // eslint-disable-next-line unicorn/no-null -- 和 Storage 一样，没有记录时返回 null
+    // 和 Storage 一样，没有记录时返回 null
     getItem: (key) => map.get(key) ?? null,
     setItem: (key, value) => {
       map.set(key, value)

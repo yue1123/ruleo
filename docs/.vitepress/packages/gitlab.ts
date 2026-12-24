@@ -26,13 +26,10 @@ interface GitLabPackageRow {
   name: string
   version: string
   status: string
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- GitLab API 的字段名
   project_id: number
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- GitLab API 的字段名
   created_at: string
   // eslint-disable-next-line @typescript-eslint/naming-convention -- GitLab API 的字段名
   _links?: {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- GitLab API 的字段名
     web_path?: string
   }
 }
@@ -40,7 +37,6 @@ interface GitLabPackageRow {
 /** Pages API 的返回（只列用到的字段） */
 interface PagesResponse {
   url?: string
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- GitLab API 的字段名
   pages_primary_domain?: string | null
   deployments?: unknown[]
 }

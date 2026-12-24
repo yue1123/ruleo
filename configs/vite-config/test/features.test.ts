@@ -85,7 +85,7 @@ describe('env', () => {
     }
   })
 
-  it('默认：Vitest 里 import.meta.env.X 也是解析后的值，和构建结果一致', () => {
+  it('默认：Vitest 里 import.meta.env.X 也是解析后的值，和构建结果一致', async () => {
     const root = createProject({
       '.env': 'VITE_FLAG=false\nVITE_COUNT=3\nVITE_API={"base":"/api"}\nVITE_NAME=app\n',
       'vite.config.ts': [
@@ -114,6 +114,8 @@ describe('env', () => {
         '',
       ].join('\n'),
     })
+    // 跑测试时只检查类型文件，要先生成好
+    await resolveIn(root, conventions())
     const { status, output } = runVitest(root)
     expect(
       output,
@@ -132,7 +134,7 @@ describe('env', () => {
     ].join('\n')
     expect(replaceEnvironmentDefines(code, '/src/a.ts', defines)).toEqual({
       code: code.replace(', import.meta.env.VITE_FLAG,', ', (false),'),
-      // eslint-disable-next-line unicorn/no-null -- 断言的就是 Rollup 约定的 null
+      // 断言的就是 Rollup 约定的 null
       map: null,
     })
     expect(replaceEnvironmentDefines('import.meta.env.OTHER', '/src/a.ts', defines)).toBeUndefined()

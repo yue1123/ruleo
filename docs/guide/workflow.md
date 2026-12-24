@@ -103,17 +103,17 @@ const user = await fetchUser('1')
 
 ## 每道关卡跑什么 {#matrix}
 
-| 在哪里        | 范围         | 跑什么                                                                  | 会改文件吗             |
-| ------------- | ------------ | ----------------------------------------------------------------------- | ---------------------- |
-| 编辑器        | 当前文件     | lint、样式检查、类型检查，实时提示                                      | 保存时自动修复、格式化 |
-| `git commit`  | 暂存的文件   | lint、样式检查、格式化、提交信息等；类型检查查整个项目                  | 修复后直接进入这次提交 |
-| `git push`    | 要推送的提交 | 有没有合并提交，见 [保持提交历史是一条直线](./git-hooks/linear-history) | 不改，只检查           |
-| `pnpm verify` | 整个项目     | 类型检查、lint、样式检查、依赖检查、未使用代码、界面文案、测试          | 不改，只检查           |
-| CI            | 整个项目     | 和 `pnpm verify` 相同                                                   | 不改，只检查           |
+| 在哪里        | 范围         | 跑什么                                                                                   | 会改文件吗             |
+| ------------- | ------------ | ---------------------------------------------------------------------------------------- | ---------------------- |
+| 编辑器        | 当前文件     | lint、样式检查、类型检查，实时提示                                                       | 保存时自动修复、格式化 |
+| `git commit`  | 暂存的文件   | lint、样式检查、格式化、提交信息等；类型检查查整个项目                                   | 修复后直接进入这次提交 |
+| `git push`    | 要推送的提交 | 有没有合并提交，见 [保持提交历史是一条直线](./git-hooks/linear-history)                  | 不改，只检查           |
+| `pnpm verify` | 整个项目     | 类型检查、lint、样式检查、依赖检查、未使用代码、界面文案、测试、用真实浏览器打开每个页面 | 不改，只检查           |
+| CI            | 整个项目     | 和 `pnpm verify` 相同，再把这次改动影响到的测试重复跑 10 遍                              | 不改，只检查           |
 
 只暂存了一部分文件时，提交会要求先处理其余的改动，见 [Git hooks：日常使用](./git-hooks/daily-use#partial)。
 
-模板不带 CI 配置：各团队用的平台不一样。最后一道关卡要你在自己的流水线里加一步 `pnpm verify`，GitHub Actions 这样写：
+模板不带 CI 配置：各团队用的平台不一样。最后一道关卡要你在自己的流水线里加上 `pnpm verify` 和 `pnpm test:repeat`，GitHub Actions 这样写：
 
 ```yaml
 # .github/workflows/verify.yml
@@ -129,6 +129,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # test:repeat 要和主分支比较，需要完整的提交历史
+          fetch-depth: 0
       # pnpm 的版本读 package.json 的 packageManager
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -137,9 +140,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      # 和主分支相比改动影响到的测试，重复跑 10 遍
+      - run: pnpm test:repeat origin/main
 ```
 
-别的平台也是这几步：装好 pnpm 和 `.nvmrc` 写的 Node，再运行最后两条命令。检查的内容都在 `pnpm verify` 里，不要写进流水线，本地和 CI 才不会跑出两种结果。
+别的平台也是这几步：拉取完整的提交历史，装好 pnpm 和 `.nvmrc` 写的 Node，再运行最后三条命令。检查的内容都写在 `package.json` 的脚本里，不要写进流水线，本地和 CI 才不会跑出两种结果。
+
+### 时过时不过的测试 {#repeat}
+
+测试只跑一遍，时好时坏的会碰巧通过。`pnpm test:repeat` 把改动影响到的测试各跑 10 遍，有一遍失败就算失败：
+
+```sh
+pnpm test:repeat              # 还没提交的改动
+pnpm test:repeat origin/main  # 和主分支相比的全部改动，CI 用这个
+```
+
+新写或改过测试，提交前跑一次。只在重复跑时失败的，常见原因有两种：点按钮之前没等数据加载完；用到了上一遍留下的状态，把准备工作挪进 `beforeEach`。
+
+::: info 为什么不放进 `pnpm verify`
+`verify` 每次改完代码都要跑，改到 `package.json` 这类文件时，全部测试都算受影响。见 [架构决策：改动过的测试重复跑](/design/decisions/repeat-tests)。
+:::
 
 ::: info 为什么提交时只查增量
 提交时的检查要在几秒内完成，大家才愿意每次都跑。所以 lint 和格式化只看这次暂存的文件，依赖检查、未使用代码检查和测试不在提交时跑，交给 `pnpm verify` 和 CI。详见 [Git hooks 工作原理](/design/git-hooks/how-it-works#incremental)。
@@ -168,7 +188,7 @@ jobs:
 ```json
 {
   "scripts": {
-    "verify": "pnpm -r --include-workspace-root typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm i18n && pnpm -r --include-workspace-root test"
+    "verify": "pnpm -r --include-workspace-root typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm i18n && pnpm -r --include-workspace-root test && pnpm test:e2e"
   }
 }
 ```

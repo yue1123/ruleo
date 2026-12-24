@@ -24,18 +24,26 @@ my-app/
 ├── src/ ## 业务代码，按层组织
 │   ├── router/ ## 创建路由，路由表按 pages/ 自动生成
 │   ├── pages/ ## 页面，目录结构就是访问路径；现在只有起始页
+│   ├── components/
+│   │   └── ToastList.vue ## 页面顶部的错误提示
+│   ├── composables/
+│   │   ├── error-message.ts ## getErrorMessage：把错误变成当前语言的文案
+│   │   └── useToast.ts ## showError：显示一条错误提示
 │   ├── locales/ ## 界面文案：zh.json、en.json，index.ts 是 vue-i18n 的实例
 │   ├── api/
 │   │   └── http.ts ## 本项目的请求实例：地址前缀、token、解包
 │   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
-│   ├── App.vue
+│   ├── App.vue ## 根组件，整个应用默认的深色也写在这里
 │   ├── main.ts ## 入口：安装插件、请求的全局错误提示和重试，开发环境启动 mock
 │   ├── environment.d.ts ## 环境变量的类型，按 .env 生成
 │   ├── route-map.d.ts ## 路由名和参数的类型，按 pages/ 生成
 │   ├── vue-query.d.ts ## TanStack Query 的 meta 类型（meta.silent）
-│   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、启动 mock
+│   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、能上传文件、启动 mock
 ├── packages/
 │   └── http/ ## 请求层（@local/http）：基于 ky，只放机制，有自己的测试
+├── e2e/
+│   └── smoke.test.ts ## 用真实浏览器打开每个页面，确认有内容
+├── playwright.config.ts ## 上面这类测试的配置
 ├── tsconfig.json ## TypeScript：src/ 下的代码
 ├── tsconfig.node.json ## TypeScript：配置文件
 ├── eslint.config.ts ## ESLint
@@ -87,6 +95,8 @@ my-app/
     "stylelint.config.ts",
     ".dependency-cruiser.ts",
     "knip.config.ts",
+    "playwright.config.ts",
+    "e2e",
     "ruleo.config.ts"
   ]
 }
@@ -198,7 +208,7 @@ const config: KnipConfig = {
         '@ruleo/lefthook-config',
         // 共享 hooks 里的密钥检查（@ruleo/lefthook-config 的 src/scripts/secrets.sh）调用它
         'secretlint',
-        // 模板预装的库，写业务代码时直接用，不要另装同类的库（见 AGENTS.md）。项目里用上之后 Knip 会提示删掉这两条
+        // 模板预装的库，写业务代码时直接用，不要另装同类的库（见 AGENTS.md）。用上之后也留着：knip 脚本带了 --no-config-hints，不提示删掉多余的忽略
         '@ruleo/frame',
         'es-toolkit',
       ],
@@ -230,7 +240,7 @@ export default config
 
 界面上的文字用 [vue-i18n](https://vue-i18n.intlify.dev/) 写成 key，文案放在 `src/locales/<语言>.json`，以中文为准。[x18n](https://x18n.dev/) 读这些文件和代码里的 `t('…')` 和 `I18nT` 组件，`pnpm i18n`（`x18n check`）报出代码用了却不存在的 key、没人用的 key、和中文对不上的占位符。配置只写了三件事：中文是源语言、只开 vue-i18n 的预设、语言文件在哪。
 
-增删改文案不手改 JSON，用 `pnpm exec x18n set`、`rename`、`delete` 这些命令，它们保持文件的格式和顺序；全局装了 ruleo 时 `ruleo i18n <命令>` 一样，见 [命令参考：i18n](/cli/reference#i18n)。给 agent 的用法写在 `AGENTS.md` 的「界面文案」里。
+增删改文案不手改 JSON，用 `pnpm exec x18n apply`、`rename`、`delete` 这些命令，它们保持文件的格式和顺序；全局装了 ruleo 时 `ruleo i18n <命令>` 一样，见 [命令参考：i18n](/cli/reference#i18n)。给 agent 的用法写在 `AGENTS.md` 的「界面文案」里。
 
 ### Vite {#vite}
 
@@ -344,7 +354,7 @@ ignoredBuiltDependencies:
 | ----------------------------- | -------------------------- |
 | `pnpm dev`                    | 启动开发服务器             |
 | `pnpm build`                  | 构建                       |
-| `pnpm verify`                 | 完整检查：依次跑下面七项   |
+| `pnpm verify`                 | 完整检查：依次跑下面八项   |
 | `pnpm typecheck`              | 类型检查                   |
 | `pnpm lint` / `pnpm lint:fix` | lint：只检查 / 自动修复    |
 | `pnpm lint:style`             | 样式检查                   |
@@ -352,9 +362,11 @@ ignoredBuiltDependencies:
 | `pnpm knip`                   | 未使用的文件、导出和依赖   |
 | `pnpm i18n`                   | 界面文案（x18n check）     |
 | `pnpm test`                   | 测试                       |
+| `pnpm test:repeat`            | 改动影响到的测试跑 10 遍   |
+| `pnpm test:e2e`               | 用真实浏览器打开每个页面   |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 
-`pnpm verify` 检查整个项目，包括 `packages/` 下的包：typecheck 和 test 用 `pnpm -r --include-workspace-root` 跑根目录和各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。单独跑的 `pnpm typecheck`、`pnpm test` 只查根目录的应用。每项检查在什么时候运行，见 [日常开发流程](./workflow)。
+`pnpm verify` 检查整个项目，包括 `packages/` 下的包：typecheck 和 test 用 `pnpm -r --include-workspace-root` 跑根目录和各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。单独跑的 `pnpm typecheck`、`pnpm test` 只查根目录的应用。每项检查在什么时候运行，见 [日常开发流程](./workflow)。`pnpm test:repeat` 不在 `verify` 里，新写或改过测试时跑，见 [时过时不过的测试](./workflow#repeat)。
 
 ## 业务代码放在哪 {#src}
 
@@ -367,7 +379,7 @@ flowchart LR
 
 比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
 
-生成的项目里只有 `router/`、`pages/` 和放请求实例的 `api/http.ts`，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+生成的项目里只有 `router/`、`pages/`、放请求实例的 `api/http.ts` 和显示错误提示的几个文件，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
 
 ## 页面和路由 {#pages}
 
@@ -385,7 +397,7 @@ src/pages/
 - 页面文件不能被其他文件 import，放错位置的组件会被 `pnpm depcheck` 拦下，见 [`views-only-in-router`](/reference/depcheck/vue#views-only-in-router)
 - `users.vue` 和 `users/` 同时存在时，`users.vue` 是父路由，必须写 `<RouterView />`，否则子页面空白，由 `pnpm lint` 检查，见 [约定式路由的父路由](/reference/eslint/ruleset#vue-pages)
 - 路由名是大驼峰（`users/[id].vue` → `UsersId`，首页是 `Root`），跳转按名字写：`{ name: 'UsersId', params: { id } }`。两个页面得到同一个名字时直接报错，见 [路由名](/reference/vite/conventions#file-routes-names)
-- 路由名和参数有类型，写在生成的 `src/route-map.d.ts` 里。它在 `pnpm dev` / `pnpm build` 时更新，增删页面后先跑一次再跑 `pnpm verify`
+- 路由名和参数有类型，写在生成的 `src/route-map.d.ts` 里。它在 `pnpm dev` / `pnpm build` 时更新，增删页面后先跑一次再跑 `pnpm verify`，忘了更新时 `pnpm test` 会报错
 
 路由名的写法、meta 怎么写等细节在项目的 `AGENTS.md` 里。
 
@@ -401,7 +413,9 @@ src/pages/
 | [`@ruleo/frame`](/reference/frame)                                    | 逐帧执行的动画：所有组件共用一个循环，先读 DOM 再写 DOM    | 用到的地方直接引入；直接调 `requestAnimationFrame` 会被 `pnpm lint` 拦下 |
 | [es-toolkit](https://es-toolkit.dev/)                                 | 原生 API 没有的工具函数（`debounce`、`isEqual` 等）        | 哪一层都能用；lodash 等同类库会被 `pnpm lint` 拦下                       |
 
-加一个接口的顺序：`api/` 写 DTO 类型和请求函数 → `mocks/handlers.ts` 按 DTO 写 mock → `composables/` 用 `useQuery` 封装 → 页面调用。
+加一个接口的顺序：`types/` 写接口数据的类型 → `api/` 写请求函数 → `mocks/handlers.ts` 按类型写 mock → `composables/` 用 `useQuery` 封装 → 页面调用。
+
+接口数据默认直接用后端的字段名（包括 `snake_case`），不为了换个写法做转换。数据本身要处理，或要合并多个来源时才在 `api/` 里转换，原因见 [架构决策：应用分层](/design/decisions/layering)。
 
 - 开发时用不用 mock 由 `.env.development` 的 `VITE_ENABLE_MOCK` 决定，后端接口能用了就改成 `false`。生产构建里没有 mock 的代码，也没有 worker 脚本
 - 测试里没写 mock 的请求直接失败；某个测试要换一种返回时，用 `server.use(...)` 覆盖
@@ -418,22 +432,73 @@ src/pages/
 import { http } from '@/api/http'
 
 export async function fetchUsers(signal?: AbortSignal): Promise<User[]> {
-  const users = await http.get('users', { signal }).json<UserDto[]>()
-  return users.map(toUser)
+  return await http.get('users', { signal }).json<User[]>()
 }
 ```
 
 - 包里只放机制：默认 15 秒超时，失败时统一抛 `RequestError`，用 `kind` 区分 `network` / `timeout` / `aborted` / `http` / `business` / `parse`
 - 项目相关的配置写在 `src/api/http.ts`：接口地址前缀（默认 `/api`）、后端统一返回 `{ code, message, data }` 时的解包函数、错误上报；token 和 401 之后做什么要用 store、router，由 `main.ts` 注入
-- 重试只由 TanStack Query 负责：查询只重试连不上服务器和 5xx，最多 2 次，修改不重试。查询和修改失败时 `main.ts` 统一提示，不想要提示的写 `meta: { silent: true }`
+- 重试只由 TanStack Query 负责：查询只重试连不上服务器和 5xx，最多 2 次，修改不重试。查询和修改失败时 `main.ts` 在页面顶部统一提示，不想要提示的写 `meta: { silent: true }`
+- 页面上自己显示错误时用 `getErrorMessage(error)`（`src/composables/error-message.ts`）：按 `kind` 从语言文件里取文案，业务失败时是后端给的提示。`error.message` 是给日志看的英文，不直接显示
 - 应用里只有 `api/` 能引用 `@local/http`，请求库 ky 只能在包里用，由 `pnpm depcheck` 检查（[`http-package-only-in-api`](/reference/depcheck/vue#http-package-only-in-api)）
-- 包可以改：缺少的机制（比如上传进度）加到包里，并在包里补测试；项目相关的内容不要写进包
+- 包可以改：缺少的机制加到包里，并在包里补测试；项目相关的内容不要写进包
+
+上传要显示进度时用 `upload`，写法和 `http.post()` 一样，多一个 `onProgress`：
+
+```ts
+import { upload } from '@/api/http'
+
+await upload('avatar', { body: formData, onProgress: ({ loaded, total }) => {} }).json<Avatar>()
+```
+
+它只管发一个请求，token、解包、错误都和 `http` 一致。分片、并发、暂停、断点续传每个项目不一样，在 `composables/` 里用它拼出来；直传云存储时另建一个不带 token 的，写法见 `src/api/http.ts` 的注释。
+
+::: info 为什么不用 ky 的 `onUploadProgress`
+它靠流式请求体计算进度，Chromium 只允许在 HTTP/2 以上这样发，接口走 HTTP/1.1 时请求直接失败，而开发时的 mock 测不出来。所以 `http` 遇到这个选项会直接报错。详见 [架构决策：请求层](/design/decisions/http-layer#upload)。
+:::
 
 为什么做成本地包、为什么重试只在 TanStack Query，见 [架构决策：请求层](/design/decisions/http-layer)。
+
+## 用真实浏览器检查 {#e2e}
+
+类型检查、lint 和组件测试都不会真的启动应用：`main.ts` 写错一行，整页白屏，它们照样全部通过。`pnpm test:e2e` 补上这一块，先构建，再用 [Playwright](https://playwright.dev/) 打开每个不带参数的页面，确认有内容、没有未处理的错误。新增的页面自动检查到。
+
+```ts [playwright.config.ts]
+// 用真实浏览器跑的测试（pnpm test:e2e，e2e/ 目录）：先构建，再打开构建出来的应用
+
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: 'e2e',
+  outputDir: 'node_modules/.cache/playwright',
+  reporter: 'list',
+  use: {
+    // 用机器上装好的 Chrome，不另外下载浏览器；没有 Chrome 的机器（如 CI）先跑一次 pnpm exec playwright install chrome
+    channel: 'chrome',
+    // 由下面的 wait 从 vite preview 的输出里取得
+    baseURL: process.env.PREVIEW_URL,
+  },
+  webServer: {
+    command: 'vite build && vite preview',
+    // 不带颜色，下面的正则才认得出地址。Playwright 会另外设 FORCE_COLOR，Node 为此反复警告，一并关掉
+    env: { NO_COLOR: '1', NODE_NO_WARNINGS: '1' },
+    // 端口被占用时 vite preview 会换一个，所以从输出里读地址，不写死端口
+    wait: { stdout: /Local:\s+(?<preview_url>http:\S+)/ },
+  },
+})
+```
+
+- 用的是机器上装好的 Chrome。没有时（比如 CI）先跑一次 `pnpm exec playwright install chrome`
+- 构建出来的应用没有 mock，也没有后端，所有接口都当作连不上：页面这时也要显示点什么，比如「加载失败，重试」
+- 要检查具体的操作流程，在 `e2e/` 里接着写用例
+
+为什么只检查构建结果、为什么用 Playwright，见 [架构决策：真实浏览器冒烟测试](/design/decisions/e2e)。
 
 ## 起始页 {#welcome-page}
 
 `pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/pages/index.vue` 一个文件里（文案在 `src/locales/` 的 `home` 下），它就是首页 `/`。开始写自己的页面时，直接改写它和旁边的 `index.test.ts`，其他页面在 `src/pages/` 下按访问路径新建。
+
+应用默认只有深色：深色背景、浅色文字写在 `src/App.vue` 的 `:where(html)` 里，新页面不写颜色也看得清。它的优先级最低，在别处写 `html { … }` 或 `body { … }` 就能盖过。要浅色或切换主题，由项目自己实现。
 
 项目里一个测试文件都没有时，`pnpm test` 会因为找不到测试而失败。删掉起始页的测试后，记得加上你自己页面的测试。
 

@@ -1,7 +1,7 @@
 import type { Config } from '../types.ts'
 
 import { namingConvention } from './typescript.ts'
-import { GLOB_DTS, GLOB_TESTS, GLOB_SCRIPTS_DIR } from '../globs.ts'
+import { GLOB_DTS, GLOB_MOCKS, GLOB_TESTS, GLOB_SCRIPTS_DIR } from '../globs.ts'
 
 /** 按文件类型放宽规则，放在最后以覆盖前面的配置 */
 export function disables(): Config[] {
@@ -31,6 +31,12 @@ export function disables(): Config[] {
       // Stylelint 关闭规则的原生写法就是 null（`'color-named': null`），不用每处都写禁用注释
       name: 'ruleo/disables/stylelint-config',
       files: ['**/stylelint.config.{js,mjs,cjs,ts,mts,cts}'],
+      rules: { 'unicorn/no-null': 'off' },
+    },
+    {
+      // mock 和测试要照后端的样子造数据，没有值的字段就是 null；业务代码自己的「没有值」仍然用 undefined
+      name: 'ruleo/disables/api-data',
+      files: [GLOB_MOCKS, ...GLOB_TESTS],
       rules: { 'unicorn/no-null': 'off' },
     },
     {

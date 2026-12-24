@@ -9,7 +9,7 @@ const HTTP_CLIENTS = ['axios', 'ofetch', 'ky', 'redaxios', 'wretch', 'up-fetch',
 const HTTP_CLIENT_PATH = `(^|/)node_modules/(${HTTP_CLIENTS.map((name) => escapeRegExp(name)).join('|')})/`
 
 /**
- * 请求库只能在 api 层使用，请求统一经过 api 层（接口地址、错误处理、DTO 转换都只有一处）。
+ * 请求库只能在 api 层使用，请求统一经过 api 层（接口地址、错误处理、数据处理都只有一处）。
  * `allowedFiles` 是另外允许引用请求库的文件（正则，如 `^src/utils/http`），用来封装请求客户端。
  *
  * 设置了 `httpPackage`（请求封装是本地 workspace 包）时，封装都在包里：应用代码（源码目录）一律不能直接引用请求库，

@@ -42,7 +42,7 @@ export function mockRules({ root, layers }: RuleContext) {
       name: 'mocks-only-to-api-types-utils',
       severity: 'error',
       comment:
-        'mocks/ 只模拟接口，只能引用 api（接口的 DTO 类型）、types、utils。mock 返回的数据要和真实接口一致，按 api/ 里的 DTO 类型来写。',
+        'mocks/ 只模拟接口，只能引用 api、types、utils。mock 返回的数据要和真实接口一致，按接口数据的类型来写（在 types/ 里；要转换的接口，后端原样的类型在 api/ 里）。',
       from: { path: mocks },
       to: { path: `^${root}/`, pathNot: [mocks, layers(['api', 'types', 'utils'])] },
     },

@@ -23,7 +23,7 @@ flowchart TD
   components --> hooks[hooks/<br/>逻辑]
   hooks --> api[api/ · services/<br/>请求与数据转换]
   hooks --> stores[stores/ · store/<br/>zustand]
-  api --> types[types/<br/>领域模型类型]
+  api --> types[types/<br/>共用的类型]
   api --> utils[utils/ · lib/<br/>纯函数]
   stores --> types
   stores --> utils
@@ -38,10 +38,10 @@ flowchart TD
 | `pages/`            | 页面，组合组件和 hooks                                  | components、hooks、api、stores、types、utils | router；[其他页面](#pages-not-to-other-pages) |
 | `components/`       | 可复用的组件，数据通过 props 传入                       | hooks、stores、types、utils                  | pages、router、**api**                        |
 | `hooks/`            | 自定义 hook，业务逻辑；服务端数据用 TanStack Query 封装 | api、stores、types、utils                    | pages、router、components                     |
-| `api/`、`services/` | 请求函数，DTO → 领域模型的转换                          | types、utils                                 | 其余所有层                                    |
+| `api/`、`services/` | 请求函数，需要时处理后端数据                            | types、utils                                 | 其余所有层                                    |
 | `stores/`、`store/` | zustand store，**只放客户端 UI 状态**                   | types、utils                                 | 其余所有层，包括 **api**                      |
 | `utils/`、`lib/`    | 纯函数                                                  | types                                        | 其余所有层                                    |
-| `types/`            | 领域模型的类型                                          | —                                            | 其余所有层                                    |
+| `types/`            | 各层共用的类型，包括接口数据                            | —                                            | 其余所有层                                    |
 
 几点说明：
 
@@ -117,7 +117,7 @@ export const useToastStore = create<ToastState>((set) => ({
 
 **请求库只能在 api 层和封装请求客户端的文件里使用。** 包括 axios、ofetch、ky、redaxios、wretch、up-fetch、alova。
 
-请求统一经过 `api/`（或 `services/`），接口地址、请求头、错误处理、DTO 到领域模型的转换就都只有一处。散落在组件和 hooks 里的 `axios.get`，后端一改接口就要满世界找。
+请求统一经过 `api/`（或 `services/`），接口地址、请求头、错误处理、必要的数据处理就都只有一处。散落在组件和 hooks 里的 `axios.get`，后端一改接口就要满世界找。
 
 封装请求客户端（比如创建带拦截器的 axios 实例）的地方也可以引用请求库，认这两种写法：
 

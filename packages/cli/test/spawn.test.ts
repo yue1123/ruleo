@@ -64,7 +64,7 @@ describe('windowsTarget', () => {
   })
 })
 
-/* eslint-disable unicorn/no-null -- 子进程的 close 事件给的就是 null */
+// 子进程的 close 事件给的就是 null
 describe('childExitCode', () => {
   it('有退出码用退出码，被信号结束时是 128 + 信号编号', () => {
     expect(childExitCode(3, null)).toBe(3)
@@ -72,4 +72,3 @@ describe('childExitCode', () => {
     expect(childExitCode(null, 'SIGTERM')).toBe(143)
   })
 })
-/* eslint-enable unicorn/no-null -- 只在这一段 */

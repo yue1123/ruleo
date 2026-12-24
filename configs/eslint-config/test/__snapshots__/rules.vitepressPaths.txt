@@ -1,4 +1,4 @@
-# packages/[slug].paths.ts：oxlint 80 条，ESLint 458 条
+# packages/[slug].paths.ts：oxlint 80 条，ESLint 448 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @tanstack/query/exhaustive-deps
 eslint  error  @tanstack/query/infinite-query-property-order
@@ -10,7 +10,7 @@ eslint  error  @typescript-eslint/ban-ts-comment  [{"ts-ignore":"allow-with-desc
 eslint  error  @typescript-eslint/consistent-type-definitions  ["interface"]
 oxlint  error  @typescript-eslint/consistent-type-imports  [{"disallowTypeAnnotations":false,"fixStyle":"separate-type-imports","prefer":"type-imports"}]
 eslint  error  @typescript-eslint/method-signature-style  ["property"]
-eslint  error  @typescript-eslint/naming-convention  [{"selector":["accessor","classMethod","classProperty","typeMethod","typeProperty","objectLiteralMethod","objectLiteralProperty"],"format":null,"modifiers":["requiresQuotes"]},{"selector":"objectLiteralProperty","filter":{"regex":"^__[A-Z][A-Z0-9_]*__$","match":true},"format":null},{"selector":"default","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"forbid","trailingUnderscore":"forbid"},{"selector":"import","format":["camelCase","PascalCase"],"leadingUnderscore":"allow"},{"selector":"variable","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"allow"},{"selector":"function","format":["camelCase","PascalCase"]},{"selector":"parameter","format":["camelCase"],"leadingUnderscore":"allow"},{"selector":"enum","format":["PascalCase"]},{"selector":"enumMember","format":["PascalCase","UPPER_CASE"]},{"selector":"class","format":["PascalCase"]},{"selector":"typeLike","format":["PascalCase"]}]
+eslint  error  @typescript-eslint/naming-convention  [{"selector":["accessor","classMethod","classProperty","typeMethod","typeProperty","objectLiteralMethod","objectLiteralProperty"],"format":null,"modifiers":["requiresQuotes"]},{"selector":"objectLiteralProperty","filter":{"regex":"^__[A-Z][A-Z0-9_]*__$","match":true},"format":null},{"selector":"default","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"forbid","trailingUnderscore":"forbid"},{"selector":["typeProperty","objectLiteralProperty"],"format":["camelCase","PascalCase","UPPER_CASE","snake_case"],"leadingUnderscore":"forbid","trailingUnderscore":"forbid"},{"selector":"import","format":["camelCase","PascalCase"],"leadingUnderscore":"allow"},{"selector":"variable","format":["camelCase","PascalCase","UPPER_CASE"],"leadingUnderscore":"allow"},{"selector":"function","format":["camelCase","PascalCase"]},{"selector":"parameter","format":["camelCase"],"leadingUnderscore":"allow"},{"selector":"enum","format":["PascalCase"]},{"selector":"enumMember","format":["PascalCase","UPPER_CASE"]},{"selector":"class","format":["PascalCase"]},{"selector":"typeLike","format":["PascalCase"]}]
 eslint  error  @typescript-eslint/no-array-constructor
 oxlint  error  @typescript-eslint/no-dupe-class-members
 oxlint  error  @typescript-eslint/no-duplicate-enum-values
@@ -102,7 +102,7 @@ oxlint  error  no-debugger
 oxlint  error  no-delete-var
 oxlint  error  no-dupe-else-if
 oxlint  error  no-duplicate-case
-eslint  error  no-empty  [{"allowEmptyCatch":true}]
+eslint  error  no-empty  [{"allowEmptyCatch":false}]
 oxlint  error  no-empty-character-class
 oxlint  error  no-empty-pattern
 oxlint  error  no-empty-static-block
@@ -396,7 +396,6 @@ eslint  error  unicorn/prefer-aggregate-error
 eslint  error  unicorn/prefer-array-find  [{"checkFromLast":true}]
 eslint  error  unicorn/prefer-array-flat  [{"functions":[]}]
 eslint  error  unicorn/prefer-array-flat-map
-eslint  error  unicorn/prefer-array-from-async
 eslint  error  unicorn/prefer-array-from-map
 eslint  error  unicorn/prefer-array-from-range
 eslint  error  unicorn/prefer-array-index-of
@@ -429,10 +428,8 @@ eslint  error  unicorn/prefer-escaped-irregular-whitespace
 eslint  error  unicorn/prefer-event-target
 eslint  error  unicorn/prefer-export-from  [{"checkUsedVariables":true}]
 eslint  error  unicorn/prefer-flat-math-min-max
-eslint  error  unicorn/prefer-get-or-insert-computed
 eslint  error  unicorn/prefer-global-number-constants
 eslint  error  unicorn/prefer-global-this
-eslint  error  unicorn/prefer-group-by
 eslint  error  unicorn/prefer-has-check
 eslint  error  unicorn/prefer-hoisting-branch-code
 eslint  error  unicorn/prefer-https  [{"ignore":[]}]
@@ -440,10 +437,6 @@ eslint  error  unicorn/prefer-identifier-import-export-specifiers
 eslint  error  unicorn/prefer-includes
 eslint  error  unicorn/prefer-includes-over-repeated-comparisons  [{"minimumComparisons":3}]
 eslint  error  unicorn/prefer-iterable-in-constructor
-eslint  error  unicorn/prefer-iterator-helpers
-eslint  error  unicorn/prefer-iterator-to-array
-eslint  error  unicorn/prefer-iterator-to-array-at-end
-eslint  error  unicorn/prefer-iterator-zip
 eslint  error  unicorn/prefer-keyboard-event-key
 eslint  error  unicorn/prefer-literal-ascii
 eslint  error  unicorn/prefer-location-assign
@@ -472,8 +465,6 @@ eslint  error  unicorn/prefer-optional-catch-binding
 eslint  error  unicorn/prefer-path2d
 eslint  error  unicorn/prefer-private-class-fields
 eslint  error  unicorn/prefer-promise-static-methods
-eslint  error  unicorn/prefer-promise-try
-eslint  error  unicorn/prefer-promise-with-resolvers
 eslint  error  unicorn/prefer-prototype-methods
 eslint  error  unicorn/prefer-query-selector  [{"allowWithVariables":false}]
 eslint  error  unicorn/prefer-queue-microtask  [{"checkSetImmediate":false,"checkSetTimeout":false}]
@@ -482,7 +473,6 @@ eslint  error  unicorn/prefer-regexp-test
 eslint  error  unicorn/prefer-response-static-json
 eslint  error  unicorn/prefer-scoped-selector
 eslint  error  unicorn/prefer-set-has  [{"minimumItems":0}]
-eslint  error  unicorn/prefer-set-methods
 oxlint  error  unicorn/prefer-set-size
 eslint  error  unicorn/prefer-short-escape-sequences
 eslint  error  unicorn/prefer-simple-condition-first

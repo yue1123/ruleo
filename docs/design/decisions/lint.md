@@ -71,6 +71,10 @@ oxlint 很快，但还不支持全部 ESLint 插件（如 perfectionist、`@esli
 
 ## 修订记录
 
+**2026-12-25：空的 `catch {}` 也报错。** `no-empty` 原先开了 `allowEmptyCatch`，错误被悄悄吞掉时没有任何检查能发现，agent 尤其容易这样写。去掉这个选项；确实可以忽略的，在里面写一行注释说明原因就不报，不用加 `eslint-disable`。
+
+**2026-12-25：关掉要求用 ES2023 之后 API 的规则。** `unicorn/prefer-group-by`、`prefer-promise-with-resolvers`、`prefer-set-methods` 等 10 条推荐的写法，`@ruleo/ts-config` 的类型库里没有，照着改类型检查就报错。同时 `lib` 升到 ES2023，让 `no-array-sort` 要求的 `toSorted()` 可用（见 [TypeScript 配置](./typescript)）。`test/fixtures/unicorn.ts` 里写了这几种情况的样例，它同时经过 lint 和类型检查，两边再矛盾时测试会失败。
+
 **2026-12-23：默认导出和 lodash 的其他写法也拦下。** `unicorn/no-named-default` 会把 `export { x as default }` 自动改成 `export default`，方向和「只用命名导出」相反，关掉，改由 `no-restricted-syntax` 直接拦；`import { default as x }` 仍由 `import/no-named-default` 检查。`no-restricted-imports` 看不到动态导入，`import('lodash')` 也用 `no-restricted-syntax` 拦。
 
 **2026-12-23：没写 `type` 的 `<input>` 也检查有没有标签。** 插件的 `form-control-has-label` 遇到没有 `type` 的 `<input>` 就跳过，而 `<input v-model="x" />` 是最常见的写法。在本包包一层（`src/rules/implicit-text-input.ts`），按 `type="text"` 交给插件判断，报错不变；不自己重写规则。上游修好后可以去掉。

@@ -45,6 +45,14 @@ export function namingConvention(...relaxed: NamingSelector[]): NamingConvention
       leadingUnderscore: 'forbid',
       trailingUnderscore: 'forbid',
     },
+    {
+      // 接口数据默认直接用后端的字段名，页面、mock 和测试都会写到，所以属性名多放行 snake_case；
+      // 变量名、参数名是自己起的，仍然用小驼峰
+      selector: ['typeProperty', 'objectLiteralProperty'],
+      format: ['camelCase', 'PascalCase', 'UPPER_CASE', 'snake_case'],
+      leadingUnderscore: 'forbid',
+      trailingUnderscore: 'forbid',
+    },
     { selector: 'import', format: ['camelCase', 'PascalCase'], leadingUnderscore: 'allow' },
     {
       selector: 'variable',

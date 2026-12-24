@@ -61,7 +61,17 @@ const VUE: ProjectSpec = {
         name: 'src',
         node: 'src',
         children: [
-          { name: 'api', node: 'src-api', children: names('http.ts') },
+          { name: 'api', node: 'src-api', children: names('http.test.ts', 'http.ts') },
+          {
+            name: 'components',
+            node: 'src-components',
+            children: names('ToastList.test.ts', 'ToastList.vue'),
+          },
+          {
+            name: 'composables',
+            node: 'src-composables',
+            children: names('error-message.test.ts', 'error-message.ts', 'useToast.ts'),
+          },
           {
             name: 'locales',
             node: 'src-locales',
@@ -93,6 +103,7 @@ const VUE: ProjectSpec = {
           'tsconfig.node.json',
         ),
       },
+      { name: 'e2e', node: 'e2e', children: names('smoke.test.ts') },
       { name: '.vscode', node: 'vscode', children: names('extensions.json', 'settings.json') },
       { name: '.dependency-cruiser.ts', node: 'depcruise' },
       { name: '.env', node: 'env' },
@@ -109,6 +120,7 @@ const VUE: ProjectSpec = {
       { name: 'knip.config.ts', node: 'knip' },
       { name: 'lefthook.yml', node: 'lefthook' },
       { name: 'package.json', node: 'package-json' },
+      { name: 'playwright.config.ts', node: 'playwright' },
       { name: 'pnpm-workspace.yaml', node: 'pnpm-workspace' },
       { name: 'stylelint.config.ts', node: 'stylelint' },
       { name: 'tsconfig.json', node: 'tsconfig' },
@@ -164,7 +176,8 @@ const VUE: ProjectSpec = {
       ],
     },
     'src-test-setup': {
-      summary: '给测试加上 DOM 断言，并用 src/mocks/ 模拟接口。测试里没写 mock 的请求直接失败。',
+      summary:
+        '给测试加上 DOM 断言，让测试里能上传文件，并用 src/mocks/ 模拟接口。测试里没写 mock 的请求直接失败。',
     },
     eslint: {
       code: {
@@ -251,6 +264,30 @@ const VUE: ProjectSpec = {
       to: 'src-api',
       kind: 'code',
       note: 'src/main.ts 给 src/api/http.ts 注入 token 和登录失效后的处理。',
+    },
+    {
+      from: 'src-main',
+      to: 'src-composables',
+      kind: 'code',
+      note: 'src/main.ts 在查询和修改失败时调用 useToast.ts 的 showError。',
+    },
+    {
+      from: 'src-app',
+      to: 'src-components',
+      kind: 'code',
+      note: 'src/App.vue 里放着 ToastList，错误提示显示在每个页面的顶部。',
+    },
+    {
+      from: 'verify',
+      to: 'playwright',
+      kind: 'gate',
+      note: 'pnpm verify 最后跑 test:e2e，用真实浏览器打开每个页面。',
+    },
+    {
+      from: 'playwright',
+      to: 'e2e',
+      kind: 'code',
+      note: 'playwright.config.ts 写明测试放在 e2e/。',
     },
     {
       from: 'src-main',

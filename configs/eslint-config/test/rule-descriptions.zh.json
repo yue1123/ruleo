@@ -1847,10 +1847,6 @@
     "en": "Prefer `.flatMap(…)` over `.map(…).flat()` and `.filter(…).flatMap(…)`.",
     "zh": "优先使用 `.flatMap(…)` 而不是 `.map(…).flat()` 和 `.filter(…).flatMap(…)`"
   },
-  "unicorn/prefer-array-from-async": {
-    "en": "Prefer `Array.fromAsync()` over array accumulation loops.",
-    "zh": "优先使用 `Array.fromAsync()` 而不是循环累积数组"
-  },
   "unicorn/prefer-array-from-map": {
     "en": "Prefer using the `Array.from()` mapping function argument.",
     "zh": "优先使用 `Array.from()` 的映射函数参数"
@@ -1979,10 +1975,6 @@
     "en": "Prefer flat `Math.min()` and `Math.max()` calls over nested calls.",
     "zh": "优先使用扁平的 `Math.min()` 和 `Math.max()` 调用而不是嵌套调用"
   },
-  "unicorn/prefer-get-or-insert-computed": {
-    "en": "Prefer `.getOrInsertComputed()` when the default value has side effects.",
-    "zh": "默认值有副作用时优先使用 `.getOrInsertComputed()`"
-  },
   "unicorn/prefer-global-number-constants": {
     "en": "Prefer global numeric constants over `Number` static properties.",
     "zh": "优先使用全局数值常量而不是 `Number` 静态属性"
@@ -1990,10 +1982,6 @@
   "unicorn/prefer-global-this": {
     "en": "Prefer `globalThis` over `window`, `self`, and `global`.",
     "zh": "优先使用 `globalThis` 而不是 `window`、`self` 和 `global`"
-  },
-  "unicorn/prefer-group-by": {
-    "en": "Prefer `Object.groupBy()` or `Map.groupBy()` over manual grouping.",
-    "zh": "优先使用 `Object.groupBy()` 或 `Map.groupBy()` 而不是手动分组"
   },
   "unicorn/prefer-has-check": {
     "en": "Prefer `.has()` when checking existence.",
@@ -2022,22 +2010,6 @@
   "unicorn/prefer-iterable-in-constructor": {
     "en": "Prefer passing iterables directly to constructors instead of filling empty collections.",
     "zh": "优先直接向构造函数传入可迭代对象，而不是先创建空集合再填充"
-  },
-  "unicorn/prefer-iterator-helpers": {
-    "en": "Prefer iterator helpers over temporary arrays from iterators.",
-    "zh": "优先使用迭代器辅助方法，而不是先把迭代器转成临时数组"
-  },
-  "unicorn/prefer-iterator-to-array": {
-    "en": "Prefer `Iterator#toArray()` over temporary arrays from iterator spreads.",
-    "zh": "优先使用 `Iterator#toArray()` 而不是通过展开迭代器创建临时数组"
-  },
-  "unicorn/prefer-iterator-to-array-at-end": {
-    "en": "Prefer moving `.toArray()` to the end of iterator helper chains.",
-    "zh": "优先把 `.toArray()` 移到迭代器辅助方法链的末尾"
-  },
-  "unicorn/prefer-iterator-zip": {
-    "en": "Prefer `Iterator.zip()` over parallel-array indexing.",
-    "zh": "优先使用 `Iterator.zip()` 而不是按下标并行访问多个数组"
   },
   "unicorn/prefer-keyboard-event-key": {
     "en": "Prefer `KeyboardEvent#key` over deprecated keyboard event properties.",
@@ -2151,14 +2123,6 @@
     "en": "Prefer `Promise.resolve()` and `Promise.reject()` over trivial `new Promise()` calls.",
     "zh": "优先使用 `Promise.resolve()` 和 `Promise.reject()` 而不是简单的 `new Promise()` 调用"
   },
-  "unicorn/prefer-promise-try": {
-    "en": "Prefer `Promise.try()` over promise-wrapping boilerplate.",
-    "zh": "优先使用 `Promise.try()` 而不是手写包装 Promise 的样板代码"
-  },
-  "unicorn/prefer-promise-with-resolvers": {
-    "en": "Prefer `Promise.withResolvers()` when extracting resolver functions from `new Promise()`.",
-    "zh": "从 `new Promise()` 中取出 resolve/reject 函数时优先使用 `Promise.withResolvers()`"
-  },
   "unicorn/prefer-prototype-methods": {
     "en": "Prefer borrowing methods from the prototype instead of the instance.",
     "zh": "优先从原型上借用方法而不是从实例上借用"
@@ -2190,10 +2154,6 @@
   "unicorn/prefer-set-has": {
     "en": "Prefer `Set#has()` over `Array#includes()` when checking for existence or non-existence.",
     "zh": "判断元素是否存在时，优先使用 `Set#has()` 而不是 `Array#includes()`"
-  },
-  "unicorn/prefer-set-methods": {
-    "en": "Prefer `Set` methods for Set operations.",
-    "zh": "做集合运算时优先使用 `Set` 自带的方法"
   },
   "unicorn/prefer-set-size": {
     "en": "Prefer using `Set#size` instead of `Array#length`.",

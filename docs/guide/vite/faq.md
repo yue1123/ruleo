@@ -13,7 +13,7 @@
 
 ### 改了 `.env`，类型没变 {#env-stale}
 
-类型文件在 `pnpm dev`、`pnpm build`、`pnpm test` 启动时生成，重新运行其中一个就会更新。
+类型文件在 `pnpm dev`、`pnpm build` 启动时生成，重新运行其中一个就会更新。`pnpm test` 只检查它有没有过期，不改写。
 
 ::: details dev 正在运行时改 `.env`
 改 `.env`、`.env.development` 和它们的 `.local` 会让 Vite 自动重启，类型随之更新。改 `.env.production` 这类其他模式的文件不会重启，要手动重新运行。

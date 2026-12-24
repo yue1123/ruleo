@@ -1,8 +1,6 @@
 {
   "extends": "@ruleo/ts-config/vue-app.json",
   "compilerOptions": {
-    // 文档站只面向现代浏览器，可以使用 toSorted 等 ES2023 API
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     // 替换 vue-app.json 的列表：文档站没有装 vite / vitest，Vite 的类型由 vitepress/client 转出（pnpm 下找不到 vite/client）
     "types": ["vitepress/client"]
   },

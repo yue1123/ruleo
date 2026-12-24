@@ -11,7 +11,7 @@ import { resolveFeature, ENABLED_BY_DEFAULT } from '../src/options.ts'
 
 describe('选项校验', () => {
   it.each([
-    // eslint-disable-next-line unicorn/no-null -- 测的就是传 null 的情况
+    // 测的就是传 null 的情况
     ['null', null],
     ['数组', [{ legacy: true }]],
     ['字符串', 'legacy'],

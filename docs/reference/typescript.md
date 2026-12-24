@@ -19,7 +19,7 @@
 
 | 分类     | 选项                                                                                                                                    |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 目标环境 | `target: ES2022`，`lib: [ES2022, DOM, DOM.Iterable]`                                                                                    |
+| 目标环境 | `target: ES2023`，`lib: [ES2023, DOM, DOM.Iterable]`                                                                                    |
 | 模块     | `module: ESNext`，`moduleResolution: Bundler`，`moduleDetection: force`，`verbatimModuleSyntax`，`isolatedModules`，`resolveJsonModule` |
 | 严格检查 | `strict`，`noUncheckedIndexedAccess`，`noUnusedLocals`，`noUnusedParameters`，`noFallthroughCasesInSwitch`                              |
 | 不开启   | `exactOptionalPropertyTypes: false`                                                                                                     |
