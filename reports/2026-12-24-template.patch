@@ -1,0 +1,114 @@
+diff --git a/layers/http/src/api/http.ts b/layers/http/src/api/http.ts
+index f31561a..fc4ee0c 100644
+--- a/layers/http/src/api/http.ts
++++ b/layers/http/src/api/http.ts
+@@ -41,6 +41,8 @@ export const http = createHttp({
+   // 接口地址都以 /api 开头：开发时由 MSW 模拟（src/mocks/handlers.ts 里写 '/api/xxx'），
+   // 接真实后端时在 vite.config.ts 的 server.proxy 里把 /api 转发过去
+   prefix: '/api',
++  // 浏览器按当前页面解析相对地址，Node（测试）里的 Request 不认：写明以当前页面的源为准，两边行为一致
++  baseUrl: globalThis.location.origin,
+   getToken: () => handlers.getToken?.(),
+   onUnauthorized: (error) => handlers.onUnauthorized?.(error),
+   // 后端统一返回 { code, message, data } 时，传 unwrap 解包：接口函数拿到的就是 data，
+diff --git a/layers/knip/knip.config.ts b/layers/knip/knip.config.ts
+index 42342eb..16a473a 100644
+--- a/layers/knip/knip.config.ts
++++ b/layers/knip/knip.config.ts
+@@ -4,7 +4,13 @@
+ 
+ import type { KnipConfig } from 'knip'
+ 
+-import { existsSync } from 'node:fs'
++import { globSync, existsSync, readFileSync } from 'node:fs'
++
++/** 模板预装、业务代码还没用到的库：用上以后自动不再忽略 */
++const source = globSync('src/**/*.{ts,vue}')
++  .map((file) => readFileSync(file, 'utf8'))
++  .join('\n')
++const unusedPresets = ['@ruleo/frame', 'es-toolkit'].filter((name) => !source.includes(`'${name}'`))
+ 
+ const config: KnipConfig = {
+   workspaces: {
+@@ -27,9 +33,8 @@ const config: KnipConfig = {
+         '@ruleo/lefthook-config',
+         // 共享 hooks 里的密钥检查（@ruleo/lefthook-config 的 src/scripts/secrets.sh）调用它
+         'secretlint',
+-        // 模板预装的库，写业务代码时直接用，不要另装同类的库（见 AGENTS.md）。项目里用上之后 Knip 会提示删掉这两条
+-        '@ruleo/frame',
+-        'es-toolkit',
++        // 模板预装的库，写业务代码时直接用，不要另装同类的库（见 AGENTS.md）
++        ...unusedPresets,
+       ],
+     },
+   },
+diff --git a/templates/vue-app/AGENTS.md b/templates/vue-app/AGENTS.md
+index 5092f46..30ea7cd 100644
+--- a/templates/vue-app/AGENTS.md
++++ b/templates/vue-app/AGENTS.md
+@@ -145,12 +145,12 @@ const { t } = useI18n()
+ 
+ ## 工具函数
+ 
+-- 能用原生 API 的直接用原生（数组、对象、字符串的方法，`structuredClone`、`Object.groupBy` 等）
+-- 原生没有的（`debounce`、`throttle`、`isEqual`、`pick` 等）用 `es-toolkit`，不要自己手写，也不要装 lodash：`pnpm lint` 会拦下 lodash、lodash-es、underscore、ramda 和 `es-toolkit/compat`
++- 能用原生 API 的直接用原生（数组、对象、字符串的方法，`toSorted`、`structuredClone` 等，到 ES2023 为止）
++- 原生没有的（`debounce`、`throttle`、`isEqual`、`pick`、`groupBy` 等）用 `es-toolkit`，不要自己手写，也不要装 lodash：`pnpm lint` 会拦下 lodash、lodash-es、underscore、ramda 和 `es-toolkit/compat`
+ 
+ ## 代码约定
+ 
+-- `.vue` 用 `<script setup lang="ts">`
++- `.vue` 用 `<script setup lang="ts">`，每个 prop 上面写一行 `/** 说明 */`
+ - 只用命名导出，`export default` 只在配置文件和 `.vue` 里出现
+ - 用 `@/` 引用 `src/`，类型导入用 `import type`
+ - 测试和源文件放在一起：`Xxx.vue` 旁边放 `Xxx.test.ts`，页面 `index.vue` 旁边放 `index.test.ts`（Vitest + Vue Test Utils）。测试的默认配置来自 `vite.config.ts` 里 `conventions()` 的 `testing` 选项，要改测试配置就写在 `vite.config.ts` 的 `test` 字段，不要另建 `vitest.config.ts`。用到 TanStack Query 的组件，测试里每个用例新建一个 `QueryClient`（`retry: false`），通过 `VueQueryPlugin` 装上
+@@ -161,7 +161,7 @@ const { t } = useI18n()
+ - `pnpm knip` 报没人用的文件、导出或依赖：删掉它们；只在同一文件里用到的导出，去掉 `export`。不要为了通过检查在 `knip.config.ts` 里加忽略，也不要给导出加 JSDoc 的 `@public`（Knip 不报带它的导出，只有 `src/api/http.ts` 里模板预留的出口用它）
+ - Git hooks 失败时按输出的第一行修改，**不要用 `--no-verify` 或 `LEFTHOOK=0` 跳过**
+ - 提交被 `risky-paths` 拦下（改了关键配置）：先尝试去掉这些改动；确实需要的，停下来把清单和理由告诉用户，由用户运行 `approve`，**不要自己运行**
+-- 提交信息用 Conventional Commits（`feat:` / `fix:` / `docs:` …）
++- 提交信息用 Conventional Commits（`feat:` / `fix:` / `docs:` …）；要写正文时空一行、用 `- ` 列表、最多 5 条；不加 `Co-Authored-By` 之类的署名行
+ - 提交历史保持一条直线：同步主分支用 `git fetch origin && git rebase origin/main`，**不要 `git merge`**；分支里有合并提交时，推送会被 `linear-history` 拦下，照同样的命令 rebase。rebase 之后要强推的，先告诉用户，用 `--force-with-lease`，不用 `--force`
+ 
+ ## 依赖
+diff --git a/templates/vue-app/eslint.config.ts b/templates/vue-app/eslint.config.ts
+index 8b06f46..445ad33 100644
+--- a/templates/vue-app/eslint.config.ts
++++ b/templates/vue-app/eslint.config.ts
+@@ -1,8 +1,19 @@
+ import { defineConfig } from '@ruleo/eslint-config'
+ 
+ // tanstackQuery：检查 queryKey 漏写依赖等 TanStack Query 的用法
+-export default defineConfig({
+-  tsconfigRootDir: import.meta.dirname,
+-  vue: true,
+-  tanstackQuery: true,
+-})
++export default defineConfig(
++  { tsconfigRootDir: import.meta.dirname, vue: true, tanstackQuery: true },
++  {
++    // DTO、接口 mock 和测试数据的字段名由后端决定：不查命名，允许 null
++    files: ['src/api/**/*.ts', 'src/mocks/**/*.ts', 'src/**/*.test.ts'],
++    rules: { '@typescript-eslint/naming-convention': 'off', 'unicorn/no-null': 'off' },
++  },
++  {
++    // 这几条要求 ES2024 以上的 API，超出支持的浏览器范围
++    rules: {
++      'unicorn/prefer-set-methods': 'off',
++      'unicorn/prefer-iterator-to-array': 'off',
++      'unicorn/prefer-promise-with-resolvers': 'off',
++    },
++  },
++)
+diff --git a/templates/vue-app/tsconfig.json b/templates/vue-app/tsconfig.json
+index 0889de3..6e81340 100644
+--- a/templates/vue-app/tsconfig.json
++++ b/templates/vue-app/tsconfig.json
+@@ -1,6 +1,7 @@
+ {
+   "extends": "@ruleo/ts-config/vue-app.json",
+   "compilerOptions": {
++    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+     "paths": { "@/*": ["./src/*"] },
+     // 写 types 会整个替换 vue-app.json 里的列表，前两项要保留；第三项是 __APP_METADATA__ 的类型
+     "types": ["vite/client", "vitest/globals", "@ruleo/vite-config/client"]
