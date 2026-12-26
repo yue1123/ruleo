@@ -1,6 +1,6 @@
 /**
- * 把组合好的模板写进目标目录：根目录 package.json 的 name 改成项目名、记下模板来源（`ruleo.template`），
- * 依赖按字母排序。
+ * 把组合好的模板写进目标目录：根目录 package.json 的 name 改成项目名、依赖按字母排序，
+ * 模板来源写进 ruleo.config.ts（见 provenance.ts）。
  */
 
 import path from 'node:path'
@@ -11,9 +11,9 @@ import type { SourceOrigin } from './source.ts'
 
 import { isRecord } from './json.ts'
 import { TemplateError } from './errors.ts'
-import { provenanceOf, PROVENANCE_KEY } from './provenance.ts'
 import { PACKAGE_JSON, compareStrings, composeTemplate } from './compose.ts'
 import { runGitOrThrow, isInsideWorkTree, assertGitAvailable } from './git.ts'
+import { provenanceOf, projectConfig, PROJECT_CONFIG_FILE } from './provenance.ts'
 
 export interface GenerateOptions {
   /** 模板仓库根目录 */
@@ -25,7 +25,7 @@ export interface GenerateOptions {
   targetDirectory: string
   /** 不用进程的 cwd：库里的路径都按调用方给的解析 */
   cwd: string
-  /** 模板仓库拉到的是哪一份（FetchedSource.origin），和模板名、层一起记进根目录 package.json 的 ruleo.template */
+  /** 模板仓库拉到的是哪一份（FetchedSource.origin），和模板名一起写进 ruleo.config.ts 的 template */
   origin?: SourceOrigin
 }
 
@@ -108,13 +108,22 @@ export function renderTemplate(options: RenderOptions): Map<string, Buffer> {
   const { files, packageJsons } = composeTemplate(templateRoot, template, templateFiles)
   const output = new Map(files)
   for (const [file, packageJson] of packageJsons) {
-    const finalized =
-      file === PACKAGE_JSON
-        ? withProvenance({ ...packageJson, name: projectName }, template, origin)
-        : packageJson
+    const finalized = file === PACKAGE_JSON ? { ...packageJson, name: projectName } : packageJson
     output.set(file, packageJsonContent(finalized))
   }
+  const config = projectConfig(provenanceOf(template, origin), {
+    existing: files.get(PROJECT_CONFIG_FILE)?.toString('utf8'),
+    hasCli: isInstalled(packageJsons.get(PACKAGE_JSON), '@ruleo/cli'),
+  })
+  output.set(PROJECT_CONFIG_FILE, Buffer.from(config))
   return output
+}
+
+function isInstalled(packageJson: Record<string, unknown> | undefined, name: string): boolean {
+  return ['dependencies', 'devDependencies'].some((field) => {
+    const dependencies = packageJson?.[field]
+    return isRecord(dependencies) && Object.hasOwn(dependencies, name)
+  })
 }
 
 /** 写进文件的样子：name 在最前面，依赖排序，两格缩进 */
@@ -151,20 +160,6 @@ export function checkTargetDirectory(directory: string, cwd: string): void {
   }
   if (entries.length > 0) {
     throw new TemplateError(`${directory} 不是空目录，换一个目录名或先清空它。`)
-  }
-}
-
-/** 模板自己在 package.json 里写了 ruleo 的其他设置时保留，只加上 template */
-function withProvenance(
-  packageJson: Record<string, unknown>,
-  template: Template,
-  origin: SourceOrigin = {},
-): Record<string, unknown> {
-  const section = packageJson[PROVENANCE_KEY]
-  const others = isRecord(section) ? section : {}
-  return {
-    ...packageJson,
-    [PROVENANCE_KEY]: { ...others, template: provenanceOf(template, origin) },
   }
 }
 

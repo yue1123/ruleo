@@ -25,6 +25,9 @@ export function unicorn(): Config[] {
           {
             cases: { kebabCase: true, pascalCase: true, camelCase: true },
             ignore: [String.raw`^[A-Z]+\..*$`],
+            // 测试目录的通用名字，末尾的下划线过不了命名检查。不写进 ignore：那样目录里的文件名也不查了
+            // 选项收正则，生成的类型却没写上 RegExp
+            directoryRoots: [/(?:^|\/)__tests__$/ as RegExp & Record<string, unknown>],
           },
         ],
         'unicorn/import-style': 'off',

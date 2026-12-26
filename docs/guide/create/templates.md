@@ -54,6 +54,7 @@ ruleo 自己的模板仓库里，`templates.json` 现在是这样：
         "base",
         "eslint",
         "stylelint",
+        "tailwind",
         "depcheck",
         "knip",
         "i18n",
@@ -77,7 +78,7 @@ CLI 按 `layers` 的顺序依次叠加 `layers/<层>/` 下的文件，最后叠�
 flowchart TB
   subgraph layers["layers/：按 layers 的顺序叠加"]
     direction LR
-    base --> eslint --> stylelint --> depcheck --> knip --> vitest --> msw --> http --> e2e
+    base --> eslint --> stylelint --> tailwind --> depcheck --> knip --> vitest --> msw --> http --> e2e
   end
   layers --> tpl["templates/vue-app"] --> out[生成的项目]
   class tpl ghHit
@@ -99,7 +100,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 两种情况都直接报错，不让后面的覆盖前面的：静默覆盖的话，你改了一个层，却可能发现某个模板根本没用上你的改动。
 
-生成之后，根目录 `package.json` 的 `name` 会改成项目名，依赖按字母排序。除此之外 CLI 不改写任何内容。
+生成之后，根目录 `package.json` 的 `name` 会改成项目名，依赖按字母排序，并把 [模板来源](/reference/create#provenance) 写进 `ruleo.config.ts`：模板没带这个文件就新建，带了就加在最前面。除此之外 CLI 不改写任何内容。
 
 ::: info 为什么用层，不用带条件语法的模板文件
 层里的每个文件都是普通文件，能直接 lint、做类型检查。EJS 那样的条件模板本身不是合法代码，写错了要生成项目后才发现。详见 [架构决策：创建项目](/design/decisions/create)。
@@ -123,18 +124,19 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 好几个模板都要、但内容各不相同的文件（比如 `.vscode/extensions.json`，Vue 模板推荐 Vue 扩展），由各模板自己提供。能写成通用的就放进层：`.vscode/settings.json` 把 Vue、React 的文件类型都列上，放在 `base` 层，所有模板共用一份。
 
-::: details 现有的十个层各带什么
+::: details 现有的十一个层各带什么
 
 | 层          | 内容                                                                                                                                                                                                                                                                                         |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `base`      | TypeScript、ruleo（`@ruleo/cli`）的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）；`.vscode/settings.json`（保存时修复、格式化，文件树里折叠配置文件） |
 | `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                                                          |
 | `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                                                  |
+| `tailwind`  | Tailwind CSS v4 和它的 Vite 插件、`@ruleo/tailwind-utilities`，`src/style.css`（入口和颜色）。用它的模板要在 `vite.config.ts` 加 `tailwindcss()`、在 `eslint.config.ts` 写 `tailwind`、在 `main.ts` 引入样式                                                                                 |
 | `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                                                  |
 | `knip`      | Knip 的依赖和 `knip` 脚本、`knip.config.ts`；`verify` 里跑 `pnpm knip` 写在模板的 `package.json` 里                                                                                                                                                                                          |
 | `i18n`      | x18n（`@x18n/cli`）的依赖和 `i18n` 脚本（`x18n check`）；`verify` 里跑 `pnpm i18n` 写在模板的 `package.json` 里。i18n 库、`x18n.config.json`（用哪个预设、语言文件在哪）和语言文件按框架写在模板里                                                                                           |
 | `vitest`    | Vitest、jsdom、jest-dom 的依赖，`test`、`test:repeat` 脚本；`src/test-setup.ts` 由各模板自己写                                                                                                                                                                                               |
-| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                                                       |
+| `msw`       | MSW 的依赖、`src/mocks/`（开发用的 worker、测试用的 server；`handlers.ts` 由各模板自己写）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                                   |
 | `http`      | 请求层：本地包 `packages/http`（`@local/http`，基于 ky，带测试）、应用对它的依赖、`src/api/http.ts`（本项目的请求实例）。用它的模板要在 `.dependency-cruiser.ts` 写 `httpPackage`、在入口接上 QueryClient，见 [架构决策：请求层](/design/decisions/http-layer)                               |
 | `e2e`       | 用真实浏览器跑的测试：Playwright 的依赖、`test:e2e` 脚本、`playwright.config.ts`、`e2e/smoke.test.ts`；`verify` 里跑 `pnpm test:e2e` 写在模板的 `package.json` 里。页面地址从 `src/route-map.d.ts` 读，用它的模板要开约定式路由，见 [架构决策：真实浏览器冒烟测试](/design/decisions/e2e)    |
 
@@ -169,13 +171,16 @@ node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --s
 3. `pnpm build` 成功
 4. `pnpm dev` 打开页面，浏览器控制台没有报错
 
-### 3. 同步文档 {#docs}
+### 3. 同步说明和文档 {#docs}
+
+改了代码的写法（请求、文案、测试、目录），同步模板 `docs/` 里对应的一篇，和生成器。`AGENTS.md` 每次对话都整份加载，只放命令、必须遵守的规则和索引，具体写法放进 `docs/`。
 
 改了模板里的配置文件，要同步更新文档站的 [认识生成的项目](../project) 和对应工具的概览页：它们原样展示模板里的文件。
 
 ## 容易踩的坑 {#pitfalls}
 
 - **Vue 模板的 tsconfig 要显式包含 `.vue`。** `"include": ["src"]` 匹配不到 `.vue` 文件，启动、测试、构建时都会报错，要加上 `"src/**/*.vue"`，见 [处理 Vite 报错](../vite/fixing#vue-include)
+- **`tsconfig.json` 只做入口。** 配置文件和 `e2e/` 归 `tsconfig.node.json`，新加的配置文件要写进它的 `include`，否则编辑器里会报找不到 `process`、`node:fs`
 - **应用内的导入不要带 `.ts` 后缀。** 应用的 tsconfig 没有开 `allowImportingTsExtensions`，写 `@/router/index.ts` 会让类型检查失败，写成 `@/router`
 - **用 `vitest` 层的模板要自己写 `src/test-setup.ts`。** `conventions()` 默认加载这个文件（`testing` 选项），文件不存在时测试直接报错。它放在模板里而不是 `vitest` 层：用了 `msw` 层的模板要在里面启动 mock server，没用的不需要
 - **模板里至少要有一个测试文件。** 没有测试时 `vitest run` 会失败，`pnpm verify` 跟着失败

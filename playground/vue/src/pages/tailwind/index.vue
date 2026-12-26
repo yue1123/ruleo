@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import HitAreaDemo from './components/HitAreaDemo.vue'
-import I18nImageDemo from './components/I18nImageDemo.vue'
+import HitAreaDemo from './components/HitAreaDemo/index.vue'
+import I18nImageDemo from './components/I18nImageDemo/index.vue'
 </script>
 
 <template>

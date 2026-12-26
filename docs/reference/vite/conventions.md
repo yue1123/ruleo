@@ -410,12 +410,12 @@ conventions({ i18nImages: { defaultLang: 'en' } }) // 主语言是英文的项�
 
 **做了什么**：给 `test` 字段补上四个默认值：
 
-| 字段          | 默认值                       | 为什么                                                                |
-| ------------- | ---------------------------- | --------------------------------------------------------------------- |
-| `environment` | `'jsdom'`                    | 组件测试需要 DOM；jsdom 和浏览器的行为最接近，社区资料也最多          |
-| `globals`     | `true`                       | 测试里直接写 `describe`、`it`、`expect`，和 Jest 的写法一致           |
-| `include`     | `['src/**/*.test.{ts,tsx}']` | 测试和源文件放在一起：`Button.tsx` 旁边放 `Button.test.tsx`           |
-| `setupFiles`  | `['./src/test-setup.ts']`    | 每个测试文件之前运行，通常用来引入 `@testing-library/jest-dom` 的断言 |
+| 字段          | 默认值                       | 为什么                                                                                        |
+| ------------- | ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `environment` | `'jsdom'`                    | 组件测试需要 DOM；jsdom 和浏览器的行为最接近，社区资料也最多                                  |
+| `globals`     | `true`                       | 测试里直接写 `describe`、`it`、`expect`，和 Jest 的写法一致                                   |
+| `include`     | `['src/**/*.test.{ts,tsx}']` | 测试放在源文件旁边的 `__tests__/`，见 [测试放在哪](/reference/eslint/ruleset#tests-directory) |
+| `setupFiles`  | `['./src/test-setup.ts']`    | 每个测试文件之前运行，通常用来引入 `@testing-library/jest-dom` 的断言                         |
 
 `environment: 'jsdom'` 需要项目自己安装 `jsdom`；`globals: true` 需要在 tsconfig 的 `types` 里加 `vitest/globals`，否则编辑器不认识 `it`、`expect`（见 [接入项目](/guide/vite/setup#types)）。
 

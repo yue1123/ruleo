@@ -61,35 +61,31 @@ const VUE: ProjectSpec = {
         name: 'src',
         node: 'src',
         children: [
-          { name: 'api', node: 'src-api', children: names('http.test.ts', 'http.ts') },
-          {
-            name: 'components',
-            node: 'src-components',
-            children: names('ToastList.test.ts', 'ToastList.vue'),
-          },
+          { name: 'api', node: 'src-api', children: names('greeting.ts', 'http.ts') },
           {
             name: 'composables',
             node: 'src-composables',
-            children: names('error-message.test.ts', 'error-message.ts', 'useToast.ts'),
+            children: names('useGreeting.ts'),
           },
           {
             name: 'locales',
             node: 'src-locales',
-            children: names('en.json', 'index.ts', 'zh.json'),
+            children: names('__tests__/', 'lang/', 'index.ts'),
           },
           {
             name: 'mocks',
             node: 'src-mocks',
             children: names('browser.ts', 'handlers.ts', 'server.ts'),
           },
-          { name: 'pages', node: 'src-pages', children: names('index.test.ts', 'index.vue') },
+          { name: 'pages', node: 'src-pages', children: names('__tests__/', 'index.vue') },
           { name: 'router', node: 'src-router', children: names('index.ts') },
+          { name: 'types', node: 'src-types', children: names('greeting.ts') },
           { name: 'App.vue', node: 'src-app' },
           { name: 'environment.d.ts', node: 'src-environment' },
           { name: 'main.ts', node: 'src-main' },
           { name: 'route-map.d.ts', node: 'src-route-map' },
+          { name: 'style.css', node: 'src-style' },
           { name: 'test-setup.ts', node: 'src-test-setup' },
-          { name: 'vue-query.d.ts', node: 'src-vue-query' },
         ],
       },
       {
@@ -97,6 +93,7 @@ const VUE: ProjectSpec = {
         node: 'http',
         children: names(
           'src/',
+          'test/',
           'eslint.config.ts',
           'package.json',
           'tsconfig.json',
@@ -104,6 +101,19 @@ const VUE: ProjectSpec = {
         ),
       },
       { name: 'e2e', node: 'e2e', children: names('smoke.test.ts') },
+      {
+        name: 'docs',
+        node: 'docs',
+        children: names(
+          'checks.md',
+          'dependencies.md',
+          'http.md',
+          'i18n.md',
+          'pages.md',
+          'styling.md',
+          'testing.md',
+        ),
+      },
       { name: '.vscode', node: 'vscode', children: names('extensions.json', 'settings.json') },
       { name: '.dependency-cruiser.ts', node: 'depcruise' },
       { name: '.env', node: 'env' },
@@ -122,8 +132,10 @@ const VUE: ProjectSpec = {
       { name: 'package.json', node: 'package-json' },
       { name: 'playwright.config.ts', node: 'playwright' },
       { name: 'pnpm-workspace.yaml', node: 'pnpm-workspace' },
+      { name: 'ruleo.config.ts', node: 'ruleo-config' },
       { name: 'stylelint.config.ts', node: 'stylelint' },
       { name: 'tsconfig.json', node: 'tsconfig' },
+      { name: 'tsconfig.app.json', node: 'tsconfig-app' },
       { name: 'tsconfig.node.json', node: 'tsconfig-node' },
       { name: 'vite.config.ts', node: 'vite' },
       { name: 'x18n.config.json', node: 'x18n' },
@@ -136,7 +148,7 @@ const VUE: ProjectSpec = {
       color: 'green',
       nodes: ['cmd-create', 'template-repo'],
     },
-    { ...PRESETS, nodes: [...PRESETS.nodes, 'frame'] },
+    { ...PRESETS, nodes: [...PRESETS.nodes, 'frame', 'tailwind-utilities'] },
     GATES,
     {
       label: '哪些命令用到它',
@@ -169,7 +181,7 @@ const VUE: ProjectSpec = {
         },
       ],
       summary:
-        '代码按层放，依赖只能从上往下，越界的引用会被依赖检查拦下。刚生成时只有用得到的几个目录，components/、composables/、stores/ 这些用到时再建。',
+        '代码按层放，依赖只能从上往下，越界的引用会被依赖检查拦下。刚生成时只有起始页用得到的几个目录，components/、stores/、utils/ 这些用到时再建。',
       links: [
         { text: '业务代码放在哪', href: '/guide/project#src' },
         { text: '分层表', href: '/reference/depcheck/vue#layers' },
@@ -177,24 +189,24 @@ const VUE: ProjectSpec = {
     },
     'src-test-setup': {
       summary:
-        '给测试加上 DOM 断言，让测试里能上传文件，并用 src/mocks/ 模拟接口。测试里没写 mock 的请求直接失败。',
+        '给测试加上 DOM 断言，让测试里能上传文件，加载中文文案，并用 src/mocks/ 模拟接口。测试里没写 mock 的请求直接失败。',
     },
     eslint: {
       code: {
         title: 'eslint.config.ts',
-        text: "import { defineConfig } from '@ruleo/eslint-config'\n\nexport default defineConfig({\n  tsconfigRootDir: import.meta.dirname,\n  vue: true,\n  tanstackQuery: true,\n})",
+        text: "import { defineConfig } from '@ruleo/eslint-config'\n\nexport default defineConfig({\n  tsconfigRootDir: import.meta.dirname,\n  vue: true,\n  tailwind: { entryPoint: 'src/style.css' },\n  tanstackQuery: true,\n})",
       },
     },
     depcruise: {
       code: {
         title: '.dependency-cruiser.ts',
-        text: "import { defineConfig } from '@ruleo/depcruise-config'\n\nexport default defineConfig({\n  framework: 'vue',\n  httpPackage: 'packages/http',\n})",
+        text: "import { defineConfig } from '@ruleo/depcruise-config'\n\nexport default defineConfig({\n  framework: 'vue',\n  tsConfig: 'tsconfig.app.json',\n  httpPackage: 'packages/http',\n})",
       },
     },
     vite: {
       code: {
         title: 'vite.config.ts',
-        text: "/// <reference types=\"vitest/config\" />\nimport { msw } from 'msw/vite'\nimport { defineConfig } from 'vite'\nimport vue from '@vitejs/plugin-vue'\n\nimport { conventions } from '@ruleo/vite-config'\n\nexport default defineConfig({\n  define: {\n    __VUE_I18N_FULL_INSTALL__: false,\n    __VUE_I18N_LEGACY_API__: false,\n    __INTLIFY_PROD_DEVTOOLS__: false,\n  },\n  plugins: [\n    vue(),\n    conventions({ fileRoutes: true }),\n    { ...msw({ mode: 'worker-only' }), apply: 'serve' },\n  ],\n})",
+        text: "/// <reference types=\"vitest/config\" />\nimport { msw } from 'msw/vite'\nimport { defineConfig } from 'vite'\nimport vue from '@vitejs/plugin-vue'\nimport tailwindcss from '@tailwindcss/vite'\n\nimport { conventions } from '@ruleo/vite-config'\n\nexport default defineConfig({\n  define: {\n    __VUE_I18N_FULL_INSTALL__: false,\n    __VUE_I18N_LEGACY_API__: false,\n    __INTLIFY_PROD_DEVTOOLS__: false,\n  },\n  plugins: [\n    vue(),\n    tailwindcss(),\n    conventions({ fileRoutes: true }),\n    { ...msw({ mode: 'worker-only' }), apply: 'serve' },\n  ],\n})",
       },
     },
   },
@@ -204,6 +216,18 @@ const VUE: ProjectSpec = {
       to: 'template-repo',
       kind: 'create',
       note: '项目里的文件都来自模板仓库的 vue-app 模板，创建以后就归项目自己改。',
+    },
+    {
+      from: 'cmd-upgrade-template',
+      to: 'ruleo-config',
+      kind: 'command',
+      note: 'ruleo upgrade-template 从 ruleo.config.ts 的 template 读出项目是用哪一版模板创建的。',
+    },
+    {
+      from: 'cmd-generate',
+      to: 'ruleo-config',
+      kind: 'command',
+      note: 'ruleo generate 从 ruleo.config.ts 的 template 找到模板仓库。',
     },
     {
       from: 'vite',
@@ -227,7 +251,7 @@ const VUE: ProjectSpec = {
       from: 'src-pages',
       to: 'src-locales',
       kind: 'code',
-      note: '页面上的文字写成 key，文案在 src/locales/ 里。',
+      note: '页面上的文字写成 key，文案在 src/locales/lang/ 里。',
     },
     {
       from: 'src-api',
@@ -257,25 +281,49 @@ const VUE: ProjectSpec = {
       from: 'src-main',
       to: 'src-locales',
       kind: 'code',
-      note: 'src/main.ts 安装 src/locales/ 里的 vue-i18n 实例。',
+      note: 'src/main.ts 安装 src/locales/ 里的 vue-i18n 实例，先下载中文文案再挂载。',
     },
     {
       from: 'src-main',
       to: 'src-api',
       kind: 'code',
-      note: 'src/main.ts 给 src/api/http.ts 注入 token 和登录失效后的处理。',
+      note: 'src/main.ts 的查询重试用请求层的 shouldRetry，由 src/api/http.ts 导出。',
+    },
+    {
+      from: 'src-pages',
+      to: 'src-composables',
+      kind: 'code',
+      note: '起始页的「Hello World」按钮调用 useGreeting.ts，点了才请求，显示接口返回的内容。',
+    },
+    {
+      from: 'src-composables',
+      to: 'src-api',
+      kind: 'code',
+      note: 'src/composables/ 用 TanStack Query 封装 src/api/ 里的请求函数。',
     },
     {
       from: 'src-main',
-      to: 'src-composables',
+      to: 'src-style',
       kind: 'code',
-      note: 'src/main.ts 在查询和修改失败时调用 useToast.ts 的 showError。',
+      note: 'src/main.ts 的第一行引入 src/style.css。',
     },
     {
-      from: 'src-app',
-      to: 'src-components',
+      from: 'tailwind-utilities',
+      to: 'src-style',
+      kind: 'config',
+      note: 'src/style.css 引入 @ruleo/tailwind-utilities，才能用 hit-* 类名。',
+    },
+    {
+      from: 'eslint',
+      to: 'src-style',
       kind: 'code',
-      note: 'src/App.vue 里放着 ToastList，错误提示显示在每个页面的顶部。',
+      note: 'eslint.config.ts 按 src/style.css 检查 Tailwind 的类名。',
+    },
+    {
+      from: 'tsconfig',
+      to: 'tsconfig-app',
+      kind: 'code',
+      note: 'tsconfig.json 用 references 指向 tsconfig.app.json 和 tsconfig.node.json，编辑器靠它找到每个文件归哪份管。',
     },
     {
       from: 'verify',
@@ -317,7 +365,7 @@ const VUE: ProjectSpec = {
       from: 'x18n',
       to: 'src-locales',
       kind: 'code',
-      note: 'x18n.config.json 写明文案在 src/locales/，以中文为准。',
+      note: 'x18n.config.json 写明文案在 src/locales/lang/，以中文为准。',
     },
     {
       from: 'pnpm-workspace',
@@ -336,6 +384,12 @@ const VUE: ProjectSpec = {
       to: 'agents-md',
       kind: 'code',
       note: 'CLAUDE.md 里只有一行，引用 AGENTS.md。',
+    },
+    {
+      from: 'agents-md',
+      to: 'docs',
+      kind: 'code',
+      note: 'AGENTS.md 里有一张索引，指向 docs/ 里对应的那篇。',
     },
   ],
 }

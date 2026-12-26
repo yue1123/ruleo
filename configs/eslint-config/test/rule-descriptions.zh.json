@@ -1055,6 +1055,14 @@
     "en": "Validates that useMemos always return a value and that the result of the useMemo is used by the component/hook. See [`useMemo()` docs](https://react.dev/reference/react/useMemo) for more information.",
     "zh": "确保 `useMemo` 总是返回值，且其结果被组件或 Hook 使用"
   },
+  "ruleo/component-directory": {
+    "en": "Require each component to be a PascalCase directory whose root component is `index.vue`",
+    "zh": "组件是一个目录，目录名就是组件名（大驼峰），根组件是里面的 `index.vue`；`src/` 下的 `components/` 都检查"
+  },
+  "ruleo/tests-directory": {
+    "en": "Require test files under `src/` to live in a `__tests__` directory",
+    "zh": "`src/` 里的测试放进源文件旁边的 `__tests__/`，不和源文件平铺在一起"
+  },
   "ruleo/router-view-in-parent-route": {
     "en": "Require `<RouterView>` in a file-based route that has a directory of child routes with the same name",
     "zh": "约定式路由里，旁边有同名子路由目录的页面文件（如 `users.vue` 和 `users/`）必须写 `<RouterView>`，否则子页面是空白"

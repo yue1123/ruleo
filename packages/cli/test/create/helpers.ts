@@ -2,7 +2,9 @@
  * create 的用例共用：临时的模板仓库（templates.json + 层 + 模板），拉取走真实的 @ruleo/templates，不 mock。
  */
 
+import path from 'node:path'
 import { expect } from 'vitest'
+import { pathToFileURL } from 'node:url'
 
 import type { FileContent } from '../helpers.ts'
 
@@ -43,6 +45,15 @@ export function templateRepository(
   const root = project(files)
   if (shouldCommit) commitAll(root)
   return root
+}
+
+/** 项目的 ruleo.config.ts 里记下的模板来源。每次重新加载：升级前后内容不一样 */
+export async function templateOf(directory: string): Promise<Record<string, string> | undefined> {
+  const { href } = pathToFileURL(path.join(directory, 'ruleo.config.ts'))
+  const { default: config } = (await import(`${href}?${String(Math.random())}`)) as {
+    default: { template?: Record<string, string> }
+  }
+  return config.template
 }
 
 /** 不在任何 git 仓库、pnpm 工作区里的空目录 */

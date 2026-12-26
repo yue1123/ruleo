@@ -94,3 +94,7 @@ my-app/                  根目录仍然是 Vue 应用
 ### 2026-12-25：提示文案由应用翻译 {#messages}
 
 `RequestError` 的默认 `message` 原先是中文提示，`main.ts` 直接拿来显示，应用切到英文后提示仍是中文。包里只放机制，不该有界面文案：默认 `message` 改成给日志和错误上报看的简短英文（`HTTP 503`、`Request timed out`），给用户看的由模板的 `src/composables/error-message.ts` 按 `kind` 从语言文件里取。`business` 不变，显示后端给的提示。
+
+### 2026-12-26：应用里只留最小的实例 {#lean}
+
+模板的 `src/api/http.ts` 只剩地址前缀，`main.ts` 只剩查询的重试。token、401、解包、错误提示、上传都是 `packages/http` 已经支持的，但每个项目不一样，预先接好的那一版多半要改掉。写法放在项目的 `docs/http.md`。包本身不变，测试从 `src/` 挪到 `test/`。

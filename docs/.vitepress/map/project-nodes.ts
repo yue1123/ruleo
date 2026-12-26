@@ -35,7 +35,8 @@ export const PROJECT_NODES: NodeView[] = [
     icon: 'folder',
     label: 'src/locales/',
     caption: '界面文案',
-    summary: '每种语言一个 JSON，以中文为准。不要手改，用 x18n 的命令增删改。',
+    summary:
+      '每种语言一个 JSON，放在 lang/，以中文为准，用到时才下载。不要手改，用 x18n 的命令增删改。',
     links: [{ text: '界面文案', href: '/guide/project#i18n' }],
   },
   {
@@ -45,7 +46,7 @@ export const PROJECT_NODES: NodeView[] = [
     label: 'src/api/',
     caption: '请求函数',
     summary:
-      '接口函数放在这里，默认直接返回后端的数据，需要时处理。http.ts 是本项目的请求实例：接口前缀、token 和解包。只有这一层能引用请求层。',
+      '接口函数放在这里，默认直接返回后端的数据，需要时处理。http.ts 是本项目的请求实例，接口前缀、token 和解包都写在里面。只有这一层能引用请求层。',
     links: [
       { text: '接口数据和 mock', href: '/guide/project#data' },
       { text: '请求层', href: '/guide/project#http' },
@@ -71,7 +72,7 @@ export const PROJECT_NODES: NodeView[] = [
     label: 'src/composables/',
     caption: '组合式函数，业务逻辑',
     summary:
-      '服务端数据在这里用 TanStack Query 封装成 useXxx。模板自带的 useToast.ts 用来显示错误提示。',
+      '服务端数据在这里用 TanStack Query 封装成 useXxx。模板自带的 useGreeting.ts 是起始页的请求示例。',
     links: [{ text: '每一层能引用谁', href: '/reference/depcheck/vue#layers' }],
   },
   {
@@ -135,7 +136,7 @@ export const PROJECT_NODES: NodeView[] = [
     icon: 'typescript',
     label: 'src/main.ts',
     caption: '入口',
-    summary: '安装插件，设置请求的全局错误提示和重试，开发环境按开关启动 mock。',
+    summary: '安装插件，设置查询的重试，下载文案，开发环境按开关启动 mock。',
     links: [{ text: '接口数据和 mock', href: '/guide/project#data' }],
   },
   {
@@ -157,13 +158,13 @@ export const PROJECT_NODES: NodeView[] = [
     links: [{ text: '页面和路由', href: '/guide/project#pages' }],
   },
   {
-    id: 'src-vue-query',
+    id: 'src-style',
     shape: 'file',
-    icon: 'typescript',
-    label: 'src/vue-query.d.ts',
-    caption: 'TanStack Query 的 meta 类型',
-    summary: '给查询和修改的 meta 加上 silent：写了它，失败时不显示全局的错误提示。',
-    links: [{ text: '请求层', href: '/guide/project#http' }],
+    icon: 'tailwind',
+    label: 'src/style.css',
+    caption: 'Tailwind 的入口和颜色',
+    summary: '引入 Tailwind 和热区工具类。深色背景、文字颜色和常用色写成 @theme 变量。',
+    links: [{ text: 'Tailwind', href: '/guide/project#tailwind' }],
   },
   {
     id: 'src-test-setup',
@@ -176,6 +177,27 @@ export const PROJECT_NODES: NodeView[] = [
   },
 
   // ---- 配置文件 ----
+  {
+    id: 'tsconfig-app',
+    shape: 'file',
+    icon: 'typescript',
+    label: 'tsconfig.app.json',
+    caption: '管 src/',
+    summary: 'src/ 下的代码按浏览器环境检查，@/ 别名也写在这里。',
+    links: [{ text: 'TypeScript 配置', href: '/guide/typescript' }],
+  },
+  {
+    id: 'ruleo-config',
+    shape: 'file',
+    icon: 'typescript',
+    label: 'ruleo.config.ts',
+    caption: 'ruleo 的配置',
+    summary: '写着项目来自哪个模板，generate、upgrade-template 都读它。插件、脚本说明也写在这里。',
+    links: [
+      { text: '项目记下了自己从哪来', href: '/guide/create/#provenance' },
+      { text: '能写哪些配置', href: '/cli/plugin-api#config' },
+    ],
+  },
   {
     id: 'tsconfig-node',
     shape: 'file',
@@ -219,6 +241,16 @@ export const PROJECT_NODES: NodeView[] = [
       { text: '用真实浏览器检查', href: '/guide/project#e2e' },
       { text: '为什么需要它', href: '/design/decisions/e2e' },
     ],
+  },
+  {
+    id: 'docs',
+    shape: 'file',
+    icon: 'folder',
+    label: 'docs/',
+    caption: '各类代码怎么写',
+    summary:
+      '请求、文案、页面、样式、测试、依赖、检查各一篇，AGENTS.md 里有索引，agent 做到哪类事才读哪篇。写法变了直接改。',
+    links: [{ text: '给 AI agent 的说明', href: '/guide/project#agents' }],
   },
   {
     id: 'vscode',

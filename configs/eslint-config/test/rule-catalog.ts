@@ -34,6 +34,7 @@ const FILE_KIND_LABELS: Record<FileKindId, string> = {
   tsx: 'TSX',
   vue: 'Vue',
   vuePage: 'Vue 页面',
+  vueComponent: 'Vue 组件',
   js: 'JS',
   dts: '.d.ts',
   cjs: 'CJS',

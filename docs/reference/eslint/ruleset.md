@@ -170,3 +170,35 @@ users.vue 旁边有同名目录 users/，约定式路由把 users.vue 当成 use
 ```
 
 `users/` 里只有 `components/` 时不算有子路由（约定是用路由插件的 `exclude` 把 `components/` 排除出路由）。只检查 `src/pages/`、`src/views/` 下的 `.vue`，和[依赖检查的页面约定](/reference/depcheck/vue#vue)一致。
+
+### 组件目录 {#vue-components}
+
+`ruleo/component-directory`：组件是一个目录，目录名就是组件名，根组件是里面的 `index.vue`。所有组件一个样子，拆出来的部分和测试都有地方放：
+
+```
+src/components/
+  UserCard/
+    index.vue        根组件
+    Header.vue       拆出来的部分，可以没有
+    __tests__/
+```
+
+| 写法                                                | 报错                                      |
+| --------------------------------------------------- | ----------------------------------------- |
+| `components/UserCard.vue`                           | `把 UserCard.vue 挪成 UserCard/index.vue` |
+| `components/UserCard/` 里有 `.vue` 没有 `index.vue` | `在 UserCard/ 里加上根组件 index.vue`     |
+| `components/userCard/index.vue`                     | `把目录 userCard/ 改名成 UserCard/`       |
+
+目录里除了 `index.vue` 放什么不限制。检查 `src/` 下所有 `components/` 里的 `.vue`，包括页面旁边的；不在 `src/` 里的不管。
+
+引用时要写全 `@/components/UserCard/index.vue`：Vite 和 TypeScript 都不会自动补上 `index.vue`。文件都叫 `index.vue`，Vue 的警告里组件名会显示成 `<Index>`，可以在组件里写 `defineOptions({ name: 'UserCard' })`，用生成器新建的组件已经写好。
+
+## 测试放在哪 {#tests-directory}
+
+`ruleo/tests-directory`：`src/` 里的测试放进源文件旁边的 `__tests__/`，不和源文件平铺：
+
+```
+把 http.test.ts 挪到旁边的 __tests__/http.test.ts：src/ 里的测试不和源文件平铺在一起。挪完把里面的 ./ 导入改成 ../
+```
+
+包自己的 `test/` 目录不在 `src/` 里，不受影响。目录名的检查（`unicorn/filename-case`）放行了 `__tests__`，里面的文件名照常检查。

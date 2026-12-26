@@ -11,10 +11,14 @@ export const GLOB_SOURCES = [GLOB_JS, GLOB_JSX, GLOB_TS, GLOB_TSX]
 export const GLOB_VUE_PAGES = '**/src/{pages,views}/**/*.vue'
 /** 页面拆出来的组件所在的目录，不生成路由 */
 export const GLOB_COMPONENTS = '**/components/**'
+/** 源码目录下 components/ 里的 .vue：组件，包括页面旁边的 components/ */
+export const GLOB_VUE_COMPONENTS = '**/src/**/components/**/*.vue'
 export const GLOB_DTS = '**/*.d.{ts,mts,cts}'
 export const GLOB_CJS = '**/*.cjs'
 export const GLOB_SCRIPTS_DIR = '**/scripts/**'
 export const GLOB_TESTS = ['**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}', '**/__tests__/**']
+/** 源码目录里的测试文件；包的 test/ 目录不算 */
+export const GLOB_SOURCE_TESTS = '**/src/**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'
 /** 接口 mock（与 @ruleo/depcruise-config 的 mocks 规则一致：源码目录下的 mocks/） */
 export const GLOB_MOCKS = '**/src/mocks/**'
 /**

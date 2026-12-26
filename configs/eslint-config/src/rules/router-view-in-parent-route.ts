@@ -10,17 +10,14 @@
  * 约定是用插件的 `exclude` 把 `components/` 排除出路由。
  */
 
-import type { AST, Rule } from 'eslint'
+import type { Rule } from 'eslint'
 
 import path from 'node:path'
 import { statSync, readdirSync } from 'node:fs'
 
-interface TemplateNode {
-  type: string
-  rawName?: string
-  children?: TemplateNode[]
-  startTag?: { loc: AST.SourceLocation }
-}
+import type { TemplateNode } from './vue-template.ts'
+
+import { templateOf, templateLocation } from './vue-template.ts'
 
 /** 和页面文件同名的目录里有没有页面（不在 components/ 里的 .vue） */
 export function hasChildPages(pageFile: string): boolean {
@@ -65,11 +62,10 @@ export const routerViewInParentRoute: Rule.RuleModule = {
     const name = path.basename(file, '.vue')
     return {
       Program(node) {
-        // vue-eslint-parser 把模板挂在 Program 上
-        const template = (node as unknown as { templateBody?: TemplateNode | null }).templateBody
+        const template = templateOf(node)
         if (template && hasRouterView(template)) return
         context.report({
-          loc: template?.startTag?.loc ?? { line: 1, column: 0 },
+          loc: templateLocation(node),
           messageId: 'missing',
           data: { name },
         })

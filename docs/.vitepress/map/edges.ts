@@ -63,12 +63,6 @@ export const EDGES: EdgeView[] = [
     kind: 'create',
     note: 'ruleo upgrade-template 把模板的改动合并进已经创建的项目，项目自己加的文件不碰。',
   },
-  {
-    from: 'cmd-upgrade-template',
-    to: 'package-json',
-    kind: 'command',
-    note: 'ruleo upgrade-template 从 package.json 的 ruleo.template 读出项目是用哪一版模板创建的。',
-  },
 
   // ---- 薄配置引用共享包 ----
   {

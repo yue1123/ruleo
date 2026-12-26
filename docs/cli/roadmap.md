@@ -154,7 +154,7 @@ flowchart LR
 **info 已完成**（`explain` 还没开始）。定下来的做法，以及和上面的计划不一样的地方：
 
 - `info` 和 `check` 一样是一次可以执行几条子命令的命令，内核没有改。内置两条：`info project`（仓库形态和每个包）、`info layers`（分层表和目录约定）；外部插件用 `subcommands.info` 加自己的内容，重名报 `SUBCOMMAND_CONFLICT`
-- 「用了哪些层」指架构分层：预设的每一层标出目录在项目里建了没有。create 模板的层当时给不了，`create-ruleo` 生成项目时不记录用了哪个模板和哪些层（2026-12-18 起记在根目录 `package.json` 的 `ruleo.template`，见 [修订](/design/decisions/ruleo-cli#revision-create)）
+- 「用了哪些层」指架构分层：预设的每一层标出目录在项目里建了没有。create 模板的层当时给不了，`create-ruleo` 生成项目时不记录用了哪个模板和哪些层（2026-12-26 起模板名和来源记在 `ruleo.config.ts` 的 `template`，见 [修订](/design/decisions/ruleo-cli#revision-template-config)）
 - 「目录约定」和分层表是同一份数据，并在 `info layers` 里，没有单独成项
 - 分层表不在 CLI 里，也不依赖共享包：`info layers` 加载包目录下的 `.dependency-cruiser.*`，再从它的位置解析出项目装的 `@ruleo/depcruise-config`，调新导出的 [`describeConfig`](/reference/depcheck/common#describe)。给出的是生效的配置，改了 `sourceDirectory`、关掉的规则都算数。为此 `@ruleo/depcruise-config` 的每一层加了 `description`、预设加了 `conventions`
 - 「识别项目类型」一开始没有做成内核服务，放在插件里：当时只有 `info project` 一个使用者。做 `generate` 时有了第二个，提成了 `WorkspacePackage.framework`（`src/core/services/workspace.ts`），规则没变

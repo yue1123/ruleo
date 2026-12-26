@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { User } from '@/types/user'
 
-import AdminBadge from './AdminBadge.vue'
+import AdminBadge from '../AdminBadge/index.vue'
 
 defineProps<{
   /** 要显示的用户，空数组时显示「没有匹配的用户」 */

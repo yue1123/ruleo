@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
-import UserPage from './[id].vue'
+import UserPage from '../[id].vue'
 
 /** 只放这一个页面的路由（路由名和生成的一致），打开 id 对应的详情页 */
 async function mountAt(id: string) {

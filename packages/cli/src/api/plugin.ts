@@ -77,7 +77,10 @@ export interface Plugin extends PluginDeclaration {
 
 /** 脚本说明：`ruleo run` 的列表里显示在脚本名后面，也能搜到 */
 export interface ScriptInfo {
-  /** 通用的：脚本名 → 说明，每个包里叫这个名字的脚本都用它，如 `dev: '启动开发服务器'` */
+  /**
+   * 通用的：脚本名 → 说明，每个包里叫这个名字的脚本都用它，如 `dev: '启动开发服务器'`。
+   * 常见的脚本名内置了说明，这里写的优先；写成 `''` 去掉内置的
+   */
   common?: Record<string, string>
   /**
    * 针对某一个包：包 → (脚本名 → 说明)，覆盖 `common` 里同名的；写成 `''` 去掉通用的。
@@ -99,9 +102,24 @@ export interface NameRule {
   example?: string
 }
 
+/**
+ * 项目来自哪个模板，`ruleo create` 创建项目时写上。`ruleo generate` 从这里拉生成器；
+ * `ruleo upgrade-template` 从 `commit` 合并到新的模板，合并后更新它
+ */
+export interface TemplateConfig {
+  /** 模板名，模板仓库的 `templates/<name>/` */
+  name: string
+  /** 模板仓库：git 地址，或本机的目录（只在这台机器上有效） */
+  source?: string
+  /** 创建时用的分支、tag 或 commit */
+  ref?: string
+  /** 项目现在对应模板仓库的哪个提交 */
+  commit?: string
+}
+
 /** `ruleo generate` 从哪个模板仓库拉生成器、项目自己的名字规则；命令行的 `--source` / `--ref` 临时覆盖来源 */
 export interface GenerateConfig {
-  /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `@ruleo/templates` 默认的模板仓库 */
+  /** 模板仓库：git 地址，或本地目录（相对仓库根目录）。没写时用 `template.source`，再其次是 `@ruleo/templates` 默认的模板仓库 */
   source?: string
   /** 分支、tag 或 commit。没写时 git 地址拉 `@ruleo/templates` 默认的分支，本地目录读工作区 */
   ref?: string
@@ -112,6 +130,8 @@ export interface GenerateConfig {
 /** `ruleo.config.ts` 的默认导出 */
 export interface Config {
   plugins?: Plugin[]
+  /** 项目来自哪个模板，由 `ruleo create` 写上 */
+  template?: TemplateConfig
   scriptInfo?: ScriptInfo
   generate?: GenerateConfig
 }

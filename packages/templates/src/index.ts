@@ -12,7 +12,7 @@ export type {
 } from './source.ts'
 export { TemplateError } from './errors.ts'
 export { assertGitAvailable } from './git.ts'
-export { readProvenance } from './provenance.ts'
+export { PROJECT_CONFIG_FILE } from './provenance.ts'
 export { readManifest, MANIFEST_FILE, SCHEMA_VERSION } from './manifest.ts'
 export { PathRegistry, composeTemplate, listTemplateFiles } from './compose.ts'
 export { DEFAULT_REF, fetchSource, chooseSource, DEFAULT_SOURCE } from './source.ts'

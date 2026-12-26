@@ -1,23 +1,10 @@
-/** ruleo 的配置：`pnpm ruleo run` 列表里的脚本说明（写法见 docs/cli/reference.md#script-descriptions） */
+/** ruleo 的配置：`pnpm ruleo run` 列表里各包特有的脚本说明（写法见 docs/cli/reference.md#script-descriptions） */
 
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
   scriptInfo: {
-    // 通用的：每个包里叫这个名字的脚本都用它
-    common: {
-      build: '构建',
-      depcheck: '依赖检查：分层方向、循环依赖、依赖卫生',
-      dev: '启动开发服务器',
-      'docs:dev': '启动文档站',
-      lint: '代码检查（oxlint + ESLint），只检查不修改',
-      'lint:fix': '自动修复 lint 问题',
-      prepack: '发布前构建（pnpm publish 时自动运行）',
-      preview: '预览构建结果',
-      test: '运行测试',
-      typecheck: '类型检查',
-    },
-    // 针对某一个包：覆盖通用的
+    // 常见的脚本名由 ruleo 内置说明，这里只写某个包特有的
     packages: {
       '.': {
         'docs:build': '构建文档站',

@@ -23,7 +23,7 @@
 
 ## ruleo.config.ts {#config}
 
-ruleo 从运行的目录往上找最近的一个 `ruleo.config.ts`，它所在的目录就是仓库根目录（上下文的 `root`）。文件默认导出配置，只认三个键：
+ruleo 从运行的目录往上找最近的一个 `ruleo.config.ts`，它所在的目录就是仓库根目录（上下文的 `root`）。文件默认导出配置，只认四个键：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
@@ -32,18 +32,20 @@ import { deploy } from './scripts/ruleo/deploy/index.ts'
 
 export default defineConfig({
   plugins: [deploy({ registry: 'https://registry.example' })],
-  scriptInfo: { common: { dev: '启动开发服务器' } },
+  template: { name: 'vue-app', source: 'git@git.example.com:web/templates.git', ref: 'main' },
+  scriptInfo: { common: { mock: '启动接口 mock' } },
   generate: { source: 'git@git.example.com:web/templates.git', ref: 'v1.2.0' },
 })
 ```
 
-| 键           | 是什么                                                                |
-| ------------ | --------------------------------------------------------------------- |
-| `plugins`    | 插件工厂的返回值。排在前面的先注册，帮助里按这个顺序列在内置命令后面  |
-| `scriptInfo` | `ruleo run` 列表里的 [脚本说明](./reference#script-descriptions)      |
-| `generate`   | `ruleo generate` 的 [模板仓库和名字规则](./reference#generate-config) |
+| 键           | 是什么                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| `plugins`    | 插件工厂的返回值。排在前面的先注册，帮助里按这个顺序列在内置命令后面                        |
+| `template`   | 项目来自哪个模板，由 `ruleo create` 写上，见 [记下的模板来源](/reference/create#provenance) |
+| `scriptInfo` | `ruleo run` 列表里的 [脚本说明](./reference#script-descriptions)                            |
+| `generate`   | `ruleo generate` 的 [模板仓库和名字规则](./reference#generate-config)                       |
 
-文件由 Node 原生的类型擦除加载：相对导入带 `.ts` 后缀，只能用可擦除的语法。加载失败报 `CONFIG_LOAD_FAILED`，键名写错报 `CONFIG_INVALID`。
+文件由 Node 原生的类型擦除加载：相对导入带 `.ts` 后缀，只能用可擦除的语法。加载失败报 `CONFIG_LOAD_FAILED`（刚克隆的项目还没装依赖时也是它，提示先 `pnpm install`），键名写错报 `CONFIG_INVALID`。
 
 ## definePlugin {#define-plugin}
 
@@ -238,7 +240,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 | `options`    | `ruleo.config.ts` 里传给这个插件的选项                                                                                                                                                                                                                                                                     |
 | `cwd`        | 在哪个目录运行的                                                                                                                                                                                                                                                                                           |
 | `root`       | 仓库根目录：`ruleo.config.ts` 所在的目录                                                                                                                                                                                                                                                                   |
-| `config`     | `ruleo.config.ts` 里 `plugins` 以外的设置（`scriptInfo`、`generate`），已经校验过；没有配置文件时是 `{}`                                                                                                                                                                                                   |
+| `config`     | `ruleo.config.ts` 里 `plugins` 以外的设置（`template`、`scriptInfo`、`generate`），已经校验过；没有配置文件时是 `{}`                                                                                                                                                                                       |
 | `mode`       | 这次运行的方式，见 [下面](#mode)                                                                                                                                                                                                                                                                           |
 | `log`        | `info` / `warn` / `debug`，写到 stderr；`debug` 只在 `--debug` 时输出；几条子命令一起执行时，每行带上自己的全名                                                                                                                                                                                            |
 | `progress`   | `progress(说明, 任务, { waiting? })`：执行任务期间在终端里显示正在做什么，返回任务的结果。联网、起子进程这类要等的步骤都包上，见 [下面](#progress)                                                                                                                                                         |
@@ -296,7 +298,7 @@ const cyan = (text: string) =>
 | `path`         | 绝对路径                                                                                          |
 | `manifest`     | 解析后的 `package.json`                                                                           |
 | `scripts`      | `package.json` 的脚本                                                                             |
-| `scriptInfo`   | 脚本名 → 说明，来自 `ruleo.config.ts`；只有写了说明的脚本                                         |
+| `scriptInfo`   | 脚本名 → 说明，来自 `ruleo.config.ts` 和内置的说明；只有带说明的脚本                              |
 | `dependencies` | 用 `workspace:` 依赖了哪些本地包（包名）                                                          |
 | `framework`    | `'vue'`、`'react'` 或 `undefined`：看 `dependencies` / `peerDependencies`，都没有或两个都有时不猜 |
 

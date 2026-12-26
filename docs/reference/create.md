@@ -103,34 +103,36 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 
 ## 记下的模板来源 {#provenance}
 
-生成的项目在根目录 `package.json` 里记下自己是从哪个模板、哪一份模板仓库来的：
+生成的项目在根目录的 `ruleo.config.ts` 里写着自己是从哪个模板、哪一份模板仓库来的：
 
-```json
-{
-  "ruleo": {
-    "template": {
-      "name": "vue-app",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "knip", "vitest", "msw", "http"],
-      "source": "git@git.example.com:web/templates.git",
-      "ref": "main",
-      "commit": "4fd5cfa…"
-    }
-  }
-}
+```ts
+import { defineConfig } from '@ruleo/cli'
+
+export default defineConfig({
+  // 项目来自哪个模板：ruleo generate 从这里拉生成器，ruleo upgrade-template 升级后更新它
+  template: {
+    name: 'vue-app',
+    source: 'git@git.example.com:web/templates.git',
+    ref: 'main',
+    commit: '4fd5cfa…',
+  },
+})
 ```
 
-| 字段     | 什么时候有                                                                                                                                                             |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`   | 总有，模板名                                                                                                                                                           |
-| `layers` | 总有，模板用到的层，按组合的顺序                                                                                                                                       |
-| `source` | 按 git 地址拉取时。只在这台机器上有效的不记（本地目录、git bundle 文件、`file://` 地址、绝对路径，换一台机器就拉不下来）；地址里带着密码时也不记，免得把密码提交进项目 |
-| `ref`    | 和 `source` 一起出现，就是拉取时用的 ref                                                                                                                               |
-| `commit` | 按 git 拉取时（包括本地目录写了 `--ref`），拉到的那个提交；读工作区时没有                                                                                              |
+| 字段     | 什么时候有                                                                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | 总有，模板名                                                                                                                                  |
+| `source` | 模板仓库的地址。从本机的目录创建时是绝对路径，只在这台机器上有效，上面多一行注释提醒换成 git 地址；地址里带着密码时不写，免得把密码提交进项目 |
+| `ref`    | 和 `source` 一起出现，就是拉取时用的 ref；直接读本地目录的工作区时没有                                                                        |
+| `commit` | 按 git 拉取时（包括本地目录写了 `--ref`），拉到的那个提交；读工作区时没有                                                                     |
 
-`ruleo generate` 没写 `--source`、`ruleo.config.ts` 里也没配 `generate.source` 时，从这里记下的 `source` 和 `ref` 拉生成器，所以新项目里不用再写一遍模板仓库的地址。`ruleo upgrade-template` 也读这里，升级以后把 `layers`、`ref`、`commit` 换成新的。这一段由工具写，不要手改；写坏了时 `ruleo generate` 报 `GENERATE_PROVENANCE_INVALID`。
+- `ruleo generate` 没写 `--source`、也没配 `generate.source` 时，从这里的 `source` 和 `ref` 拉生成器
+- `ruleo upgrade-template` 从 `commit` 合并到新的模板，合并后更新 `ref` 和 `commit`
 
-::: info 为什么写在 package.json 里
-写成 `ruleo.config.ts` 的话，模板里的 Knip 会把它报成没人用的文件，tsconfig 也没有包含它，新项目第一次 `pnpm verify` 就失败；而且它是给人改的配置，在提交检查的关键路径里。`package.json` 本来就由生成过程改写（`name`、依赖排序），JSON 也不会被 Knip、tsc、ESLint 当成代码。copier（`.copier-answers.yml`）、cruft（`.cruft.json`）、create-t3-app（`ct3aMetadata`）都会这样记下来源。
+模板仓库换了地址，直接改 `source`。模板自己带了 `ruleo.config.ts` 时，这一段加在它的最前面，其余保留；项目没装 `@ruleo/cli`（只用全局的 ruleo）时，文件写成普通的 `export default { … }`。
+
+::: info 为什么写在 ruleo.config.ts 里
+原来写在 `package.json` 的 `ruleo.template`，在那里看不出它是干什么的。放进 ruleo 自己的配置文件，旁边写得下注释，地址变了也知道去哪改；项目以后要加脚本说明、插件，文件也已经在了。
 :::
 
 ## 升级模板 {#upgrade}
@@ -139,12 +141,12 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 用法：pnpm ruleo upgrade-template [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
 ```
 
-| 参数       | 说明                                                            | 不写时                                                        |
-| ---------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| `--source` | 模板仓库的 git 地址或本地目录                                   | `ruleo.config.ts` 的 `generate.source`，其次是记下的 `source` |
-| `--ref`    | 升级到哪个分支、tag 或 commit。本地目录也按提交拉取，不读工作区 | 和用到的地址写在一起的 ref，其次 `main`                       |
-| `--from`   | 项目现在对应模板仓库的哪个 commit                               | 记下的 `commit`                                               |
-| `--patch`  | 不改文件，输出 git diff，在项目根目录 `git apply` 能直接应用    | 直接改文件，要求工作区没有还没提交的改动                      |
+| 参数       | 说明                                                                | 不写时                                                           |
+| ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `--source` | 模板仓库的 git 地址或本地目录。只是这一次换个地方拉，不改记下的地址 | `ruleo.config.ts` 的 `generate.source`，其次是 `template.source` |
+| `--ref`    | 升级到哪个分支、tag 或 commit。本地目录也按提交拉取，不读工作区     | 和用到的地址写在一起的 ref，其次 `main`                          |
+| `--from`   | 项目现在对应模板仓库的哪个 commit                                   | 记下的 `commit`                                                  |
+| `--patch`  | 不改文件，输出 git diff，在项目根目录 `git apply` 能直接应用        | 直接改文件，要求工作区没有还没提交的改动                         |
 
 只看模板在两个版本之间改过的文件，按项目里的样子决定怎么办：
 
@@ -175,7 +177,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
   "templates": {
     "vue-app": {
       "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query）",
-      "layers": ["base", "eslint", "stylelint", "depcheck", "knip", "vitest", "msw"]
+      "layers": ["base", "eslint", "stylelint", "tailwind", "depcheck", "knip", "vitest", "msw"]
     }
   }
 }
@@ -209,8 +211,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 | `CREATE_GIT_MISSING`        | `没有找到 git`                                                                    | 本机没有安装 git；拉取之前、写入任何文件之前就会检查                                    |
 | `CREATE_FETCH_FAILED`       | `检查模板仓库的本地目录写对了没有`、`拉取模板仓库 … 失败`、`列出 … 里的文件失败`  | 本地目录不存在、地址或 ref 写错、本机没有权限；用 git 拉取失败时后面附带 git 的原始报错 |
 | `CREATE_MANIFEST_INVALID`   | `模板仓库根目录没有 templates.json`、`templates.json 的 …`、`升级 ruleo 后再运行` | `--source` 指向的不是模板仓库、清单写错、清单格式比 ruleo 新                            |
-| `CREATE_NO_PROVENANCE`      | `换到用 ruleo create 创建的项目里运行`                                            | `upgrade-template`：根目录 `package.json` 里没有 `ruleo.template`                       |
-| `CREATE_PROVENANCE_INVALID` | `删掉 … 的 ruleo.template，或改回创建时写入的样子`                                | `upgrade-template`：记下的来源写坏了                                                    |
+| `CREATE_NO_PROVENANCE`      | `在 … 里写上 template`                                                            | `upgrade-template`：`ruleo.config.ts` 里没有 `template`，不知道项目来自哪个模板         |
 | `CREATE_NO_BASE`            | `加上 --from <创建项目时模板仓库的提交>`                                          | `upgrade-template`：没有记下创建时的提交                                                |
 | `CREATE_DIRTY`              | `先提交或挪走还没提交的改动再运行`、`先 git init 并提交一次再运行`                | `upgrade-template`：工作区不干净，或不在 git 仓库里                                     |
 | `CREATE_UPGRADE_FAILED`     | 看原文                                                                            | `upgrade-template`：合并或写入失败                                                      |

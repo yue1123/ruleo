@@ -24,28 +24,30 @@ my-app/
 ├── src/ ## 业务代码，按层组织
 │   ├── router/ ## 创建路由，路由表按 pages/ 自动生成
 │   ├── pages/ ## 页面，目录结构就是访问路径；现在只有起始页
-│   ├── components/
-│   │   └── ToastList.vue ## 页面顶部的错误提示
 │   ├── composables/
-│   │   ├── error-message.ts ## getErrorMessage：把错误变成当前语言的文案
-│   │   └── useToast.ts ## showError：显示一条错误提示
-│   ├── locales/ ## 界面文案：zh.json、en.json，index.ts 是 vue-i18n 的实例
+│   │   └── useGreeting.ts ## 起始页的请求示例：用 TanStack Query 封装
 │   ├── api/
-│   │   └── http.ts ## 本项目的请求实例：地址前缀、token、解包
+│   │   ├── http.ts ## 本项目的请求实例：地址前缀
+│   │   └── greeting.ts ## 请求函数
+│   ├── types/
+│   │   └── greeting.ts ## 接口数据的类型
 │   ├── mocks/ ## 接口 mock（MSW），开发和测试时用
-│   ├── App.vue ## 根组件，整个应用默认的深色也写在这里
-│   ├── main.ts ## 入口：安装插件、请求的全局错误提示和重试，开发环境启动 mock
+│   ├── locales/ ## 界面文案：lang/ 下每种语言一个 JSON，index.ts 是 vue-i18n 的实例
+│   ├── App.vue ## 根组件
+│   ├── main.ts ## 入口：安装插件、查询的重试，开发环境启动 mock
+│   ├── style.css ## Tailwind 的入口，颜色也写在这里
 │   ├── environment.d.ts ## 环境变量的类型，按 .env 生成
 │   ├── route-map.d.ts ## 路由名和参数的类型，按 pages/ 生成
-│   ├── vue-query.d.ts ## TanStack Query 的 meta 类型（meta.silent）
-│   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、能上传文件、启动 mock
+│   └── test-setup.ts ## 测试的 setup 文件：DOM 断言、能上传文件、加载文案、启动 mock
 ├── packages/
 │   └── http/ ## 请求层（@local/http）：基于 ky，只放机制，有自己的测试
 ├── e2e/
 │   └── smoke.test.ts ## 用真实浏览器打开每个页面，确认有内容
 ├── playwright.config.ts ## 上面这类测试的配置
-├── tsconfig.json ## TypeScript：src/ 下的代码
+├── tsconfig.json ## TypeScript 的入口：指向下面两份
+├── tsconfig.app.json ## TypeScript：src/ 下的代码
 ├── tsconfig.node.json ## TypeScript：配置文件
+├── ruleo.config.ts ## ruleo 的配置：项目来自哪个模板
 ├── eslint.config.ts ## ESLint
 ├── .oxlintrc.json ## oxlint
 ├── stylelint.config.ts ## Stylelint
@@ -60,6 +62,7 @@ my-app/
 ├── .vscode/ ## 推荐的扩展、保存时自动修复
 ├── .env ## 环境变量（另有 .env.development）
 ├── .gitignore
+├── docs/ ## 各类代码怎么写，一个主题一篇，AGENTS.md 里有索引
 ├── AGENTS.md ## 给 AI agent 的说明（CLAUDE.md 引用它）
 ├── index.html
 └── package.json ## 依赖和脚本
@@ -74,6 +77,14 @@ my-app/
 ::: code-group
 
 ```json [tsconfig.json]
+{
+  // 只做入口：编辑器按它找到每个文件归哪份配置管。src/ 归 tsconfig.app.json，根目录的配置文件和 e2e/ 归 tsconfig.node.json
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
+```
+
+```json [tsconfig.app.json]
 {
   "extends": "@ruleo/ts-config/vue-app.json",
   "compilerOptions": {
@@ -104,7 +115,7 @@ my-app/
 
 :::
 
-严格模式等选项都在 `extends` 的预设里。两个文件分开管浏览器里跑的代码和 Node 里跑的配置文件；`@/` 别名只在这里写一次。详见 [TypeScript 配置](./typescript)。
+严格模式等选项都在 `extends` 的预设里。`tsconfig.app.json` 管浏览器里跑的代码，`tsconfig.node.json` 管 Node 里跑的配置文件；`tsconfig.json` 只做入口，编辑器靠它找到每个文件归哪一份管。`@/` 别名只在 `tsconfig.app.json` 写一次。详见 [TypeScript 配置](./typescript)。
 
 ### ESLint {#eslint}
 
@@ -113,10 +124,11 @@ my-app/
 ```ts [eslint.config.ts]
 import { defineConfig } from '@ruleo/eslint-config'
 
-// tanstackQuery：检查 queryKey 漏写依赖等 TanStack Query 的用法
+// tailwind：按 src/style.css 检查类名；tanstackQuery：检查 queryKey 漏写依赖等 TanStack Query 的用法
 export default defineConfig({
   tsconfigRootDir: import.meta.dirname,
   vue: true,
+  tailwind: { entryPoint: 'src/style.css' },
   tanstackQuery: true,
 })
 ```
@@ -137,7 +149,7 @@ export default defineConfig({
 
 :::
 
-检查 `.ts`、`.vue` 文件里的代码。lint 由两个工具接力：oxlint 很快，先跑最常见的一批规则，ESLint 再跑其余的。`tanstackQuery: true` 打开 TanStack Query 的用法检查。详见 [ESLint](./eslint/)。
+检查 `.ts`、`.vue` 文件里的代码。lint 由两个工具接力：oxlint 很快，先跑最常见的一批规则，ESLint 再跑其余的。`tailwind` 检查写错的类名，`tanstackQuery: true` 打开 TanStack Query 的用法检查。详见 [ESLint](./eslint/)。
 
 ### Stylelint {#stylelint}
 
@@ -165,6 +177,8 @@ import { defineConfig } from '@ruleo/depcruise-config'
 
 export default defineConfig({
   framework: 'vue',
+  // 路径别名 @/ 写在这份里，tsconfig.json 只是入口
+  tsConfig: 'tsconfig.app.json',
   // 请求层是本地包 packages/http：请求库（ky 等）只能在包里用，应用里只有 api 层能引用这个包
   httpPackage: 'packages/http',
 })
@@ -172,7 +186,7 @@ export default defineConfig({
 
 :::
 
-检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)；`httpPackage` 见下面的 [请求层](#http)。详见 [依赖检查](./depcheck/)。
+检查文件之间谁引用了谁，见下面的 [业务代码放在哪](#src)；`tsConfig` 指到写着 `@/` 别名的那一份；`httpPackage` 见下面的 [请求层](#http)。详见 [依赖检查](./depcheck/)。
 
 ### 未使用代码 {#knip}
 
@@ -185,8 +199,6 @@ export default defineConfig({
 
 import type { KnipConfig } from 'knip'
 
-import { existsSync } from 'node:fs'
-
 const config: KnipConfig = {
   workspaces: {
     // 根目录的应用；packages/ 下的本地包按默认规则检查（package.json 的入口、测试文件），不用另外配置
@@ -194,8 +206,8 @@ const config: KnipConfig = {
       entry: [
         // @ruleo/vite-config 的 conventions()（testing 选项）默认把它加进 Vitest 的 setupFiles，Knip 读不到插件运行时补的配置
         'src/test-setup.ts',
-        // ruleo 的配置文件，由 ruleo 自己加载。用到时才有，没有时不写：Knip 会提示这个入口找不到
-        ...(existsSync('ruleo.config.ts') ? ['ruleo.config.ts'] : []),
+        // ruleo 的配置文件，由 ruleo 自己加载
+        'ruleo.config.ts',
       ],
       // @ruleo/stylelint-config 把预设和插件解析成它自己 node_modules 里的路径，Knip 执行配置后会当成本项目引用了这些包；
       // 只把 stylelint.config.ts 当普通入口，分析它的 import
@@ -234,15 +246,66 @@ export default config
   "$schema": "https://x18n.dev/schema/config.json",
   "sourceLocale": "zh",
   "presets": ["vue-i18n"],
-  "resources": [{ "pattern": "src/locales/{locale}.json" }]
+  "resources": [{ "pattern": "src/locales/lang/{locale}.json" }]
 }
 ```
 
 :::
 
-界面上的文字用 [vue-i18n](https://vue-i18n.intlify.dev/) 写成 key，文案放在 `src/locales/<语言>.json`，以中文为准。[x18n](https://x18n.dev/) 读这些文件和代码里的 `t('…')` 和 `I18nT` 组件，`pnpm i18n`（`x18n check`）报出代码用了却不存在的 key、没人用的 key、和中文对不上的占位符。配置只写了三件事：中文是源语言、只开 vue-i18n 的预设、语言文件在哪。
+界面上的文字用 [vue-i18n](https://vue-i18n.intlify.dev/) 写成 key，文案放在 `src/locales/lang/<语言>.json`，以中文为准。每种语言单独打包，用到时才下载：切换语言用 `src/locales/index.ts` 的 `setLocale()`，没翻译的 key 显示中文，所以中文总会加载。[x18n](https://x18n.dev/) 读这些文件和代码里的 `t('…')` 和 `I18nT` 组件，`pnpm i18n`（`x18n check`）报出代码用了却不存在的 key、没人用的 key、和中文对不上的占位符。配置只写了三件事：中文是源语言、只开 vue-i18n 的预设、语言文件在哪。
 
-增删改文案不手改 JSON，用 `pnpm exec x18n apply`、`rename`、`delete` 这些命令，它们保持文件的格式和顺序；全局装了 ruleo 时 `ruleo i18n <命令>` 一样，见 [命令参考：i18n](/cli/reference#i18n)。给 agent 的用法写在 `AGENTS.md` 的「界面文案」里。
+增删改文案不手改 JSON，用 `pnpm exec x18n apply`、`rename`、`delete` 这些命令，它们保持文件的格式和顺序；全局装了 ruleo 时 `ruleo i18n <命令>` 一样，见 [命令参考：i18n](/cli/reference#i18n)。给 agent 的用法用 `pnpm ruleo guide i18n` 看。
+
+### Tailwind {#tailwind}
+
+::: code-group
+
+```css [src/style.css]
+@import 'tailwindcss';
+@import '@ruleo/tailwind-utilities';
+
+/* 整个应用默认是深色；颜色写成变量，用 bg-background、text-muted 这样的类名 */
+@theme {
+  --color-background: #16171d;
+  --color-surface: #1d1e25;
+  --color-border: #2e303a;
+  --color-foreground: #f3f4f6;
+  --color-muted: #9ca3af;
+  --color-accent: #42b883;
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground scheme-dark;
+  }
+}
+```
+
+:::
+
+样式写 [Tailwind CSS v4](https://tailwindcss.com/) 的类名。深色背景、文字颜色和几种常用色都是 `@theme` 里的变量，写成 `bg-surface`、`text-muted` 这样的类名。`@ruleo/tailwind-utilities` 加上扩大点击范围的 `hit-*`，见 [Tailwind 工具类](./tailwind)。
+
+### ruleo {#ruleo}
+
+::: code-group
+
+```ts [ruleo.config.ts]
+import { defineConfig } from '@ruleo/cli'
+
+export default defineConfig({
+  // 项目来自哪个模板：ruleo generate 从这里拉生成器，ruleo upgrade-template 升级后更新它
+  template: {
+    name: 'vue-app',
+    source: 'git@git.example.com:web/templates.git',
+    ref: 'main',
+    commit: '4fd5cfa…',
+  },
+})
+```
+
+:::
+
+`template` 由创建项目时写上，见 [项目记下了自己从哪来](./create/#provenance)。团队的插件、脚本说明、生成器的名字规则也写在这个文件里，见 [ruleo 的配置](/cli/plugin-api#config)。
 
 ### Vite {#vite}
 
@@ -256,6 +319,7 @@ export default config
 import { msw } from 'msw/vite'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
 
 import { conventions } from '@ruleo/vite-config'
 
@@ -269,6 +333,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    tailwindcss(),
     // fileRoutes：约定式路由，src/pages/ 下的 .vue 都是页面，路径按目录结构生成；
     // 页面旁边的 components/ 不生成路由；路由类型写到 src/route-map.d.ts（要提交）
     conventions({ fileRoutes: true }),
@@ -281,7 +346,7 @@ export default defineConfig({
 
 :::
 
-仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`conventions()` 补上构建约定和 Vitest 的默认配置（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。`define` 里是 vue-i18n 的编译开关（见下面的 [界面文案](#i18n)）。第一行的三斜线指令让 `test` 字段有类型。测试配置也写在这个文件里，没有单独的 `vitest.config.ts`。详见 [Vite](./vite/)。
+仍然是 Vite 原生的写法，只是 `plugins` 里多了几项：`tailwindcss()` 生成样式，`conventions()` 补上构建约定和 Vitest 的默认配置（`fileRoutes` 按 `src/pages/` 的目录结构生成路由，见下面的 [页面和路由](#pages)），`msw` 在开发时提供接口 mock 用的 worker 脚本（见下面的 [接口数据和 mock](#data)）。`define` 里是 vue-i18n 的编译开关（见下面的 [界面文案](#i18n)）。第一行的三斜线指令让 `test` 字段有类型。测试配置也写在这个文件里，没有单独的 `vitest.config.ts`。详见 [Vite](./vite/)。
 
 ### Git hooks {#git-hooks}
 
@@ -338,7 +403,11 @@ ignoredBuiltDependencies:
 
 ## 给 AI agent 的说明 {#agents}
 
-`AGENTS.md` 写给在项目里干活的 AI agent：常用命令、代码放在哪一层、检查没过时怎么办（修代码而不是放宽检查、不跳过 hooks、被 `risky-paths` 拦下时停下来找人）。Codex、Cursor 等 agent 都会读这个文件；Claude Code 读 `CLAUDE.md`，里面只有一行：
+`AGENTS.md` 写给在项目里干活的 AI agent，每次对话都整份加载，所以只有三十来行：常用命令、必须遵守的几条规则，和一张「要做什么 → 先看哪里」的索引。请求、文案、测试这些具体怎么写，按主题放在 `docs/` 里，一共 7 篇，agent 做到哪类事才读哪篇。
+
+这些说明归项目所有，写法变了直接改。模板更新了说明时，`pnpm ruleo upgrade-template` 会一起合并进来，见 [跟上新的模板](./create/#upgrade)。
+
+Codex、Cursor 等 agent 都会读这个文件；Claude Code 读 `CLAUDE.md`，里面只有一行：
 
 ::: code-group
 
@@ -348,7 +417,7 @@ ignoredBuiltDependencies:
 
 :::
 
-项目有了自己的约定（业务术语、接口规范），直接写进 `AGENTS.md`。
+项目有了自己的约定（业务术语、接口规范），直接写进 `AGENTS.md` 末尾的「本项目的约定」。
 
 ## 脚本 {#scripts}
 
@@ -381,7 +450,7 @@ flowchart LR
 
 比如页面可以用组件，组件不能反过来引用页面。有一处例外：组件不能直接调用 `api/`，要经过 `composables/` 或 `stores/`。越界的引用会被 `pnpm depcheck` 拦下，报错里写明该把代码挪到哪一层。
 
-生成的项目里只有 `router/`、`pages/`、放请求实例的 `api/http.ts` 和显示错误提示的几个文件，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
+生成的项目里只有 `router/`、`pages/` 和起始页那个请求示例用到的几层，其余目录用到时再建。每一层放什么、能引用谁，见 [Vue 预设](/reference/depcheck/vue#layers)。
 
 ## 页面和路由 {#pages}
 
@@ -393,15 +462,20 @@ src/pages/
   users/
     index.vue            → /users
     [id].vue             → /users/:id
+    __tests__/           测试
     components/          users 下的页面拆出来的组件
+      UserTable/
+        index.vue
 ```
 
+- 组件是一个目录，目录名就是组件名（大驼峰），根组件是里面的 `index.vue`，拆出来的部分放旁边。`src/components/` 也一样，由 `pnpm lint` 检查，见 [组件目录](/reference/eslint/ruleset#vue-components)
+- 测试放在源文件旁边的 `__tests__/`，不和源文件平铺，也由 `pnpm lint` 检查，见 [测试放在哪](/reference/eslint/ruleset#tests-directory)
 - 页面文件不能被其他文件 import，放错位置的组件会被 `pnpm depcheck` 拦下，见 [`views-only-in-router`](/reference/depcheck/vue#views-only-in-router)
 - `users.vue` 和 `users/` 同时存在时，`users.vue` 是父路由，必须写 `<RouterView />`，否则子页面空白，由 `pnpm lint` 检查，见 [约定式路由的父路由](/reference/eslint/ruleset#vue-pages)
 - 路由名是大驼峰（`users/[id].vue` → `UsersId`，首页是 `Root`），跳转按名字写：`{ name: 'UsersId', params: { id } }`。两个页面得到同一个名字时直接报错，见 [路由名](/reference/vite/conventions#file-routes-names)
 - 路由名和参数有类型，写在生成的 `src/route-map.d.ts` 里。它在 `pnpm dev` / `pnpm build` 时更新，增删页面后先跑一次再跑 `pnpm verify`，忘了更新时 `pnpm test` 会报错
 
-路由名的写法、meta 怎么写等细节在项目的 `AGENTS.md` 里。
+路由名的写法、meta 怎么写等细节见项目里的 `docs/pages.md`。
 
 ## 接口数据和 mock {#data}
 
@@ -423,7 +497,7 @@ src/pages/
 - 测试里没写 mock 的请求直接失败；某个测试要换一种返回时，用 `server.use(...)` 覆盖
 - 开发时页面右下角有 TanStack Query 开发工具的按钮，能看到每个查询的缓存和状态
 
-用法写在项目的 `AGENTS.md` 里，agent 照着写。为什么选这几个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
+用法见项目里的 `docs/http.md`，agent 照着写。为什么选这几个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
 
 ### 用生成器新建代码 {#generators}
 
@@ -455,21 +529,23 @@ export async function fetchUsers(signal?: AbortSignal): Promise<User[]> {
 ```
 
 - 包里只放机制：默认 15 秒超时，失败时统一抛 `RequestError`，用 `kind` 区分 `network` / `timeout` / `aborted` / `http` / `business` / `parse`
-- 项目相关的配置写在 `src/api/http.ts`：接口地址前缀（默认 `/api`）、后端统一返回 `{ code, message, data }` 时的解包函数、错误上报；token 和 401 之后做什么要用 store、router，由 `main.ts` 注入
-- 重试只由 TanStack Query 负责：查询只重试连不上服务器和 5xx，最多 2 次，修改不重试。查询和修改失败时 `main.ts` 在页面顶部统一提示，不想要提示的写 `meta: { silent: true }`
-- 页面上自己显示错误时用 `getErrorMessage(error)`（`src/composables/error-message.ts`）：按 `kind` 从语言文件里取文案，业务失败时是后端给的提示。`error.message` 是给日志看的英文，不直接显示
+- 项目相关的配置写在 `src/api/http.ts`：现在只有接口地址前缀 `/api`。后端统一返回 `{ code, message, data }` 时的解包、token、401 之后做什么、错误上报，用到时传给 `createHttp`
+- 重试只由 TanStack Query 负责：查询只重试连不上服务器和 5xx，最多 2 次，修改不重试
+- 模板没有带失败提示：每个请求失败都要让用户看到，在页面上按 `isError` 显示，或选定组件库以后在 `main.ts` 统一弹提示。`error.message` 是给日志看的英文，不直接显示
 - 应用里只有 `api/` 能引用 `@local/http`，请求库 ky 只能在包里用，由 `pnpm depcheck` 检查（[`http-package-only-in-api`](/reference/depcheck/vue#http-package-only-in-api)）
 - 包可以改：缺少的机制加到包里，并在包里补测试；项目相关的内容不要写进包
 
-上传要显示进度时用 `upload`，写法和 `http.post()` 一样，多一个 `onProgress`：
+上传要显示进度时，在 `src/api/http.ts` 里加一个 `upload`，写法和 `http.post()` 一样，多一个 `onProgress`：
 
 ```ts
-import { upload } from '@/api/http'
+// src/api/http.ts
+export const upload = createUpload(http) // createUpload 来自 @local/http
 
+// src/api/avatar.ts
 await upload('avatar', { body: formData, onProgress: ({ loaded, total }) => {} }).json<Avatar>()
 ```
 
-它只管发一个请求，token、解包、错误都和 `http` 一致。分片、并发、暂停、断点续传每个项目不一样，在 `composables/` 里用它拼出来；直传云存储时另建一个不带 token 的，写法见 `src/api/http.ts` 的注释。
+它只管发一个请求，token、解包、错误都和 `http` 一致。分片、并发、暂停、断点续传每个项目不一样，在 `composables/` 里用它拼出来；直传云存储时另建一个不带 token 的。这些写法都在项目的 `docs/http.md` 里。
 
 ::: info 为什么不用 ky 的 `onUploadProgress`
 它靠流式请求体计算进度，Chromium 只允许在 HTTP/2 以上这样发，接口走 HTTP/1.1 时请求直接失败，而开发时的 mock 测不出来。所以 `http` 遇到这个选项会直接报错。详见 [架构决策：请求层](/design/decisions/http-layer#upload)。
@@ -514,9 +590,11 @@ export default defineConfig({
 
 ## 起始页 {#welcome-page}
 
-`pnpm dev` 打开的是一个起始页，脚本、模板和样式都在 `src/pages/index.vue` 一个文件里（文案在 `src/locales/` 的 `home` 下），它就是首页 `/`。开始写自己的页面时，直接改写它和旁边的 `index.test.ts`，其他页面在 `src/pages/` 下按访问路径新建。
+`pnpm dev` 打开的是一个起始页，在 `src/pages/index.vue`，它就是首页 `/`，样式全是 Tailwind 的类名。点「Hello World」按钮会请求接口，先显示请求中，再换成接口返回的问候语，每次换一种语言，走完整的请求流程：`types/greeting.ts` → `api/greeting.ts` → `composables/useGreeting.ts` → 页面，由 `mocks/handlers.ts` 模拟。构建出来的应用里没有 mock，点了会显示「请求失败」。
 
-应用默认只有深色：深色背景、浅色文字写在 `src/App.vue` 的 `:where(html)` 里，新页面不写颜色也看得清。它的优先级最低，在别处写 `html { … }` 或 `body { … }` 就能盖过。要浅色或切换主题，由项目自己实现。
+开始写自己的页面时，直接改写 `index.vue` 和 `__tests__/index.test.ts`，用不到的请求示例一起删掉，其他页面在 `src/pages/` 下按访问路径新建。
+
+应用默认只有深色，背景和文字颜色写在 `src/style.css`，新页面不写颜色也看得清。要浅色或切换主题，由项目自己实现。
 
 项目里一个测试文件都没有时，`pnpm test` 会因为找不到测试而失败。删掉起始页的测试后，记得加上你自己页面的测试。
 

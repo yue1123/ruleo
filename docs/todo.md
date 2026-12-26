@@ -60,9 +60,9 @@ kanban
 
 ### 路由约定抽成团队技能 {#routing-skill}
 
-模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定暂时写在模板的 `AGENTS.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、路由名是大驼峰（`users/index.vue` 是 `Users`，2026-12-10 从文件路径名 `'/users/'` 改过来）、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
+模板改用 vue-router 5 的约定式路由后，agent 要知道的路由约定写在模板的 `docs/pages.md` 里：页面私有的逻辑放哪、路由 meta 用 `definePage()`、路由名是大驼峰（`users/index.vue` 是 `Users`，2026-12-10 从文件路径名 `'/users/'` 改过来）、shell 里 `[id]`、`(admin)` 这类路径要加引号。能检查的已经写成了规则（`views-only-in-router`、`ruleo/router-view-in-parent-route`）。
 
-问题是 `AGENTS.md` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
+问题是 `AGENTS.md` 和 `docs/` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
 
 还没定的是说明怎么进项目：项目的 `CLAUDE.md` 用 `@node_modules/...` 直接引用（只有 Claude Code 认），还是 `pnpm ruleo sync`（见 [ruleo CLI](/design/decisions/ruleo-cli)）把各包的说明同步进 `AGENTS.md` 里一段有标记的区域，再由 `pnpm verify` 检查是否过期（所有 agent 都能读到）。和 [cli-skills 决策](/design/decisions/cli-skills) 一起考虑。
 

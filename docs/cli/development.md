@@ -102,6 +102,7 @@ packages/cli/
 │   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
 │   │   └── services/       # 经上下文交给插件的服务
 │   │       ├── workspace.ts    # 仓库里的包
+│   │       ├── script-info.ts  # 常见脚本名的内置说明
 │   │       ├── affected.ts     # 这次改动影响到哪些包（check --changed 用）
 │   │       ├── bugs.ts         # 上下文的 bugs：建的时候什么都不读，用到时才加载下面这个
 │   │       └── bug-records.ts  # ~/.ruleo/bugs/：记下 ruleo 自己的报错（脱敏、只留 10 条），ruleo bug 读

@@ -102,3 +102,18 @@ CLI 的流程搬进了 `@ruleo/cli` 的 `create` 插件（`ruleo create`），�
 
 - 生成时在根目录 `package.json` 的 `ruleo.template` 里记下模板名、层和来源（按 git 拉取时的地址、ref、提交），见 [参考](/reference/create#provenance)。「代价与约束」里「CLI 不改写模板」多了这一处例外
 - 报错按 ruleo 的约定：退出码 `2`，带 `CREATE_*` 的 code；没写 `--source` 时先用 `ruleo.config.ts` 的 `generate.source`
+
+## 修订：模板只留最少的示例，说明按主题分开（2026-12-26） {#revision-lean}
+
+模板原来自带错误提示组件（`ToastList`、`useToast`）、错误文案、`main.ts` 里的全局提示和 401 去重，起始页上却看不到它们，拿到项目的人不知道这些代码是干什么的，选定组件库后又要先删掉。改成：
+
+- **只留走得通的最短一条**：起始页有一个「Hello World」按钮，点了请求接口、换成返回的内容，从 `types/` 到页面每层一个小文件，由 MSW 模拟。toast、401、解包、上传去掉，写法放进项目的 `docs/http.md`，用到时照着加
+- **样式用 Tailwind**，作为 `tailwind` 层进模板，起始页全用类名写
+- **`AGENTS.md` 只留命令、必须遵守的规则和索引**：原来有两百多行，每次对话都整份加载。具体写法按主题拆进项目的 `docs/`，做到哪类事才读哪篇
+- **模板来源写进 `ruleo.config.ts`**，见 [ruleo CLI 的修订](./ruleo-cli#revision-template-config)
+- **组件是目录，测试进 `__tests__/`**：由 `@ruleo/eslint-config` 检查，见 [组件目录](/reference/eslint/ruleset#vue-components)、[测试放在哪](/reference/eslint/ruleset#tests-directory)
+- **语言文件按需加载**：每种语言单独打包。没翻译的 key 显示中文，所以中文总会加载
+
+考虑过说明不进项目，加一条 `ruleo guide <主题>` 从模板仓库拉取。没有采用：要多维护一条命令，没有网络或没有仓库权限时看不到。放在项目里直接就能读，也能按项目的情况改。
+
+代价：新项目里请求失败时默认没有提示，要自己接上；说明在创建时复制一份，模板改了要跑 `ruleo upgrade-template` 才跟上；agent 也可能不去读 `docs/`，所以违反了会出错的几条仍然写在 `AGENTS.md`。

@@ -4,7 +4,7 @@
  *   pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
  *
  * `pnpm create @ruleo` 运行的也是这一条（@ruleo/create 只把参数转过来）：两种写法的提问、报错和输出完全一样，
- * 所以报错和提示里只写参数，不写命令名。生成的项目在根目录 package.json 的 ruleo.template 记下模板和来源，
+ * 所以报错和提示里只写参数，不写命令名。生成的项目在 ruleo.config.ts 的 template 记下模板和来源，
  * 之后 `ruleo generate` 从同一个模板仓库拉生成器。入口只放声明：拉取和生成执行到时才加载。
  */
 

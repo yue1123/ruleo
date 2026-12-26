@@ -28,7 +28,16 @@ export interface LoadedConfig {
   file: string | undefined
 }
 
-const CONFIG_KEYS = new Set(['plugins', 'scriptInfo', 'generate'])
+/** 刚创建、刚克隆的项目里用全局的 ruleo：配置引用的 @ruleo/cli 要装完依赖才有 */
+function isMissingCli(error: unknown): boolean {
+  return (
+    isRecord(error) &&
+    error.code === 'ERR_MODULE_NOT_FOUND' &&
+    errorMessage(error).includes("'@ruleo/cli'")
+  )
+}
+
+const CONFIG_KEYS = new Set(['plugins', 'template', 'scriptInfo', 'generate'])
 
 export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   const directory = findUp(cwd, CONFIG_FILE)
@@ -39,6 +48,13 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   try {
     module = (await import(pathToFileURL(file).href)) as { default?: unknown }
   } catch (error) {
+    if (isMissingCli(error)) {
+      throw cliError(
+        'CONFIG_LOAD_FAILED',
+        `先安装依赖（pnpm install）再运行：${file} 引用的 @ruleo/cli 还没有装。`,
+        { cause: error },
+      )
+    }
     throw cliError('CONFIG_LOAD_FAILED', `修正 ${file} 里的错误后重试：${errorMessage(error)}`, {
       cause: error,
     })
@@ -56,7 +72,7 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
   if (unknown !== undefined) {
     throw cliError(
       'CONFIG_INVALID',
-      `把 ${file} 的 ${unknown} 改成 plugins、scriptInfo 或 generate：ruleo.config.ts 只认这三个键。`,
+      `把 ${file} 的 ${unknown} 改成 plugins、template、scriptInfo 或 generate：ruleo.config.ts 只认这四个键。`,
     )
   }
   if (config.plugins !== undefined && !Array.isArray(config.plugins)) {
@@ -71,9 +87,36 @@ export async function loadConfig(cwd: string): Promise<LoadedConfig> {
       )
     }
   }
+  checkTemplate(config.template, file)
   checkScriptInfo(config.scriptInfo, file)
   checkGenerate(config.generate, file)
   return { config: config as Config, file }
+}
+
+const TEMPLATE_HINTS = {
+  name: '模板名，模板仓库的 templates/ 下的目录名',
+  source: '模板仓库的 git 地址或本机的目录',
+  ref: '分支、tag 或 commit',
+  commit: '项目现在对应模板仓库的哪个提交',
+}
+
+/** template 的形状：`{ name: 非空字符串, source?, ref?, commit? }` */
+function checkTemplate(template: unknown, file: string): void {
+  if (template === undefined) return
+  const where = `${file} 的 template`
+  requireObject(template, where, "：{ name: 'vue-app', source: '模板仓库的 git 地址' }。")
+  const keys = Object.keys(TEMPLATE_HINTS)
+  const unknown = Object.keys(template).find((key) => !keys.includes(key))
+  if (unknown !== undefined) {
+    throw cliError(
+      'CONFIG_INVALID',
+      `把 ${where}.${unknown} 改成 ${keys.join('、')} 中的一个：template 只认这几个键。`,
+    )
+  }
+  for (const [key, hint] of Object.entries(TEMPLATE_HINTS)) {
+    const value = template[key]
+    if (value !== undefined || key === 'name') requireText(value, `${where}.${key}`, hint)
+  }
 }
 
 const GENERATE_KEYS = new Set(['source', 'ref', 'names'])

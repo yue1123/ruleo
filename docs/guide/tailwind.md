@@ -2,7 +2,7 @@
 
 用 Tailwind CSS v4 的项目可以加上两种现成的类名：扩大小按钮点击范围的热区 `hit-*`，按语言自动换图的 `bg-i18n-*`。
 
-`create-ruleo` 生成的项目里没有带 Tailwind，要用先 [接入](#setup)。React 和 Vue 项目用法相同。
+`create-ruleo` 生成的项目已经接好了 Tailwind、热区和类名检查；已有的项目要用先 [接入](#setup)。React 和 Vue 项目用法相同。
 
 ## 它提供什么 {#what}
 
@@ -204,7 +204,7 @@ v3 改了名的类（如 `flex-shrink-0`）会被 `no-deprecated-classes` 和 `e
 
 ## 告诉 agent 怎么用 {#agents}
 
-agent 不认识这些新增的类名。把下面这段放进项目的 `CLAUDE.md` 或 `AGENTS.md`（生成的项目里没有这个文件，自己新建）：
+agent 不认识这些新增的类名。用模板创建的项目，热区的用法在 `docs/styling.md` 里；其他项目把下面这段放进 `CLAUDE.md` 或 `AGENTS.md`：
 
 ```md
 ## Tailwind 工具类（@ruleo/tailwind-utilities）

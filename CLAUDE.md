@@ -28,13 +28,13 @@
 - 文件开头的说明注释和第一条 import 之间空一行：紧贴着的注释会被 `lint:fix` 当成那条 import 的注释，排序时一起移走
 - `lint:fix` 会把标识符里的缩写改成全称，改出 `arguments_` 这种名字时手动换成有意义的
 - 应用内用 `@/` 引用 `src/`，跨包用 `@ruleo/xxx`，不用相对路径跨包
-- 测试：`configs/*`、`packages/*` 放各包的 `test/`；`playground/` 里和源文件放在一起，测试配置写在 `vite.config.ts`，不另建 `vitest.config.ts`
+- 测试：`configs/*`、`packages/*` 放各包的 `test/`；`playground/` 里放源文件旁边的 `__tests__/`（`src/` 里平铺的测试 lint 会报），测试配置写在 `vite.config.ts`，不另建 `vitest.config.ts`
 - 发布必须用 `pnpm publish`：npm 不认 `publishConfig.exports`
 
 ## 文档
 
 - 改了规则、选项、报错文字、命令，同步文档站对应的页面；一页放哪类、怎么写见 `docs/contributing/docs.md`
-- 共享包改了分层、报错处理方式、hooks 行为，同步模板仓库各模板的 `AGENTS.md`；改了入口写法，同步 `docs/guide/project.md` 和各工具的概览页（它们原样展示模板里的配置文件）
+- 共享包改了分层、报错处理方式、hooks 行为，同步模板仓库的 `templates/<模板>/docs/`（`AGENTS.md` 只放索引和必须遵守的规则）；改了入口写法，同步 `docs/guide/project.md` 和各工具的概览页（它们原样展示模板里的配置文件）
 - 做出或推翻架构选型时在 `docs/design/decisions/` 写一篇（格式见 `docs/contributing/docs.md`）；被推翻的不删，状态改为「已废弃」并链接到新决策
 
 ## 提交信息

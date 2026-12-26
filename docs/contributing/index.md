@@ -99,7 +99,7 @@ pnpm --filter @ruleo/xxx-config publish
 
 这几处没有检查能发现，改的时候自己记着：
 
-- **模板仓库的 `AGENTS.md`**：每个模板带一份给 agent 的说明（模板的 `CLAUDE.md` 只写 `@AGENTS.md`），创建项目时复制进去。共享包改了分层、报错的处理方式、Git hooks 的行为时，同步改它
+- **模板的 `AGENTS.md` 和 `docs/`**：给 agent 的说明，创建项目时复制进去。`AGENTS.md` 只有命令、必须遵守的规则和索引，具体写法按主题放在 `docs/`。共享包改了分层、报错的处理方式、Git hooks 的行为时，同步改它
 - **原样展示模板配置的页面**：[认识生成的项目](/guide/project) 和各工具的概览页贴的是模板仓库里的 `tsconfig.json`、`eslint.config.ts` 等文件。模板改了这些文件，或者共享包改了入口的写法（选项名、导入路径），这些页面要一起更新
 - **模板仓库 base 层的 `package.json`**：Node 范围变了要同步，见 [环境准备](#setup)
 

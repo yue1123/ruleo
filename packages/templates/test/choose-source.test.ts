@@ -4,7 +4,7 @@ import { chooseSource, DEFAULT_SOURCE } from '../src/source.ts'
 
 const places = { cwd: '/cwd', root: '/root' }
 const configured = { source: 'git@config', ref: 'v1' }
-const recorded = () => ({ source: 'git@recorded', ref: 'v2' })
+const recorded = { source: 'git@recorded', ref: 'v2' }
 
 it.each([
   [
@@ -39,11 +39,4 @@ it.each([
   ],
 ] as const)('%s', (_, given, sources, chosen) => {
   expect(chooseSource(given, { ...sources, ...places })).toEqual(chosen)
-})
-
-it('前面有地址时不读记下的来源', () => {
-  const read = (): never => {
-    throw new Error('不该读')
-  }
-  expect(chooseSource({}, { configured, recorded: read, ...places }).source).toBe('git@config')
 })

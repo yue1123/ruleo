@@ -16,7 +16,7 @@ pnpm create @ruleo [目录] [--template <模板>] --source <模板仓库地址> 
 
 ```mermaid
 flowchart LR
-  check[检查目录名<br/>和目标目录] --> fetch[用 git 拉取<br/>模板仓库] --> compose[选模板<br/>组合出项目文件] --> write[写入目标目录<br/>记下模板来源] --> init[git init]
+  check[检查目录名<br/>和目标目录] --> fetch[用 git 拉取<br/>模板仓库] --> compose[选模板<br/>组合出项目文件] --> write[写入目标目录<br/>写上模板来源] --> init[git init]
   class fetch ghHit
 ```
 
@@ -70,15 +70,20 @@ git ls-remote <模板仓库地址>
 
 ### 项目记下了自己从哪来 {#provenance}
 
-生成的项目在根目录 `package.json` 的 `ruleo.template` 里记下模板名、用到的层，以及按 git 拉取时的地址、ref 和提交：
+生成的项目在根目录的 `ruleo.config.ts` 里写着模板名，以及模板仓库的地址、ref 和提交：
 
-```json
-"ruleo": {
-  "template": { "name": "vue-app", "layers": ["base", "eslint", "…"], "source": "git@git.example.com:web/templates.git", "ref": "main", "commit": "4fd5cfa…" }
-}
+```ts
+export default defineConfig({
+  template: {
+    name: 'vue-app',
+    source: 'git@git.example.com:web/templates.git',
+    ref: 'main',
+    commit: '4fd5cfa…',
+  },
+})
 ```
 
-之后在项目里运行 [`pnpm ruleo generate`](/cli/reference#generate) 时，不用再写 `--source`：没有别的配置时，它从这里记下的模板仓库拉生成器。用本地目录创建的项目不记地址（换一台机器就不对了），地址里带着密码时也不记。这一段由工具维护，不要手改，字段见 [参考](/reference/create#provenance)。
+之后在项目里运行 [`pnpm ruleo generate`](/cli/reference#generate)（用生成器新建代码）时，不用再写 `--source`。从本地目录创建的，这里写的是本机的路径，给别人用之前换成 git 地址；地址里带着密码时不写。字段见 [参考](/reference/create#provenance)。
 
 ## 跟上新的模板 {#upgrade}
 
@@ -98,7 +103,7 @@ ruleo upgrade-template --patch    # 只看改法，不改文件
 
 完成后用 `git diff` 看一遍，处理冲突，再 `pnpm install`、跑一次检查。它只改文件，不安装、不提交；不想要了用 `git restore .` 撤回。
 
-项目没有记下模板提交时（从本地目录创建、又没写 `--ref`），要用 `--from <提交>` 告诉它项目是从哪一版创建的。没记下仓库地址的加上 `--source`。完整的规则见 [参考](/reference/create#upgrade)。
+项目没有记下模板提交时（从本地目录创建、又没写 `--ref`），要用 `--from <提交>` 告诉它项目是从哪一版创建的。没写仓库地址的加上 `--source`。完整的规则见 [参考](/reference/create#upgrade)。
 
 ## 目标目录 {#target}
 

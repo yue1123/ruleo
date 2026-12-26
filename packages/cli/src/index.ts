@@ -13,6 +13,7 @@ export type {
   ScriptInfo,
   ProjectConfig,
   GenerateConfig,
+  TemplateConfig,
 } from './api/plugin.ts'
 export type {
   Bugs,

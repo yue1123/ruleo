@@ -7,8 +7,8 @@ import { rmSync, existsSync, symlinkSync, readFileSync } from 'node:fs'
 import type { FileContent } from '../helpers.ts'
 
 import { runCli } from '../../src/testing.ts'
-import { git, dataOf, commitAll, write as writeFile } from '../helpers.ts'
-import { BASIC_REPO, emptyDirectory, templateRepository } from './helpers.ts'
+import { git, dataOf, runBin, commitAll, write as writeFile } from '../helpers.ts'
+import { BASIC_REPO, templateOf, emptyDirectory, templateRepository } from './helpers.ts'
 
 interface Setup {
   source: string
@@ -93,14 +93,18 @@ describe('ruleo upgrade-template', () => {
     expect(upgraded.scripts?.lint).toBe('eslint . --max-warnings 0')
     expect(upgraded.devDependencies?.eslint).toBe('^11.0.0')
     expect(upgraded.dependencies).toEqual({ 'aaa-lib': '^1.0.0', vue: '^3.6.0' })
-    expect(upgraded.ruleo?.template).toMatchObject({
+    expect(await templateOf(directory)).toEqual({
+      name: 'app',
+      source,
+      ref: 'main',
       commit: git(source, 'rev-parse', 'HEAD').trim(),
     })
-    expect(stdout).toContain('改了 4 个文件')
+    expect(stdout).toContain('改了 5 个文件')
     expect(stdout).toContain('    pnpm install\n    pnpm ruleo check')
 
     commitAll(directory)
-    const again = await upgrade(setup)
+    // 起进程：同一个进程里 ruleo.config.ts 只加载一次，读到的还是旧的提交
+    const again = runBin(directory, ['upgrade-template'])
     expect(again.stdout).toContain('已经是最新的模板了')
     expect(git(directory, 'status', '--porcelain')).toBe('')
   })
@@ -153,7 +157,7 @@ describe('ruleo upgrade-template', () => {
       files: [
         { path: 'b.txt', action: 'keep' },
         { path: 'c.txt', action: 'keep' },
-        { path: 'package.json', action: 'update', conflicts: [] },
+        { path: 'ruleo.config.ts', action: 'update', conflicts: [] },
       ],
     })
   })
@@ -203,16 +207,49 @@ describe('ruleo upgrade-template', () => {
     expect(text(directory, '.gitignore')).toBe('node_modules\ndist\n')
     expect(text(directory, '新.txt')).toBe('new\n')
     expect(existsSync(path.join(directory, 'old.txt'))).toBe(false)
-    expect(packageOf(directory).ruleo?.template).not.toMatchObject({ commit: setup.commit })
+    expect(await templateOf(directory)).not.toMatchObject({ commit: setup.commit })
+  })
+
+  it('--source 只是这一次换个地方拉：记下的地址不变，只更新提交；没写时从记下的地址拉', async () => {
+    const setup = await created()
+    const { source, directory } = setup
+    const mirror = emptyDirectory()
+    git(mirror, 'clone', '--quiet', source, '.')
+    write(mirror, { 'layers/base/new.txt': 'new\n' })
+    commitAll(mirror)
+    const commit = git(mirror, 'rev-parse', 'HEAD').trim()
+
+    const { exitCode, stderr } = await upgrade({ ...setup, source: mirror })
+    expect(exitCode, stderr).toBe(0)
+    expect(text(directory, 'new.txt')).toBe('new\n')
+    expect(await templateOf(directory)).toEqual({ name: 'app', source, ref: 'main', commit })
+  })
+
+  it('模板的层增减了也对得上：两边各按自己那份清单组合', async () => {
+    const setup = await created()
+    const { source, directory } = setup
+    write(source, {
+      'templates.json': {
+        schemaVersion: 1,
+        templates: { app: { description: '测试应用', layers: ['base', 'extra'] } },
+      },
+      'layers/extra/extra.txt': 'extra\n',
+    })
+    commitAll(source)
+    const { exitCode, stderr } = await upgrade(setup)
+    expect(exitCode, stderr).toBe(0)
+    expect(text(directory, 'extra.txt')).toBe('extra\n')
+    expect(existsSync(path.join(directory, '.oxlintrc.json'))).toBe(false)
+    expect(packageOf(directory).scripts?.lint).toBeUndefined()
   })
 
   it.each([
     ['有还没提交的改动', 'DIRTY', { 'own.txt': 'x\n' }, []],
-    ['没记下模板来源', 'NO_PROVENANCE', { 'package.json': { name: 'app' } }, []],
+    ['没记下模板来源', 'NO_PROVENANCE', { 'ruleo.config.ts': 'export default {}\n' }, []],
     [
       '没记下提交',
       'NO_BASE',
-      { 'package.json': { name: 'app', ruleo: { template: { name: 'app', layers: [] } } } },
+      { 'ruleo.config.ts': "export default { template: { name: 'app' } }\n" },
       [],
     ],
     ['提交不存在', 'FETCH_FAILED', undefined, ['--from', '0'.repeat(40)]],

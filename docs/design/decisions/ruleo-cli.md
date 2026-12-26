@@ -786,7 +786,7 @@ Claude Code 和 Codex 在 worktree 里从主检出读 hook，所以这两个写�
 
 选了 Svelte、Nx 的方向。Nuxt 拆开的理由在这里不成立：ruleo 的运行时依赖只有几个（`turbo` 是可选的 peer，不会被自动装上），`pnpm create @ruleo` 多装的这点不影响什么。转发不另起进程，在加载 ruleo 的 bin 之前改 `process.argv`：编译缓存、信号、退出码、后台检查更新都由 ruleo 的 bin 按它自己的位置处理，`pnpm create` 运行时 ruleo 认出是临时运行，不提示更新。代价是两种写法看到的帮助、内核的参数报错里写的都是 `pnpm ruleo create`；插件自己的报错只写参数，不写命令名。
 
-**生成的项目记下模板来源，写在根目录 `package.json` 的 `ruleo.template`**（模板名、层，按 git 拉取时还有地址、ref、提交；字段见 [参考](/reference/create#provenance)）。`ruleo generate` 没有别的配置时从这里拉生成器，以后「给项目加一层」「对照模板看落后了多少」也读它，[info 的修订](#revision-info) 里「模板的层生成后的项目查不到」不再成立。没有写进 `ruleo.config.ts`：模板里的 Knip 会把它报成没人用的文件、tsconfig 也没有包含它，新项目第一次 `pnpm verify` 就失败；它还是给人改的配置，在提交检查的关键路径里。本地目录和带密码的地址不记地址。
+**生成的项目记下模板来源，写在根目录 `package.json` 的 `ruleo.template`**（2026-12-26 挪到 `ruleo.config.ts`，见 [修订](#revision-template-config)）（模板名、层，按 git 拉取时还有地址、ref、提交；字段见 [参考](/reference/create#provenance)）。`ruleo generate` 没有别的配置时从这里拉生成器，以后「给项目加一层」「对照模板看落后了多少」也读它，[info 的修订](#revision-info) 里「模板的层生成后的项目查不到」不再成立。没有写进 `ruleo.config.ts`：模板里的 Knip 会把它报成没人用的文件、tsconfig 也没有包含它，新项目第一次 `pnpm verify` 就失败；它还是给人改的配置，在提交检查的关键路径里。本地目录和带密码的地址不记地址。
 
 **`ruleo create` 用 `ruleo.config.ts` 的 `generate.source`。** 模板仓库只有一个，项目模板和生成器都在里面，在团队的仓库里新建项目时不用再写地址。配置的键叫 `generate` 是历史原因，没有改名。
 
@@ -932,3 +932,16 @@ ruleo 可能全局安装，也可能装在项目里；写了 `ruleo.config.ts` �
 **我们自己的模板仓库同时加上了生成器**，模板也装上了 `@ruleo/cli`，agent 在项目里直接用 `pnpm ruleo generate`。和骨架的不同：每个生成器都带测试，页面的标题用 i18n 的 key；接口生成器一次写出类型、请求函数和 `useXxxList`。没有给模板写 `ruleo.config.ts`：来源在创建项目时已经记下了。
 
 没有做的：检查整个模板仓库的命令（生成器的模板写错，现在要到生成时才报）、两份清单的 JSON Schema。
+
+## 修订：模板来源挪进 ruleo.config.ts，脚本说明内置（2026-12-26） {#revision-template-config}
+
+**模板来源从 `package.json` 的 `ruleo.template` 挪到 `ruleo.config.ts` 的 `template`。** 原来不写在配置文件里，是因为模板的 Knip 和 tsconfig 不认识它；这两处早就加上了。写在 `package.json` 里的问题是看不懂：那里没法写注释，从本地目录创建的项目又只记了模板名和层，看上去毫无用处。现在：
+
+- 创建项目时生成 `ruleo.config.ts`，`template` 里是模板名、地址、ref、提交，旁边有一行注释说明谁在用它。项目没装 `@ruleo/cli` 时写成普通对象
+- 从本机的目录创建时记绝对路径，注释提醒换成 git 地址：看得见、改得了，在换之前 `generate` 也能直接用
+- 不再记用到的层：升级时按当时那个提交的 `templates.json` 组合就行
+- 没有兼容旧写法：`@ruleo/*` 还没发布，旧项目重新创建，或者照格式写上
+
+代价是这个文件属于关键配置，升级模板后提交时 `risky-paths` 会多报它一处（升级本来就会改到 lint、tsconfig）。
+
+**常见脚本名的说明内置。** 每个项目都在 `scriptInfo.common` 里写一遍「dev：启动开发服务器」没有意义。只收各种项目里意思一样的，和共享包、模板约定好的名字；项目写的优先，写成 `''` 去掉。

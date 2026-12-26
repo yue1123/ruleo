@@ -18,7 +18,7 @@ pnpm ruleo create my-app --template vue-app --source git@git.example.com:web/tem
 
 ## 跟上新的模板
 
-只能在用 `create` 创建的项目里用（根目录 `package.json` 有 `ruleo.template`），把模板后来的改动合并进来，项目自己的改动保留：
+只能在用 `create` 创建的项目里用（根目录 `ruleo.config.ts` 有 `template`），把模板后来的改动合并进来，项目自己的改动保留：
 
 1. 工作区要干净：有没提交的改动先提交或挪走，别混在一起
 2. 先看会改什么，不写文件：`pnpm ruleo upgrade-template --patch`

@@ -1,68 +1,80 @@
 /**
- * 生成的项目记下自己从哪个模板来：根目录 package.json 的 `ruleo.template`。
+ * 生成的项目记下自己从哪个模板来：根目录 `ruleo.config.ts` 的 `template`。
  *
- * 只由工具写，给 `ruleo generate`（没写 --source 时从同一个模板仓库拉生成器）和以后的「加一层」「对照模板升级」读。
- * 写在 package.json 而不是 ruleo.config.ts：JSON 不会被 Knip、tsc、ESLint 当成代码，也不用往模板里加配置。
+ * `ruleo generate`（没写 --source 时从同一个模板仓库拉生成器）和 `ruleo upgrade-template`（从记下的提交合并到新的模板）都读它。文件由工具生成，之后归项目：
+ * 升级时和别的模板文件一样三方合并，只改动 `template` 这一段。
  */
 
 import path from 'node:path'
-import { readFileSync } from 'node:fs'
 
 import type { Template } from './manifest.ts'
 import type { SourceOrigin } from './source.ts'
 
-import { isRecord } from './json.ts'
 import { TemplateError } from './errors.ts'
 
-/** package.json 里放这些信息的键：`ruleo.template` */
-export const PROVENANCE_KEY = 'ruleo'
+/** ruleo 的配置文件，在项目根目录 */
+export const PROJECT_CONFIG_FILE = 'ruleo.config.ts'
 
 export interface TemplateProvenance extends SourceOrigin {
   /** 模板名 */
   name: string
-  /** 模板用到的层，按组合的顺序 */
-  layers: string[]
 }
 
-export function provenanceOf(template: Template, origin: SourceOrigin): TemplateProvenance {
-  return { name: template.name, layers: [...template.layers], ...origin }
+export function provenanceOf(template: Template, origin: SourceOrigin = {}): TemplateProvenance {
+  return { name: template.name, ...origin }
 }
+
+/** 单引号的字符串字面量，和 Prettier 的 singleQuote 一致 */
+function literal(value: string): string {
+  return `'${value.replaceAll('\\', '\\\\').replaceAll("'", String.raw`\'`)}'`
+}
+
+/** 只在这台机器上有效的地址：本机的路径、file:// */
+function isOnMachine(source: string): boolean {
+  return path.isAbsolute(source) || /^file:/iu.test(source)
+}
+
+/** `template: { … },` 这一段，缩进两格 */
+function templateSection(provenance: TemplateProvenance): string {
+  const { source } = provenance
+  const { name, ref, commit } = provenance
+  const fields = Object.entries({ name, source, ref, commit })
+    .filter((field): field is [string, string] => field[1] !== undefined)
+    .map(([key, value]) => `    ${key}: ${literal(value)},`)
+  return [
+    '  // 项目来自哪个模板：ruleo generate 从这里拉生成器，ruleo upgrade-template 升级后更新它',
+    ...(source !== undefined && isOnMachine(source)
+      ? ['  // source 是本机的目录，只在这台机器上有效：给别人用之前换成模板仓库的 git 地址']
+      : []),
+    '  template: {',
+    ...fields,
+    '  },',
+  ].join('\n')
+}
+
+const CONFIG_START = /export default (?:defineConfig\()?\{/u
 
 /**
- * 读项目根目录 package.json 里记下的模板来源。没有 package.json、没记过时是 undefined；
- * 记了但写坏了时报错：照着坏掉的地址拉取，报错会更难懂
+ * 项目的 `ruleo.config.ts`。模板自己带了一份（`existing`）时把来源加在最前面；没带时新写一份：
+ * 项目装了 `@ruleo/cli` 用 `defineConfig`（有类型），没装就是普通对象，只装了全局 ruleo 也能读
  */
-export function readProvenance(directory: string): TemplateProvenance | undefined {
-  const file = path.join(directory, 'package.json')
-  let packageJson: unknown
-  try {
-    packageJson = JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return undefined
+export function projectConfig(
+  provenance: TemplateProvenance,
+  { existing, hasCli }: { existing?: string | undefined; hasCli: boolean },
+): string {
+  const section = templateSection(provenance)
+  if (existing === undefined) {
+    return hasCli
+      ? `import { defineConfig } from '@ruleo/cli'\n\nexport default defineConfig({\n${section}\n})\n`
+      : `export default {\n${section}\n}\n`
   }
-  if (!isRecord(packageJson)) return undefined
-  const section = packageJson[PROVENANCE_KEY]
-  const recorded = isRecord(section) ? section.template : undefined
-  if (recorded === undefined) return undefined
-  const where = `${file} 的 ${PROVENANCE_KEY}.template`
-  if (
-    !isRecord(recorded) ||
-    typeof recorded.name !== 'string' ||
-    !Array.isArray(recorded.layers) ||
-    recorded.layers.some((layer) => typeof layer !== 'string')
-  ) {
+  const start = CONFIG_START.exec(existing)
+  if (start === null) {
     throw new TemplateError(
-      `删掉 ${where}，或改回创建时写入的样子：它要有 name（字符串）和 layers（字符串数组）。`,
+      `在模板仓库里把 ${PROJECT_CONFIG_FILE} 写成 export default defineConfig({ … })：创建项目时要往里加上模板来源。`,
     )
   }
-  const provenance: TemplateProvenance = { name: recorded.name, layers: recorded.layers }
-  for (const key of ['source', 'ref', 'commit'] as const) {
-    const value = recorded[key]
-    if (value === undefined) continue
-    if (typeof value !== 'string') {
-      throw new TemplateError(`把 ${where}.${key} 改成字符串，或删掉它。`)
-    }
-    provenance[key] = value
-  }
-  return provenance
+  const end = start.index + start[0].length
+  const rest = existing.slice(end)
+  return `${existing.slice(0, end)}\n${section}\n${rest.replace(/^[ \t]*\n/u, '')}`
 }

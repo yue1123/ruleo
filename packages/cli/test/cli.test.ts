@@ -885,7 +885,7 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         { 'ruleo.config.ts': `export default { plugin: [] }` },
         ['--help'],
         'CONFIG_INVALID',
-        '的 plugin 改成 plugins、scriptInfo 或 generate：ruleo.config.ts 只认这三个键。',
+        '的 plugin 改成 plugins、template、scriptInfo 或 generate：ruleo.config.ts 只认这四个键。',
       ],
       [
         'scriptInfo 里的说明不是字符串',
@@ -909,6 +909,20 @@ export default { plugins: [{ name: 'p', apiVersion: 1, ${body} }] }
         ['--help'],
         'CONFIG_INVALID',
         "的 scriptInfo.packages['web'] 要写成对象，键是脚本名、值是说明：{ dev: '启动开发服务器' }。",
+      ],
+      [
+        'template 没写模板名',
+        { 'ruleo.config.ts': `export default { template: { source: './templates' } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 template.name 要写成非空的字符串：模板名，模板仓库的 templates/ 下的目录名。',
+      ],
+      [
+        'template 里写了不认识的键',
+        { 'ruleo.config.ts': `export default { template: { name: 'app', layers: [] } }` },
+        ['--help'],
+        'CONFIG_INVALID',
+        '的 template.layers 改成 name、source、ref、commit 中的一个：template 只认这几个键。',
       ],
       [
         'generate 里写了 source、ref 以外的键',

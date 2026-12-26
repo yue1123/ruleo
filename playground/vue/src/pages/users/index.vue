@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUserSearch } from '@/composables/useUsers'
 
-import UserList from './components/UserList.vue'
-import CreateUserForm from './components/CreateUserForm.vue'
+import UserList from './components/UserList/index.vue'
+import CreateUserForm from './components/CreateUserForm/index.vue'
 
 const { keyword, users, error, isPending, isFetching } = useUserSearch()
 </script>

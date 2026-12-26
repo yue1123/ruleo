@@ -3479,6 +3479,10 @@ export interface RuleOptions {
    */
   'require-yield'?: Linter.RuleEntry<[]>
   /**
+   * Require each component to be a PascalCase directory whose root component is `index.vue`
+   */
+  'ruleo/component-directory'?: Linter.RuleEntry<[]>
+  /**
    * Disallow `after:` classes on elements that use the hit-area utilities (`hit-*`), which occupy `::after`
    */
   'ruleo/no-hit-area-after'?: Linter.RuleEntry<[]>
@@ -3486,6 +3490,10 @@ export interface RuleOptions {
    * Require `<RouterView>` in a file-based route that has a directory of child routes with the same name
    */
   'ruleo/router-view-in-parent-route'?: Linter.RuleEntry<[]>
+  /**
+   * Require test files under `src/` to live in a `__tests__` directory
+   */
+  'ruleo/tests-directory'?: Linter.RuleEntry<[]>
   /**
    * Enforce sorted `import` declarations within modules
    * @see https://eslint.org/docs/latest/rules/sort-imports

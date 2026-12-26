@@ -10,7 +10,13 @@ import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { runCli } from '../../src/testing.ts'
 import { compareStrings } from '../../src/index.ts'
 import { git, write, dataOf, project } from '../helpers.ts'
-import { BASIC_REPO, expectError, emptyDirectory, templateRepository } from './helpers.ts'
+import {
+  BASIC_REPO,
+  templateOf,
+  expectError,
+  emptyDirectory,
+  templateRepository,
+} from './helpers.ts'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -60,9 +66,8 @@ describe('ruleo create', () => {
       scripts: { format: 'prettier --write .', lint: 'eslint .', dev: 'vite' },
       devDependencies: { eslint: '^10.0.0', prettier: '^3.0.0', typescript: '~6.0.3' },
       dependencies: { vue: '^3.5.0' },
-      // 本地目录不记地址和 ref：换一台机器就不对了
-      ruleo: { template: { name: 'app', layers: ['base', 'lint'], commit } },
     })
+    expect(await templateOf(directory)).toEqual({ name: 'app', source, ref: 'main', commit })
     expect(readFileSync(path.join(directory, 'src/main.ts'), 'utf8')).toBe("console.log('app')\n")
     expect(existsSync(path.join(directory, 'README.md'))).toBe(false)
     expect(existsSync(path.join(directory, 'templates.json'))).toBe(false)
@@ -82,7 +87,7 @@ describe('ruleo create', () => {
       directory: path.join(cwd, 'app'),
       template: 'app',
       source: `${source}（工作区，包括未提交的改动）`,
-      files: ['.gitignore', '.oxlintrc.json', 'package.json', 'src/main.ts'],
+      files: ['.gitignore', '.oxlintrc.json', 'package.json', 'ruleo.config.ts', 'src/main.ts'],
       gitInitialized: true,
       next: ['cd app', 'pnpm install', 'pnpm dev'],
     })
@@ -135,14 +140,11 @@ describe('ruleo create', () => {
     const cwd = emptyDirectory()
     await expectCreated(cwd, 'app', '-t', 'app', '--source', address)
     const directory = path.join(cwd, 'app')
-    expect(readJson(path.join(directory, 'package.json')).ruleo).toEqual({
-      template: {
-        name: 'app',
-        layers: ['base', 'lint'],
-        source: address,
-        ref: 'main',
-        commit: git(source, 'rev-parse', 'HEAD').trim(),
-      },
+    expect(await templateOf(directory)).toEqual({
+      name: 'app',
+      source: address,
+      ref: 'main',
+      commit: git(source, 'rev-parse', 'HEAD').trim(),
     })
 
     const listed = await runCli(['generate', 'list', '--json'], { cwd: directory })
@@ -199,9 +201,8 @@ describe('ruleo create', () => {
     const relative = path.relative(cwd, source)
     await expectCreated(cwd, 'app', '-t', 'app', '--source', relative)
     expect(existsSync(path.join(cwd, 'app/src/extra.ts'))).toBe(true)
-    expect(readJson(path.join(cwd, 'app/package.json')).ruleo).toEqual({
-      template: { name: 'app', layers: ['base', 'lint'] },
-    })
+    // 记成绝对路径：之后在项目里 ruleo generate 照样找得到
+    expect(await templateOf(path.join(cwd, 'app'))).toEqual({ name: 'app', source })
   })
 
   it('本地 git 仓库读工作区时跳过 .gitignore 忽略的文件，和按 git 拉取的结果一致', async () => {

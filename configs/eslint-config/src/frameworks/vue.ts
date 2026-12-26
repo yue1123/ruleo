@@ -1,9 +1,9 @@
 import type { Rules, Config } from '../types.ts'
 
-import { pagesDigest } from '../cache-digest.ts'
 import { pluginCustomRules } from '../rules/index.ts'
+import { pagesDigest, componentsDigest } from '../cache-digest.ts'
 import { withImplicitTextInput } from '../rules/implicit-text-input.ts'
-import { GLOB_VUE, GLOB_VUE_PAGES, GLOB_COMPONENTS } from '../globs.ts'
+import { GLOB_VUE, GLOB_VUE_PAGES, GLOB_COMPONENTS, GLOB_VUE_COMPONENTS } from '../globs.ts'
 import { pluginVue, vueTsConfigs, pluginVueA11y, defineConfigWithVueTs } from '../modules.ts'
 
 /**
@@ -131,6 +131,17 @@ export function vue(tsconfigRootDir: string): Config[] {
       settings: { 'ruleo/pages-digest': pagesDigest(tsconfigRootDir) },
       rules: {
         'ruleo/router-view-in-parent-route': 'error',
+      },
+    },
+    {
+      // 组件是目录，根组件是 index.vue
+      name: 'ruleo/vue/components',
+      files: [GLOB_VUE_COMPONENTS],
+      plugins: { ruleo: pluginCustomRules },
+      // 规则要看组件目录里有没有 index.vue，理由同上
+      settings: { 'ruleo/components-digest': componentsDigest(tsconfigRootDir) },
+      rules: {
+        'ruleo/component-directory': 'error',
       },
     },
   ])

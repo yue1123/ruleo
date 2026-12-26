@@ -1,6 +1,6 @@
 import { mount, enableAutoUnmount } from '@vue/test-utils'
 
-import FramePage from './index.vue'
+import FramePage from '../index.vue'
 
 // @ruleo/frame 每次需要下一帧时才取 requestAnimationFrame，组件加载之后装上的假计时器也能接管
 beforeEach(() => {

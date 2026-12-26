@@ -167,6 +167,20 @@ it('上下文的 self 指向正在运行的这个 ruleo：能用它再运行一�
   expect(stdout).toContain('✓ ok')
 })
 
+// 起真实进程：Vitest 里 @ruleo/cli 能解析到本包自己
+it('配置引用的 @ruleo/cli 还没装（刚克隆的项目，用全局的 ruleo）：提示先安装依赖', () => {
+  const root = project({
+    'package.json': { name: 'app', type: 'module' },
+    'ruleo.config.ts':
+      "import { defineConfig } from '@ruleo/cli'\n\nexport default defineConfig({})\n",
+  })
+  const { status, stderr } = runBin(root, ['info'])
+  expect(status).toBe(2)
+  expect(stderr.split('\n', 1)[0]).toBe(
+    `先安装依赖（pnpm install）再运行：${path.join(root, 'ruleo.config.ts')} 引用的 @ruleo/cli 还没有装。`,
+  )
+})
+
 describe('输出', () => {
   it('package.json 没写 type 时，不打印 Node 对 ruleo.config.ts 的 MODULE_TYPELESS_PACKAGE_JSON 提示，别的警告照常', () => {
     const root = project({

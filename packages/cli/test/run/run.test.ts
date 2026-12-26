@@ -65,9 +65,27 @@ describe('--json：列出脚本', () => {
     expect(await listed(path.join(root, 'packages/web/src/deep'))).toEqual([
       { package: 'root', dir: '.', script: 'hello', command: 'echo 根目录' },
       { package: 'root', dir: '.', script: 'show', command: SHOW },
-      { package: 'tools', dir: 'packages/tools', script: 'build', command: 'tsc' },
-      { package: 'tools', dir: 'packages/tools', script: 'test', command: 'vitest run' },
-      { package: '@demo/web', dir: 'packages/web', script: 'dev', command: 'vite' },
+      {
+        package: 'tools',
+        dir: 'packages/tools',
+        script: 'build',
+        command: 'tsc',
+        description: '构建',
+      },
+      {
+        package: 'tools',
+        dir: 'packages/tools',
+        script: 'test',
+        command: 'vitest run',
+        description: '运行测试',
+      },
+      {
+        package: '@demo/web',
+        dir: 'packages/web',
+        script: 'dev',
+        command: 'vite',
+        description: '启动开发服务器',
+      },
       { package: '@demo/web', dir: 'packages/web', script: 'show', command: SHOW },
       { package: '@demo/web', dir: 'packages/web', script: 'fail', command: 'exit 3' },
     ])
@@ -83,7 +101,7 @@ describe('--json：列出脚本', () => {
     expect(rootScripts.map((entry) => entry.package)).toEqual(['root', 'root'])
   })
 
-  it('带上 ruleo.config.ts 里写的说明，没写的不带这个字段', async () => {
+  it('带上内置的和 ruleo.config.ts 里写的说明，都没有的不带这个字段', async () => {
     const root = workspace({
       ...FILES,
       'ruleo.config.ts': String.raw`export default {
@@ -99,7 +117,7 @@ describe('--json：列出脚本', () => {
       ['show', undefined],
       // 换行和连续的空白压成一个空格：列表里一个脚本占一行
       ['build', '编译 输出到 dist'],
-      ['test', undefined],
+      ['test', '运行测试'],
       ['dev', '启动开发'],
       ['show', undefined],
       ['fail', undefined],

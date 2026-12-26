@@ -3,9 +3,9 @@
  * 拉取到的是临时目录，用完要删，所以只能经 withGenerators 在回调里用。
  */
 
-import type { FetchedSource, TemplateProvenance } from '@ruleo/templates'
+import type { FetchedSource } from '@ruleo/templates'
 
-import { fetchSource, chooseSource, readProvenance } from '@ruleo/templates'
+import { fetchSource, chooseSource } from '@ruleo/templates'
 
 import type { Generator } from './types.ts'
 import type { Context } from '../../index.ts'
@@ -35,8 +35,8 @@ export async function withGenerators<Value>(
 }
 
 /**
- * 来源：--source / --ref，其次 ruleo.config.ts 的 generate，再其次项目创建时记下的模板来源
- * （根目录 package.json 的 ruleo.template），最后是 @ruleo/templates 默认的模板仓库
+ * 来源：--source / --ref，其次 ruleo.config.ts 的 generate，再其次是它的 template（创建项目时写上的），
+ * 最后是 @ruleo/templates 默认的模板仓库
  */
 async function fetchTemplates({
   args,
@@ -50,7 +50,7 @@ async function fetchTemplates({
   rejectEmpty('ref', args.ref)
   const { source, ref, base } = chooseSource(args, {
     configured: config.generate,
-    recorded: () => recordedSource(root),
+    recorded: config.template,
     cwd,
     root,
   })
@@ -65,14 +65,6 @@ async function fetchTemplates({
     return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))
   } catch (error) {
     rethrowAs('FETCH_FAILED', error, unreachableLead(error))
-  }
-}
-
-function recordedSource(root: string): TemplateProvenance | undefined {
-  try {
-    return readProvenance(root)
-  } catch (error) {
-    rethrowAs('PROVENANCE_INVALID', error)
   }
 }
 

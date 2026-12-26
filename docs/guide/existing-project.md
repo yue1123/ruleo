@@ -36,11 +36,18 @@ Vue 项目再装 `vue-tsc`，用它代替 `tsc` 检查 `.vue` 文件。各个插
 
 ### TypeScript {#typescript}
 
-`tsconfig.json` 管 `src/`，`tsconfig.node.json` 管配置文件：
+`tsconfig.app.json` 管 `src/`，`tsconfig.node.json` 管配置文件，`tsconfig.json` 只做入口，编辑器靠它找到另外两份：
 
 ::: code-group
 
-```json [Vue：tsconfig.json]
+```json [tsconfig.json]
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
+```
+
+```json [Vue：tsconfig.app.json]
 {
   "extends": "@ruleo/ts-config/vue-app.json",
   "compilerOptions": {
@@ -51,7 +58,7 @@ Vue 项目再装 `vue-tsc`，用它代替 `tsc` 检查 `.vue` 文件。各个插
 }
 ```
 
-```json [React：tsconfig.json]
+```json [React：tsconfig.app.json]
 {
   "extends": "@ruleo/ts-config/react-app.json",
   "compilerOptions": {
@@ -191,7 +198,7 @@ extends:
   "scripts": {
     "prepare": "lefthook install && git config pull.rebase true",
     "format": "prettier --write .",
-    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "typecheck": "vue-tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "lint": "oxlint --deny-warnings && eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:fix": "oxlint --fix && eslint . --fix --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "lint:style": "stylelint \"src/**/*.{css,scss,vue}\"",

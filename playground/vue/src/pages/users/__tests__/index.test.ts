@@ -4,7 +4,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
 import { server } from '@/mocks/server'
 
-import UsersPage from './index.vue'
+import UsersPage from '../index.vue'
 
 function mountView() {
   // 每个测试一个新的 QueryClient，缓存不串；失败不重试，错误状态马上出现

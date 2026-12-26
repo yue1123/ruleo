@@ -1,4 +1,4 @@
-# src/example.test.ts：oxlint 80 条，ESLint 448 条
+# src/__tests__/example.test.ts：oxlint 80 条，ESLint 449 条
 eslint  error  @eslint-community/eslint-comments/require-description
 eslint  error  @tanstack/query/exhaustive-deps
 eslint  error  @tanstack/query/infinite-query-property-order
@@ -199,6 +199,7 @@ eslint  error  radix
 eslint  error  require-await
 oxlint  error  require-yield
 eslint  error  ruleo/no-hit-area-after
+eslint  error  ruleo/tests-directory
 eslint  error  strict  ["never"]
 eslint  error  symbol-description
 oxlint  error  typescript/no-unnecessary-parameter-property-assignment
@@ -226,7 +227,7 @@ eslint  error  unicorn/escape-case  ["uppercase"]
 eslint  error  unicorn/expiring-todo-comments  [{"terms":["todo","fixme","xxx"],"ignore":[],"checkDates":false,"checkDatesOnPullRequests":false,"allowWarningComments":true}]
 eslint  error  unicorn/explicit-length-check  [{"non-zero":"greater-than"}]
 eslint  error  unicorn/explicit-timer-delay  ["always"]
-eslint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":true,"camelCase":true},"ignore":["^[A-Z]+\\..*$"]}]
+eslint  error  unicorn/filename-case  [{"cases":{"kebabCase":true,"pascalCase":true,"camelCase":true},"ignore":["^[A-Z]+\\..*$"],"directoryRoots":["/(?:^|\\/)__tests__$/"]}]
 eslint  error  unicorn/isolated-functions  [{"functions":["makeSynchronous","workerize"],"selectors":[],"comments":["@isolated"],"overrideGlobals":{}}]
 eslint  error  unicorn/logical-assignment-operators  ["always"]
 eslint  error  unicorn/max-nested-calls  [{"max":3}]

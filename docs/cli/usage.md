@@ -324,20 +324,20 @@ $ pnpm --filter @ruleo/cli run test test/run/search.test.ts
 
 每次运行脚本（直接写的、从列表里选的都算）都记下来，`pnpm ruleo run -` 再运行一次，参数也和上次一样；后面写了参数（`pnpm ruleo run - -- --watch`）就换成这次的。每个仓库记各自的上一次，失败了、按 `Ctrl+C` 停下的也记。
 
-想让列表里显示每个脚本是做什么的，在 `ruleo.config.ts` 的 `scriptInfo` 里写说明。通用的写在 `common`，针对某个包的写在 `packages`：
+常见的脚本（`dev`、`build`、`lint`、`verify` 等）自带说明，列表里直接显示。项目自己的脚本，或者想换个说法，在 `ruleo.config.ts` 的 `scriptInfo` 里写。通用的写在 `common`，针对某个包的写在 `packages`：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
 
 export default defineConfig({
   scriptInfo: {
-    common: { dev: '启动开发服务器' },
+    common: { mock: '启动接口 mock' },
     packages: { '@ruleo/docs': { dev: '启动文档站' } },
   },
 })
 ```
 
-写了说明的脚本，每行在脚本名后面显示说明，搜索时也能按说明里的字找（`启动`），只命中说明的排在命中名字的后面。写法见 [参考：脚本说明](/cli/reference#script-descriptions)。
+有说明的脚本，每行在脚本名后面显示说明，搜索时也能按说明里的字找（`启动`），只命中说明的排在命中名字的后面。写法见 [参考：脚本说明](/cli/reference#script-descriptions)。
 
 `<包>` 可以写包名（`@ruleo/cli`）、去掉 scope 的短名（`cli`，只有一个包叫这个名字时）、相对仓库根目录的目录（`packages/cli`）或 `.`（根目录）。
 
@@ -469,7 +469,7 @@ agent 用 `pnpm ruleo generate list --json` 拿到同一份内容：名字的写
 
 ### 配置模板仓库 {#generate-source}
 
-用 `pnpm create @ruleo`（或 `pnpm ruleo create`）从 git 地址创建的项目不用配置：创建时在根目录 `package.json` 的 `ruleo.template` 里记下了模板仓库和 ref，`ruleo generate` 没有别的配置时就从那里拉。要换一个仓库或固定版本，在项目根目录的 `ruleo.config.ts` 里写从哪个仓库、哪个版本拉取生成器：
+用 `pnpm create @ruleo`（或 `pnpm ruleo create`）创建的项目不用配置：创建时在 `ruleo.config.ts` 的 `template` 里写上了模板仓库和 ref，`ruleo generate` 没有别的配置时就从那里拉。要换一个仓库或固定版本，在项目根目录的 `ruleo.config.ts` 里写从哪个仓库、哪个版本拉取生成器：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'

@@ -42,3 +42,11 @@
 - 指向其他目录的 tsconfig（如 `configs/eslint-config/test/fixtures/tsconfig.json`）会在那个目录下生成 `node_modules/.cache/`，同样被 gitignore
 - typescript-eslint 支持 TS 7 后，需要重新评估版本固定。
 - `vue-app.json` 的 `types` 要求项目装了 `vite`、`vitest`；只用 VitePress 的项目（如本仓库的文档站）在 pnpm 下找不到 `vite/client`，要把 `types` 覆盖为 `["vitepress/client"]`。
+
+## 修订：应用的 tsconfig.json 只做入口（2026-12-26） {#revision-references}
+
+原来 `tsconfig.json` 管 `src/`，`tsconfig.node.json` 管配置文件，两份互不相干。命令行分别用 `-p` 检查，都能通过；编辑器却只认 `tsconfig.json`，`playwright.config.ts`、`knip.config.ts`、`e2e/` 不在它的 `include` 里，被当成不属于任何项目，报「找不到名称 process」。TypeScript 6 的 `types` 默认是空的，这个问题才显出来。
+
+模板改成三份：`tsconfig.json` 只写 `files: []` 和 `references`，`tsconfig.app.json` 管 `src/`，`tsconfig.node.json` 不变。直接在原来的 `tsconfig.json` 里加 `references` 不行：它自己有文件时，被引用的项目必须开 `composite`，而 `composite` 和 `noEmit` 不能一起用。
+
+代价：依赖检查只读一份 tsconfig 里的 `paths`，要写 `tsConfig: 'tsconfig.app.json'`。本仓库的 playground 和文档站没有跟着改：它们的配置文件里没有用到 Node 的全局变量。

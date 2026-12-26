@@ -14,7 +14,7 @@ import type { Config } from '../src/index.ts'
 
 import { PKG_ROOT } from './full-config.ts'
 import { defineConfig } from '../src/index.ts'
-import { sourceDigest, PACKAGE_DIGEST } from '../src/cache-digest.ts'
+import { sourceDigest, PACKAGE_DIGEST, componentsDigest } from '../src/cache-digest.ts'
 
 const PARENT_PAGE = [
   '<script setup lang="ts"></script>',
@@ -61,6 +61,19 @@ describe('ESLint 缓存', () => {
     // users.vue 没变，多了 users/ 下的子页面：它成了父路由，缺 <RouterView>
     write('src/pages/users/[id].vue', PARENT_PAGE)
     expect(await lintParentPage()).toBe(1)
+  })
+
+  it('组件目录里增删文件后，配置跟着变；组件以外的文件不影响', () => {
+    write('src/components/UserCard/index.vue', '')
+    write('src/pages/users/components/UserTable/index.vue', '')
+    const before = componentsDigest(directory)
+
+    write('src/components/UserCard/index.vue', '<template><p /></template>')
+    write('src/main.ts', '')
+    expect(componentsDigest(directory)).toBe(before)
+
+    rmSync(path.join(directory, 'src/pages/users/components/UserTable/index.vue'))
+    expect(componentsDigest(directory)).not.toBe(before)
   })
 
   it('Tailwind 入口引入的文件变了，配置跟着变', () => {

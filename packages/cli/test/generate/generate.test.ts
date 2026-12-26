@@ -729,37 +729,21 @@ describe('来源', () => {
     })
   })
 
-  it('没有配置时用项目创建时记下的来源（根目录 package.json 的 ruleo.template），连同它的 ref', async () => {
+  it('没有配置 generate 时用创建项目时写上的 template，连同它的 ref；配置了就用配置的', async () => {
     const repository = templateRepository()
     commitAll(repository)
     git(repository, 'tag', 'v1')
-    const recorded = { name: 'app', layers: ['base'], source: repository, ref: 'v1' }
-    const root = appProject(undefined, {
-      'package.json': { name: 'root', private: true, ruleo: { template: recorded } },
-    })
-    const web = path.join(root, 'packages/web')
-    const recordedList = await generateJson(web, 'list')
-    expect(recordedList.data).toMatchObject({ source: `${repository}#v1` })
-
-    // 配置里写了地址时用配置的，记下的 ref 不跟过去（换一个项目：同一个进程里 ruleo.config.ts 只加载一次）
-    const configured = appProject(repository, {
-      'package.json': { name: 'root', private: true, ruleo: { template: recorded } },
-    })
-    const configuredList = await generateJson(path.join(configured, 'packages/web'), 'list')
-    expect(configuredList.data).toMatchObject({
+    const listWith = async (config: Record<string, unknown>): Promise<unknown> => {
+      const root = appProject(undefined, {
+        'ruleo.config.ts': `export default ${JSON.stringify(config)}\n`,
+      })
+      const { data } = await generateJson(path.join(root, 'packages/web'), 'list')
+      return data
+    }
+    const template = { name: 'app', source: repository, ref: 'v1' }
+    expect(await listWith({ template })).toMatchObject({ source: `${repository}#v1` })
+    expect(await listWith({ template, generate: { source: repository } })).toMatchObject({
       source: `${repository}（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）`,
     })
-  })
-
-  it('记下的来源写坏了时报错', async () => {
-    const root = appProject(undefined, {
-      'package.json': { name: 'root', ruleo: { template: { name: 'app', layers: [], source: 1 } } },
-    })
-    await expectError(
-      root,
-      ['list'],
-      'GENERATE_PROVENANCE_INVALID',
-      `把 ${path.join(root, 'package.json')} 的 ruleo.template.source 改成字符串，或删掉它。`,
-    )
   })
 })

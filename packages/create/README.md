@@ -8,4 +8,4 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库>
 
 它等同于 `ruleo create`：这个包只把参数原样转给 `@ruleo/cli` 的 `create` 命令，提问、报错、输出和退出码都由 ruleo 给出。单独成包只因为 `pnpm create @ruleo` 只认这个包名。
 
-参数、生成的项目里记下的模板来源（`package.json` 的 `ruleo.template`）、报错见文档站的「参考 → 创建项目」（源文件 [`docs/reference/create.md`](../../docs/reference/create.md)）；为什么这样拆见 [`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md) 的「create 并进 ruleo」。
+参数、生成的项目里写着的模板来源（`ruleo.config.ts` 的 `template`）、报错见文档站的「参考 → 创建项目」（源文件 [`docs/reference/create.md`](../../docs/reference/create.md)）；为什么这样拆见 [`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md) 的「create 并进 ruleo」。

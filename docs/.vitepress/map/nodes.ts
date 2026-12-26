@@ -356,12 +356,8 @@ export const NODES: NodeView[] = [
     icon: 'npm',
     label: 'package.json',
     caption: '脚本和依赖',
-    summary:
-      '脚本名是约定好的：verify、ruleo check 和提交时的类型检查都按名字调用。用模板创建的项目还在 ruleo.template 里记下自己从哪来。',
-    links: [
-      { text: '脚本一览', href: '/guide/project#scripts' },
-      { text: '项目记下了自己从哪来', href: '/guide/create/#provenance' },
-    ],
+    summary: '脚本名是约定好的：verify、ruleo check 和提交时的类型检查都按名字调用。',
+    links: [{ text: '脚本一览', href: '/guide/project#scripts' }],
   },
   {
     id: 'pnpm-workspace',

@@ -485,12 +485,12 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 用法：pnpm ruleo run [<package>] [<script>] [<args...>] [--json] [--patch] [--debug]
 ```
 
-| 参数        | 作用                                                                                                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<package>` | 哪个包，写法见下表；只写这一个时当作搜索词，预先填进列表的搜索框；写 `-` 或 `_` 时再运行一次 [上一次的脚本](#run-again)                                                           |
-| `<script>`  | 脚本名，要写全；写了就直接运行，不打开列表                                                                                                                                        |
-| `<args...>` | 传给脚本的参数，写在 `--` 后面；`--json` 这类全局参数写在 `--` 后面时也原样交给脚本                                                                                               |
-| `--json`    | 列出脚本，`items[0].data` 是 `[{ package, dir, script, command, description? }]`（`description` 来自 [脚本说明](#script-descriptions)，没写时没有这个字段）；写了包就只列这个包的 |
+| 参数        | 作用                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<package>` | 哪个包，写法见下表；只写这一个时当作搜索词，预先填进列表的搜索框；写 `-` 或 `_` 时再运行一次 [上一次的脚本](#run-again)                                                               |
+| `<script>`  | 脚本名，要写全；写了就直接运行，不打开列表                                                                                                                                            |
+| `<args...>` | 传给脚本的参数，写在 `--` 后面；`--json` 这类全局参数写在 `--` 后面时也原样交给脚本                                                                                                   |
+| `--json`    | 列出脚本，`items[0].data` 是 `[{ package, dir, script, command, description? }]`（`description` 来自 [脚本说明](#script-descriptions)，没有说明时没有这个字段）；写了包就只列这个包的 |
 
 | `<package>` 的写法 | 例子                    |
 | ------------------ | ----------------------- |
@@ -547,7 +547,9 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 ### 脚本说明 {#script-descriptions}
 
-在根目录的 `ruleo.config.ts` 的 `scriptInfo` 里写脚本是做什么的，`ruleo run` 的列表里显示、能搜到，`--json` 里也带着。`common` 是通用的，按脚本名对每个包里的同名脚本都生效；`packages` 针对某一个包，覆盖通用的。两处都是「脚本名 → 说明」：
+脚本是做什么的，`ruleo run` 的列表里显示、能搜到，`--json` 里也带着。常见的脚本名内置了说明，不用配置：`dev`、`build`、`preview`、`test`、`typecheck`、`lint`、`lint:fix`、`lint:style`、`depcheck`、`knip`、`i18n`、`verify`、`format`、`prepare`、`prepack`、`docs:dev`、`test:e2e`、`test:repeat`。
+
+别的脚本，或者说明不合适时，在根目录的 `ruleo.config.ts` 的 `scriptInfo` 里写。`common` 是通用的，按脚本名对每个包里的同名脚本都生效；`packages` 针对某一个包，覆盖通用的。两处都是「脚本名 → 说明」：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'
@@ -566,11 +568,11 @@ export default defineConfig({
 })
 ```
 
-| 字段                                | 作用                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `scriptInfo.common.<脚本名>`        | 通用的说明：每个包里叫这个名字的脚本都用它；没有包有这个脚本也不报错 |
-| `scriptInfo.packages.<包>.<脚本名>` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                 |
-| `scriptInfo.packages` 的键          | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）             |
+| 字段                                | 作用                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `scriptInfo.common.<脚本名>`        | 通用的说明：每个包里叫这个名字的脚本都用它，优先于内置的；写成 `''` 去掉内置的；没有包有这个脚本也不报错 |
+| `scriptInfo.packages.<包>.<脚本名>` | 这个包的说明，优先于通用的；写成 `''` 去掉通用的说明                                                     |
+| `scriptInfo.packages` 的键          | 包名、相对根目录的目录（`packages/cli`）或 `.`（根目录）                                                 |
 
 形状不对时（说明要写成字符串、`scriptInfo` 里写了 `common`、`packages` 以外的键）报 `CONFIG_INVALID`。`scriptInfo.packages` 里写了仓库里没有的包、包里没有的脚本时，那条说明不生效，`run` 每次运行都打一条警告说怎么改；别的命令照常运行，不受影响。
 
@@ -697,7 +699,7 @@ pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
 用法：pnpm ruleo create [<directory>] [--template <值>] [--source <值>] [--ref <值>] [--json] [--patch] [--debug]
 ```
 
-从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并在根目录 `package.json` 的 `ruleo.template` 记下模板和来源。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](/reference/create)。
+从模板仓库的 `templates.json` 里选一个模板，按层组合出新项目，`git init`，并把模板和来源写进项目的 `ruleo.config.ts`。`pnpm create @ruleo` 运行的就是这一条。参数、输出、`--json` 的字段和报错都在 [创建项目的参考](/reference/create)。
 
 ## upgrade-template {#upgrade-template}
 
@@ -783,9 +785,9 @@ export default defineConfig({
 | `names.<生成器>.description` | 必填。名字不符合时写在报错里，也显示在生成器列表里                                                      |
 | `names.<生成器>.example`     | 代替模板仓库给的例子。模板的例子不符合项目规则时必须写，因为 agent 会照着例子写                         |
 
-没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 项目创建时记下的来源（根目录 `package.json` 的 [`ruleo.template`](/reference/create#provenance) 里的 `source`，连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 从 git 地址创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里和记下的 `ref` 都不用；`ruleo.template` 写坏了时报 `GENERATE_PROVENANCE_INVALID`。
+没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 创建项目时写上的 [`template.source`](/reference/create#provenance)（连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里的 `ref` 都不用。
 
-私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`，`ruleo create` 也不会把这样的地址记进 `ruleo.template`。
+私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`，`ruleo create` 也不会把这样的地址写进 `ruleo.config.ts`。
 
 ### --json 的字段 {#generate-json}
 
@@ -1572,7 +1574,6 @@ ruleo bug --last   # 直接用最近的一条
 | `TEMPLATES_GIT_MISSING`、`TEMPLATES_WRITE_FAILED`                        | `templates init`：没装 git；写文件或 `git init` 失败                                                                                                                                                       |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
-| `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                               |
 | `GENERATE_CONFIG_INVALID`                                                | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
 | `GENERATE_MANIFEST_INVALID`                                              | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |
 | `GENERATE_TEMPLATE_INVALID`                                              | `generate new`：模板文件写错，如用了没定义的变量                                                                                                                                                           |

@@ -19,8 +19,8 @@ export const DEFAULT_SOURCE: string | undefined = undefined
 export const DEFAULT_REF = 'main'
 
 /**
- * 拉到的是哪一份，给生成的项目记下（见 provenance.ts）。本地目录不记地址（换一台机器就不对了），
- * 地址里带着密码时也不记；没有地址时也不记 ref：否则 ref 会被套到默认仓库上
+ * 拉到的是哪一份，给生成的项目记下（见 provenance.ts）。本机的路径记成绝对路径：写在项目的配置文件里看得见，
+ * 给别人用之前可以改。地址里带着密码时不记，也不记 ref：否则 ref 会被套到默认仓库上
  */
 export interface SourceOrigin {
   source?: string
@@ -44,7 +44,7 @@ export interface FetchedSource {
   cleanup: () => void
 }
 
-/** 一处写下的模板仓库地址和 ref（命令行、ruleo.config.ts 的 generate、项目里记下的） */
+/** 一处写下的模板仓库地址和 ref（命令行、ruleo.config.ts 的 generate 和 template） */
 export interface SourceSetting {
   source?: string | undefined
   ref?: string | undefined
@@ -59,9 +59,9 @@ export interface ChosenSource {
 }
 
 /**
- * 从哪个模板仓库拉取，ruleo create 和 ruleo generate 共用：命令行上写的，其次配置里的，再其次项目里记下的
- * （只有 generate 有），最后是默认的模板仓库。每一处的 ref 只配它自己的地址：临时换了地址时，别处的 ref 都不用；
- * 配置里只写了 ref 时，它配的是默认的模板仓库。`recorded` 是函数：前面的有了就不用读
+ * 从哪个模板仓库拉取，create、generate、upgrade-template 共用：命令行上写的，其次配置里的 generate，
+ * 再其次创建项目时记下的 template（create 没有），最后是默认的模板仓库。每一处的 ref 只配它自己的地址：临时换了地址时，别处的 ref 都不用；
+ * 配置里只写了 ref 时，它配的是默认的模板仓库
  */
 export function chooseSource(
   given: SourceSetting,
@@ -72,7 +72,7 @@ export function chooseSource(
     root,
   }: {
     configured?: SourceSetting | undefined
-    recorded?: () => SourceSetting | undefined
+    recorded?: SourceSetting | undefined
     cwd: string
     root: string
   },
@@ -81,9 +81,8 @@ export function chooseSource(
   if (configured?.source !== undefined) {
     return { source: configured.source, ref: given.ref ?? configured.ref, base: root }
   }
-  const recordedSetting = recorded?.()
-  if (recordedSetting?.source !== undefined) {
-    return { source: recordedSetting.source, ref: given.ref ?? recordedSetting.ref, base: root }
+  if (recorded?.source !== undefined) {
+    return { source: recorded.source, ref: given.ref ?? recorded.ref, base: root }
   }
   return { source: DEFAULT_SOURCE, ref: given.ref ?? configured?.ref, base: root }
 }
@@ -114,7 +113,7 @@ export async function fetchSource(
         files === undefined
           ? `${localDirectory}（工作区，包括未提交的改动）`
           : `${localDirectory}（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）`,
-      origin: {},
+      origin: { source: localDirectory },
       cleanup: () => {},
     }
   }
@@ -143,9 +142,9 @@ export async function fetchSource(
     await git(['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'])
     const head = await git(['rev-parse', 'HEAD'])
     const commit = head.trim()
-    // 只在本机有效的地址、带着密码的地址不记：别人拉不下来，原样记还会把密码提交进项目
-    const isRecordable = !isOnMachine(source, isOnDisk) && shown === source
-    const origin = isRecordable ? { source, ref: resolvedReference, commit } : { commit }
+    // 带着密码的地址不记：原样记会把密码提交进项目。shown 是去掉密码的，本机的路径在里面已经是绝对路径
+    const isRecordable = isOnDisk || shown === source
+    const origin = isRecordable ? { source: shown, ref: resolvedReference, commit } : { commit }
     return { directory, description: `${shown}#${resolvedReference}`, origin, cleanup }
   } catch (error) {
     cleanup()
@@ -156,11 +155,6 @@ export async function fetchSource(
 /** 写法就是本机的路径：绝对路径，或 `./`、`../` 开头。`fe-templates` 这样的分不清是目录还是别的，仍然交给 git */
 function isLocalPath(source: string): boolean {
   return path.isAbsolute(source) || /^\.{1,2}(?:[/\\]|$)/u.test(source)
-}
-
-/** 只在这台机器上有效的来源：本机的路径（目录、bundle 文件）、file:// 地址、绝对路径 */
-function isOnMachine(source: string, isOnDisk: boolean): boolean {
-  return isOnDisk || /^file:/iu.test(source) || path.isAbsolute(source)
 }
 
 /**

@@ -21,7 +21,7 @@ packages/templates/
 │   ├── manifest.ts    # 读取并校验 templates.json
 │   ├── compose.ts     # 按层组合文件：package.json 深合并，其他文件重复、只差大小写、文件和目录同名时报错
 │   ├── generate.ts    # 检查目标目录、写入、改 name、记下来源、排序依赖、git init
-│   ├── provenance.ts  # 根目录 package.json 的 ruleo.template：写什么、怎么读
+│   ├── provenance.ts  # 模板来源：写进 ruleo.config.ts 的内容
 │   ├── git.ts         # 运行 git：去掉 GIT_DIR 等变量，不受外层仓库影响
 │   ├── upgrade.ts     # 三方合并：算出要改哪些文件、写入、输出补丁
 │   ├── errors.ts      # TemplateError
@@ -32,7 +32,7 @@ packages/templates/
 packages/cli/src/plugins/create/
 ├── index.ts           # 声明：参数
 ├── create.ts          # 执行：检查目录 → 确认 git → 拉取 → 选模板 → 生成 → 输出
-├── upgrade.ts         # upgrade-template 的执行：读记下的来源 → 拉取新旧两版 → 合并 → 输出
+├── upgrade.ts         # upgrade-template 的执行：读 ruleo.config.ts 的 template → 拉取新旧两版 → 合并 → 输出
 ├── prompts.ts         # 没写目录、模板时在终端里问（@clack/prompts）
 └── errors.ts          # CREATE_* 的 code，TemplateError 按步骤换成带 code 的报错
 
@@ -46,7 +46,7 @@ packages/create/
 
 ## 几条设计约束
 
-**只管流程，不管内容。** 模板文件、依赖版本都在模板仓库里，不要把模板文件加进本仓库，也不要改写模板的内容（除了根目录 `package.json` 的 `name`、`ruleo.template` 和依赖排序）。这样改模板不需要发版。
+**只管流程，不管内容。** 模板文件、依赖版本都在模板仓库里，不要把模板文件加进本仓库，也不要改写模板的内容（除了根目录 `package.json` 的 `name` 和依赖排序，以及 `ruleo.config.ts` 里的模板来源）。这样改模板不需要发版。
 
 **不加关闭质量工具的开关。** 用哪些工具由模板的 `layers` 决定。将来要加创建选项，只加业务上的选择（路由、状态管理、CSS 方案），实现方式是在 `templates.json` 里为模板声明可选的层。原因见 [架构决策：创建项目](/design/decisions/create)。
 
@@ -66,7 +66,7 @@ packages/create/
 
 **相对路径按调用方给的 cwd 解析。** `fetchSource`、`generate`、`checkTargetDirectory` 都接受 `cwd`：ruleo 的 `context.cwd` 不一定是进程的 cwd（测试里就不是）。本地目录在输出里一律写成绝对路径。这一条没有检查守着，库里新写的函数不要用 `process.cwd()`（`assertGitAvailable` 只跑 `git --version`，在哪个目录都一样，是唯一的例外）。
 
-**记下的来源只能是别人也拉得到的。** `ruleo.template` 里的 `source` 只记 git 地址：本地目录换一台机器就不对了；地址里带密码时原样记会把密码提交进项目，记成 `***` 又拉不下来，所以都不记，`ref` 跟着不记（不然会被套到默认仓库上）。`commit` 只要是按 git 拉的就记。改字段时同时改 `readProvenance` 的校验和 [参考](/reference/create#provenance)；以后加字段，旧项目里没有它也要能读。
+**模板来源写在 `ruleo.config.ts` 的 `template`，之后归项目。** 渲染时和别的模板文件放在一起，所以升级时三方合并会顺带更新提交，不用单独改写 TS 文件。本机的目录记成绝对路径并加一行注释：看得见，改得了；地址里带密码时不记，`ref` 跟着不记（不然会被套到默认仓库上）。校验在内核的 `core/config.ts`，加字段时两边一起改，同步 [参考](/reference/create#provenance)。
 
 ## 测试
 
@@ -80,4 +80,4 @@ packages/create/
 
 - 模板仓库地址确定后，填进 `packages/templates/src/source.ts` 的 `DEFAULT_SOURCE`，同步改 `--help` 和文档里「暂无，必填」的说明
 - `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
-- 创建后自动安装依赖（`--install`，经 `context.foreground` 跑 `pnpm install`）、给已有项目加一层（读 `ruleo.template`）还没做
+- 创建后自动安装依赖（`--install`，经 `context.foreground` 跑 `pnpm install`）、给已有项目加一层（读 `ruleo.config.ts` 的 `template`）还没做

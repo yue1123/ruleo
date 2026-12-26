@@ -18,6 +18,7 @@ import { isRecord } from '../../api/guards.ts'
 import { ownerOf, findAffected } from './affected.ts'
 import { compareStrings } from '../../api/compare.ts'
 import { cliError, errorMessage } from '../errors.ts'
+import { DEFAULT_SCRIPT_INFO } from './script-info.ts'
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
 const MANIFEST = 'package.json'
@@ -106,7 +107,7 @@ async function listPackages(root: string): Promise<Listed[]> {
 }
 
 /**
- * 填上脚本说明：scriptInfo.packages 里这个包的优先，其次 scriptInfo.common。包可以写包名、目录或 `.`。
+ * 填上脚本说明：scriptInfo.packages 里这个包的优先，其次 scriptInfo.common，最后是内置的（script-info.ts）。包可以写包名、目录或 `.`。
  * 写了没有的包、包里没有的脚本时记进 problems，那条说明不生效。
  * 说明在列表里占一行：换行和连续的空白压成一个空格，压完是空的（包括写成 `''`）就当没写
  */
@@ -137,7 +138,7 @@ function withScriptInfo(packages: Listed[], settings: Settings): Described {
     }
     specific.set(owner, known)
   }
-  const common = settings.scriptInfo?.common ?? {}
+  const common = { ...DEFAULT_SCRIPT_INFO, ...settings.scriptInfo?.common }
   const described = packages.map((item) => {
     const merged = { ...common, ...specific.get(item) }
     const scriptInfo = Object.fromEntries(

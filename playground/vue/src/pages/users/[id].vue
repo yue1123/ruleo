@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { useUser } from '@/composables/useUsers'
 
-import AdminBadge from './components/AdminBadge.vue'
+import AdminBadge from './components/AdminBadge/index.vue'
 
 // 路由名 UsersId 由文件路径 users/[id].vue 生成（大驼峰），route.params.id 因此有类型
 const route = useRoute('UsersId')

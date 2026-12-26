@@ -37,7 +37,7 @@ extends:
 {
   "scripts": {
     "prepare": "lefthook install && git config pull.rebase true",
-    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json"
+    "typecheck": "vue-tsc -p tsconfig.app.json && tsc -p tsconfig.node.json"
   }
 }
 ```

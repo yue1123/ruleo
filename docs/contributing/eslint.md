@@ -107,7 +107,7 @@ configs/eslint-config/
 
 ## 写一条自定义规则 {#custom-rule}
 
-插件里没有的检查自己写，现在有 `ruleo/no-hit-area-after`、`ruleo/router-view-in-parent-route` 两条。
+插件里没有的检查自己写，现在有 `ruleo/no-hit-area-after`、`ruleo/router-view-in-parent-route`、`ruleo/component-directory`、`ruleo/tests-directory` 四条。
 
 1. 在 `src/rules/` 新建文件，开头的注释写清拦什么、为什么。`meta.docs.description` 写英文，报错文字写清怎么改
 2. 在 `src/rules/index.ts` 注册，规则名就是 `ruleo/` 后面的部分
@@ -124,13 +124,13 @@ configs/eslint-config/
 
 每个包的 `lint` 都开着 ESLint 的缓存（`node_modules/.cache/eslint/`）。ESLint 按「被检查文件的内容 + 对它生效的配置」判断上次的结果能不能复用，下面三种变化它看不到：
 
-| 变化                                                        | 怎么处理                                                                                      |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 规则读到的其他文件变了：页面目录的结构、Tailwind 入口的 CSS | 已处理：`defineConfig` 把它们算成摘要写进那段配置的 `settings`，文件一变配置跟着变            |
-| 本包的代码变了：规则的判断逻辑、报错文字                    | 已处理：本包的插件和 processor 拿本包代码的摘要当 `meta.version`，ESLint 把它算进配置的 hash  |
-| 升级了没写 `meta.version` 的第三方插件                      | **没有处理**：升级后本地先删掉各包的 `node_modules/.cache/eslint/` 再跑 lint（CI 里没有缓存） |
+| 变化                                                              | 怎么处理                                                                                      |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 规则读到的其他文件变了：页面、组件目录的结构，Tailwind 入口的 CSS | 已处理：`defineConfig` 把它们算成摘要写进那段配置的 `settings`，文件一变配置跟着变            |
+| 本包的代码变了：规则的判断逻辑、报错文字                          | 已处理：本包的插件和 processor 拿本包代码的摘要当 `meta.version`，ESLint 把它算进配置的 hash  |
+| 升级了没写 `meta.version` 的第三方插件                            | **没有处理**：升级后本地先删掉各包的 `node_modules/.cache/eslint/` 再跑 lint（CI 里没有缓存） |
 
-两种摘要都在 `src/cache-digest.ts`。新写的规则要读其他文件时照 `pagesDigest`、`stylesheetDigest` 的做法：算出摘要，写进开启这条规则的那段配置的 `settings`，再在 `cache-digest.test.ts` 加一条用例。
+两种摘要都在 `src/cache-digest.ts`。新写的规则要读其他文件时照 `pagesDigest`、`componentsDigest`、`stylesheetDigest` 的做法：算出摘要，写进开启这条规则的那段配置的 `settings`，再在 `cache-digest.test.ts` 加一条用例。
 
 ::: details 哪些插件没写 meta.version
 eslint-plugin-jsdoc、eslint-plugin-unused-imports、@eslint-community/eslint-plugin-eslint-comments、eslint-plugin-vuejs-accessibility、@tanstack/eslint-plugin-query、eslint-plugin-better-tailwindcss。其余插件带着自己的版本号，升级后缓存自动失效。
@@ -186,7 +186,7 @@ eslint-plugin-vue 会经 `NODE_PATH` 找到 `@stylistic`，生成的类型随之
 | `oxlint-config.test.ts`                   | 查找 `.oxlintrc.json`，使用方 `extends` 后 ESLint 正确关掉 oxlint 的规则；配置在上层目录时两个工具的 glob 命中同样的文件；`oxlint` 和 `eslint-plugin-oxlint` 是同一个小版本 |
 | `oxlint-directives.test.ts`               | 关掉 oxlint 规则的 `eslint-disable` 注释不被报成未使用，关掉 ESLint 规则的照常检查                                                                                          |
 | `rule-identity.test.ts`                   | oxlint 的规则名换算成 ESLint 一侧的名字                                                                                                                                     |
-| `cache-digest.test.ts`                    | 开着缓存真实跑两次：页面目录、Tailwind 入口引入的文件变了，缓存跟着失效；ESLint 把 `meta.version` 算进缓存，本包的插件和 processor 都带着它                                 |
+| `cache-digest.test.ts`                    | 开着缓存真实跑两次：页面、组件目录和 Tailwind 入口引入的文件变了，缓存跟着失效；ESLint 把 `meta.version` 算进缓存，本包的插件和 processor 都带着它                          |
 | `conventions.test.ts`                     | 每条自定义规则都有单元测试和样例；`src/modules.ts` 里每个模块都注明源码地址                                                                                                 |
 | `<规则名>.test.ts`、`class-names.test.ts` | 自定义规则的判断和报错位置；哪些类名算热区、多语言图片                                                                                                                      |
 | `unknown-class-message.test.ts`           | 热区、多语言图片类名的中文报错。它靠 better-tailwindcss 报错时带的 `data.className`，插件改了格式这里会失败                                                                 |

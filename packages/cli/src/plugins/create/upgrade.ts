@@ -1,7 +1,7 @@
 /**
  * `pnpm ruleo upgrade-template`：已经生成的项目跟上新的模板。
  *
- * 读根目录 package.json 的 ruleo.template（创建时记下的）→ 拉取当时的模板和新的模板 → 三方合并进项目
+ * 读 ruleo.config.ts 的 template（创建时记下的）→ 拉取当时的模板和新的模板 → 三方合并进项目
  * （@ruleo/templates 的 upgrade.ts）→ 把记下的提交换成新的。只改文件，不安装依赖、不提交。
  */
 
@@ -9,7 +9,7 @@ import path from 'node:path'
 import { styleText } from 'node:util'
 import { readFileSync } from 'node:fs'
 
-import type { Template, FileChange, FetchedSource, TemplateProvenance } from '@ruleo/templates'
+import type { Template, FileChange, SourceOrigin, FetchedSource } from '@ruleo/templates'
 
 import {
   planUpgrade,
@@ -19,13 +19,13 @@ import {
   chooseSource,
   applyUpgrade,
   upgradePatch,
-  readProvenance,
   renderTemplate,
+  PROJECT_CONFIG_FILE,
   hasUncommittedChanges,
 } from '@ruleo/templates'
 
 import type { upgradeArguments } from './index.ts'
-import type { Issue, Result, Context } from '../../index.ts'
+import type { Issue, Result, Context, TemplateConfig } from '../../index.ts'
 
 import { defineRun, ruleoCommand } from '../../index.ts'
 import { rethrowAs, rejectEmpty, createError, asCreateError, unreachableLead } from './errors.ts'
@@ -48,7 +48,7 @@ export const run = defineRun<typeof upgradeArguments>(async (context) => {
   rejectEmpty('source', args.source)
   rejectEmpty('ref', args.ref)
   rejectEmpty('from', args.from)
-  const recorded = await readRecorded(root)
+  const recorded = readRecorded(context)
   const from = args.from ?? recorded.commit
   if (from === undefined) {
     throw createError(
@@ -72,18 +72,26 @@ export const run = defineRun<typeof upgradeArguments>(async (context) => {
     }
     const changes = await asCreateError('UPGRADE_FAILED', () => {
       const projectName = nameOf(root)
-      // 原来的按记下的层组合；层后来增减了，按新的清单
+      // 两边各按自己那份清单里的层组合：层后来增减了也对得上
       const before = renderTemplate({
         templateRoot: base.directory,
-        template: { name: recorded.name, description: '', layers: recorded.layers },
+        template: findTemplate(
+          base,
+          recorded.name,
+          '用 --from 换一个有它的提交：创建项目时的模板仓库里没有它。',
+        ),
         projectName,
         origin: originOf(recorded),
       })
       const after = renderTemplate({
         templateRoot: target.directory,
-        template: findTemplate(target, recorded.name),
+        template: findTemplate(
+          target,
+          recorded.name,
+          '用 --ref 换一个还有它的版本：新的模板仓库里没有它了。',
+        ),
         projectName,
-        origin: { ...originOf(recorded), ...target.origin },
+        origin: upgradedOrigin(recorded, target.origin, args.source),
       })
       return progress('合并', () => planUpgrade(root, before, after, signal))
     })
@@ -104,12 +112,11 @@ export const run = defineRun<typeof upgradeArguments>(async (context) => {
   }
 })
 
-async function readRecorded(root: string): Promise<TemplateProvenance> {
-  const recorded = await asCreateError('PROVENANCE_INVALID', () => readProvenance(root))
-  if (recorded !== undefined) return recorded
+function readRecorded({ config, root }: UpgradeContext): TemplateConfig {
+  if (config.template !== undefined) return config.template
   throw createError(
     'NO_PROVENANCE',
-    `换到用 ruleo create 创建的项目里运行：${path.join(root, 'package.json')} 里没有 ruleo.template，不知道它来自哪个模板。`,
+    `在 ${path.join(root, PROJECT_CONFIG_FILE)} 里写上 template: { name: '<模板名>', source: '<模板仓库的 git 地址>' }，或换到用 ruleo create 创建的项目里运行：现在不知道项目来自哪个模板。`,
   )
 }
 
@@ -120,7 +127,7 @@ async function fetchBoth(
 ): Promise<{ base: FetchedSource; target: FetchedSource }> {
   const { source, ref, base } = chooseSource(args, {
     configured: config.generate,
-    recorded: () => readProvenance(root),
+    recorded: config.template,
     cwd,
     root,
   })
@@ -145,22 +152,32 @@ async function fetchBoth(
   }
 }
 
-function findTemplate(target: FetchedSource, name: string): Template {
-  const { templates } = readManifest(target.directory)
+/** `hint`：找不到时怎么改，接在模板名后面 */
+function findTemplate(fetched: FetchedSource, name: string, hint: string): Template {
+  const { templates } = readManifest(fetched.directory)
   const found = templates.find((template) => template.name === name)
   if (found !== undefined) return found
-  throw createError(
-    'UNKNOWN_TEMPLATE',
-    `用 --ref 换一个还有模板 ${name} 的版本：新的模板仓库里没有它了。`,
-  )
+  throw createError('UNKNOWN_TEMPLATE', `模板 ${name}：${hint}`)
 }
 
-function originOf({ source, ref, commit }: TemplateProvenance): FetchedSource['origin'] {
+function originOf({ source, ref, commit }: TemplateConfig): SourceOrigin {
   return {
     ...(source !== undefined && { source }),
     ...(ref !== undefined && { ref }),
     ...(commit !== undefined && { commit }),
   }
+}
+
+/** 升级后记下的来源。--source 只是这一次换个地方拉，已经记了地址时不换掉它，只更新提交 */
+function upgradedOrigin(
+  recorded: TemplateConfig,
+  target: SourceOrigin,
+  givenSource: string | undefined,
+): SourceOrigin {
+  if (givenSource !== undefined && recorded.source !== undefined) {
+    return originOf({ ...recorded, ...(target.commit !== undefined && { commit: target.commit }) })
+  }
+  return { ...originOf(recorded), ...target }
 }
 
 /** 用项目自己的 name 渲染两边，name 就不会被当成模板的改动 */

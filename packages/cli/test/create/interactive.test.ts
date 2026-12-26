@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { runCli } from '../../src/testing.ts'
 import { KEYS, inFakeTerminal } from '../terminal.ts'
 import { shellQuote } from '../../src/plugins/create/shell.ts'
-import { BASIC_REPO, emptyDirectory, templateRepository } from './helpers.ts'
+import { BASIC_REPO, templateOf, emptyDirectory, templateRepository } from './helpers.ts'
 
 const { down: DOWN, enter: ENTER, escape: ESCAPE } = KEYS
 
@@ -45,10 +45,9 @@ it('没写目录和模板时依次询问，按选中的模板生成', async () =
   expect(existsSync(path.join(cwd, 'my-lib/src/index.ts'))).toBe(true)
   const packageJson = JSON.parse(readFileSync(path.join(cwd, 'my-lib/package.json'), 'utf8')) as {
     name: string
-    ruleo: { template: { name: string } }
   }
   expect(packageJson.name).toBe('my-lib')
-  expect(packageJson.ruleo.template.name).toBe('lib')
+  expect(await templateOf(path.join(cwd, 'my-lib'))).toMatchObject({ name: 'lib' })
 })
 
 describe('问过以后给出等价的参数，下次照着写就不用回答', () => {

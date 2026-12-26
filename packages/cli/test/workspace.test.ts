@@ -5,6 +5,7 @@ import { it, expect, describe } from 'vitest'
 
 import { CliError } from '../src/core/errors.ts'
 import { project, failureOf } from './helpers.ts'
+import { DEFAULT_SCRIPT_INFO } from '../src/core/services/script-info.ts'
 import { createWorkspace, readPackagePatterns } from '../src/core/services/workspace.ts'
 
 function manifest(name: string, extra: Record<string, unknown> = {}): string {
@@ -214,7 +215,7 @@ describe('packageOf', () => {
   })
 })
 
-describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
+describe('脚本说明（内置的和 ruleo.config.ts 的 scriptInfo）', () => {
   const files = {
     'package.json': manifest('root', { scripts: { dev: 'turbo run dev', verify: 'turbo run x' } }),
     'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
@@ -235,7 +236,7 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
     }).packages()
     expect(packages.map((item) => [item.name, item.scriptInfo])).toEqual([
       ['root', { dev: '启动开发', verify: '全部检查' }],
-      ['@x/api', {}],
+      ['@x/api', { lint: DEFAULT_SCRIPT_INFO.lint }],
       ['@x/web', { dev: '启动 web', build: '构建' }],
     ])
   })
@@ -250,9 +251,21 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
     expect(item?.scriptInfo).toEqual({ dev: '启动' })
   })
 
-  it('没有配置时都是空的', async () => {
-    const packages = await createWorkspace(project(files)).packages()
-    expect(packages.every((item) => Object.keys(item.scriptInfo).length === 0)).toBe(true)
+  it('没有配置时用内置的说明，内置里没有的脚本不带说明', async () => {
+    const root = project({
+      'package.json': manifest('root', { scripts: { dev: 'vite', verify: 'x', mine: 'y' } }),
+    })
+    const [item] = await createWorkspace(root).packages()
+    expect(item?.scriptInfo).toEqual({
+      dev: DEFAULT_SCRIPT_INFO.dev,
+      verify: DEFAULT_SCRIPT_INFO.verify,
+    })
+  })
+
+  it('common 里写成空字符串时去掉内置的说明', async () => {
+    const root = project({ 'package.json': manifest('root', { scripts: { dev: 'vite' } }) })
+    const [item] = await createWorkspace(root, { scriptInfo: { common: { dev: '' } } }).packages()
+    expect(item?.scriptInfo).toEqual({})
   })
 
   it.each([
@@ -260,13 +273,13 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
       '写了没有的包',
       { scriptInfo: { packages: { '@x/wbe': { dev: 'x' } } } },
       "把 ruleo.config.ts 的 scriptInfo.packages['@x/wbe'] 改成仓库里的包名、相对根目录的目录或 .：没有这个包。",
-      {},
+      { dev: DEFAULT_SCRIPT_INFO.dev, build: DEFAULT_SCRIPT_INFO.build },
     ],
     [
       '写了包里没有的脚本',
       { scriptInfo: { packages: { '@x/web': { lint: 'x', dev: '启动 web' } } } },
       "去掉 ruleo.config.ts 的 scriptInfo.packages['@x/web']['lint']，或改成 @x/web 里有的脚本：@x/web 的 package.json 里没有这个脚本。",
-      { dev: '启动 web' },
+      { dev: '启动 web', build: DEFAULT_SCRIPT_INFO.build },
     ],
   ])(
     '%s时记成问题，packages() 照常给出、对得上的说明照常生效',
@@ -287,7 +300,7 @@ describe('脚本说明（ruleo.config.ts 的 scriptInfo）', () => {
       })
       const packages = await workspace.packages()
       const web = packages.find((item) => item.name === '@x/web')
-      expect(web?.scriptInfo).toEqual({ dev: '启动 web' })
+      expect(web?.scriptInfo).toMatchObject({ dev: '启动 web' })
       expect(await workspace.scriptInfoProblems()).toEqual([])
     },
   )

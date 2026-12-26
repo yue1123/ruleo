@@ -348,10 +348,11 @@ export const REPRESENTATIVE_FILES = {
   tsx: 'src/Example.tsx',
   vue: 'src/Example.vue',
   vuePage: 'src/pages/example.vue',
+  vueComponent: 'src/components/Example/index.vue',
   js: 'src/example.js',
   dts: 'src/example.d.ts',
   cjs: 'example.cjs',
-  test: 'src/example.test.ts',
+  test: 'src/__tests__/example.test.ts',
   mock: 'src/mocks/example.ts',
   config: 'vite.config.ts',
   stylelintConfig: 'stylelint.config.ts',
@@ -388,6 +389,14 @@ export function sampleFilesForConfigGlobs(): string[] {
   return [...new Set(samples)].toSorted(byText)
 }
 
+/** 选项里的正则写成 `/…/`：快照和文档站都把选项转成 JSON，正则会变成 `{}` */
+function readableOption(value: unknown): unknown {
+  if (value instanceof RegExp) return String(value)
+  if (Array.isArray(value)) return value.map((item) => readableOption(item))
+  if (!isPlainObject(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readableOption(item)]))
+}
+
 /** 统一严重级别写法：ESLint 解析后是数字，oxlint 输出的是 deny / warn / allow */
 export function normalizeEntry(entry: RuleEntry): { severity: string; options: unknown[] } {
   const [severity, ...options] = Array.isArray(entry) ? entry : [entry]
@@ -398,7 +407,10 @@ export function normalizeEntry(entry: RuleEntry): { severity: string; options: u
     allow: 'off',
     deny: 'error',
   }
-  return { severity: names[String(severity)] ?? String(severity), options }
+  return {
+    severity: names[String(severity)] ?? String(severity),
+    options: options.map((option) => readableOption(option)),
+  }
 }
 
 // ---------- 规则默认选项 ----------

@@ -22,7 +22,7 @@ agent 被检查拦住时，最省事的办法是去改检查本身：关掉一�
 
 生成的项目里，这些文件算关键配置：
 
-- `tsconfig.json`、`tsconfig.node.json`
+- `tsconfig.json`、`tsconfig.app.json`、`tsconfig.node.json`
 - `eslint.config.ts`、`.oxlintrc.json`、`stylelint.config.ts`、`.dependency-cruiser.ts`
 - `.prettierrc`、`.prettierignore`、`lefthook.yml`
 - `pnpm-workspace.yaml`：依赖的 [供应链防护](/design/decisions/supply-chain)

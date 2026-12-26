@@ -1,12 +1,20 @@
 # TypeScript 配置
 
-`@ruleo/ts-config` 管类型检查的选项。严格模式等选项都在包里的预设（`vue-app.json` 这类现成的 tsconfig）里，项目里只有两个很短的 tsconfig。
+`@ruleo/ts-config` 管类型检查的选项。严格模式等选项都在包里的预设（`vue-app.json` 这类现成的 tsconfig）里，项目里只有几个很短的 tsconfig。
 
 ## 项目里的配置 {#config}
 
 ::: code-group
 
 ```json [tsconfig.json]
+{
+  // 只做入口：编辑器按它找到每个文件归哪份配置管。src/ 归 tsconfig.app.json，根目录的配置文件和 e2e/ 归 tsconfig.node.json
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
+```
+
+```json [tsconfig.app.json]
 {
   "extends": "@ruleo/ts-config/vue-app.json",
   "compilerOptions": {
@@ -28,9 +36,10 @@
 
 :::
 
-`create-ruleo` 生成的项目已经带上这两个文件和 `typecheck` 脚本。已有的项目见 [在已有项目里接入](#setup)。
+`create-ruleo` 生成的项目已经带上这三个文件和 `typecheck` 脚本。已有的项目见 [在已有项目里接入](#setup)。
 
-- `paths`：`@/` 别名只写这一处，Vite 和依赖检查也读它。写相对路径，不写 `baseUrl`（TypeScript 6 会报错）；`vite.config.ts` 里不要再写 `resolve.alias`，见 [conventions() 选项](/reference/vite/conventions#paths)
+- `tsconfig.json`：只做入口，不检查任何文件。编辑器从它的 `references` 找到每个文件归哪一份管；没有它，配置文件会被当成不属于任何项目，在编辑器里报「找不到名称 process」，命令行却是通过的
+- `paths`：`@/` 别名只写这一处，Vite 会顺着 `references` 读到它；依赖检查要在 `.dependency-cruiser.ts` 里写 `tsConfig: 'tsconfig.app.json'`。写相对路径，不写 `baseUrl`（TypeScript 6 会报错）；`vite.config.ts` 里不要再写 `resolve.alias`，见 [conventions() 选项](/reference/vite/conventions#paths)
 - `types`：不用 import 就能用的类型，比如 `import.meta.env`、测试里的 `describe`。要加一项时，原有的也要写上
 - `include`：漏了 `src/**/*.vue`，类型检查照样通过，`pnpm dev` 却起不来，见 [include 漏了 .vue](./vite/fixing#vue-include)
 - `tsconfig.node.json` 的 `include`：新增的配置文件或脚本，要加进这个列表才会被检查
@@ -60,13 +69,13 @@ first?.charAt(0) // 处理了取不到的情况，不再报错
 
 全部选项见 [tsconfig 预设](/reference/typescript#base)。
 
-## 为什么是两个 tsconfig {#two-configs}
+## 为什么分成两份 {#two-configs}
 
 `src/` 里的代码跑在浏览器里，配置文件跑在 Node 里，能用的 API 不一样，所以各用一个 tsconfig：
 
 ```mermaid
 flowchart LR
-  src["src/ 下的代码和测试<br/>按浏览器环境检查"] --> a["tsconfig.json<br/>能用 document，不能用 process"] -->|继承| app[vue-app.json] -->|继承| base["base.json<br/>严格模式等通用选项"]
+  src["src/ 下的代码和测试<br/>按浏览器环境检查"] --> a["tsconfig.app.json<br/>能用 document，不能用 process"] -->|继承| app[vue-app.json] -->|继承| base["base.json<br/>严格模式等通用选项"]
   cfg["vite.config.ts 等配置文件<br/>跑在 Node 里"] --> b["tsconfig.node.json<br/>能用 process，不能用 document"] -->|继承| nd[node.json] -->|继承| base
   class a,b ghHit
 ```
@@ -114,7 +123,7 @@ pnpm add -D vue-tsc   # 只有 Vue 项目需要
 
 应用的 `src/` 继承 `vue-app.json` / `react-app.json`，组件库的 `src/` 继承 `vue-library.json` / `react-library.json`，跑在 Node 上的配置文件、脚本、工具包继承 `node.json`。
 
-### 3. 写两个 tsconfig {#write}
+### 3. 写 tsconfig {#write}
 
 照 [项目里的配置](#config) 写，再按项目调整：
 
@@ -133,7 +142,7 @@ pnpm add -D vue-tsc   # 只有 Vue 项目需要
 ```json [package.json]
 {
   "scripts": {
-    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json"
+    "typecheck": "vue-tsc -p tsconfig.app.json && tsc -p tsconfig.node.json"
   }
 }
 ```

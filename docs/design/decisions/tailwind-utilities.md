@@ -112,3 +112,7 @@ Tailwind 的工具类和构建工具无关，用 PostCSS 或 Tailwind CLI 的项
 | ESLint 规则 `better-tailwindcss/enforce-consistent-class-order` | 复用 `tailwind: { entryPoint }` 已经加载的 CSS 入口，使用方零配置；monorepo 里每个包天然用自己的入口 | 推翻了「格式交给 Prettier」的分工；只排 ESLint 检查的文件，纯 `.html` 里的类名不排                                                                          |
 
 选 ESLint 规则。实测两者排出的顺序完全相同（规则默认的 `official` 顺序调用的就是 Tailwind 自己的排序），都能认出 `hit-*`、`bg-i18n-*`。性能差别很小：200 个组件文件，Prettier 加插件后从约 925 毫秒变成约 1155 毫秒，ESLint 加这条规则后从约 4.49 秒变成约 4.55 秒；ESLint 便宜是因为其他 Tailwind 规则已经加载过 CSS 入口，排序规则直接复用。可以自动修复，编辑器保存和提交时都会排好。
+
+## 修订：模板带上 Tailwind（2026-12-26） {#revision-template}
+
+`vue-app` 模板加了 `tailwind` 层：Tailwind v4、本包和 `src/style.css`，类名检查也打开了。原来模板不带 Tailwind，热区、类名检查和排序要项目自己接入才用得上。
