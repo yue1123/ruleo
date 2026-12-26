@@ -59,7 +59,7 @@ React 项目去掉 `Vue.volar`。
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.expand": false,
   "explorer.fileNesting.patterns": {
-    "package.json": "pnpm-*.yaml, .nvmrc",
+    "package.json": "pnpm-*.yaml, turbo.json, .nvmrc",
     "eslint.config.*": ".oxlintrc.json, stylelint.config.*, .prettier*, knip.config.*, .dependency-cruiser.*, x18n.config.*",
     ".gitignore": "lefthook.yml",
     "tsconfig.json": "tsconfig.*.json",
@@ -75,7 +75,7 @@ React 项目去掉 `Vue.volar`。
 - `source.fixAll.*`：保存时应用 oxlint、ESLint、Stylelint 的自动修复，相当于对当前文件跑 `pnpm lint:fix` 和 `pnpm lint:style --fix`。修复全部做完后才轮到格式化
 - `eslint.validate`、`stylelint.validate`：扩展只检查列出的文件类型。Stylelint 扩展默认不查 `.vue` 和 `.scss`，所以要写上。这份设置所有模板共用，Vue 和 React 的文件类型都列上了，项目里没有的类型不影响
 - `typescript.tsdk`、`js/ts.tsdk.*` 三项：让编辑器用项目里装的 TypeScript（`~6.0`），和 `pnpm typecheck` 一致。VS Code 询问是否使用项目里的版本时，同意即可。`typescript.tsdk` 是 `js/ts.tsdk.path` 的旧名字，留给旧版 VS Code
-- `explorer.fileNesting.*`：文件树里把配置文件按用途收在常用的文件下面，默认收起，根目录只剩十来项。`package.json` 下面是依赖和运行环境（`pnpm-*.yaml`、`.nvmrc`），`eslint.config.ts` 下面是各项检查的配置（oxlint、Stylelint、Prettier、Knip、依赖检查、x18n），`.gitignore` 下面是 Git hooks（`lefthook.yml`），另外 `tsconfig.*.json`、`.env.*`、`CLAUDE.md` 分别收在 `tsconfig.json`、`.env`、`AGENTS.md` 下面。项目里没有的文件不影响；新加了配置文件，在对应的一组里补上它的名字
+- `explorer.fileNesting.*`：文件树里把配置文件按用途收在常用的文件下面，默认收起，根目录只剩十来项。`package.json` 下面是依赖和运行环境（`pnpm-*.yaml`、`turbo.json`、`.nvmrc`），`eslint.config.ts` 下面是各项检查的配置（oxlint、Stylelint、Prettier、Knip、依赖检查、x18n），`.gitignore` 下面是 Git hooks（`lefthook.yml`），另外 `tsconfig.*.json`、`.env.*`、`CLAUDE.md` 分别收在 `tsconfig.json`、`.env`、`AGENTS.md` 下面。项目里没有的文件不影响；新加了配置文件，在对应的一组里补上它的名字
 
 ::: info 为什么不写成一项 `"source.fixAll"`
 

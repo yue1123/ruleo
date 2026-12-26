@@ -8,7 +8,7 @@
 pnpm ruleo templates init my-templates
 ```
 
-新建一个带 git 的仓库：Vue、React 的项目模板，加上 `page`、`component`、`hook` 三个生成器，在它们的基础上改就行，具体写在它的 `README.md` 里。目录要不存在或是空的，不能用来给已有的仓库补文件；建在项目外面，不要建进使用它的项目里。
+新建一个带 git 的仓库：Vue、React 的项目模板，加上 `page`、`component`、`hook` 三个生成器（都带 Vitest 测试），在它们的基础上改就行，具体写在它的 `README.md` 里。目录要不存在或是空的，不能用来给已有的仓库补文件；建在项目外面，不要建进使用它的项目里。
 
 已有模板仓库、只是没有生成器的，在根目录加下面的 `generators.json`。
 
@@ -57,7 +57,7 @@ pnpm ruleo templates init my-templates
 
 ## 模板文件
 
-模板目录下每个文件对应一个输出文件，路径照搬。如 `generators/component/src/pages/__directory__/components/__name__.vue.template`：
+模板目录下每个文件对应一个输出文件，路径照搬。如 `generators/component/src/pages/__directory__/components/__name__/index.vue.template`，测试是旁边的 `__tests__/index.test.ts.template`：
 
 ```vue
 <template>

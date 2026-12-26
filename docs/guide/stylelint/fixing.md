@@ -10,7 +10,7 @@ pnpm lint:style --fix
 
 ## 读懂报错 {#read-output}
 
-新建 `src/components/DemoCard.vue`，故意写错三处：
+新建 `src/components/DemoCard/index.vue`，故意写错三处：
 
 ```vue
 <template>
@@ -29,7 +29,7 @@ pnpm lint:style --fix
 
 <figure class="gh-fig">
 <div class="gh-term">
-<div class="gh-term-title">src/components/DemoCard.vue</div>
+<div class="gh-term-title">src/components/DemoCard/index.vue</div>
 <div class="gh-part gh-part-1"><span>8:3  ✖  Expected "position" to come before "color"  order/properties-order</span><span>属性顺序，能自动修复</span></div>
 <div class="gh-part gh-part-2"><span>9:3  ✖  Unknown property "colr"  property-no-unknown</span><span>写错了，要手动改</span></div>
 <div class="gh-part gh-part-3"><span>10:3  ⚠  ".card" 的 transition 在开启了「减弱动态效果」的系统里仍会播放：在 @media (prefers-reduced-motion: reduce) 里为同一选择器加上 transition: none，或把它写进 @media (prefers-reduced-motion: no-preference)  ruleo/media-prefers-reduced-motion</span><span>减弱动态效果，是警告，能自动修复</span></div>

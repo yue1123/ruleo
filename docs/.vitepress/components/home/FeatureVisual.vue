@@ -44,7 +44,7 @@ const LAYERS = ['router', 'views', 'components', 'composables', 'stores', 'api',
       <div class="body">
         <div class="row"><span class="dim">$</span><span>pnpm depcheck</span></div>
         <div class="row"><span class="danger">error</span><span>components-not-to-api:</span></div>
-        <div class="row dim">src/components/UserCard.vue → src/api/user.ts</div>
+        <div class="row dim">src/components/UserCard/index.vue → src/api/user.ts</div>
         <div class="row wrap accent">
           components 不能直接调用 api。请在 composables/ 中封装成 useXxx……
         </div>

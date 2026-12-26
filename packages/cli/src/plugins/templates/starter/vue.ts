@@ -12,6 +12,7 @@ export const vueFiles = {
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/test-utils": "^2.6.0",
     "vue-tsc": "^3.3.14"
   }
 }
@@ -29,11 +30,14 @@ export const vueFiles = {
   </body>
 </html>
 `,
-  'vite.config.ts': `import { defineConfig } from 'vite'
+  'vite.config.ts': `/// <reference types="vitest/config" />
+
+import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  test: { environment: 'jsdom', globals: true },
 })
 `,
   'tsconfig.json': `{
@@ -44,7 +48,7 @@ export default defineConfig({
     "moduleResolution": "Bundler",
     "jsx": "preserve",
     "jsxImportSource": "vue",
-    "types": ["vite/client"],
+    "types": ["vite/client", "vitest/globals"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
@@ -101,5 +105,13 @@ export const router = createRouter({
     <h1>首页</h1>
   </main>
 </template>
+`,
+  'src/pages/__tests__/index.test.ts': `import { mount } from '@vue/test-utils'
+
+import HomePage from '../index.vue'
+
+it('显示标题', () => {
+  expect(mount(HomePage).get('h1').text()).toBe('首页')
+})
 `,
 }

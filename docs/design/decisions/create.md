@@ -117,3 +117,19 @@ CLI 的流程搬进了 `@ruleo/cli` 的 `create` 插件（`ruleo create`），�
 考虑过说明不进项目，加一条 `ruleo guide <主题>` 从模板仓库拉取。没有采用：要多维护一条命令，没有网络或没有仓库权限时看不到。放在项目里直接就能读，也能按项目的情况改。
 
 代价：新项目里请求失败时默认没有提示，要自己接上；说明在创建时复制一份，模板改了要跑 `ruleo upgrade-template` 才跟上；agent 也可能不去读 `docs/`，所以违反了会出错的几条仍然写在 `AGENTS.md`。
+
+## 修订：模板预设 Turborepo（2026-12-27） {#revision-turbo}
+
+模板原来没有 turbo：`pnpm verify` 是一串 `&&`，每次全部重跑，前一项失败就看不到后面的。请求层拆成本地包 `packages/http` 以后，项目其实已经是 pnpm workspace，脚本里要写 `pnpm -r --include-workspace-root` 才能两边都跑。现在预设 `turbo.json`，新增 `turbo` 层放依赖和 `turbo:check` 脚本，`turbo.json` 和 `verify` 一样按用到的层写在模板里。
+
+- **应用仍然放在根目录**，不挪到 `apps/web/`：只有一个应用时根目录就是应用最简单，原因同 [请求层](./http-layer)。根目录的脚本要逐个写成 `//#脚本名`
+- **`knip`、`turbo:check` 不缓存**：它们看整个仓库的引用和脚本，算不清输入有哪些。`lint` 从根目录连 `packages/` 一起查，所以把包里的源码也写进它的 `inputs`
+- **`build` 不缓存**：产物里有 git commit 和构建时间，构建还会更新 `src/` 里生成的类型，命中缓存时都是旧的
+- **`packages/` 下的包之间用 `transit` 连起来**：turbo 只把应用依赖到的包算进所有任务，应用还没用到的包互相引用时，被引用的变了，引用它的也要重新跑
+- **`.env*` 算进所有任务**：`.env.local` 不提交，turbo 默认看不到它，不写的话改了环境变量还会用旧的构建结果
+- **`test:e2e` 等 `typecheck` 和 `test` 跑完**：它先构建，构建会更新 `src/route-map.d.ts`，同时跑时另外两项读到的内容不确定
+- **单独的脚本不经过 turbo**：应用在根目录，脚本里再写 `turbo run` 会调用到自己
+
+实测（12 核）：全部重跑约 6 秒，没有改动时不到 1 秒。
+
+代价：多一份要维护的配置，写错了多半不报错，所以 `verify` 里带着 `turbo:check`。`verify` 只打印失败的检查，通过时也可能有警告的 `lint:style`、`depcheck`、`i18n` 例外，在 `turbo.json` 里逐个写 `outputLogs`；新增会报警告的检查时要记得写。

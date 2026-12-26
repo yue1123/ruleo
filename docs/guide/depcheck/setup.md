@@ -84,7 +84,7 @@ pnpm exec depcruise --info
 
 上面一行是 Vue 2 的编译器，显示 `x` 是正常的。`@vue/compiler-sfc` 这一行如果是 `x`，`.vue` 文件里的引用会被**悄悄漏掉**，不会有任何报错，见 [依赖检查常见问题](./faq#vue-not-checked)。
 
-再故意写一处违规，看能不能拦下。新建 `src/components/Demo.vue`（React 项目是 `Demo.tsx`），在组件里直接调用 api：
+再故意写一处违规，看能不能拦下。新建 `src/components/Demo/index.vue`（React 项目是 `src/components/Demo.tsx`），在组件里直接调用 api：
 
 ```vue
 <script setup lang="ts">
@@ -101,7 +101,7 @@ const user = await fetchUser()
 项目里还没有 `src/api/user.ts` 的话，随便建一个导出 `fetchUser` 的文件。运行 `pnpm depcheck`，输出里应该有这一条：
 
 ```
-  error components-not-to-api: src/components/Demo.vue → src/api/user.ts
+  error components-not-to-api: src/components/Demo/index.vue → src/api/user.ts
     components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
     @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
 ```

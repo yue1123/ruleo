@@ -164,7 +164,7 @@ Vue 模板的 `class` 和 `:class`、React 的 `className`、`clsx()` 和 `cn()`
 `pnpm lint` 报出四处：
 
 ```
-src/components/CloseButton.vue
+src/components/CloseButton/index.vue
   2:18  error  热区类名 hit-x-1.3 无效：数值的写法同 padding / margin（p-*、m-*），如 hit-x-2、hit-x-[10px]  better-tailwindcss/no-unknown-classes
   3:24  error  同一个元素上不能同时写热区 hit-2 和 after:absolute：热区占用了 ::after。把 after: 的样式移到内层或外层的元素上，或者改用 before:  ruleo/no-hit-area-after
   4:15  error  多语言图片类名 bg-i18n-baner 无效：bg-i18n- 后面写图片目录 <语言>/ 下的文件名（不含扩展名，子目录用 - 连接），可用的名字见生成的 i18n-images.css；新加的图片在 pnpm dev 运行时自动生成，没开 dev 时运行一次 pnpm dev 或 pnpm build  better-tailwindcss/no-unknown-classes

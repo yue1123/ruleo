@@ -7,7 +7,7 @@
 `vue/require-prop-comment` 要求每个 prop 都写注释：
 
 ```
-src/components/Greeting.vue
+src/components/Greeting/index.vue
   2:15  warning  The "name" property should have a JSDoc comment  vue/require-prop-comment
 ```
 

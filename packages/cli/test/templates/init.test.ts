@@ -50,7 +50,7 @@ describe('ruleo templates init', () => {
     const stdout = await succeed(cwd, 'templates', 'init', 'my-templates')
     expect(stdout).toBe(`✓ templates init（templates）
 
-  已新建模板仓库 my-templates，27 个文件
+  已新建模板仓库 my-templates，35 个文件
   项目模板  vue-app、react-app
   生成器    page、component、hook
 
@@ -120,29 +120,47 @@ describe('ruleo templates init', () => {
 
 describe('建出来的模板仓库', () => {
   it.each([
-    { framework: 'vue', extension: '.vue', hooks: 'composables' },
-    { framework: 'react', extension: '.tsx', hooks: 'hooks' },
-  ])('$framework：能创建项目，再生成页面、组件和 hook', async ({ framework, extension, hooks }) => {
-    const app = await createdApp(framework)
-    expect(JSON.parse(read(app, 'package.json'))).toMatchObject({ name: 'my-app', private: true })
-    expect(read(app, '.gitignore').split('\n')).toContain('node_modules')
-    // 页面生成器写到哪里，模板的路由就从哪里收集：对不上时生成的页面打不开
-    expect(read(app, 'src/router.ts')).toContain(`('./pages/**/index${extension}'`)
+    { framework: 'vue', extension: '.vue', test: '.ts', hooks: 'composables' },
+    { framework: 'react', extension: '.tsx', test: '.tsx', hooks: 'hooks' },
+  ])(
+    '$framework：能创建项目，再生成页面、组件和 hook',
+    async ({ framework, extension, test, hooks }) => {
+      const app = await createdApp(framework)
+      expect(JSON.parse(read(app, 'package.json'))).toMatchObject({ name: 'my-app', private: true })
+      expect(read(app, '.gitignore').split('\n')).toContain('node_modules')
+      // 页面生成器写到哪里，模板的路由就从哪里收集：对不上时生成的页面打不开
+      expect(read(app, 'src/router.ts')).toContain(`('./pages/**/index${extension}'`)
 
-    const generate = (...argv: string[]) =>
-      succeed(app, 'generate', 'new', ...argv, '--source', '../my-templates')
-    await generate('page', 'users/[id]', '--set', 'title=用户详情')
-    await generate('component', 'users/UserCard')
-    await generate('hook', 'useCounter')
-    expect(read(app, `src/pages/users/[id]/index${extension}`)).toContain('<h1>用户详情</h1>')
-    expect(read(app, `src/components/users/UserCard${extension}`)).toContain('title')
-    expect(read(app, `src/${hooks}/useCounter.ts`)).toContain('export function useCounter(')
-  })
+      const generate = (...argv: string[]) =>
+        succeed(app, 'generate', 'new', ...argv, '--source', '../my-templates')
+      await generate('page', 'users/[id]', '--set', 'title=用户详情')
+      await generate('component', 'UserCard')
+      await generate('hook', 'useCounter')
+      expect(read(app, `src/pages/users/[id]/index${extension}`)).toContain('<h1>用户详情</h1>')
+      expect(read(app, `src/components/UserCard/index${extension}`)).toContain('title')
+      expect(read(app, `src/${hooks}/useCounter.ts`)).toContain('export function useCounter(')
+
+      // 都带测试，放在旁边的 __tests__/，用模板预装的 Vitest 跑
+      expect(JSON.parse(read(app, 'package.json'))).toMatchObject({
+        scripts: { test: 'vitest run' },
+      })
+      for (const file of [
+        `src/pages/__tests__/index.test${test}`,
+        `src/pages/users/[id]/__tests__/index.test${test}`,
+        `src/components/UserCard/__tests__/index.test${test}`,
+        `src/${hooks}/__tests__/useCounter.test.ts`,
+      ]) {
+        expect(read(app, file), file).toContain('expect(')
+      }
+    },
+  )
 
   it.each([
     ['page', 'Users', 'INVALID_NAME'],
     ['page', 'users/', 'INVALID_NAME'],
     ['component', 'userCard', 'INVALID_NAME'],
+    // 组件不分组：components/ 下每个目录就是一个组件
+    ['component', 'users/UserCard', 'INVALID_NAME'],
     ['hook', 'counter', 'INVALID_NAME'],
     // 长名字不符合时也马上报错，正则没有成倍增加的拆法
     ['page', `${'a'.repeat(200)}_`, 'INVALID_NAME'],

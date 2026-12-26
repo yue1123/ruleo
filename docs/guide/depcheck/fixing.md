@@ -9,7 +9,7 @@
 <figure class="gh-fig">
 <div class="gh-term">
 <div class="gh-part gh-part-1"><span>error components-not-to-api:</span><span>级别和规则名</span></div>
-<div class="gh-part gh-part-2"><span>src/components/UserCard.vue → src/api/user.ts</span><span>谁引用了谁。箭头左边是要改的文件</span></div>
+<div class="gh-part gh-part-2"><span>src/components/UserCard/index.vue → src/api/user.ts</span><span>谁引用了谁。箭头左边是要改的文件</span></div>
 <div class="gh-part gh-part-3"><span>components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用 @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。</span><span>为什么不行、应该怎么改</span></div>
 </div>
 <figcaption><code>pnpm depcheck</code> 报出的一条错误。实际输出里，前两部分在同一行</figcaption>
@@ -31,7 +31,7 @@ export function useUser(id: string) {
 组件改成引用它。报错指的是 `import` 那一行：
 
 ```vue
-<!-- src/components/UserCard.vue -->
+<!-- src/components/UserCard/index.vue -->
 <script setup lang="ts">
 import { useUser } from '@/composables/useUser'
 
@@ -54,7 +54,7 @@ x 3 dependency violations (0 errors, 3 warnings). 10 modules, 10 dependencies cr
 目前只有 `no-unused-files` 是 warning，因为它偶尔会误报。它的报错只有文件名，没有箭头：
 
 ```
-  warn no-unused-files: src/components/OldBanner.vue
+  warn no-unused-files: src/components/OldBanner/index.vue
     从入口 main.ts（main.tsx）出发引用不到这个文件，多半是没用的代码：确认没用就删掉。经 import.meta.glob
     等方式加载的文件查不到引用，在 .dependency-cruiser.ts 的 rules 里用 exclude.to 排除，如 {
     'no-unused-files': { exclude: { to: ['^src/modules/'] } } }。

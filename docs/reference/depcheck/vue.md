@@ -69,7 +69,7 @@ pages/
       ProfileCard.vue
 ```
 
-路由插件默认把目录下所有 `.vue` 都生成为页面，`components/` 要排除，否则 `pages/user/components/Header.vue` 会多出一个 `/user/components/Header` 页面。用 `@ruleo/vite-config` 的 [`conventions({ fileRoutes: true })`](/reference/vite/conventions#file-routes) 时已经排除了；自己写 `VueRouter()` 时要加上：
+路由插件默认把目录下所有 `.vue` 都生成为页面，`components/` 要排除，否则 `pages/user/components/Header/index.vue` 会多出一个 `/user/components/Header` 页面。用 `@ruleo/vite-config` 的 [`conventions({ fileRoutes: true })`](/reference/vite/conventions#file-routes) 时已经排除了；自己写 `VueRouter()` 时要加上：
 
 ```ts
 // import VueRouter from 'vue-router/vite'
@@ -87,7 +87,7 @@ VueRouter({ exclude: ['**/components/**'] })
 ```
 pages/user/index.vue   → pages/user/Header.vue     Header.vue 不在 components/ 里，它是页面
 pages/user/index.vue   → pages/user/about.vue      页面引用页面
-pages/user/components/ProfileCard.vue → pages/user/index.vue
+pages/user/components/ProfileCard/index.vue → pages/user/index.vue
 App.vue                → pages/user/index.vue
 ```
 
@@ -95,8 +95,8 @@ App.vue                → pages/user/index.vue
 
 **怎么改**，按情况选一种：
 
-- 它是某个页面拆出来的一部分 → 挪进那个页面旁边的 `components/`，比如 `pages/user/components/Header.vue`
-- 页面还要当弹窗、抽屉用 → 把内容抽成 `src/components/UserDetail.vue`，页面和弹窗都引用它
+- 它是某个页面拆出来的一部分 → 挪进那个页面旁边的 `components/`，比如 `pages/user/components/Header/index.vue`
+- 页面还要当弹窗、抽屉用 → 把内容抽成 `src/components/UserDetail/index.vue`，页面和弹窗都引用它
 
 个别文件暂时改不了，可以先放过它：`'views-only-in-router': { exclude: { from: ['^src/App\\.vue$'] } }`，见 [定制规则：给规则加例外](/guide/depcheck/customize#exclude)。
 

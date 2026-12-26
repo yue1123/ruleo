@@ -56,7 +56,7 @@ flowchart LR
 每条报错都写明应该怎么改。比如组件里直接调用了请求函数：
 
 ```
-error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
+error components-not-to-api: src/components/UserCard/index.vue → src/api/user.ts
   components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
   @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
 ```

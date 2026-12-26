@@ -10,7 +10,7 @@
 $ ruleo templates init my-templates
 ✓ templates init（templates）
 
-  已新建模板仓库 my-templates，27 个文件
+  已新建模板仓库 my-templates，35 个文件
   项目模板  vue-app、react-app
   生成器    page、component、hook
 
@@ -19,15 +19,17 @@ $ ruleo templates init my-templates
     ruleo create my-app --template vue-app --source ./my-templates
 ```
 
-建出来的仓库能直接用：两个项目模板（`vue-app`、`react-app`）和三个生成器（`page`、`component`、`hook`）。它们只用 npm 官方源上的依赖，不要求装 `@ruleo/*` 的共享配置。按自己的约定改掉里面的文件，推到团队的 git 服务器，之后：
+建出来的仓库能直接用：两个项目模板（`vue-app`、`react-app`）和三个生成器（`page`、`component`、`hook`）。项目模板预装了 Vitest，生成器新建的代码都带测试，用 `pnpm test` 跑。它们只用 npm 官方源上的依赖，不要求装 `@ruleo/*` 的共享配置。按自己的约定改掉里面的文件，推到团队的 git 服务器，之后：
 
 ```sh
 ruleo create my-app --template vue-app --source <你的模板仓库地址>
 cd my-app
 ruleo generate new page users --set title=用户      # 新建 src/pages/users/index.vue，打开 /users 就是它
-ruleo generate new component UserCard
+ruleo generate new component UserCard               # 新建 src/components/UserCard/，根组件是里面的 index
 ruleo generate new hook useUsers                    # Vue 写到 src/composables/，React 写到 src/hooks/
 ```
+
+在已有的项目里用这些生成器，要先装上测试工具，不然生成的测试会让类型检查报错：Vue 装 `vitest jsdom @vue/test-utils`，React 装 `vitest jsdom @testing-library/react @testing-library/dom`，再在 `vite.config.ts` 里加 `test: { environment: 'jsdom', globals: true }`。完整的步骤写在仓库的 `README.md` 里。
 
 只要项目模板就删掉 `generators.json` 和 `generators/`，只要生成器就删掉 `templates.json`、`layers/` 和 `templates/`。目录怎么放、怎么加模板和生成器，写在仓库的 `README.md` 里，下面几节讲得更细。生成器的完整写法见 [参考：generators.json](/cli/reference#generators-json)。
 

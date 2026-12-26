@@ -53,6 +53,7 @@ my-app/
 ├── stylelint.config.ts ## Stylelint
 ├── .dependency-cruiser.ts ## 依赖检查
 ├── knip.config.ts ## 没人用的文件、导出和依赖
+├── turbo.json ## Turborepo：每个脚本怎么缓存、先后顺序
 ├── x18n.config.json ## 界面文案的检查（x18n）
 ├── vite.config.ts ## Vite 和测试
 ├── lefthook.yml ## Git hooks
@@ -143,7 +144,7 @@ export default defineConfig({
     "es2026": true,
     "browser": true
   },
-  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]
+  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage", "**/.turbo"]
 }
 ```
 
@@ -216,8 +217,6 @@ const config: KnipConfig = {
         entry: ['stylelint.config.ts'],
       },
       ignoreDependencies: [
-        // 命令行 pnpm ruleo（按生成器新建代码等），由人和 agent 直接运行，不写在脚本里
-        '@ruleo/cli',
         // lefthook.yml 用 extends 引用 node_modules/@ruleo/lefthook-config/ 下的文件，Knip 不跟踪 extends
         '@ruleo/lefthook-config',
         // 共享 hooks 里的密钥检查（@ruleo/lefthook-config 的 src/scripts/secrets.sh）调用它
@@ -236,6 +235,58 @@ export default config
 :::
 
 找出没人引用的文件、没人用的导出和 `package.json` 里没人用的依赖，由 `pnpm knip` 运行。用到的工具（Vite、Vitest、Vue 等）由 Knip 自己识别，配置里只写它识别不到的。报出来的东西删掉；只在同一个文件里用到的导出，去掉 `export`。为什么用它、和依赖检查怎么分工，见 [架构决策：Knip](/design/decisions/knip)。
+
+### Turborepo {#turbo}
+
+::: code-group
+
+```json [turbo.json]
+{
+  "$schema": "https://v2-11-11.turborepo.dev/schema.json",
+  // 应用在仓库根目录，它的脚本写成 //#脚本名；packages/ 下的包直接写脚本名。pnpm verify 两边都跑，没变的命中缓存。
+  // 应用依赖的 packages/ 里的源码由 turbo 自动算进缓存，改了会重新跑。新增脚本后跑 pnpm ruleo turbo-discover，按它说的加
+  // .env.local 不提交，turbo 默认看不到它：全部列上，改了环境变量就重新跑
+  "globalDependencies": [".env*"],
+  "tasks": {
+    "//#dev": { "cache": false, "persistent": true },
+    // 产物里有 git commit 和构建时间，还会更新 src/ 里生成的类型：用缓存会拿到旧的，每次都真的构建
+    "//#build": { "cache": false },
+    // 不对应任何脚本：让 packages/ 下的包互相引用时，被引用的包变了，引用它的也重新跑
+    "transit": { "dependsOn": ["^transit"] },
+    // outputLogs：默认只打印失败的；通过时也可能有警告的几项（没人引用的文件、漏翻译等）全部打印
+    "typecheck": { "dependsOn": ["transit"], "outputs": [], "outputLogs": "errors-only" },
+    "//#typecheck": { "outputs": [], "outputLogs": "errors-only" },
+    // 根目录的 lint 连 packages/ 一起查
+    "//#lint": {
+      "inputs": ["$TURBO_DEFAULT$", "packages/*/*.ts", "packages/*/src/**", "packages/*/test/**"],
+      "outputs": [],
+      "outputLogs": "errors-only"
+    },
+    "//#lint:style": { "outputs": [], "outputLogs": "full" },
+    "//#depcheck": { "outputs": [], "outputLogs": "full" },
+    "//#i18n": { "outputs": [], "outputLogs": "full" },
+    "test": { "dependsOn": ["transit"], "outputs": [], "outputLogs": "errors-only" },
+    "//#test": { "outputs": [], "outputLogs": "errors-only" },
+    // 它会先构建，构建时可能更新 src/route-map.d.ts：等读这个文件的检查跑完再开始
+    "//#test:e2e": {
+      "dependsOn": ["typecheck", "test"],
+      "outputs": [],
+      "outputLogs": "errors-only"
+    },
+    // 要看整个仓库的引用关系，每次都跑
+    "//#knip": { "cache": false, "outputLogs": "errors-only" },
+    "//#turbo:check": { "cache": false, "outputLogs": "errors-only" }
+  }
+}
+```
+
+:::
+
+`pnpm verify` 用 [Turborepo](https://turborepo.dev/) 同时跑各项检查，没变的直接用上次的结果：全部重跑约 6 秒，什么都没改时不到 1 秒。结果存在本机的 `.turbo/`，不提交。
+
+- 应用在仓库根目录，turbo 把它的脚本写成 `//#脚本名`；`packages/` 下的包直接写脚本名。加一个本地包，它的 `typecheck`、`test` 会自动跟着跑
+- 单独跑的 `pnpm lint`、`pnpm test` 不经过 turbo，每次都真的跑。怀疑缓存不对时，用 `pnpm verify --force` 全部重跑
+- 新增或改了脚本后跑 `pnpm ruleo turbo-discover`，它说明要不要加、怎么写。`turbo.json` 写错了多半不报错，所以 `verify` 里有一项 `turbo:check` 专门查它，见 [turbo-discover](./turbo)
 
 ### 界面文案 {#i18n}
 
@@ -425,7 +476,7 @@ Codex、Cursor 等 agent 都会读这个文件；Claude Code 读 `CLAUDE.md`，�
 | ----------------------------- | -------------------------- |
 | `pnpm dev`                    | 启动开发服务器             |
 | `pnpm build`                  | 构建                       |
-| `pnpm verify`                 | 完整检查：依次跑下面八项   |
+| `pnpm verify`                 | 完整检查：同时跑下面各项   |
 | `pnpm typecheck`              | 类型检查                   |
 | `pnpm lint` / `pnpm lint:fix` | lint：只检查 / 自动修复    |
 | `pnpm lint:style`             | 样式检查                   |
@@ -435,9 +486,10 @@ Codex、Cursor 等 agent 都会读这个文件；Claude Code 读 `CLAUDE.md`，�
 | `pnpm test`                   | 测试                       |
 | `pnpm test:repeat`            | 改动影响到的测试跑 10 遍   |
 | `pnpm test:e2e`               | 用真实浏览器打开每个页面   |
+| `pnpm turbo:check`            | `turbo.json` 有没有配错    |
 | `pnpm format`                 | 用 Prettier 格式化全部文件 |
 
-`pnpm verify` 检查整个项目，包括 `packages/` 下的包：typecheck 和 test 用 `pnpm -r --include-workspace-root` 跑根目录和各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。单独跑的 `pnpm typecheck`、`pnpm test` 只查根目录的应用。每项检查在什么时候运行，见 [日常开发流程](./workflow)。`pnpm test:repeat` 不在 `verify` 里，新写或改过测试时跑，见 [时过时不过的测试](./workflow#repeat)。
+`pnpm verify` 检查整个项目，包括 `packages/` 下的包：typecheck 和 test 由 [turbo](#turbo) 跑根目录和各个包自己的脚本；`lint` 从根目录跑，包里的文件用包自己的 `eslint.config.ts`。单独跑的 `pnpm typecheck`、`pnpm test` 只查根目录的应用。每项检查在什么时候运行，见 [日常开发流程](./workflow)。`pnpm test:repeat` 不在 `verify` 里，新写或改过测试时跑，见 [时过时不过的测试](./workflow#repeat)。
 
 ## 业务代码放在哪 {#src}
 

@@ -14,6 +14,8 @@ export const reactFiles = {
     "react-router": "^8.5.4"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1"
@@ -33,11 +35,14 @@ export const reactFiles = {
   </body>
 </html>
 `,
-  'vite.config.ts': `import { defineConfig } from 'vite'
+  'vite.config.ts': `/// <reference types="vitest/config" />
+
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  test: { environment: 'jsdom', globals: true },
 })
 `,
   'tsconfig.json': `{
@@ -47,7 +52,7 @@ export default defineConfig({
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "types": ["vite/client"],
+    "types": ["vite/client", "vitest/globals"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
@@ -106,5 +111,14 @@ export const router = createBrowserRouter(routes, { basename: import.meta.env.BA
     </main>
   )
 }
+`,
+  'src/pages/__tests__/index.test.tsx': `import { render, screen } from '@testing-library/react'
+
+import { Component as HomePage } from '../index'
+
+it('显示标题', () => {
+  render(<HomePage />)
+  expect(screen.getByRole('heading').textContent).toBe('首页')
+})
 `,
 }

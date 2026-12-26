@@ -77,7 +77,7 @@ export async function fetchUser(id: string): Promise<string> {
 ```
 
 ```vue
-<!-- src/components/UserCard.vue -->
+<!-- src/components/UserCard/index.vue -->
 <script setup lang="ts">
 import { fetchUser } from '@/api/user'
 
@@ -92,7 +92,7 @@ const user = await fetchUser('1')
 提交能通过。跑 `pnpm verify` 时，依赖检查会报出来：
 
 ```
-  error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
+  error components-not-to-api: src/components/UserCard/index.vue → src/api/user.ts
     components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
     @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
 ```
@@ -188,29 +188,20 @@ pnpm test:repeat origin/main  # 和主分支相比的全部改动，CI 用这个
 ```json
 {
   "scripts": {
-    "verify": "pnpm -r --include-workspace-root typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm i18n && pnpm -r --include-workspace-root test && pnpm test:e2e"
+    "verify": "turbo run typecheck lint lint:style depcheck knip i18n test test:e2e turbo:check --continue"
   }
 }
 ```
 
-前一项失败，后面的就不跑了，修好再跑一次。
+各项由 [Turborepo](./project#turbo) 同时跑，没变的用上次的结果：
 
-::: details monorepo 里用 Turborepo 组合
-用 turbo 可以并行跑、命中缓存，并且一次看到所有问题：
+- `--continue`：一项失败不中断其他项，一次看到所有问题。只有 `test:e2e` 要等 `typecheck`、`test` 通过才开始
+- 只输出失败的那几项。`lint:style`、`depcheck`、`i18n` 通过时也可能有警告（如没人引用的文件、漏翻译），它们的输出总是打印。每一项打印什么写在 `turbo.json` 的 `outputLogs` 里
 
-```json
-{
-  "scripts": {
-    "verify": "turbo run typecheck lint lint:style depcheck knip i18n test --continue --output-logs=errors-only"
-  }
-}
-```
+`pnpm ruleo check` 查的是和 `verify` 同一批（除了 `test:e2e`），结果统一成一种格式，还能只查这次改动影响到的包，见 [ruleo](/cli/usage)。
 
-- `--continue`：一项失败不中断其他项
-- `--output-logs=errors-only`：只输出失败任务的日志
-- `knip` 要看所有包之间的引用，在根目录跑一次：根目录的 `package.json` 写 `"knip": "knip"`，`turbo.json` 加 `"//#knip": { "cache": false }`，原因见 [架构决策：Knip](/design/decisions/knip)
-
-turbo 的任务配置可以用 [turbo-discover](./turbo) 检查。装了 `@ruleo/cli` 的话，`pnpm ruleo check` 查的是和 `verify` 同一批，结果统一成一种格式，还能只查这次改动影响到的包，见 [ruleo](/cli/usage)。
+::: details 没有用 turbo 的项目
+写成一串 `&&`：`pnpm typecheck && pnpm lint && pnpm lint:style && pnpm depcheck && pnpm knip && pnpm test`。前一项失败，后面的就不跑了，修好再跑一次。
 :::
 
 ## 下一步 {#next}

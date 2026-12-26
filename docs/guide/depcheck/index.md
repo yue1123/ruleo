@@ -38,10 +38,10 @@ lint 看一个文件内部写得对不对，依赖检查看文件之间的引用
 | 循环依赖 | A 引用 B，B 又引用 A                                                 |
 | 依赖卫生 | 用了 package.json 里没声明的包、路径解析不到、文件没有被任何地方用到 |
 
-比如 `src/components/UserCard.vue` 里写了 `import { fetchUser } from '@/api/user'`，`pnpm depcheck` 会报：
+比如 `src/components/UserCard/index.vue` 里写了 `import { fetchUser } from '@/api/user'`，`pnpm depcheck` 会报：
 
 ```
-  error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
+  error components-not-to-api: src/components/UserCard/index.vue → src/api/user.ts
     components 不能直接调用 api。请在 composables/ 中封装成 useXxx（服务端数据可用
     @tanstack/vue-query），或放进 Pinia store 的 action，再在组件里使用。
 ```

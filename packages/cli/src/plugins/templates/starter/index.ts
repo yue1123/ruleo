@@ -5,7 +5,7 @@
  * - 只放最少的内容，依赖都来自 npm 官方源：别的团队拿来就能用，不要求装 @ruleo/* 的共享配置
  * - 生成的页面要不改已有文件就能打开（generate 只新建文件），所以两个模板都按目录自动收集路由
  *
- * 改了内容要实际装依赖、类型检查、构建一遍，测试只检查生成的文件。依赖版本和 playground/ 保持一致（有用例）
+ * 改了内容要实际装依赖、跑测试、类型检查、构建一遍，测试只检查生成的文件。依赖版本和 playground/ 保持一致（有用例）
  */
 
 import { vueFiles } from './vue.ts'
@@ -21,6 +21,7 @@ export const TEMPLATES = {
 const BASE_LAYER = {
   '.gitignore': `node_modules
 dist
+coverage
 *.log
 .DS_Store
 .env*.local
@@ -31,8 +32,13 @@ dist
     version: '0.0.0',
     private: true,
     type: 'module',
-    scripts: { dev: 'vite', preview: 'vite preview' },
-    devDependencies: { typescript: '~6.0.3', vite: '^8.3.5' },
+    scripts: { dev: 'vite', preview: 'vite preview', test: 'vitest run' },
+    devDependencies: {
+      jsdom: '^30.1.3',
+      typescript: '~6.0.3',
+      vite: '^8.3.5',
+      vitest: '^5.0.5',
+    },
   }),
 }
 

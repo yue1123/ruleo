@@ -2,8 +2,8 @@
 
 项目拆成多个包、用 Turborepo 跑任务之后，根目录的 `turbo.json` 要自己手写：它不能像别的工具那样从共享包继承。`pnpm ruleo turbo-discover`（[ruleo](/cli/usage) 的一个命令，来自 `@ruleo/cli`）检查手写的对不对，并给出改法和可以直接应用的补丁。
 
-::: tip 单包项目用不到这一页
-`create-ruleo` 生成的是单包项目，没有 turbo，`pnpm verify` 是一串 `&&`（见 [日常开发流程](./workflow#after-change)）。仓库里有了多个包、用上 Turborepo 之后再读。
+::: tip 用模板创建的项目已经配好了
+`create-ruleo` 生成的项目带着 `turbo.json`，`pnpm verify` 也已经用它跑，见 [认识生成的项目](./project#turbo)。平时只要在新增或改了脚本之后看 [跑一次，读报告](#results)。[配置文件放哪里](#layout) 和 [接入](#setup) 是给已有的 monorepo 看的。
 :::
 
 ## 配置文件放哪里 {#layout}
@@ -111,6 +111,7 @@ pnpm add -Dw @ruleo/cli
 
 - `turbo:check` 是根目录自己的脚本，要在 `turbo.json` 的 `tasks` 里加一行 `"//#turbo:check": { "cache": false }`，`turbo run` 才找得到它
 - `verify` 里的其他任务写各包实际有的脚本名，每个都要在 `turbo.json` 里声明
+- 应用直接放在仓库根目录时，它的每个脚本都要写成 `//#脚本名`，如 `"//#typecheck"`。没声明的 turbo 不跑，提交时的 [类型检查](/reference/git-hooks/rules#typecheck) 也会跳过根目录的文件。完整的写法见 [生成的项目里那一份](./project#turbo)
 
 ::: details 一份能直接用的 turbo.json
 
@@ -130,7 +131,7 @@ pnpm add -Dw @ruleo/cli
 }
 ```
 
-对应 `create-ruleo` 生成的项目里的脚本。之后新增脚本，跑 `pnpm ruleo turbo-discover` 看要不要加。
+适合应用和库都放在子目录里的仓库。之后新增脚本，跑 `pnpm ruleo turbo-discover` 看要不要加。
 
 `transit` 不对应任何脚本，只是让任务的缓存跟着依赖的包变：应用直接引用 workspace 包的源码（`exports` 指向 `src/`，不预先构建）时，turbo 默认只看应用自己的文件，改了包里的源码，应用的类型检查、lint、测试照样命中缓存，给出旧的结果。`dependsOn: ["transit"]`（`transit` 自己又依赖 `^transit`）把每个依赖包的文件算进缓存的 key，包一改就重新跑。做法来自 turbo 文档的 [Dependent tasks that can be run in parallel](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks#dependent-tasks-that-can-be-run-in-parallel)。
 

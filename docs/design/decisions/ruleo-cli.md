@@ -933,6 +933,8 @@ ruleo 可能全局安装，也可能装在项目里；写了 `ruleo.config.ts` �
 
 没有做的：检查整个模板仓库的命令（生成器的模板写错，现在要到生成时才报）、两份清单的 JSON Schema。
 
+**2026-12-27：骨架也带上 Vitest 和测试。** 两个项目模板预装 Vitest、jsdom 和各自框架的测试库，三个生成器都带测试；组件改成「目录 + `index`」，测试放进 `__tests__/`，和我们自己的模板一致。原来骨架里没有测试工具，生成的代码没法验证。组件名因此不再接受 `users/UserCard` 这样的分组：`components/` 下每个目录就是一个组件。
+
 ## 修订：模板来源挪进 ruleo.config.ts，脚本说明内置（2026-12-26） {#revision-template-config}
 
 **模板来源从 `package.json` 的 `ruleo.template` 挪到 `ruleo.config.ts` 的 `template`。** 原来不写在配置文件里，是因为模板的 Knip 和 tsconfig 不认识它；这两处早就加上了。写在 `package.json` 里的问题是看不懂：那里没法写注释，从本地目录创建的项目又只记了模板名和层，看上去毫无用处。现在：

@@ -137,6 +137,7 @@ const VUE: ProjectSpec = {
       { name: 'tsconfig.json', node: 'tsconfig' },
       { name: 'tsconfig.app.json', node: 'tsconfig-app' },
       { name: 'tsconfig.node.json', node: 'tsconfig-node' },
+      { name: 'turbo.json', node: 'turbo-json' },
       { name: 'vite.config.ts', node: 'vite' },
       { name: 'x18n.config.json', node: 'x18n' },
     ],
@@ -330,6 +331,12 @@ const VUE: ProjectSpec = {
       to: 'playwright',
       kind: 'gate',
       note: 'pnpm verify 最后跑 test:e2e，用真实浏览器打开每个页面。',
+    },
+    {
+      from: 'verify',
+      to: 'turbo-json',
+      kind: 'gate',
+      note: 'pnpm verify 由 turbo 按 turbo.json 调度，没变的检查用上次的结果。',
     },
     {
       from: 'playwright',

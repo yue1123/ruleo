@@ -22,7 +22,7 @@ export default defineConfig({ tsconfigRootDir: import.meta.dirname, vue: true })
     "es2026": true,
     "browser": true
   },
-  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage"]
+  "ignorePatterns": ["**/node_modules", "**/dist", "**/coverage", "**/.turbo"]
 }
 ```
 

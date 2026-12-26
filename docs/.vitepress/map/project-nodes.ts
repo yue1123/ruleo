@@ -243,6 +243,19 @@ export const PROJECT_NODES: NodeView[] = [
     ],
   },
   {
+    id: 'turbo-json',
+    shape: 'file',
+    icon: 'settings',
+    label: 'turbo.json',
+    caption: '脚本怎么缓存',
+    summary:
+      'pnpm verify 用 Turborepo 同时跑各项检查，没变的用上次的结果。应用在仓库根目录，它的脚本写成 //#脚本名。',
+    links: [
+      { text: 'Turborepo', href: '/guide/project#turbo' },
+      { text: '检查写得对不对', href: '/guide/turbo' },
+    ],
+  },
+  {
     id: 'docs',
     shape: 'file',
     icon: 'folder',

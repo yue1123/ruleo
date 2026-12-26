@@ -331,8 +331,18 @@ export const NODES: NodeView[] = [
       '完整检查。分层、没人用的代码和测试要读完整个项目，提交时不查，由它兜底。只检查，不改文件。',
     facts: [
       {
-        label: '生成的项目里依次跑',
-        items: ['typecheck', 'lint', 'lint:style', 'depcheck', 'knip', 'i18n', 'test', 'test:e2e'],
+        label: '生成的项目里跑',
+        items: [
+          'typecheck',
+          'lint',
+          'lint:style',
+          'depcheck',
+          'knip',
+          'i18n',
+          'test',
+          'test:e2e',
+          'turbo:check',
+        ],
       },
     ],
     code: { title: '终端', text: 'pnpm verify' },
