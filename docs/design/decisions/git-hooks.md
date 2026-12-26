@@ -47,7 +47,7 @@
   - 只报新增的合并提交：已有项目接入时不用改写历史
   - 模板不带 CI 检查：和 `pnpm verify` 一样，各团队用的平台不同，写法放在 [指南](/guide/git-hooks/linear-history#ci)
 - **pre-commit 只对受影响的包跑 typecheck（2026-11-08 修订，原先 pre-commit 不跑 typecheck）**：原先认为 typecheck 需要整个项目，只放在 pre-push。改为只检查暂存文件所在的包，以及依赖这些包的包（改了类型可能破坏依赖方），类型错误在提交时就拦下：
-  - 优先 `turbo run typecheck --filter=...{./包目录}`（命中 Turborepo 缓存时几乎不花时间）；没有 turbo 时用 `pnpm -r --if-present --filter ...{./包目录} run typecheck`；单包项目用 `npm run typecheck`。哪个包都没有 typecheck 脚本时跳过
+  - 优先 `turbo run typecheck --filter=...{./包目录}`（命中 Turborepo 缓存时几乎不花时间）；没有 turbo 时用 `pnpm -r --if-present --filter ...{./包目录} run typecheck`；单包项目用 `npm run typecheck`。哪个包都没有 typecheck 脚本时跳过。应用放在仓库根目录时，根目录也按一个包检查（2026-12-27 修订：有 turbo 时看 `turbo.json` 有没有声明 `//#typecheck`，原先有 turbo 就一律跳过根目录，模板预设 turbo 之后应用里的类型错误能直接提交）
   - 共享 tsconfig 开启 `incremental`，`tsBuildInfoFile` 用 `${configDir}` 放到各包自己的 `node_modules/.cache/tsc/`（`base.json` 与 `node.json` 用不同文件名，同一个包的两个 tsconfig 不会互相覆盖）：Turborepo 缓存失效后，tsc 也只重新检查变化的部分
   - 排在 pre-commit 最后：最慢，前面的检查失败就不用等它；检查的是修复、格式化之后的内容
   - 全量 typecheck 当时仍由 pre-push 的 `pnpm verify` 负责；pre-push 移除后（见上一条）由 CI 负责

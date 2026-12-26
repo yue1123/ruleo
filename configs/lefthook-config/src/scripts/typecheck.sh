@@ -13,8 +13,9 @@
 #   没有 packages 字段、或它是空数组时 pnpm 只认根目录，按单包项目检查
 # - 没有任何包提供 typecheck 脚本时跳过；包里没有 typecheck 脚本的由 turbo / pnpm 自己跳过
 # - monorepo 根目录（不属于任何子包）的文件不检查：根目录的 typecheck 一般是检查全部包，太慢。
-#   例外：pnpm monorepo 的根目录 package.json 在 dependencies 里用 workspace: 依赖了子包时，根目录本身就是一个包（应用放在根目录、
-#   packages/ 下是它用的本地包）：根目录的文件按根目录这个包检查，子包改动时根目录也作为依赖方检查（不适用于 turbo）
+#   例外：根目录本身就是一个包（应用放在根目录、packages/ 下是它用的本地包）。有 turbo.json 时看里面有没有声明 //#typecheck，
+#   没有 turbo 的 pnpm monorepo 看根目录 package.json 的 dependencies 有没有用 workspace: 依赖子包。
+#   这时根目录的文件按根目录这个包检查，子包改动时根目录也作为依赖方检查
 # - 有 turbo.json 却没装 turbo 时报错（见 tool.sh）
 # - tsc 读的是磁盘上的文件。lefthook 只会暂时移走「部分暂存」的文件里未暂存的部分，其他文件的未暂存改动、
 #   未跟踪的文件都还在，结果就不代表这次提交。所以要检查的包里有这样的文件时直接报错，让提交者先处理
@@ -122,13 +123,15 @@ if ! git grep -q -E '"typecheck"[[:space:]]*:' -- package.json '*/package.json';
   exit 0
 fi
 
-# 根目录本身是一个包（见开头的说明）：没有 turbo 的 pnpm monorepo，根目录 package.json 的 dependencies 用 workspace: 依赖了子包。
+# 根目录本身是一个包（见开头的说明）。有 turbo 时 turbo 只运行声明过的根任务，所以看 turbo.json；没有时看 dependencies。
 # 只看 dependencies：工具型的根目录也常在 devDependencies 里用 workspace: 依赖本地的配置包，它的 typecheck 一般检查全部包
 root_has_workspace_dependency() {
   node -e 'const d = require("./package.json").dependencies ?? {}; process.exit(Object.values(d).some((v) => String(v).startsWith("workspace:")) ? 0 : 1)'
 }
 root_is_package=false
-if [ "$has_turbo" = false ] && [ "$is_pnpm_workspace" = true ] && root_has_workspace_dependency; then
+if [ "$has_turbo" = true ]; then
+  if cat turbo.json turbo.jsonc 2>/dev/null | grep -q -E '"//#typecheck"[[:space:]]*:'; then root_is_package=true; fi
+elif [ "$is_pnpm_workspace" = true ] && root_has_workspace_dependency; then
   root_is_package=true
 fi
 
@@ -151,9 +154,9 @@ else
   run_root_typecheck '根目录 package.json 中没有 typecheck 脚本（npm / yarn workspaces 需要 turbo 才能只检查部分包），跳过'
 fi
 
-# 把目录换成 filter 参数；根目录是一个包时，pnpm 要加 --include-workspace-root 才会选中它（包括作为依赖方）
+# 把目录换成 filter 参数；根目录是一个包时，pnpm 要加 --include-workspace-root 才会选中它（包括作为依赖方），turbo 不用
 set --
-[ "$root_is_package" = true ] && set -- --include-workspace-root
+[ "$root_is_package" = true ] && [ "$runner" = pnpm ] && set -- --include-workspace-root
 # turbo 和 pnpm 都接受「--filter 值」两个参数的写法
 for d in $dirs; do
   set -- "$@" --filter "...{./${d}}"
@@ -163,8 +166,13 @@ done
 load_dirty
 if [ -n "$dirty" ]; then
   if [ "$runner" = turbo ]; then
-    require_clean $(node_modules/.bin/turbo run typecheck --dry=json "$@" 2>/dev/null |
-      sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
+    planned=$(node_modules/.bin/turbo run typecheck --dry=json "$@" 2>/dev/null || true)
+    if printf '%s\n' "$planned" | grep -q -E '^ *"taskId": "//#typecheck"'; then
+      # 要检查根目录这个包：理由同下面 pnpm 的，按整个仓库算
+      require_clean
+    else
+      require_clean $(printf '%s\n' "$planned" | sed -n 's/^ *"directory": "\(.*\)",*$/\1/p')
+    fi
   elif printf '%s\n' "$dirs" | grep -qxF .; then
     # 要检查根目录这个包：它的 typecheck 读哪些文件看不出来（经 import 还会读到子包的源码），按整个仓库算，不用再问 pnpm
     require_clean

@@ -216,8 +216,14 @@ describe('typecheck', () => {
     )
   })
 
-  it('根目录本身是应用（workspace: 依赖子包）：根目录的类型错误拦下提交，改好后放行', async () => {
-    const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+  it.each([
+    { label: 'pnpm -r', options: { turbo: false, rootDependencies: ['a'] } },
+    {
+      label: 'turbo，声明了 //#typecheck',
+      options: { turbo: true, rootDependencies: ['a'], rootTask: true },
+    },
+  ])('根目录本身是应用（$label）：根目录的类型错误拦下提交，改好后放行', async ({ options }) => {
+    const repository = await createWorkspace(options)
     await repository.write('src/main.ts', 'export const main = 2 // TYPE_ERROR\n')
     await repository.stage('src/main.ts')
     const blocked = await repository.commit('feat: main')

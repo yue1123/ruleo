@@ -504,10 +504,13 @@ export function createWorkspace(options: {
   rootDependencies?: string[]
   /** rootDependencies 写在哪个字段，默认 dependencies；devDependencies 模拟只依赖本地配置包的工具型根目录 */
   rootDependencyField?: 'dependencies' | 'devDependencies'
+  /** 在 turbo.json 里声明 //#typecheck：根目录的 typecheck 也归 turbo 管 */
+  rootTask?: boolean
 }): Promise<TemporaryRepository> {
   const scripts = [
     options.rootDependencies &&
       `，根目录的 ${options.rootDependencyField ?? 'dependencies'} 依赖 ${options.rootDependencies.join('、')}`,
+    options.rootTask && '，turbo.json 声明了 //#typecheck',
     options.withScript && `，有 typecheck 脚本的包：${options.withScript.join('、') || '无'}`,
     ...Object.entries(options.scripts ?? {}).map(
       ([name, script = '']) => `，${name} 的 typecheck：${script}`,
@@ -542,7 +545,12 @@ async function buildWorkspace(
   // 里面还带着临时目录的完整路径，快照就随机器和终端宽度而变
   await repository.write('pnpm-lock.yaml', WORKSPACE_LOCKFILE)
   if (options.turbo) {
-    const turbo = { tasks: { typecheck: { dependsOn: ['^typecheck'] } } }
+    const turbo = {
+      tasks: {
+        typecheck: { dependsOn: ['^typecheck'] },
+        ...(options.rootTask && { '//#typecheck': {} }),
+      },
+    }
     await repository.write('turbo.json', `${JSON.stringify(turbo, undefined, 2)}\n`)
   }
   const dependencyGraph: Record<string, Record<string, string>> = {

@@ -687,30 +687,40 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
     expect(await checkedPackages(repository)).toEqual([])
   })
 
-  describe('根目录本身是应用（pnpm，根目录 package.json 用 workspace: 依赖了 a）', () => {
-    it('根目录的文件：检查根目录这个包', async () => {
-      const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+  describe('根目录本身是应用（根目录 package.json 用 workspace: 依赖了 a）', () => {
+    const ROOT_APPS = [
+      { label: 'pnpm -r', options: { turbo: false, rootDependencies: ['a'] } },
+      {
+        label: 'turbo，声明了 //#typecheck',
+        options: { turbo: true, rootDependencies: ['a'], rootTask: true },
+      },
+    ]
+
+    it.each(ROOT_APPS)('$label：根目录的文件：检查根目录这个包', async ({ options }) => {
+      const repository = await createWorkspace(options)
       const result = await repository.script('typecheck', ['src/main.ts'])
       expect(result.status, result.output).toBe(0)
       expect(await checkedPackages(repository)).toEqual(['consumer'])
     })
 
-    it('改了 a：根目录也作为依赖方检查', async () => {
-      const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+    it.each(ROOT_APPS)('$label：改了 a：根目录也作为依赖方检查', async ({ options }) => {
+      const repository = await createWorkspace(options)
       const result = await repository.script('typecheck', ['packages/a/src/index.ts'])
       expect(result.status, result.output).toBe(0)
-      expect(await checkedPackages(repository)).toEqual(['a', 'b', 'consumer'])
+      // turbo 把根目录依赖的包算作所有包的依赖，a 变了连无关的 c 也会带上（多半命中缓存），pnpm 不会
+      const unrelated = options.turbo ? ['c'] : []
+      expect(await checkedPackages(repository)).toEqual(['a', 'b', ...unrelated, 'consumer'])
     })
 
-    it('改了根目录不依赖的 c：不检查根目录', async () => {
-      const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+    it.each(ROOT_APPS)('$label：改了根目录不依赖的 c：不检查根目录', async ({ options }) => {
+      const repository = await createWorkspace(options)
       const result = await repository.script('typecheck', ['packages/c/src/index.ts'])
       expect(result.status, result.output).toBe(0)
       expect(await checkedPackages(repository)).toEqual(['c'])
     })
 
-    it('根目录的类型错误拦下', async () => {
-      const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
+    it.each(ROOT_APPS)('$label：根目录的类型错误拦下', async ({ options }) => {
+      const repository = await createWorkspace(options)
       await repository.write('src/main.ts', 'TYPE_ERROR\n')
       await repository.stage('src/main.ts')
       const result = await repository.script('typecheck', ['src/main.ts'])
@@ -718,13 +728,16 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       expect(firstLine(result)).toBe('类型检查未通过，按下面的报错修改：')
     })
 
-    it('检查根目录时，仓库里任何未跟踪的文件都会拦下（根目录的 typecheck 读哪些文件看不出来）', async () => {
-      const repository = await createWorkspace({ turbo: false, rootDependencies: ['a'] })
-      await repository.write('packages/c/src/new.ts', 'export const d = 1\n')
-      const result = await repository.script('typecheck', ['src/main.ts'])
-      expect(result.status, result.output).not.toBe(0)
-      expect(result.output).toContain('packages/c/src/new.ts')
-    })
+    it.each(ROOT_APPS)(
+      '$label：检查根目录时，仓库里任何未跟踪的文件都会拦下（根目录的 typecheck 读哪些文件看不出来）',
+      async ({ options }) => {
+        const repository = await createWorkspace(options)
+        await repository.write('packages/c/src/new.ts', 'export const d = 1\n')
+        const result = await repository.script('typecheck', ['src/main.ts'])
+        expect(result.status, result.output).not.toBe(0)
+        expect(result.output).toContain('packages/c/src/new.ts')
+      },
+    )
 
     it('只在 devDependencies 里用 workspace:（工具型的根目录）：根目录的文件仍然不检查，改了 a 也不检查根目录', async () => {
       const repository = await createWorkspace({
@@ -740,7 +753,7 @@ describe('typecheck：只检查暂存文件所在的包和依赖它们的包', (
       expect(await checkedPackages(repository)).toEqual(['a', 'b'])
     })
 
-    it('turbo 不适用：根目录的文件仍然不检查', async () => {
+    it('turbo.json 没有声明 //#typecheck：根目录的文件仍然不检查', async () => {
       const repository = await createWorkspace({ turbo: true, rootDependencies: ['a'] })
       const result = await repository.script('typecheck', ['src/main.ts'])
       expect(result.status, result.output).toBe(0)
