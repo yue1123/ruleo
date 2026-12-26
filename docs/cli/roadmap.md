@@ -117,7 +117,7 @@ flowchart LR
 
 - `check turbo` 不在内置插件 `check` 里，由 turbo-discover 插件加进来：内置插件之间不互相引用，`check` 调不到发现程序
 - 子命令怎么运行脚本（`src/plugins/check/script.ts`）：有 turbo.json 时先用 `--dry=json` 问 turbo 会安排哪些包，再对它们 `turbo run <脚本>`，按输出里 `包名:脚本: ` 的前缀认出失败的包；没有 turbo、或 turbo 没有安排某个包的这个任务时，在那些包里 `pnpm run <脚本>`，不能确认跑过的包不算通过。monorepo 的根目录不算一个包，除非它是应用（没有 turbo、`dependencies` 用 `workspace:` 依赖了子包，和 lefthook 的 typecheck 同一条规则），或 `turbo.json` 里声明了 `//#脚本名`
-- 内置的子命令一个一个跑，不同时起：每个都会用满 CPU，叠在一起会让测试超时。所以排在后面的，`durationMs` 里包含等前面的时间
+- 内置的子命令一个一个跑，不同时起，所以排在后面的，`durationMs` 里包含等前面的时间。同时起省不了多少，还会抬高负载：2026-12-27 在 12 核机器上跳过缓存各测两轮，排队 130、116 秒，同时起 110、102 秒，大半花在 `test` 上。这时 turbo 的并发数是本仓库设的 3，两种都没有超时；一次 `turbo run` 跑全部任务、并发数用默认的 10 时，有 2 个测试超时。没有调低并发数的项目更容易超时，所以保留排队（几项同时起、并发数又是 10 的情况没有测）
 - `--changed` 的规则见 [插件 API](./plugin-api#affected) 里的 `workspace.affected()`。Knip 看的是整个仓库，只要有包受影响就整个跑；`check turbo` 只在改动碰了 JSON 文件时才跑（tsconfig 的 `extends` 能指向任何名字的 JSON）
 
 **做什么**：

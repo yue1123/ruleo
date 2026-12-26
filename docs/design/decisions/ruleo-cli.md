@@ -237,7 +237,7 @@ Windows、CI 和冷启动会更慢。实现后给内置插件加一个测试：�
 **`check` 不再是内核里的特例，而是组命令**。原来内核里写死了扩展点 `check`，它的知识散在保留名字、类型、注册表、解析、执行、帮助六处，`info`、`sync` 还要各来一遍。现在命令的声明可以写 `group: true`：它自己没有 `run`，执行的是各插件用 `items` 加进来的单项。`check` 由内置插件 `check` 声明，内核只认「组命令」这一种东西。
 
 - 外部插件也能声明自己的组命令：只是多写一个 `group: true`，不开放的话内置插件就有了外部插件没有的能力
-- `pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的；单项并发执行、互不影响，一项出错只记在它自己头上，退出码是 `2`
+- `pnpm ruleo check` 跑全部单项，`pnpm ruleo check lint typecheck` 只跑写了名字的；单项并发执行、互不影响，一项出错只记在它自己头上，退出码是 `2`（内核并发启动各个单项，但 `check` 内置的几项在插件里排队，一个跑完再跑下一个，原因见 [路线图](/cli/roadmap#phase-2)）
 - 「不能替换、任何重名都报错」不变
 
 **参数自己校验，`parseArgs` 只用来分词**。原来用 strict 模式，再按 `code` 把英文报错换成写了改法的中文，出错的参数要从 message 的引号里取，升级 Node 可能就对不上。现在语法固定为 `repo [全局参数] <命令> [参数]`，命令名是全局参数之后的第一个词；`parseArgs` 只负责认出哪个词是参数、带不带值，校验逐个词自己做。
@@ -568,7 +568,7 @@ flowchart LR
 | 名字写错        | `UNKNOWN_ITEM`                       | `UNKNOWN_SUBCOMMAND`，和别的子命令同一个报错 |
 | `--help --json` | `group`、`items`                     | `multiple`、`subcommands`                    |
 
-行为没有变：`pnpm ruleo check` 全部执行、`pnpm ruleo check lint test` 选几条；并发执行、互不影响、顺序固定；共用 `--changed`，写在名字前后都行；不能设 `exitCode`；重名时报错。
+行为没有变：`pnpm ruleo check` 全部执行、`pnpm ruleo check lint test` 选几条；并发执行（`check` 内置的几条自己排队）、互不影响、结果的顺序固定；共用 `--changed`，写在名字前后都行；不能设 `exitCode`；重名时报错。
 
 **为什么推翻 [命令可以带子命令](#revision-subcommands) 里「和组命令并列的第三种命令」**。那次说借组命令做 `ai` 不合适，理由是单项没有自己的参数、会全部一起跑，这没有错；但反过来，组命令可以是子命令的一种声明，当时没有往这个方向想。并列着放了一天就看到了问题：
 

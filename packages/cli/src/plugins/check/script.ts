@@ -434,8 +434,9 @@ function capture(
 }
 
 /**
- * 内置的子命令一个一个跑，不同时起：每个都会用满 CPU（turbo、vitest 自己就是并发的），
- * 叠在一起只会互相拖慢，还会让测试超时。所以排在后面的，耗时里包含等前面的时间。
+ * 内置的子命令一个一个跑，不同时起：turbo、vitest 自己就是并发的，叠在一起负载更高，项目的 turbo
+ * 并发数没有调低（默认 10）时测试更容易超时，省下的时间却不多：大半花在 test 上。实测见 docs/cli/roadmap.md。
+ * 所以排在后面的，耗时里包含等前面的时间。
  */
 const state: { last: Promise<unknown> } = { last: Promise.resolve() }
 
