@@ -2,16 +2,47 @@
 
 模板放在一个独立的 git 仓库里（下面叫「模板仓库」），`create-ruleo` 运行时拉取它。这一页写给改模板的人。
 
+## 新建自己的模板仓库 {#init}
+
+想用自己的模板和生成器，不用从空目录写起：
+
+```
+$ ruleo templates init my-templates
+✓ templates init（templates）
+
+  已新建模板仓库 my-templates，27 个文件
+  项目模板  vue-app、react-app
+  生成器    page、component、hook
+
+  怎么改、怎么加模板和生成器，写在它的 README.md 里。先试一下：
+    ruleo generate list --source ./my-templates
+    ruleo create my-app --template vue-app --source ./my-templates
+```
+
+建出来的仓库能直接用：两个项目模板（`vue-app`、`react-app`）和三个生成器（`page`、`component`、`hook`）。它们只用 npm 官方源上的依赖，不要求装 `@ruleo/*` 的共享配置。按自己的约定改掉里面的文件，推到团队的 git 服务器，之后：
+
+```sh
+ruleo create my-app --template vue-app --source <你的模板仓库地址>
+cd my-app
+ruleo generate new page users --set title=用户      # 新建 src/pages/users/index.vue，打开 /users 就是它
+ruleo generate new component UserCard
+ruleo generate new hook useUsers                    # Vue 写到 src/composables/，React 写到 src/hooks/
+```
+
+只要项目模板就删掉 `generators.json` 和 `generators/`，只要生成器就删掉 `templates.json`、`layers/` 和 `templates/`。目录怎么放、怎么加模板和生成器，写在仓库的 `README.md` 里，下面几节讲得更细。生成器的完整写法见 [参考：generators.json](/cli/reference#generators-json)。
+
 ## 仓库结构 {#structure}
 
 ```
 templates.json        清单：格式版本 + 每个模板用到的层
 layers/<层>/          几个模板共用的文件
 templates/<模板>/     这个模板独有的文件
+generators.json       清单：有哪些生成器（可以没有）
+generators/<生成器>/  生成器的模板文件
 README.md 等          模板仓库自己的文件，不会进入生成的项目
 ```
 
-`templates.json` 现在是这样：
+ruleo 自己的模板仓库里，`templates.json` 现在是这样：
 
 ```json
 {
@@ -94,18 +125,18 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 
 ::: details 现有的十个层各带什么
 
-| 层          | 内容                                                                                                                                                                                                                                                                                      |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base`      | TypeScript 的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）；`.vscode/settings.json`（保存时修复、格式化，文件树里折叠配置文件）                    |
-| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                                                       |
-| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                                               |
-| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                                               |
-| `knip`      | Knip 的依赖和 `knip` 脚本、`knip.config.ts`；`verify` 里跑 `pnpm knip` 写在模板的 `package.json` 里                                                                                                                                                                                       |
-| `i18n`      | x18n（`@x18n/cli`）的依赖和 `i18n` 脚本（`x18n check`）；`verify` 里跑 `pnpm i18n` 写在模板的 `package.json` 里。i18n 库、`x18n.config.json`（用哪个预设、语言文件在哪）和语言文件按框架写在模板里                                                                                        |
-| `vitest`    | Vitest、jsdom、jest-dom 的依赖，`test`、`test:repeat` 脚本；`src/test-setup.ts` 由各模板自己写                                                                                                                                                                                            |
-| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                                                    |
-| `http`      | 请求层：本地包 `packages/http`（`@local/http`，基于 ky，带测试）、应用对它的依赖、`src/api/http.ts`（本项目的请求实例）。用它的模板要在 `.dependency-cruiser.ts` 写 `httpPackage`、在入口接上 QueryClient，见 [架构决策：请求层](/design/decisions/http-layer)                            |
-| `e2e`       | 用真实浏览器跑的测试：Playwright 的依赖、`test:e2e` 脚本、`playwright.config.ts`、`e2e/smoke.test.ts`；`verify` 里跑 `pnpm test:e2e` 写在模板的 `package.json` 里。页面地址从 `src/route-map.d.ts` 读，用它的模板要开约定式路由，见 [架构决策：真实浏览器冒烟测试](/design/decisions/e2e) |
+| 层          | 内容                                                                                                                                                                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`      | TypeScript、ruleo（`@ruleo/cli`）的依赖；Prettier、lefthook 的依赖和配置，以及 `secrets` 规则扫描密钥用的 secretlint；`.gitignore`；`prepare` / `format` 脚本；`pnpm-workspace.yaml`（`packages/*` 和依赖的供应链防护）；`.vscode/settings.json`（保存时修复、格式化，文件树里折叠配置文件） |
+| `eslint`    | oxlint + ESLint 的依赖和 `lint` / `lint:fix` 脚本、`.oxlintrc.json`                                                                                                                                                                                                                          |
+| `stylelint` | Stylelint 的依赖和 `lint:style` 脚本、`stylelint.config.ts`                                                                                                                                                                                                                                  |
+| `depcheck`  | dependency-cruiser 的依赖和 `depcheck` 脚本                                                                                                                                                                                                                                                  |
+| `knip`      | Knip 的依赖和 `knip` 脚本、`knip.config.ts`；`verify` 里跑 `pnpm knip` 写在模板的 `package.json` 里                                                                                                                                                                                          |
+| `i18n`      | x18n（`@x18n/cli`）的依赖和 `i18n` 脚本（`x18n check`）；`verify` 里跑 `pnpm i18n` 写在模板的 `package.json` 里。i18n 库、`x18n.config.json`（用哪个预设、语言文件在哪）和语言文件按框架写在模板里                                                                                           |
+| `vitest`    | Vitest、jsdom、jest-dom 的依赖，`test`、`test:repeat` 脚本；`src/test-setup.ts` 由各模板自己写                                                                                                                                                                                               |
+| `msw`       | MSW 的依赖、`src/mocks/`（handlers、开发用的 worker、测试用的 server）、`.env` 的 `VITE_ENABLE_MOCK` 和它生成的 `src/environment.d.ts`                                                                                                                                                       |
+| `http`      | 请求层：本地包 `packages/http`（`@local/http`，基于 ky，带测试）、应用对它的依赖、`src/api/http.ts`（本项目的请求实例）。用它的模板要在 `.dependency-cruiser.ts` 写 `httpPackage`、在入口接上 QueryClient，见 [架构决策：请求层](/design/decisions/http-layer)                               |
+| `e2e`       | 用真实浏览器跑的测试：Playwright 的依赖、`test:e2e` 脚本、`playwright.config.ts`、`e2e/smoke.test.ts`；`verify` 里跑 `pnpm test:e2e` 写在模板的 `package.json` 里。页面地址从 `src/route-map.d.ts` 读，用它的模板要开约定式路由，见 [架构决策：真实浏览器冒烟测试](/design/decisions/e2e)    |
 
 :::
 

@@ -10,7 +10,7 @@ outline: [2, 3]
 kanban
   todo[TODO]
     e2e[E2E 与视觉回归]
-    generators[模板仓库加生成器]
+    generators[模板仓库的 CI 检查生成器]
   agent[待评估：agent 协作]
     skills[落地 cli-skills 决策]
     mwg[模板预置 modern-web-guidance]
@@ -36,15 +36,15 @@ kanban
 
 模板已经有了冒烟测试：每个页面能打开、不是白屏（见 [架构决策](/design/decisions/e2e)）。还没做的是操作流程的用例怎么写、用 axe 检查无障碍，以及截图对比（模板只有深色，做了主题切换的项目要两种都截）。agent 能驱动浏览器自己验证，但验证结果要沉淀成用例。
 
-### 模板仓库加生成器 {#generators}
+### 模板仓库的 CI 检查生成器 {#generators}
 
-`ruleo generate` 已经能用，但模板仓库（不在本仓库）里还没有生成器。要在它的根目录加 [`generators.json`](/cli/reference#generators-json) 和 Vue 的 `page`、`component`、`composable`、`store`、`api` 几个生成器；CI 里把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`；模板的 `ruleo.config.ts` 写上 `generate`，`AGENTS.md` 写明新建页面、组件时先用 `pnpm ruleo generate list --json` 查有哪些生成器。
+模板仓库已经有 `page`、`page-component`、`component`、`hook`、`store`、`api` 六个 Vue 生成器，改了以后靠手动验证。模板仓库有 CI 以后，把每个生成器在模板项目里实际生成一遍再跑 `pnpm verify`。
 
 ## 待评估：agent 协作 {#agent}
 
 ### 落地 cli-skills 决策 {#cli-skills}
 
-[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/cli/roadmap) 分阶段实现：`check`、`turbo-discover`、`info` 已经做完，`sync` 由 `ai` 取代，`explain` 和 skill 还没做。
+[检查脚本收进 CLI，用法由 skill 沉淀给 agent](/design/decisions/cli-skills) 目前还是「提议中」，它解决的是 agent 不知道有哪些工具、什么时候该用。CLI 的形态和插件机制见 [ruleo CLI](/design/decisions/ruleo-cli)（试验中，命令是 `pnpm ruleo`），按 [ruleo CLI 实施方案](/cli/roadmap) 分阶段实现：`check`、`turbo-discover`、`info` 已经做完，`sync` 由 `ai` 取代，`explain` 还没做；skill 写好了（`skills/ruleo/`），还差随包发布、自动装进项目。
 
 ### 模板预置 modern-web-guidance {#modern-web-guidance}
 
@@ -65,6 +65,8 @@ kanban
 问题是 `AGENTS.md` 在创建项目时复制一份，之后和共享包脱节：规则升级了，老项目的说明不会跟着变。打算把这些说明抽成团队开发的 skill，跟着共享包或团队插件统一更新。
 
 还没定的是说明怎么进项目：项目的 `CLAUDE.md` 用 `@node_modules/...` 直接引用（只有 Claude Code 认），还是 `pnpm ruleo sync`（见 [ruleo CLI](/design/decisions/ruleo-cli)）把各包的说明同步进 `AGENTS.md` 里一段有标记的区域，再由 `pnpm verify` 检查是否过期（所有 agent 都能读到）。和 [cli-skills 决策](/design/decisions/cli-skills) 一起考虑。
+
+可以用的素材：2026-12-25 之前的 `ruleo-project` skill（`git show 17a9e90:skills/ruleo-project/SKILL.md`，同目录还有 `references/checks.md`、`references/uncommon.md`）。其中模板的 `AGENTS.md` 里没有的是：WebSocket、Web Worker、第三方脚本、权限守卫放在哪一层，哪些问题没有工具会查（定时器和连接不清理、`v-html`、`as unknown as`、没有断言的测试），以及几种报错的改法。
 
 ## 待评估：工程成熟度 {#infra}
 

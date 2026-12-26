@@ -136,3 +136,12 @@ new file mode 100644
 ## 进展（2026-12-15）
 
 第 2 步的 `pnpm ruleo sync` 不再单独做，由 `pnpm ruleo ai` 取代：它把团队仓库里的 rules、skills 和 MCP 写进各个 AI 工具（`.claude/skills/` 是其中之一），见 [ruleo CLI 的修订](./ruleo-cli#revision-ai)。CLI 自己附带的 skill 以后作为 `ai` 的另一个来源加进来；skill 本身还没写，这篇仍然是「提议中」。
+
+## 进展（2026-12-25） {#progress-skill}
+
+skill 写好了：`skills/ruleo/`，只讲命令怎么用。在这之前的 `ruleo-project` 写的是项目的分层、报错怎么改、哪些问题工具查不到，偏离了这篇定的范围，由它取代；那些内容的去处见 [TODO：路由约定抽成团队技能](/todo#routing-skill)。
+
+- **一个 skill，每个命令一篇说明**：`SKILL.md` 是索引（什么情况 → 哪个命令 → 看哪篇），流程、例子和注意事项按命令放在 `references/`，用到哪个才加载哪个。这样既不用拆成很多互相重复的 skill，加载的内容也不长。生成器写得最细，分成怎么用（`generate.md`）和怎么写（`generators.md`）两篇
+- **末尾附其他共享包的索引**：每个包一行，写管什么、在项目里的位置、对应哪条检查，细节指到包自己的 README。只指路，不写规则和代码约定，免得又偏成项目的注意事项
+- **防止脱节的测试**：`packages/cli/test/skill.test.ts` 检查 skill 里写的命令、子命令、参数都存在，CLI 的每条命令、每个给项目用的共享包也都在 skill 里提到
+- **还没做的**：随 `@ruleo/cli` 发布、由 `ai` 放进使用方项目。做完这一步再改为「已采纳」

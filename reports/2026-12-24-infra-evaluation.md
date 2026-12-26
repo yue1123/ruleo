@@ -2,7 +2,7 @@
 
 - 日期：2026-12-24
 - 对象：ruleo `0172825`、fe-templates `a04419e`（本地工作区，只读未改）
-- 产物：[skill](../skills/ruleo-project/SKILL.md)、[模板补丁](2026-12-24-template.patch)、实验现场 `/Users/dh/vibe-coding/ruleo-lab`
+- 产物：skill `ruleo-project`（评估用的版本：`git show 17a9e90:skills/ruleo-project/SKILL.md`；2026-12-25 由只讲命令行的 [ruleo](../skills/ruleo/SKILL.md) 取代）、[模板补丁](2026-12-24-template.patch)、实验现场 `/Users/dh/vibe-coding/ruleo-lab`
 
 ## 1. 结论
 

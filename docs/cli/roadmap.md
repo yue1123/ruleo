@@ -21,14 +21,14 @@ flowchart LR
 
 阶段 1 最关键：内核和插件 API 在这一步成形，后面的命令都是往里加插件。阶段 2、3 互不依赖，可以同时做。
 
-| 阶段 | 内容                       | 状态                        |
-| ---- | -------------------------- | --------------------------- |
-| 0    | 准备                       | 已完成                      |
-| 1    | 内核 + 迁入 turbo-discover | 已完成                      |
-| 2    | check                      | 已完成（输出只做了第一步）  |
-| 3    | explain + info             | info 已完成，explain 未开始 |
-| 4    | ai（原 sync）+ skill       | ai 已完成，skill 未开始     |
-| 5    | 插件 API 对外              | 未开始                      |
+| 阶段 | 内容                       | 状态                                  |
+| ---- | -------------------------- | ------------------------------------- |
+| 0    | 准备                       | 已完成                                |
+| 1    | 内核 + 迁入 turbo-discover | 已完成                                |
+| 2    | check                      | 已完成（输出只做了第一步）            |
+| 3    | explain + info             | info 已完成，explain 未开始           |
+| 4    | ai（原 sync）+ skill       | ai 已完成；skill 写好了，还没随包发布 |
+| 5    | 插件 API 对外              | 未开始                                |
 
 ::: warning 命令叫 ruleo，不叫 repo
 原来定的命令名是 `repo`，写成 `pnpm repo <命令>`。实测跑不到我们的 CLI：pnpm 把 `repo` 当成自己的命令转给 `npm repo`（打开某个 npm 包的仓库主页），`package.json` 里写同名脚本也盖不掉。所以 bin 改成了 `ruleo`；包名 `@ruleo/cli`、配置文件 `ruleo.config.ts`、环境变量 `RULEO_DEBUG` 没有跟着改。见决策的 [修订](/design/decisions/ruleo-cli#revision-ruleo)。
@@ -173,7 +173,7 @@ flowchart LR
 
 ## 阶段 4：ai（原 sync）+ skill {#phase-4}
 
-**`ai` 已完成，取代了下面计划的 `sync`**（skill 还没开始）。为什么、和计划不一样的地方见决策的 [修订](/design/decisions/ruleo-cli#revision-ai)：
+**`ai` 已完成，取代了下面计划的 `sync`**；skill 写好了（`skills/ruleo/`），还不能自动装进使用方项目，见 [CLI 与 skill 的进展](/design/decisions/cli-skills#progress-skill)。为什么、和计划不一样的地方见决策的 [修订](/design/decisions/ruleo-cli#revision-ai)：
 
 - 内容来自一个独立的团队仓库（`pnpm ruleo ai init <仓库>`），不是各插件；写进五个 AI 工具（Claude Code、Cursor、GitHub Copilot、Codex、Antigravity），除了说明和 skill 还有 MCP 和 hooks
 - 后来加上了按工具卸载、固定版本、角色、hooks、自动同步和推回，见 [修订](/design/decisions/ruleo-cli#revision-ai-team)

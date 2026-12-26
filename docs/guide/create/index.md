@@ -145,10 +145,11 @@ cd my-app
 
 ```sh
 REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(7)).join(' ')")
+REPO_PKGS="$REPO_PKGS templates"   # @ruleo/cli 依赖它，项目的 package.json 里没有写
 mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/configs/$n 2>/dev/null || cd $W/packages/$n; pnpm pack --pack-destination /tmp/fe-tgz); done
 ```
 
-配置预设在 `configs/` 下，运行时的包在 `packages/` 下，两处都找。列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步。
+配置预设在 `configs/` 下，运行时的包在 `packages/` 下，两处都找。列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步；共享包自己依赖的、同样没发布的包读不到，要像 `templates` 这样补上。
 
 **3. 用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
 

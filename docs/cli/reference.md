@@ -24,6 +24,8 @@
   generate, g         按模板仓库里的生成器生成页面、组件等常用代码（generate）
     generate list     列出生成器，每个带一条能直接运行的用法（generate）
     generate new      按一个生成器新建文件；只新建，有冲突时一个都不写（generate）
+  templates           新建自己的模板仓库，给 create 和 generate 用（templates）
+    templates init    新建一个模板仓库，带 Vue、React 的项目模板和页面、组件、hook 生成器（templates）
   ai                  把团队仓库里的 rules、skills、MCP 和 hooks 同步进各个 AI 工具（ai）
     ai init           接入团队仓库：克隆到 ~/.ruleo/ai/、记下配置，不写任何工具的文件（ai）
     ai pull           拉取团队仓库，写进各个 AI 工具；只改 ruleo 自己写过的（ai）
@@ -871,6 +873,20 @@ export default defineConfig({
 
 用了没有的变量或变换时报错，指出模板文件和第几行。模板仓库的 CI 应当把每个生成器在模板项目里实际生成一遍，再跑 `pnpm verify`。
 
+## templates {#templates}
+
+```
+用法：pnpm ruleo templates init <directory> [--json] [--patch] [--debug]
+```
+
+新建一个模板仓库：写出两份清单（`templates.json`、`generators.json`）、一个共用的层、Vue 和 React 的项目模板，以及 `page`、`component`、`hook` 三个生成器，再 `git init`。不联网、不装依赖，在项目外也能用。怎么接着改见 [新建自己的模板仓库](/guide/create/templates#init)。
+
+- `<directory>` 必填，要不存在或是空的，写 `.` 就建在当前目录
+- 目录已经在一个 git 仓库里时不执行 `git init`
+- 不支持 `--patch`
+
+`--json` 的 `items[0].data` 是 `{ directory, templates, generators, files, gitInitialized }`：模板仓库的绝对路径、模板名、生成器名、写入的文件、有没有执行 `git init`。
+
 ## ai {#ai}
 
 把一个团队仓库里的 rules、skills、MCP 和 hooks，按每个 AI 工具的格式写进它们读的位置，也能把你改过的推回去。做法参考 [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli)。
@@ -1551,6 +1567,9 @@ ruleo bug --last   # 直接用最近的一条
 | `AI_PUSH_DENIED`、`AI_PUSH_FAILED`                                       | `ai push`：没有写权限；提交或推送失败                                                                                                                                                                      |
 | `AI_GIT_NOT_FOUND`                                                       | `ai`：没装 git                                                                                                                                                                                             |
 | `CREATE_*`                                                               | `create`、`upgrade-template`：见 [创建项目的参考](/reference/create#errors)                                                                                                                                |
+| `TEMPLATES_TARGET_UNAVAILABLE`                                           | `templates init`：目标目录不是空的，或者是一个文件                                                                                                                                                         |
+| `TEMPLATES_EMPTY_OPTION`、`TEMPLATES_PATCH_UNSUPPORTED`                  | `templates init`：目录写成了空的；写了 `--patch`，它只能真的新建                                                                                                                                           |
+| `TEMPLATES_GIT_MISSING`、`TEMPLATES_WRITE_FAILED`                        | `templates init`：没装 git；写文件或 `git init` 失败                                                                                                                                                       |
 | `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
 | `GENERATE_PROVENANCE_INVALID`                                            | `generate`：根目录 `package.json` 里记下的模板来源（`ruleo.template`）写坏了                                                                                                                               |

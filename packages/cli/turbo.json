@@ -20,7 +20,8 @@
         "$TURBO_ROOT$/docs/guide/getting-started.md",
         "$TURBO_ROOT$/docs/contributing/index.md",
         "$TURBO_ROOT$/docs/contributing/new-package.md",
-        "$TURBO_ROOT$/docs/reference/create.md"
+        "$TURBO_ROOT$/docs/reference/create.md",
+        "$TURBO_ROOT$/skills/ruleo/**"
       ]
     }
   }

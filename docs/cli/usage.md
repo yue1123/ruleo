@@ -481,7 +481,7 @@ export default defineConfig({
 
 `ref` 写成 tag 或 commit，同一个项目每次生成的结果才一样。项目有自己的命名习惯时，在 `generate.names` 里按生成器加规则（只能比模板仓库更严），写法见 [参考：来源和名字规则](/cli/reference#generate-config)。
 
-要写自己的生成器，在模板仓库根目录加 `generators.json` 和模板文件，格式见 [参考：generators.json](/cli/reference#generators-json)。调试时用 `--source ../templates` 读本地目录，不用先提交。
+还没有模板仓库时，用 `ruleo templates init <目录>` 建一个，里面带着页面、组件、hook 三个生成器，见 [新建自己的模板仓库](/guide/create/templates#init)。往已有的模板仓库里加生成器，在它的根目录加 `generators.json` 和模板文件，格式见 [参考：generators.json](/cli/reference#generators-json)。调试时用 `--source ../templates` 读本地目录，不用先提交。
 
 ::: info 为什么只新建文件，不改已有的
 修改已有文件要先找到插入的位置，文件被改过以后就可能找不到或插错，而且不容易发现。只新建文件，结果只有「写好了」和「一个都没写」两种，agent 重试也不会出错。Vue 项目用约定式路由，新建页面不用再去改路由表。详见 [架构决策：ruleo CLI](/design/decisions/ruleo-cli#revision-generate)。

@@ -2,7 +2,7 @@
 
 `ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
 
-> 现在有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`upgrade-template`、`generate`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十四个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
+> 现在有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`upgrade-template`、`generate`、`templates`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十五个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 
 ## 使用
 
@@ -27,6 +27,7 @@ pnpm ruleo create my-app -t vue-app --source <模板仓库>  # 创建项目，�
 pnpm ruleo upgrade-template    # 已经创建的项目跟上新的模板，--patch 只看改法
 pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
 pnpm ruleo generate new page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
+ruleo templates init my-templates  # 新建自己的模板仓库，带项目模板和页面、组件、hook 生成器
 pnpm ruleo ai init <团队仓库>  # 接入团队仓库（克隆到 ~/.ruleo/ai/），--scope user 写进家目录
 pnpm ruleo ai pull             # 把团队的 rules、skills、MCP、hooks 写进 Claude Code、Cursor、Copilot、Codex、Antigravity
 pnpm ruleo ai                  # 不拉取，看还差什么；uninstall 撤回 ruleo 写过的内容（--tool 只撤某个工具的）

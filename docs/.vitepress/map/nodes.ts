@@ -151,9 +151,22 @@ export const NODES: NodeView[] = [
     caption: '生成页面、组件',
     aliases: ['g'],
     summary:
-      '按模板仓库里的生成器新建有固定写法的代码。只新建文件，有一个冲突就一个都不写。模板仓库里现在还没有生成器。',
+      '按模板仓库里的生成器新建有固定写法的代码。只新建文件，有一个冲突就一个都不写。模板仓库里有页面、组件、接口、hook、store 的生成器，都带测试。',
     code: { title: '终端', text: 'pnpm ruleo generate list\npnpm ruleo generate new page Foo' },
     links: [{ text: '用生成器写代码', href: '/cli/usage#generate' }],
+  },
+  {
+    id: 'cmd-templates',
+    shape: 'command',
+    label: 'templates',
+    caption: '新建模板仓库',
+    summary:
+      '新建一个自己的模板仓库，带 Vue、React 的项目模板和页面、组件、hook 三个生成器，建好就能给 create 和 generate 用。',
+    code: { title: '终端', text: 'ruleo templates init my-templates' },
+    links: [
+      { text: '新建自己的模板仓库', href: '/guide/create/templates#init' },
+      { text: '参数和输出', href: '/cli/reference#templates' },
+    ],
   },
   {
     id: 'cmd-check',

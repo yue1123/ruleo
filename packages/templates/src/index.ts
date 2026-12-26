@@ -17,4 +17,10 @@ export { readManifest, MANIFEST_FILE, SCHEMA_VERSION } from './manifest.ts'
 export { PathRegistry, composeTemplate, listTemplateFiles } from './compose.ts'
 export { DEFAULT_REF, fetchSource, chooseSource, DEFAULT_SOURCE } from './source.ts'
 export { planUpgrade, applyUpgrade, upgradePatch, hasUncommittedChanges } from './upgrade.ts'
-export { generate, renderTemplate, validateProjectName, checkTargetDirectory } from './generate.ts'
+export {
+  generate,
+  renderTemplate,
+  writeNewDirectory,
+  validateProjectName,
+  checkTargetDirectory,
+} from './generate.ts'

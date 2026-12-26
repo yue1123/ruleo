@@ -44,6 +44,12 @@ export const EDGES: EdgeView[] = [
     kind: 'create',
     note: 'ruleo generate 在 src/ 里新建文件，不改已有的文件。',
   },
+  {
+    from: 'cmd-templates',
+    to: 'template-repo',
+    kind: 'create',
+    note: 'ruleo templates init 新建一个模板仓库，结构和 create、generate 认的一样。',
+  },
 
   {
     from: 'cmd-upgrade-template',

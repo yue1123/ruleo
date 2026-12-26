@@ -9,6 +9,7 @@
 | `readManifest(directory)`                                               | 读取并校验 `templates.json`                                                                                  |
 | `generate({ templateRoot, template, targetDirectory, cwd, origin, … })` | 组合、写入、改 `name`、在 `ruleo.template` 记下来源、`git init`                                              |
 | `validateProjectName`、`checkTargetDirectory`、`assertGitAvailable`     | 拉取之前就能做的检查                                                                                         |
+| `writeNewDirectory(directory, files, cwd)`                              | 把一组文件写进新目录并 `git init`，`generate` 和 `ruleo templates init` 共用                                 |
 | `readProvenance(directory)`                                             | 读项目根目录 `package.json` 里记下的模板来源                                                                 |
 | `composeTemplate`、`listTemplateFiles`、`PathRegistry`                  | 组合和列文件的底层函数，`ruleo generate` 也用                                                                |
 

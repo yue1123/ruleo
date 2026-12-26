@@ -204,6 +204,8 @@ const config: KnipConfig = {
         entry: ['stylelint.config.ts'],
       },
       ignoreDependencies: [
+        // 命令行 pnpm ruleo（按生成器新建代码等），由人和 agent 直接运行，不写在脚本里
+        '@ruleo/cli',
         // lefthook.yml 用 extends 引用 node_modules/@ruleo/lefthook-config/ 下的文件，Knip 不跟踪 extends
         '@ruleo/lefthook-config',
         // 共享 hooks 里的密钥检查（@ruleo/lefthook-config 的 src/scripts/secrets.sh）调用它
@@ -422,6 +424,22 @@ src/pages/
 - 开发时页面右下角有 TanStack Query 开发工具的按钮，能看到每个查询的缓存和状态
 
 用法写在项目的 `AGENTS.md` 里，agent 照着写。为什么选这几个、怎么接进模板，见 [架构决策：模板的数据请求和工具库](/design/decisions/data-libraries)。
+
+### 用生成器新建代码 {#generators}
+
+页面、组件、接口这几类代码有固定的写法，项目里装好了 [`ruleo`](/cli/)，用生成器新建，不用从空文件写起：
+
+```sh
+pnpm ruleo generate list                               # 有哪些生成器、名字怎么写
+pnpm ruleo generate new page 'users/[id]'              # 页面
+pnpm ruleo generate new page-component users/UserTable # 只给 users 这组页面用的组件
+pnpm ruleo generate new component UserCard             # 几组页面都能用的组件
+pnpm ruleo generate new api user --set url=users       # 接口：类型、请求函数、useUserList
+pnpm ruleo generate new hook useCounter                # 组合式函数
+pnpm ruleo generate new store sidebar                  # Pinia store
+```
+
+每个都带测试。它只新建文件、不改已有的，所以新建页面后还要用 `x18n apply` 加上标题的文案、跑一次 `pnpm build` 更新路由类型，新建接口后要补 mock。用法见 [ruleo：generate](/cli/usage#generate)。
 
 ### 请求层 {#http}
 

@@ -144,6 +144,9 @@ packages/cli/
 │       │   ├── names.ts、project-names.ts  # 名字的规则：安全规则、模板的 pattern、ruleo.config.ts 的 generate.names
 │       │   ├── variables.ts、template.ts、case.ts  # --set 的校验、占位符的替换、大小写变换
 │       │   └── patch.ts、report.ts、errors.ts  # --patch 的 diff、文字输出、报错
+│       ├── templates/      # 命令 templates init：新建一个模板仓库
+│       │   ├── index.ts、init.ts、errors.ts  # 声明、执行、报错
+│       │   └── starter/        # 写出去的内容：清单和共用的层在 index.ts，其余是 vue.ts、react.ts、generators.ts、readme.ts
 │       ├── ai/             # 命令 ai：把团队仓库的 rules、skills、MCP、hooks 同步进各个 AI 工具，也能推回去（参考 teamai-cli）
 │       │   ├── index.ts        # 声明：命令 ai 和各条子命令，各自的参数
 │       │   ├── init.ts、pull.ts、status.ts、push.ts、approve.ts、auto-sync.ts、role.ts、pin.ts、unpin.ts、install.ts、uninstall.ts  # 每条子命令的 run
@@ -171,7 +174,6 @@ packages/cli/
 │       │   ├── issue.ts        # 标题和 Markdown 正文、GitHub / GitLab 预填的新建 issue 地址
 │       │   └── system.ts       # 复制到剪贴板（pbcopy、clip、wl-copy、xclip、OSC 52）、打开浏览器
 │       └── explain/        # 还没有
-├── skills/                 # （以后）随包发布的 skill 源文件，作为 ai 的另一个来源放进使用方项目
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
 ```
 
@@ -267,26 +269,27 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 
 `ai`、`generate`、`completion` 的目录下各有一份 `CLAUDE.md`，只写检查不了的告诫（会在使用者机器上执行什么、会改使用者的哪些文件），改之前先读。流程上要一起改的：
 
-| 改什么                                       | 一起改什么                                                                                                                                                                  |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check` 里根目录算不算一个包                 | 和 `configs/lefthook-config/src/scripts/typecheck.sh` 是同一条规则，各写了一份：改一边要改另一边                                                                            |
-| `turbo-discover` 读任务配置                  | 生效的配置只从 turbo 拿（`turbo query`、`--dry=json`），不自己合并 `extends` 和包级 turbo.json                                                                              |
-| `turbo-discover` 认新工具                    | `tools.ts` 的 `TOOLS` 加一条；`test/turbo-discover/tools.test.ts` 加用例                                                                                                    |
-| `run` 的搜索打分                             | 先跑 `test/run/search.test.ts`：里面是写打分函数之前定的期望，和写完以后才补的留出组                                                                                        |
-| `deps` 的冲突判断（`conflicts.ts`）          | 先在 `test/deps/conflicts.test.ts` 加用例。写文件不用 `pnpm update`（它会清掉 `pnpm-workspace.yaml` 的注释），改动都在原文上做                                              |
-| `deps` 调 pnpm 的参数                        | 端到端用例用的是假的 pnpm（`test/deps/helpers.ts`），不联网：改了参数要在临时 monorepo 里用真的跑一次                                                                       |
-| `deps` 的 `--json` 字段                      | `types.ts`；[命令参考](./reference#deps)                                                                                                                                    |
-| `i18n`、新增转发别的工具的命令               | 只转发（声明里写 `passthrough: true`），不自己实现那个工具的检查，也不把它放进 `dependencies`：版本由模板固定                                                               |
-| `generate` 的清单格式、变量、报错 code       | [generators.json](./reference#generators-json)；`test/generate/errors.test.ts` 的报错表                                                                                     |
-| `generate` 多了一种会让写入中途失败的情况    | 在 `disk.ts` 的 `planFile` 里提前算成冲突；`test/generate/generate.test.ts` 加「一个文件都不写」的用例                                                                      |
-| `ai` 新增工具                                | `tools.ts` 的 `TOOLS` 加一条；`test/ai/ai.test.ts` 的 `WRITTEN` 和 `test/ai/hooks.test.ts` 的期望表按 `ToolId` 列全，少一项类型检查会报；[写到哪里](./reference#ai-targets) |
-| `ai` 的归属规则、hook 的合并                 | 先改 `test/ai/` 的用例。Claude Code、Codex 的 hook 写在主检出里、几个 worktree 共用，合并时要看别的范围的账本                                                               |
-| `ai` 认哪些内容会自动执行（`executions.ts`） | 先查各工具的官方文档，依据和核对日期记在文件开头；`test/ai/executions.test.ts` 里「会」「不会」两边都加用例                                                                 |
-| `ai` 的自动同步入口（`launcher.ts`）         | 脚本是 POSIX sh：`test/ai/auto-sync.test.ts` 用 dash 再跑一遍「hook 触发」，机器上没有 dash 时这一组跳过，装上再跑。写进工具的那句命令不改，有用例逐字比较                  |
-| `ai` 的规则怎么渲染（`renderRule`）          | `restore.ts` 是它反过来的那一半，一起改；`test/ai/restore.test.ts` 每种格式渲染再还原                                                                                       |
-| `ai` 的 `--json` 字段                        | `types.ts`；[命令参考](./reference#ai)                                                                                                                                      |
-| `completion` 的补全脚本（`scripts.ts`）      | `test/completion/install.test.ts` 在真的 bash、zsh、fish 里跑（机器上没有的跳过）。`~/.ruleorc` 两个 shell 共用，两边都要能解析；要兼容 macOS 自带的 bash 3.2 和 BSD 的工具 |
-| 测试里要写密钥、带密码的地址                 | 拼接着写（`['ghp', '…'].join('_')`）：整个写出来过不了提交前的密钥检查                                                                                                      |
+| 改什么                                              | 一起改什么                                                                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` 里根目录算不算一个包                        | 和 `configs/lefthook-config/src/scripts/typecheck.sh` 是同一条规则，各写了一份：改一边要改另一边                                                                            |
+| `turbo-discover` 读任务配置                         | 生效的配置只从 turbo 拿（`turbo query`、`--dry=json`），不自己合并 `extends` 和包级 turbo.json                                                                              |
+| `turbo-discover` 认新工具                           | `tools.ts` 的 `TOOLS` 加一条；`test/turbo-discover/tools.test.ts` 加用例                                                                                                    |
+| `run` 的搜索打分                                    | 先跑 `test/run/search.test.ts`：里面是写打分函数之前定的期望，和写完以后才补的留出组                                                                                        |
+| `deps` 的冲突判断（`conflicts.ts`）                 | 先在 `test/deps/conflicts.test.ts` 加用例。写文件不用 `pnpm update`（它会清掉 `pnpm-workspace.yaml` 的注释），改动都在原文上做                                              |
+| `deps` 调 pnpm 的参数                               | 端到端用例用的是假的 pnpm（`test/deps/helpers.ts`），不联网：改了参数要在临时 monorepo 里用真的跑一次                                                                       |
+| `deps` 的 `--json` 字段                             | `types.ts`；[命令参考](./reference#deps)                                                                                                                                    |
+| `i18n`、新增转发别的工具的命令                      | 只转发（声明里写 `passthrough: true`），不自己实现那个工具的检查，也不把它放进 `dependencies`：版本由模板固定                                                               |
+| `templates init` 写出的内容（`starter/`）、清单格式 | 测试只看生成的文件，不装依赖：改完手动建一个仓库，Vue、React 各创建一个项目，跑一遍生成器和 `pnpm build`，打开生成的页面。骨架的 `README.md` 也写了清单和变量的用法，一起改 |
+| `generate` 的清单格式、变量、报错 code              | [generators.json](./reference#generators-json)；`test/generate/errors.test.ts` 的报错表                                                                                     |
+| `generate` 多了一种会让写入中途失败的情况           | 在 `disk.ts` 的 `planFile` 里提前算成冲突；`test/generate/generate.test.ts` 加「一个文件都不写」的用例                                                                      |
+| `ai` 新增工具                                       | `tools.ts` 的 `TOOLS` 加一条；`test/ai/ai.test.ts` 的 `WRITTEN` 和 `test/ai/hooks.test.ts` 的期望表按 `ToolId` 列全，少一项类型检查会报；[写到哪里](./reference#ai-targets) |
+| `ai` 的归属规则、hook 的合并                        | 先改 `test/ai/` 的用例。Claude Code、Codex 的 hook 写在主检出里、几个 worktree 共用，合并时要看别的范围的账本                                                               |
+| `ai` 认哪些内容会自动执行（`executions.ts`）        | 先查各工具的官方文档，依据和核对日期记在文件开头；`test/ai/executions.test.ts` 里「会」「不会」两边都加用例                                                                 |
+| `ai` 的自动同步入口（`launcher.ts`）                | 脚本是 POSIX sh：`test/ai/auto-sync.test.ts` 用 dash 再跑一遍「hook 触发」，机器上没有 dash 时这一组跳过，装上再跑。写进工具的那句命令不改，有用例逐字比较                  |
+| `ai` 的规则怎么渲染（`renderRule`）                 | `restore.ts` 是它反过来的那一半，一起改；`test/ai/restore.test.ts` 每种格式渲染再还原                                                                                       |
+| `ai` 的 `--json` 字段                               | `types.ts`；[命令参考](./reference#ai)                                                                                                                                      |
+| `completion` 的补全脚本（`scripts.ts`）             | `test/completion/install.test.ts` 在真的 bash、zsh、fish 里跑（机器上没有的跳过）。`~/.ruleorc` 两个 shell 共用，两边都要能解析；要兼容 macOS 自带的 bash 3.2 和 BSD 的工具 |
+| 测试里要写密钥、带密码的地址                        | 拼接着写（`['ghp', '…'].join('_')`）：整个写出来过不了提交前的密钥检查                                                                                                      |
 
 内置插件里另有三条 lint 规则，写在本包 `eslint.config.ts`（`cli/` 开头），报错里有改法，`test/boundaries.test.ts` 确认它们真的会报：
 
@@ -321,7 +324,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - `test/updates/` 模拟发版：`release.ts` 在本机起一个假的 registry，把真实的构建产物「发布」成想要的版本，家目录和 pnpm 的全局目录都在临时目录里。要自己试一遍，运行 `pnpm --filter @ruleo/cli simulate-update`，它用同一套东西打开一个装着旧版本的 shell。`self-update`、`changelog` 两条命令的用例也在这里，和内核的更新提示放在一起（没有 `test/self-update/`）。让 ruleo 认得一个新的包管理器时，除了 `src/core/updates/install.ts` 的 `RULES`，`install.test.ts` 会要它的安装路径
 - 改了 `bin.ts`、`launch.ts`、`shell.ts`：在 `process.test.ts` 加用例；这里的行为进程内测不到。要「人在终端前」的用例（提醒只给人看）用 `--import` 把 `isTTY` 装成 true，环境变量用 `test/terminal.ts` 的 `humanEnvironment()`：测试本身可能是 agent 跑的
 - 会让 ruleo 出 `INTERNAL`、内置命令 `PLUGIN_*` 的用例会往 `~/.ruleo/bugs/` 记报错：用 `useHome()` 把家目录指到临时目录（`test/bugs.test.ts`），起进程的给 `scratchHome()`
-- 还没有的：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）；skill 和 CLI 一致的检查。见 [实施方案：阶段 5](./roadmap#phase-5)
+- 还没有的：打包后装进临时项目、同时装一个 npm 形式的外部插件（`package.test.ts`，照 `vite-config` 的写法）。见 [实施方案：阶段 5](./roadmap#phase-5)
 
 ## 构建和发布 {#publish}
 
@@ -349,5 +352,6 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 ## 改完以后 {#checklist}
 
 - `pnpm verify` 通过
+- 加了命令、改了命令或参数的名字、改了没有终端时的行为：同步仓库根目录的 `skills/ruleo/`（给 agent 的使用手册）。`SKILL.md` 是索引，每个命令怎么用写在 `references/` 里对应的一篇：流程、例子、没有终端时的写法、要用户同意的步骤。不照抄参数表，也不写项目的分层、代码约定；其他共享包只在末尾的索引里各占一行，新增了包要补上。命令和参数对不上时 `test/skill.test.ts` 会失败，行为变了它查不出来
 - 例子里的命令输出都是实际运行得到的：改了输出、报错文字，把文档里对应的例子重新跑一次贴回去
 - 还没做的阶段、还没定的事在 [实施方案](./roadmap)；推翻了已有的设计，在 [架构决策：ruleo CLI](/design/decisions/ruleo-cli) 里加一条修订

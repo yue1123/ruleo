@@ -119,7 +119,14 @@ export const TREE: { node: string; branches: BranchSpec[] } = {
           id: 'group-managing',
           label: '管理项目',
           caption: '新建、升级、同步 AI 配置',
-          nodes: ['cmd-create', 'cmd-upgrade-template', 'cmd-deps', 'cmd-ai', 'cmd-turbo-discover'],
+          nodes: [
+            'cmd-create',
+            'cmd-upgrade-template',
+            'cmd-templates',
+            'cmd-deps',
+            'cmd-ai',
+            'cmd-turbo-discover',
+          ],
         },
         {
           id: 'group-self',

@@ -29,12 +29,15 @@ export interface GenerateOptions {
   origin?: SourceOrigin
 }
 
-export interface GenerateResult {
-  projectName: string
+export interface WrittenDirectory {
   /** 写入的文件，相对目标目录 */
   files: string[]
   /** 是否执行了 git init（目标目录已在某个 git 仓库里时不执行） */
   gitInitialized: boolean
+}
+
+export interface GenerateResult extends WrittenDirectory {
+  projectName: string
 }
 
 const DEPENDENCY_FIELDS = [
@@ -49,34 +52,44 @@ const PACKAGE_NAME_PATTERN = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-
 
 export async function generate(options: GenerateOptions): Promise<GenerateResult> {
   const { cwd } = options
-  const targetDirectory = path.resolve(cwd, options.targetDirectory)
   // 根目录 package.json 的 name 取目标目录名
-  const projectName = path.basename(targetDirectory)
+  const projectName = path.basename(path.resolve(cwd, options.targetDirectory))
   validateProjectName(projectName)
   checkTargetDirectory(options.targetDirectory, cwd)
   // 写完文件还要用 git：现在就确认，免得没装 git 时留下写了一半的目录，照报错装好 git 再运行又撞上「不是空目录」
   await assertGitAvailable()
 
   const output = renderTemplate({ ...options, projectName })
+  return { projectName, ...(await writeNewDirectory(options.targetDirectory, output, cwd)) }
+}
 
+/**
+ * 把一组文件（键是相对路径，用 / 分隔）写进新目录，不在 git 仓库里时 `git init`。
+ * 目录能不能用、有没有 git 由调用方先查（checkTargetDirectory、assertGitAvailable）。
+ */
+export async function writeNewDirectory(
+  directory: string,
+  contents: ReadonlyMap<string, Buffer | string>,
+  cwd: string,
+): Promise<WrittenDirectory> {
+  const targetDirectory = path.resolve(cwd, directory)
   try {
     mkdirSync(targetDirectory, { recursive: true })
-    for (const [file, content] of output) {
+    for (const [file, content] of contents) {
       const target = path.join(targetDirectory, file)
       mkdirSync(path.dirname(target), { recursive: true })
       writeFileSync(target, content)
     }
   } catch (error) {
     throw new TemplateError(
-      `写入 ${options.targetDirectory} 失败，检查这个目录的写权限后，清空它再运行。\n${String(error)}`,
+      `写入 ${directory} 失败，检查这个目录的写权限后，清空它再运行。\n${String(error)}`,
     )
   }
 
   const isInsideRepository = await isInsideWorkTree(targetDirectory)
   if (!isInsideRepository) await initGit(targetDirectory)
   return {
-    projectName,
-    files: [...output].map(([file]) => file).toSorted(compareStrings),
+    files: [...contents.keys()].toSorted(compareStrings),
     gitInitialized: !isInsideRepository,
   }
 }
@@ -175,6 +188,6 @@ async function initGit(directory: string): Promise<void> {
   await runGitOrThrow(
     ['init', '--quiet', '--initial-branch=main'],
     { cwd: directory },
-    `项目已生成，但 git init 失败，在 ${directory} 里手动运行 git init。`,
+    `文件已写好，但 git init 失败，在 ${directory} 里手动运行 git init。`,
   )
 }
