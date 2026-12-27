@@ -4,7 +4,7 @@
  *
  *   pnpm ruleo deps                         列出可以升级的，不改文件；等于 pnpm ruleo deps list
  *   pnpm ruleo deps update vue vite         升级写明的；不写名字时在终端里选
- *   pnpm ruleo deps update --minor          升级全部不跨大版本的
+ *   pnpm ruleo deps update --minor          升级全部不跨大版本的，也可以加上名字
  *   pnpm ruleo deps catalog vue             把 vue 提取到 catalog；不写名字时在终端里选
  *
  * 查版本交给 pnpm（它管 registry、登录和 minimumReleaseAge），写文件自己来：`pnpm update` 会清掉
@@ -22,7 +22,10 @@ export const updateArguments = defineArguments({
     },
   ],
   options: {
-    minor: { type: 'boolean', description: '升级全部不跨大版本的（0.x 的次版本算大版本）' },
+    minor: {
+      type: 'boolean',
+      description: '只升到现在的大版本里最新的（0.x 的次版本算大版本）；不写名字时升全部',
+    },
     all: { type: 'boolean', description: '升级全部可以升级的，包括大版本' },
   },
 })

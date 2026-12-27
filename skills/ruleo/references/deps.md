@@ -15,10 +15,13 @@
    | 暂时不能升 | `blocked`            | 会和别的依赖冲突，后面写着是谁不允许，不要强行升      |
    | 要手动改   | —                    | 在 `manual` 里：版本写在 `overrides` 等地方，告诉用户 |
 
+   同一个依赖可能两条都有：现在的大版本里有新版（可以直接升），另外还有新的大版本。
+
 2. 选一种写法升级，没有终端时必须写一种：
 
    ```sh
-   pnpm ruleo deps update vue vite        # 只升写明的，可以用 * 匹配："@vue/*"
+   pnpm ruleo deps update vue vite        # 升写明的到最新，会跨大版本；可以用 * 匹配："@vue/*"
+   pnpm ruleo deps update vue --minor     # 只升到现在的大版本里最新的
    pnpm ruleo deps update --minor         # 全部不跨大版本的
    pnpm ruleo deps update --all           # 连大版本一起，用户明确要求时才用
    ```

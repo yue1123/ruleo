@@ -10,8 +10,8 @@ import type { Context } from '../../index.ts'
 import type { Requirements } from './manifest.ts'
 
 import { dependencyError } from './errors.ts'
-import { requirementsOf } from './manifest.ts'
 import { isRecord, unreachableHint } from '../../index.ts'
+import { stringEntries, requirementsOf } from './manifest.ts'
 
 export type PnpmContext = Pick<Context, 'env' | 'root' | 'signal'>
 
@@ -162,6 +162,70 @@ export async function queryOutdated(
   return releases
 }
 
+/** registry 上的全部版本，和各自的发布时间（有的私有源不给） */
+export interface Published {
+  versions: string[]
+  time: Record<string, string>
+}
+
+/** 查不到时 undefined */
+export async function queryVersions(
+  name: string,
+  context: PnpmContext,
+): Promise<Published | undefined> {
+  const found = await view([name, 'versions', 'time'], context)
+  if (found === undefined) return undefined
+  const { versions, time } = found
+  // 只有一个版本时不是数组
+  const list = Array.isArray(versions) ? versions : [versions]
+  return {
+    versions: list.filter((version) => typeof version === 'string'),
+    time: stringEntries(time),
+  }
+}
+
+/** 一个版本的要求；查不到时 undefined */
+export async function queryVersion(
+  name: string,
+  version: string,
+  context: PnpmContext,
+): Promise<{ requirements: Requirements; isDeprecated: boolean } | undefined> {
+  const fields = ['version', 'peerDependencies', 'engines', 'deprecated']
+  const found = await view([`${name}@${version}`, ...fields], context)
+  if (found === undefined) return undefined
+  return {
+    requirements: requirementsOf(found, version),
+    isDeprecated: typeof found.deprecated === 'string' && found.deprecated !== '',
+  }
+}
+
+async function view(
+  parameters: string[],
+  context: PnpmContext,
+): Promise<Record<string, unknown> | undefined> {
+  const { isOk, stdout } = await pnpm(['view', ...parameters, '--json'], context)
+  return isOk ? parseOutput(stdout) : undefined
+}
+
+/** 发布多久以后才能装（分钟），和不受它限制的包。`pnpm view` 不管这个设置，要自己筛 */
+export interface ReleaseAge {
+  minutes: number
+  excluded: string[]
+}
+
+export async function readReleaseAge(context: PnpmContext): Promise<ReleaseAge> {
+  const [minutes, excluded] = await Promise.all(
+    ['minimumReleaseAge', 'minimumReleaseAgeExclude'].map(async (key) => {
+      const { isOk, stdout } = await pnpm(['config', 'get', key, '--json'], context)
+      return isOk ? parseJson(stdout) : undefined
+    }),
+  )
+  return {
+    minutes: Number(minutes) || 0,
+    excluded: Array.isArray(excluded) ? excluded.filter((item) => typeof item === 'string') : [],
+  }
+}
+
 /** 安装，更新 lockfile。失败时返回原文；CI 里 pnpm 默认不许改 lockfile，这里要改 */
 export async function install(context: PnpmContext): Promise<string | undefined> {
   const { isOk, detail } = await pnpm(['install', '--no-frozen-lockfile'], context)
@@ -179,9 +243,14 @@ function parseOutput(stdout: string): Record<string, unknown> | undefined {
 }
 
 function parseRecord(text: string): Record<string, unknown> | undefined {
+  const value = parseJson(text)
+  return isRecord(value) ? value : undefined
+}
+
+/** 没设的设置是空的输出 */
+function parseJson(text: string): unknown {
   try {
-    const value: unknown = JSON.parse(text)
-    return isRecord(value) ? value : undefined
+    return JSON.parse(text)
   } catch {
     return undefined
   }

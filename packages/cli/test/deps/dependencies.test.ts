@@ -482,7 +482,8 @@ describe('update', () => {
     }
     expect(await code()).toBe('DEPS_NAMES_REQUIRED')
     expect(await code('veu')).toBe('DEPS_UNKNOWN_DEPENDENCY')
-    expect(await code('vue', '--minor')).toBe('DEPS_CONFLICTING_OPTIONS')
+    expect(await code('vue', '--all')).toBe('DEPS_CONFLICTING_OPTIONS')
+    expect(await code('--minor', '--all')).toBe('DEPS_CONFLICTING_OPTIONS')
   })
 
   it('在终端里选：不跨大版本的已经勾上，不能升的不列', async () => {

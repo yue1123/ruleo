@@ -596,7 +596,13 @@ export default defineConfig({
 | `major`      | 跨大版本，升之前看 changelog                                                                                                          |
 | `blocked`    | 全部一起升时会冲突，`reason` 写明是谁不允许：同一个包里别的依赖的 `peerDependencies`，或根目录 `engines.node` 里有新版本不支持的 Node |
 
-文字输出里每种状态分成两组，每个依赖只出现一次：「几个包共用」直接列出来，后面写明是哪几个包（多于两个时写个数），版本写在 catalog 里的写 `catalog`；「各个包」是只有一个包写了的，按包排成树。只有一个包的项目不分组。`deps update` 的结果也这样排。
+最新版本是大版本时，还会看现在的大版本里有没有新的，有就两条都列。比如 pinia 是 `^3.0.3`，最新 4.1.1：「可以直接升」里是 `^3.0.4`，「大版本」里是 `^4.1.1`。
+
+- 写死的版本（`3.0.3`）也在它的大版本里找；写 `~` 的只找修订号，`~` 本来就是只收修订号的意思
+- 几个包写了不同的大版本时，各找各的
+- 预发布的、废弃的、发布不够久的（`minimumReleaseAge`）不列
+
+文字输出里每种状态分成两组，同一种状态里每个依赖只出现一次：「几个包共用」直接列出来，后面写明是哪几个包（多于两个时写个数），版本写在 catalog 里的写 `catalog`；「各个包」是只有一个包写了的，按包排成树。只有一个包的项目不分组。`deps update` 的结果也这样排。
 
 查询时显示进度条（`正在查新版本 ━━━━━━━━──────────── 40/99 40%`），每查完 10 个依赖前进一格。
 
@@ -626,8 +632,10 @@ type ManualPlace = Place & {
   reason: 'overridden' | 'separate' | 'unrecognized'
 }
 
+/** 最新的是大版本、现在的大版本里也有新版本时，同一个依赖有两条：compatible 和 major */
 interface Update {
   name: string
+  /** 升到哪个版本；几处升到的不一样时是最高的那个 */
   latest: string
   status: 'blocked' | 'compatible' | 'major'
   reason?: string
@@ -638,17 +646,17 @@ interface Update {
 
 ### deps update {#deps-update}
 
-| 参数         | 作用                                                                    |
-| ------------ | ----------------------------------------------------------------------- |
-| `<names...>` | 升级这些依赖，可以用 `*` 匹配。有一个不能升就一个都不升，报错里写明原因 |
-| `--minor`    | 升级全部 `compatible` 的，会冲突的跳过                                  |
-| `--all`      | 连大版本一起升级，会冲突的跳过                                          |
-| `--patch`    | 不写文件、不安装，输出 git diff（不含 lockfile）                        |
+| 参数         | 作用                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `<names...>` | 升级这些依赖到最新版本，**会跨大版本**，可以用 `*` 匹配。有一个不能升就一个都不升，报错里写明原因 |
+| `--minor`    | 只升到现在的大版本里最新的，会冲突的跳过。可以和 `<names...>` 一起写，不写名字时升全部            |
+| `--all`      | 连大版本一起升级，会冲突的跳过                                                                    |
+| `--patch`    | 不写文件、不安装，输出 git diff（不含 lockfile）                                                  |
 
-三种只能写一种；都不写时在终端里选，没有终端（agent、CI、管道、`--json`）时报错。
+`--all` 要单独写。都不写时在终端里选，没有终端（agent、CI、管道、`--json`）时报错。
 
 - 版本前面的 `^`、`~`、`>=` 不变，只换版本号；`peerDependencies` 不动
-- 写在 catalog 里的改 `pnpm-workspace.yaml`，只换那一处，注释和排版不动。写了名字的 catalog 里的版本比别处低一个大版本时（`catalogs.vue2` 写 `^2.7.0`，默认的 catalog 写 `^3.5.0`），当成特意分开的，不升，列在「要手动改」里
+- 写在 catalog 里的改 `pnpm-workspace.yaml`，只换那一处，注释和排版不动。写了名字的 catalog 里的版本比别处低一个大版本时（`catalogs.vue2` 写 `^2.7.0`，默认的 catalog 写 `^3.5.0`），当成特意分开的，不升到最新，列在「要手动改」里；`--minor` 照样在它自己的大版本里升
 - 写在 pnpm 的 `overrides` 里、固定了版本的不改，列在「要手动改」里：只改 `package.json`，装的还是 `overrides` 的版本
 - 改完运行 `pnpm install`，失败或被中断时还原改过的文件和 lockfile
 - `--json` 的 `data` 是 `{ updated, blocked }`，两个都是上面的 `Update[]`
@@ -1533,7 +1541,7 @@ ruleo bug --last   # 直接用最近的一条
 | `RUN_JSON_WITH_SCRIPT`                                                   | `run`：`--json` 和脚本名一起写了                                                                                                                                                                           |
 | `RUN_PNPM_NOT_FOUND`                                                     | `run`：没装 pnpm                                                                                                                                                                                           |
 | `DEPS_NAMES_REQUIRED`                                                    | `deps update`：没写升级哪些，又没有终端可以选                                                                                                                                                              |
-| `DEPS_CONFLICTING_OPTIONS`                                               | `deps update`、`catalog`：依赖名和 `--minor`、`--all` 写了不止一种                                                                                                                                         |
+| `DEPS_CONFLICTING_OPTIONS`                                               | `deps update`：`--all` 和依赖名、`--minor` 一起写了；`deps catalog`：依赖名和 `--all` 写了不止一种                                                                                                         |
 | `DEPS_UNKNOWN_DEPENDENCY`                                                | `deps update`、`catalog`：仓库里没有哪个包写了这个依赖                                                                                                                                                     |
 | `DEPS_BLOCKED`                                                           | `deps update`：写明的依赖里有升了会冲突的，一个都没升                                                                                                                                                      |
 | `DEPS_VERSION_MISMATCH`                                                  | `deps catalog`：写明的依赖在各处的版本不一样，又没写 `--highest`                                                                                                                                           |

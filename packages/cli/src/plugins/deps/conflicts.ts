@@ -13,6 +13,8 @@ export type Scope = ReadonlyMap<
   Requirements & {
     /** 这个包里写的那一处这次不改，装的版本不变 */
     isHeld?: boolean
+    /** 这一处升到的版本；几处升到的不一样时才和 `latest` 不同，不写时就是 `latest` 里的 */
+    next?: Requirements
   }
 >
 
@@ -36,8 +38,10 @@ export function findConflicts(
 ): Conflicts {
   const conflicts: Conflicts = new Map()
   for (const name of targets) {
-    const next = latest.get(name)
-    if (node === undefined || next?.node === undefined || isNodeCovered(next.node, node)) continue
+    const next = nextVersions(name, scopes, latest).find(
+      (each) => node !== undefined && each.node !== undefined && !isNodeCovered(each.node, node),
+    )
+    if (node === undefined || next?.node === undefined) continue
     const current = scopes.find((scope) => scope.has(name))?.get(name)
     if (current?.node !== undefined && !isNodeCovered(current.node, node)) continue
     conflicts.set(name, `${name} ${next.version} 要求 Node ${next.node}，项目支持的是 ${node}`)
@@ -84,9 +88,10 @@ export function findUnreadable(
 ): string[] {
   const found = new Set<string>()
   for (const name of raised) {
-    const next = latest.get(name)
-    if (node === undefined || next?.node === undefined || !isUnreadable(next.node)) continue
-    found.add(`${name} ${next.version} 对 Node 的要求写成了 ${JSON.stringify(next.node)}`)
+    for (const next of nextVersions(name, scopes, latest)) {
+      if (node === undefined || next.node === undefined || !isUnreadable(next.node)) continue
+      found.add(`${name} ${next.version} 对 Node 的要求写成了 ${JSON.stringify(next.node)}`)
+    }
   }
   for (const pair of peersAfter(scopes, latest, raised)) {
     const { name, peer, range, dependent } = pair
@@ -94,6 +99,22 @@ export function findUnreadable(
     found.add(`${name} ${dependent.version} 对 ${peer} 的要求写成了 ${JSON.stringify(range)}`)
   }
   return [...found]
+}
+
+/** 这个依赖在各处会升到哪几个版本 */
+function nextVersions(
+  name: string,
+  scopes: readonly Scope[],
+  latest: ReadonlyMap<string, Requirements>,
+): Requirements[] {
+  const raised = scopes.flatMap((scope) => {
+    const found = scope.get(name)
+    return found === undefined || found.isHeld === true ? [] : [found.next ?? latest.get(name)]
+  })
+  const known = (raised.length > 0 ? raised : [latest.get(name)]).filter(
+    (each) => each !== undefined,
+  )
+  return [...new Set(known)]
 }
 
 /** 升完以后，同一个包里的一条 peerDependencies */
@@ -124,7 +145,7 @@ function* peersAfter(
   for (const scope of scopes) {
     const isRaised = (name: string): boolean => raised.has(name) && scope.get(name)?.isHeld !== true
     const after = (name: string, present: Requirements): Requirements =>
-      (isRaised(name) ? latest.get(name) : undefined) ?? present
+      (isRaised(name) ? (scope.get(name)?.next ?? latest.get(name)) : undefined) ?? present
     for (const [name, current] of scope) {
       const dependent = after(name, current)
       for (const [peer, range] of Object.entries(dependent.peers)) {

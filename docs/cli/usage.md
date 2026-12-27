@@ -382,7 +382,8 @@ pnpm ruleo deps
 
 ```sh
 pnpm ruleo deps update              # 在终端里选，不跨大版本的已经勾上
-pnpm ruleo deps update vue vite     # 只升写明的，可以用 * 匹配："@vue/*"
+pnpm ruleo deps update vue vite     # 升写明的到最新，会跨大版本；可以用 * 匹配："@vue/*"
+pnpm ruleo deps update vue --minor  # 只升到现在的大版本里最新的
 pnpm ruleo deps update --minor      # 全部不跨大版本的；--all 连大版本一起升
 ```
 

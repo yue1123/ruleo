@@ -1,36 +1,69 @@
 /** 改了这些版本以后合不合得来：读现在装的，交给 conflicts.ts 判断 */
 
-import path from 'node:path'
-import { readFileSync } from 'node:fs'
-
 import type { Project } from './project.ts'
-import type { Outdated } from './updates.ts'
 import type { Requirements } from './manifest.ts'
-import type { Declaration } from './declarations.ts'
-import type { Place, Update, Candidate } from './types.ts'
+import type { InstalledReader } from './installed.ts'
+import type { Outdated, Available } from './updates.ts'
 import type { Context, WorkspacePackage } from '../../index.ts'
 import type { Scope, Conflicts, Installed } from './conflicts.ts'
+import type { Place, Change, Update, Candidate } from './types.ts'
 
 import { isMinor } from './updates.ts'
+import { isPlaceOf } from './places.ts'
 import { catalogOf } from './declarations.ts'
-import { isWorkspaceSpecifier } from './ranges.ts'
+import { stringEntries } from './manifest.ts'
+import { compareStrings } from '../../index.ts'
+import { installedReader } from './installed.ts'
 import { DEFAULT_CATALOG } from './workspace-file.ts'
-import { isRecord, compareStrings } from '../../index.ts'
-import { stringEntries, requirementsOf } from './manifest.ts'
+import { versionIn, isWorkspaceSpecifier } from './ranges.ts'
 import { findConflicts, findUnreadable } from './conflicts.ts'
+
+type AssessContext = Pick<Context, 'log' | 'root'>
+
+/**
+ * 能升的全部列出来。有新的大版本、现在的大版本里也有新版的依赖有两条：不跨大版本的在前，大版本的在后
+ */
+export function assessAll(
+  project: Project,
+  { available, compatible }: Outdated,
+  { log, root }: AssessContext,
+): Update[] {
+  // 两遍看的是同一个项目，同样的提醒只说一次
+  const warned = new Set<string>()
+  const context: AssessContext = {
+    root,
+    log: {
+      ...log,
+      warn: (message) => {
+        if (!warned.has(message)) log.warn(message)
+        warned.add(message)
+      },
+    },
+  }
+  const updates = assess(project, available, new Set(available.keys()), context)
+  const listed = new Set(
+    [...available].filter(([, { changes }]) => isMinor(changes)).map(([name]) => name),
+  )
+  if ([...compatible.keys()].every((name) => listed.has(name))) return updates
+  const minor = assess(project, compatible, new Set(compatible.keys()), context)
+  return [...minor.filter(({ name }) => !listed.has(name)), ...updates].toSorted((left, right) =>
+    compareStrings(left.name, right.name),
+  )
+}
 
 /** 看 `targets` 一起升有没有冲突，得出每个的状态 */
 export function assess(
   project: Project,
-  { available }: Outdated,
+  available: ReadonlyMap<string, Available>,
   targets: ReadonlySet<string>,
-  { log, root }: Pick<Context, 'log' | 'root'>,
+  { log, root }: AssessContext,
 ): Update[] {
   // 不在 targets 里的也要：冲突的那个能不能靠一起升解决，要看它的新版本
   const requirements = new Map(
-    [...available].flatMap(([name, release]) =>
-      release.requirements === undefined ? [] : [[name, release.requirements]],
-    ),
+    [...available].flatMap(([name, { latest, requirements: known }]) => {
+      const found = known.get(latest)
+      return found === undefined ? [] : [[name, found]]
+    }),
   )
   const unknown = [...targets].filter((name) => !requirements.has(name))
   if (unknown.length > 0) {
@@ -57,7 +90,7 @@ export function assess(
     .map(([name, { latest, changes }]) => {
       const reason = conflicts.get(name)
       if (reason !== undefined) return { name, latest, status: 'blocked', reason, changes }
-      return { name, latest, status: isMinor(changes, latest) ? 'compatible' : 'major', changes }
+      return { name, latest, status: isMinor(changes) ? 'compatible' : 'major', changes }
     })
 }
 
@@ -94,28 +127,16 @@ export function findUnifyConflicts(
   return findConflicts(readInstalled(project, changed, read), unified, new Set(unified.keys()))
 }
 
-type InstalledReader = (declaration: Declaration) => Requirements | undefined
-
-/** 读一处写的依赖现在装的版本，同一个文件只读一次 */
-function installedReader(root: string): InstalledReader {
-  const cached = new Map<string, Requirements | undefined>()
-  return ({ name, owner }) => {
-    // 和 Node 一样往上找：nodeLinker 是 hoisted 时都装在根目录
-    for (let directory = owner.path; ; directory = path.dirname(directory)) {
-      const file = path.join(directory, 'node_modules', name, 'package.json')
-      if (!cached.has(file)) cached.set(file, readRequirements(file))
-      const found = cached.get(file)
-      if (found !== undefined || directory === root || path.dirname(directory) === directory) {
-        return found
-      }
-    }
-  }
+interface Changed {
+  changes: readonly (Change | Place)[]
+  /** 版本 → 它的要求：几处可能升到不同的版本 */
+  requirements?: ReadonlyMap<string, Requirements>
 }
 
 /** 读现在装的版本，标出这次不改的。`missing` 是没装的，不在 scopes 里 */
 function readInstalled(
   { manifest, packages, declarations }: Project,
-  changed: ReadonlyMap<string, { changes: readonly Place[] }>,
+  changed: ReadonlyMap<string, Changed>,
   read: InstalledReader,
 ): Installed & { missing: string[] } {
   const missing = new Set<string>()
@@ -125,12 +146,22 @@ function readInstalled(
       ...declarations.filter((declaration) => declaration.owner.dir === '.'),
       ...declarations.filter((declaration) => declaration.owner === owner),
     ]
-    const scope = new Map<string, Requirements & { isHeld: boolean }>()
+    const scope = new Map<string, Requirements & { isHeld: boolean; next?: Requirements }>()
     for (const declaration of visible) {
       const { name, field, specifier } = declaration
       const found = read(declaration)
       if (found !== undefined) {
-        scope.set(name, { ...found, isHeld: !isChanged(declaration, changed.get(name)?.changes) })
+        const { changes = [], requirements } = changed.get(name) ?? {}
+        const change = changes.find((each) => isPlaceOf(each, declaration))
+        const next =
+          change !== undefined && 'to' in change
+            ? requirements?.get(versionIn(change.to) ?? '')
+            : undefined
+        scope.set(name, {
+          ...found,
+          isHeld: change === undefined,
+          ...(next !== undefined && { next }),
+        })
       } else if (field !== 'optionalDependencies' && !isWorkspaceSpecifier(specifier)) {
         // 可选依赖装不上是正常的（只支持别的系统）；仓库里的包不升级
         missing.add(name)
@@ -144,28 +175,5 @@ function readInstalled(
     scopes,
     missing: [...missing].toSorted(compareStrings),
     ...(node !== undefined && { node }),
-  }
-}
-
-/** 这一处的版本会不会改 */
-function isChanged(
-  { field, owner, specifier }: Declaration,
-  changes: readonly Place[] = [],
-): boolean {
-  const catalog = catalogOf(specifier)
-  return changes.some((change) =>
-    'catalog' in change
-      ? change.catalog === catalog
-      : change.dir === owner.dir && change.field === field,
-  )
-}
-
-function readRequirements(file: string): Requirements | undefined {
-  try {
-    const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (!isRecord(manifest) || typeof manifest.version !== 'string') return undefined
-    return requirementsOf(manifest, manifest.version)
-  } catch {
-    return undefined
   }
 }

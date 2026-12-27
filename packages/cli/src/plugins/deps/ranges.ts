@@ -21,6 +21,16 @@ export function isCompatible(from: string, to: string): boolean {
   return semver.satisfies(to, `^${from}`)
 }
 
+/**
+ * 不跨大版本时最远能升到哪：`~` 是特意只收修订号，照它的来；其余的（包括写死的版本）和 ^ 一样
+ */
+export function withinMajor(range: string): string | undefined {
+  const groups = SIMPLE.exec(range)?.groups
+  return groups === undefined
+    ? undefined
+    : `${groups.operator === '~' ? '~' : '^'}${groups.version ?? ''}`
+}
+
 /** 仓库里的包，不从外面装 */
 export function isWorkspaceSpecifier(specifier: string): boolean {
   return specifier.startsWith('workspace:')

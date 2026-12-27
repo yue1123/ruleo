@@ -12,6 +12,12 @@ import { runCli } from '../../src/testing.ts'
 export interface Registry {
   /** pnpm outdated 列出的：名字 → 最新版本 */
   latest: Record<string, string>
+  /** pnpm view 列出的：名字 → 版本 → 它的 package.json，`time` 是发布时间。不写时只有最新版本 */
+  versions?: Record<string, Record<string, Record<string, unknown>>>
+  /** pnpm view 查不到的 */
+  unviewable?: string[]
+  /** pnpm 的设置，pnpm config get 读 */
+  settings?: Record<string, unknown>
   /** 最新版本的 peerDependencies、engines */
   manifests?: Record<string, Record<string, unknown>>
   /** pnpm 没给出新版本的 package.json */
@@ -50,6 +56,27 @@ if (command === 'outdated') {
   if (registry.noise) console.log(registry.noise)
   console.log(JSON.stringify(Object.fromEntries(entries)))
   process.exitCode = entries.length > 0 ? 1 : 0
+} else if (command === 'config') {
+  const value = registry.settings?.[rest[1]]
+  if (value !== undefined) console.log(JSON.stringify(value))
+} else if (command === 'view') {
+  const [target] = rest
+  const at = target.indexOf('@', 1)
+  const name = at === -1 ? target : target.slice(0, at)
+  const versions = registry.versions?.[name] ?? { [registry.latest[name]]: {} }
+  if (registry.unviewable?.includes(name)) {
+    console.error('npm error code E404')
+    process.exit(1)
+  }
+  if (at === -1) {
+    const time = Object.entries(versions).map(([version, { time }]) => [version, time])
+    const list = Object.keys(versions)
+    // 和真的一样：只有一个版本时不是数组
+    console.log(JSON.stringify({ versions: list.length === 1 ? list[0] : list, time: Object.fromEntries(time) }))
+  } else {
+    const version = target.slice(at + 1)
+    console.log(JSON.stringify({ version, ...versions[version], time: undefined }))
+  }
 } else if (command === 'install') {
   fs.appendFileSync('pnpm-lock.yaml', '# installed\n')
   // 每个包各有一份 lockfile 的仓库

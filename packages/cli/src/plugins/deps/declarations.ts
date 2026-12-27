@@ -34,6 +34,14 @@ export function catalogOf(specifier: string): string | undefined {
   return specifier.slice('catalog:'.length).trim() || DEFAULT_CATALOG
 }
 
+/** 可以带 * 的依赖名。Node 22 还没有 RegExp.escape */
+export function nameMatcher(pattern: string): RegExp {
+  const parts = pattern
+    .split('*')
+    .map((part) => part.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`))
+  return new RegExp(`^${parts.join('.*')}$`, 'u')
+}
+
 /** 命令行上写的名字（可以带 *）对应包里和 catalog 里的哪些依赖；一个都对不上时报错 */
 export function matchNames(
   patterns: readonly string[],
@@ -42,10 +50,7 @@ export function matchNames(
   const known = new Set([...declarations, ...entries].map(({ name }) => name))
   const matched = new Set<string>()
   for (const pattern of patterns) {
-    const parts = pattern
-      .split('*')
-      .map((part) => part.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`))
-    const expression = new RegExp(`^${parts.join('.*')}$`, 'u')
+    const expression = nameMatcher(pattern)
     const found = [...known].filter((name) => expression.test(name))
     if (found.length === 0) {
       throw dependencyError(

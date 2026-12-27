@@ -18,8 +18,12 @@ export type Change = Place & { from: string; to: string }
 /** compatible：不跨大版本；major：跨大版本，要看 changelog；blocked：升了会和别的包或 Node 版本冲突 */
 type UpdateStatus = 'blocked' | 'compatible' | 'major'
 
+/**
+ * 同一个依赖可能有两条：最新的是大版本，现在的大版本里也有新版本
+ */
 export interface Update {
   name: string
+  /** 升到哪个版本；几处升到的不一样时是最高的那个 */
   latest: string
   status: UpdateStatus
   /** blocked 时才有：谁不允许 */

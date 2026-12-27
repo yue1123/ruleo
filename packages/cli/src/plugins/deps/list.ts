@@ -4,8 +4,8 @@ import type { ListData } from './types.ts'
 
 import { defineRun } from '../../index.ts'
 import { readProject } from './project.ts'
-import { assess } from './compatibility.ts'
 import { findOutdated } from './updates.ts'
+import { assessAll } from './compatibility.ts'
 import { painter, formatList } from './report.ts'
 import { extractable, findCandidates } from './extract.ts'
 
@@ -13,7 +13,7 @@ export const run = defineRun(async (context) => {
   const { mode } = context
   const project = await readProject(context)
   const outdated = await findOutdated(project, context)
-  const updates = assess(project, outdated, new Set(outdated.available.keys()), context)
+  const updates = assessAll(project, outdated, context)
   const data: ListData = { updates, manual: outdated.manual, ignored: project.ignored }
   const repeated = extractable(findCandidates(project)).length
   return {

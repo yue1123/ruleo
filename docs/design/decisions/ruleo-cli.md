@@ -896,6 +896,8 @@ ruleo 可能全局安装，也可能装在项目里；写了 `ruleo.config.ts` �
 
 **提取 catalog 时，版本不一致的默认不动。** 版本一致的提取以后装的东西不变，可以放心成批做；不一致的统一以后有的包会换版本，要写 `--highest` 或在终端里勾上。`peerDependencies` 不动：它是给使用方的范围，通常比自己开发用的宽。只提取到默认的 catalog，写了名字的 catalog 是有意分开的几个版本，要怎么分工具猜不出来。
 
+**2026-12-27：现在的大版本里的新版本也要列。** `pnpm outdated` 每个依赖只给最新的一个版本，新的大版本一出，旧的大版本里后来的修复就看不到了（pinia 3.0.3 只列 4.1.1，不列 3.0.4），`--minor` 也升不了。现在跨大版本的再用 `pnpm view` 查一遍全部版本，两条都列；`--minor` 可以和依赖名一起写。没有用 `pnpm outdated --compatible`：写死的版本它查不到，几个包写了不同的大版本时又只留一个。代价是 `pnpm view` 不管 `minimumReleaseAge`，要自己按设置筛（漏筛了，安装时 pnpm 还会拦）；本仓库 11 个跨大版本的依赖多约 2 秒，没有跨大版本的就不查。
+
 **没有做的**：逐个升级并跑测试（ncu 的 doctor），升完跑 `ruleo check` 就够；npm、yarn；全局安装的包。冲突只看各包直接写了的依赖，间接依赖之间的由 `pnpm install` 的警告给出；仓库里自己的包的 `peerDependencies` 也不会跟着改。
 
 ## 修订：提示里的命令按安装方式写，新增 upgrade-template（2026-12-23） {#revision-closure}
