@@ -238,6 +238,9 @@ describe('affected：算不出来时报错，第一行是改法', () => {
   it('git 不让访问这个仓库（dubious ownership）：带上 git 自己的报错，里面有改法', async () => {
     const root = repository()
     vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
+    // GitHub 的机器在系统的 git 配置里写了 safe.directory = *，哪个仓库都放行：两处配置都不读
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+    vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
     try {
       const error = await failureOf(createWorkspace(root).affected())
       expect(error).toMatchObject({ code: 'AFFECTED_NOT_GIT' })

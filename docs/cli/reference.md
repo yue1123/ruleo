@@ -238,7 +238,7 @@ agent 的环境变量会被子进程继承：从 agent 会话里打开的 shell 
 
 - monorepo 的根目录不算一个包，它的同名脚本不跑。例外：没有 turbo，而且根目录 `package.json` 的 `dependencies` 用 `workspace:` 依赖了子包（根目录本身是应用）；或者 `turbo.json` 里声明了 `//#脚本名`（`turbo run` 也会跑它）
 - `i18n`、`lint:style`、`depcheck` 通过但有警告时（漏翻译、没写减弱动态效果、没人用的文件），状态是 `⚠`，正文列出工具的输出，退出码仍然是 `0`。`lint` 的警告本来就算失败，`test` 的输出不看
-- 失败却没有任何输出时（被信号杀死，或 Node 版本不对、pnpm 自己拒绝运行），`output` 里写明怎么结束的、到哪里看原因
+- 失败却没有任何输出时（被信号杀死，包括只有 shell 打印的一行 `Killed`，或 Node 版本不对、pnpm 自己拒绝运行），`output` 里写明怎么结束的、到哪里看原因
 - 不是 monorepo 时，跑的就是根目录这一个包的脚本
 - 内置的子命令一个接一个跑，所以排在后面的，`durationMs` 里包含等前面的时间
 

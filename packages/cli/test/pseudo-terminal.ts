@@ -78,7 +78,8 @@ leftover = []
 if config.get('leftover'):
     time.sleep(0.5)
     found = subprocess.run(['pgrep', '-f', config['leftover']], capture_output=True, text=True)
-    leftover = found.stdout.split()
+    # 要找的字也写在这个驱动自己的参数里：macOS 的 pgrep 不列出它的上级进程，Linux 的会列出来
+    leftover = [found_pid for found_pid in found.stdout.split() if int(found_pid) != os.getpid()]
 print(json.dumps({
     'exitCode': os.waitstatus_to_exitcode(status),
     'elapsed': elapsed,

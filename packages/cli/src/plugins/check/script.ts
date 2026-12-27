@@ -16,8 +16,8 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { availableParallelism } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
+import { constants, availableParallelism } from 'node:os'
 
 import type { checkArguments } from './index.ts'
 import type { Result, Context, WorkspacePackage } from '../../index.ts'
@@ -362,7 +362,7 @@ async function runInEachPackage(
         signal,
       })
       const explained =
-        output.trim() === ''
+        output.trim() === '' || isShellNotice(code, output)
           ? `在 ${dir === '.' ? '根目录' : dir} 里运行 pnpm run ${script} 看原因：它${ending}，没有任何输出。\n`
           : output
       runs.set(
@@ -381,6 +381,23 @@ async function runInEachPackage(
     Promise.all(Array.from({ length: Math.min(targets.length, limit) }, worker)),
   )
   return targets.flatMap((target) => runs.get(target) ?? [])
+}
+
+/** shell 发现它起的命令被信号结束时打印的那一行：dash 只写 `Killed`，bash 前面还有脚本名、行号和进程号 */
+const SHELL_NOTICE =
+  /^(?:.+: line \d+:\s+\d+ )?(?:Aborted|Bus error|Killed|Segmentation fault|Terminated)\b.*$/u
+
+/**
+ * 输出里只有 shell 的那一行：有的 pnpm 是一个 shell 脚本，由它再起真正的 pnpm（CI 里 pnpm/action-setup 装的就是）。
+ * 这时看到的是 shell 的退出码 128 + 信号编号，和没有输出一样要说明到哪里看
+ */
+function isShellNotice(code: number, output: string): boolean {
+  return signalOf(code) !== undefined && SHELL_NOTICE.test(output.trim())
+}
+
+/** shell 用 128 + 信号编号当退出码，换回信号名；不是这种退出码时是 undefined */
+function signalOf(code: number): string | undefined {
+  return Object.entries(constants.signals).find(([, number]) => code === 128 + number)?.[0]
 }
 
 interface Captured {
@@ -421,11 +438,11 @@ function capture(
       )
     })
     child.on('close', (code, interrupted) => {
+      const signal = code === null ? String(interrupted) : signalOf(code)
       resolve({
         // 被信号结束时没有退出码，算失败
         code: code === null ? 1 : code,
-        ending:
-          code === null ? `被信号 ${String(interrupted)} 结束` : `以退出码 ${String(code)} 结束`,
+        ending: signal === undefined ? `以退出码 ${String(code)} 结束` : `被信号 ${signal} 结束`,
         stdout: stripVTControlCharacters(stdout),
         output: stripVTControlCharacters(output),
       })

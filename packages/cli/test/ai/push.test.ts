@@ -16,6 +16,7 @@ import {
   hasFile,
   install,
   useHome,
+  identify,
   snapshot,
   changeTeam,
   STYLE_RULE,
@@ -28,7 +29,7 @@ const home = useHome()
 
 beforeEach(() => {
   install(home.current)
-  write(home.current, '.gitconfig', '[user]\n  name = Me\n  email = me@example.com\n')
+  identify(home.current)
 })
 
 const CURSOR_STYLE = '.cursor/rules/style.mdc'

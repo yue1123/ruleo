@@ -42,6 +42,17 @@ it('不影响 jsdom 自己的用法', async () => {
   const request = new Request('http://localhost/', { method: 'post', body: new Blob(['x']) })
   expect(await request.text()).toBe('x')
 })
+
+it('clone() 出来的请求（MSW 的 handler 拿到的）读出的文件，jsdom 的 FileReader 也能读', async () => {
+  const body = new FormData()
+  body.append('file', new File(['hi'], 'a.txt', { type: 'text/plain' }))
+  const parsed = await new Request('http://localhost/', { method: 'post', body }).clone().formData()
+  const reader = new FileReader()
+  const loaded = new Promise((resolve) => reader.addEventListener('load', resolve))
+  reader.readAsDataURL(parsed.get('file') as File)
+  await loaded
+  expect(reader.result).toBe('data:text/plain;base64,aGk=')
+})
 `
 
 function run(setup: string, testFile = TEST_FILE): { status: number | null; output: string } {
@@ -62,7 +73,7 @@ const SETUP = `import '${path.join(PKG_ROOT, 'src/jsdom-form-data.ts')}'\n`
 describe('jsdom-form-data', () => {
   it('引入后能上传 FormData、读出文件，jsdom 自己的用法不受影响', () => {
     const { status, output } = run(SETUP)
-    expect(output).toContain('2 passed')
+    expect(output).toContain('3 passed')
     expect(status).toBe(0)
   })
 

@@ -16,6 +16,7 @@ import {
   install,
   useHome,
   issuesOf,
+  identify,
   snapshot,
   changeTeam,
   exitCodeOf,
@@ -32,6 +33,7 @@ const home = useHome()
 
 beforeEach(() => {
   install(home.current)
+  identify(home.current)
 })
 
 const header = (extra = '') => `---\nname: deploy\ndescription: 部署到预览环境\n${extra}---\n`

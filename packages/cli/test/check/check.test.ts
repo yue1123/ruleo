@@ -5,7 +5,7 @@
 
 import path from 'node:path'
 import { it, vi, expect, describe, onTestFinished } from 'vitest'
-import { rmSync, chmodSync, symlinkSync, writeFileSync } from 'node:fs'
+import { rmSync, chmodSync, existsSync, symlinkSync, writeFileSync } from 'node:fs'
 
 import { runCli } from '../../src/testing.ts'
 import { API, git, commitAll, workspace, packageJson } from '../helpers.ts'
@@ -578,6 +578,29 @@ describe('逐包 pnpm run 失败却没有输出：写明怎么结束的、到哪
       `在 packages/a 里运行 pnpm run lint 看原因：它${ending}，没有任何输出。\n`,
     )
   })
+
+  // CI 里 pnpm/action-setup 装的 pnpm 就是这样的脚本：pnpm 被杀死时，外面的 shell 会打印一行 Killed
+  it.each(['/bin/sh', '/bin/bash', '/bin/dash'].filter((shell) => existsSync(shell)))(
+    '被信号杀死，pnpm 外面还有一层 %s 脚本：shell 打印的那一行不算输出',
+    async (shell) => {
+      const root = workspace({
+        'turbo.json': undefined,
+        'packages/a/package.json': packageJson('a', { lint: PASS }),
+        'bin/pnpm': `#!${shell}\n"${process.execPath}" -e "process.kill(process.pid, 'SIGKILL')"\nexit $?\n`,
+      })
+      chmodSync(path.join(root, 'bin/pnpm'), 0o755)
+      vi.stubEnv('PATH', `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`)
+      try {
+        const { exitCode, byName } = await checkJson(root, 'lint')
+        expect(exitCode).toBe(1)
+        expect(byName.lint?.data?.packages[0]?.output).toBe(
+          '在 packages/a 里运行 pnpm run lint 看原因：它被信号 SIGKILL 结束，没有任何输出。\n',
+        )
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    },
+  )
 })
 
 describe('--changed：只查这次改动影响到的包', () => {

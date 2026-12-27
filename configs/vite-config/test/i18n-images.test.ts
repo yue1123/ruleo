@@ -472,6 +472,30 @@ interface WatchedServer {
   payloads: string[]
 }
 
+/**
+ * 等监听扫描完项目。chokidar 报就绪时还没扫完（macOS 用系统的文件事件，看不出来），这时新增的文件会被当成
+ * 原来就有的，没有事件。扫到的文件都记在 getWatched() 里：图片都在里面、一会儿没再变，就是扫完了
+ */
+async function waitForScan(server: ViteDevServer): Promise<void> {
+  let last = ''
+  await vi.waitFor(
+    () => {
+      const watched = server.watcher.getWatched()
+      const previous = last
+      last = JSON.stringify(watched)
+      for (const file of Object.keys(IMAGES)) {
+        const { dir: directory, base } = path.parse(file)
+        const isListed = Object.entries(watched).some(
+          ([name, files]) => name.endsWith(`/${directory}`) && files.includes(base),
+        )
+        expect(isListed, file).toBe(true)
+      }
+      expect(last).toBe(previous)
+    },
+    { timeout: 5000, interval: 200 },
+  )
+}
+
 /** 启动 dev server（不监听端口），等文件监听就绪：就绪前的改动不会触发事件 */
 async function startWatching(root: string): Promise<WatchedServer> {
   const infos: string[] = []
@@ -506,6 +530,7 @@ async function startWatching(root: string): Promise<WatchedServer> {
       server.watcher.once('ready', resolve)
     })
   }
+  await waitForScan(server)
   return { server, infos, errors, overlays, payloads }
 }
 

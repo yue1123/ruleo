@@ -26,6 +26,11 @@ export function install(home: string, tools: readonly ToolId[] = TOOL_IDS): void
   for (const tool of tools) mkdirSync(path.join(home, TOOLS[tool].home), { recursive: true })
 }
 
+/** 在家目录里写上提交用的名字和邮箱：没写时 macOS 会拿系统账号的凑，CI 的机器上凑不出来，提交失败 */
+export function identify(home: string): void {
+  write(home, '.gitconfig', '[user]\n  name = Me\n  email = me@example.com\n')
+}
+
 export const STYLE_RULE = "---\npaths:\n  - 'src/**/*.ts'\n---\n\n工具函数用 es-toolkit。\n"
 export const COMMIT_RULE = '提交信息用 Conventional Commits。\n'
 export const DEPLOY_SKILL =
