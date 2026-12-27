@@ -18,16 +18,17 @@
 - 用 [lefthook](https://lefthook.dev) 管理 Git hooks，只检查这次提交的增量：pre-commit 只处理暂存文件，类型检查只覆盖受影响的包；commit-msg 检查提交信息。完整的检查（全量 typecheck、lint、test）不在本地 hooks 里跑，交给远端的 CI
 - **共享包** `configs/lefthook-config/`（`@ruleo/lefthook-config`）放通用规则，**每条规则一个文件**，按挂在哪个 hook 放在 `src/` 下的同名目录（`src/pre-commit/*.yml`、`src/commit-msg/*.yml`），由入口 `lefthook.yml` 按顺序 `extends` 组合；每个文件做什么见包内的 `README.md`：
 
-  | hook       | 规则文件（= job 名 = tag）                                                                                      |
-  | ---------- | --------------------------------------------------------------------------------------------------------------- |
-  | pre-commit | `forbidden-files`、`secrets`、`risky-paths`、`lockfile`、`oxlint`、`eslint`、`stylelint`、`format`、`typecheck` |
-  | commit-msg | `conventional-commits`、`commit-body`、`commit-no-co-author`                                                    |
-  | pre-push   | `linear-history`                                                                                                |
+  | hook       | 规则文件（= job 名 = tag）                                                                                                          |
+  | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | pre-commit | `conflict-markers`、`forbidden-files`、`secrets`、`risky-paths`、`lockfile`、`oxlint`、`eslint`、`stylelint`、`format`、`typecheck` |
+  | commit-msg | `conventional-commits`、`commit-body`、`commit-no-co-author`                                                                        |
+  | pre-push   | `linear-history`                                                                                                                    |
 
 - **判定逻辑写成脚本**：有判定逻辑的规则（`risky-paths`、三条 commit-msg 规则，以及要先判断工具是否安装的 `secrets`、`oxlint`、`eslint`、`stylelint`、`format`，要找出受影响的包的 `typecheck`）调用 `src/scripts/<规则名>.sh`，yml 只描述何时、对哪些文件、失败了怎么办；只调用一个工具的规则（`lockfile`）保持内联；只按路径判断的规则（`forbidden-files`）完全用 glob 表达，不写脚本。脚本只用 POSIX sh，仓库根目录 `.gitattributes` 固定 `*.sh` 为 LF
 - **改动关键配置需要人工确认**（`risky-paths` 用 glob 匹配关键配置：lint / tsconfig / hooks 等）：人提交只提示；agent 提交则阻断，直到用户运行 `risky-paths.sh approve` 确认当前暂存区 里
 
 - **使用方**（根目录 `lefthook.yml`）只引用入口，再排除故意违规的 `configs/eslint-config/test/fixtures/**`。2026-11-11 修订：原先还有检查 `.oxlintrc.json` 是否同步的 `oxlintrc-in-sync` 和本仓库的关键路径 `risky-paths-local` 两个 job，已移除
+- **拦下冲突标记（2026-12-27 修订）**：新增 `conflict-markers`。`ruleo upgrade-template` 留下的冲突被 `git commit -a` 提交进去过，git 只拦没有 `git add` 的。没有用 `git diff --check`：它把 `=======` 也当成冲突标记，Markdown 的标题会误报
 - 不需要某条规则时，使用方在 hook 级别用 `exclude_tags` 按 tag 关闭
 - **测试**（`configs/lefthook-config/test/`，随 `pnpm verify` 运行）：在临时 git 仓库里模拟使用方，分三层：配置结构（validate、job 顺序、命名约定）、脚本（直接运行，表格覆盖判定边界 + 静态检查）、端到端（真实的 `git commit`，经过 lefthook 和真实的 oxlint、ESLint、stylelint、Prettier、secretlint、turbo）
 - **一份输出，适配终端、Git 客户端和 AI agent（2026-11-07 修订，删除了 `agent.yml` / `lefthook-agent.yml` / `LEFTHOOK_CONFIG`）**：入口设置 `output: [failure]`，全部通过时不输出，失败时先输出失败规则自己的说明。脚本保证失败时第一行是一句完整的话。行为上，规则自动识别 agent（看 agent 工具设的环境变量，可用 `LEFTHOOK_AGENT=1/0` 手动指定），`risky-paths` 对 agent 是阻断

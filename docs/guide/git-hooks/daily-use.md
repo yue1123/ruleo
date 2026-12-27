@@ -46,6 +46,7 @@ flowchart LR
 
 | 被哪条规则拦下     | 通常的原因                                  | 怎么处理                                                      |
 | ------------------ | ------------------------------------------- | ------------------------------------------------------------- |
+| `conflict-markers` | 冲突没处理完就 `git add` 了                 | 合并两边，删掉 `<<<<<<<` 等标记，重新 `git add`               |
 | `forbidden-files`  | 暂存了 `.env.local` 或 `dist/`              | `git restore --staged <文件>`，另见 [`.env.local`](./faq#env) |
 | `lockfile`         | 改了 `package.json` 没更新或没暂存 lockfile | `pnpm install`，然后 `git add pnpm-lock.yaml`                 |
 | `oxlint`、`eslint` | 有自动修不了的 lint 问题                    | 见 [处理 ESLint 报错](../eslint/fixing)                       |

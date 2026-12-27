@@ -405,6 +405,55 @@ describe('压缩产物不做 lint 和格式化（判定边界见 scripts.test.ts
   })
 })
 
+describe('conflict-markers：冲突没处理完就 git add 了', () => {
+  const MARKED = '# 标题\n\n<<<<<<< 项目\na\n=======\nb\n>>>>>>> 新的模板\n'
+
+  it('拦下，第一行列出文件；Markdown 里的标记没有先被 format 改写', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('docs/测试.md', MARKED)
+    await repository.write('b.txt', '>>>>>>> theirs\n')
+    await repository.stage('docs/测试.md', 'b.txt')
+    const result = await repository.commit('docs: 说明')
+    expect(result.status, result.output).not.toBe(0)
+    expect(result.output).toMatch(failedJob('conflict-markers'))
+    expect(firstLine(result)).toBe('还有没处理完的冲突：b.txt、docs/测试.md')
+    expect(result.output).toContain('  docs/测试.md:3\n')
+    expect(result.output).toContain('  docs/测试.md:7\n')
+  })
+
+  it('真的 git merge 冲突：git commit -a 也拦得住，处理完以后通过', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('a.txt', '原来\n')
+    await repository.stage('a.txt')
+    await repository.commit('chore: a', NO_HOOKS)
+    await repository.git('checkout', '-b', 'topic')
+    await repository.write('a.txt', '分支\n')
+    await repository.git('commit', '--no-verify', '-am', 'chore: topic')
+    await repository.git('checkout', '-')
+    await repository.write('a.txt', '主干\n')
+    await repository.git('commit', '--no-verify', '-am', 'chore: main')
+    await repository.git('merge', 'topic')
+    const blocked = await repository.git('commit', '-am', 'chore: 合并')
+    expect(blocked.status, blocked.output).not.toBe(0)
+    expect(blocked.output).toContain('还有没处理完的冲突：a.txt')
+    await repository.write('a.txt', '合好了\n')
+    const result = await repository.git('commit', '-am', 'chore: 合并')
+    expect(result.status, result.output).toBe(0)
+  })
+
+  it('不误报：标题的 =======、不在行首的标记；原来就有标记的文件只改了别处', async () => {
+    const repository = await TemporaryRepository.create()
+    await repository.write('old.txt', `${MARKED}\n结尾\n`)
+    await repository.stage('old.txt')
+    await repository.commit('chore: old', NO_HOOKS)
+    await repository.write('old.txt', `${MARKED}\n改了结尾\n`)
+    await repository.write('title.txt', '标题\n=======\n\n写上 <<<<<<< 冲突标记\n<<<<<<<<<<\n')
+    await repository.stage('old.txt', 'title.txt')
+    const result = await repository.commit('docs: 说明')
+    expect(result.status, result.output).toBe(0)
+  })
+})
+
 describe('forbidden-files：完全由 glob 判定（doublestar：**/x 也匹配根目录）', () => {
   it.each([
     { files: ['.env.local'], blocked: true },

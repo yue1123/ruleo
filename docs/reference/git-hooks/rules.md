@@ -8,6 +8,7 @@
 
 | 规则                                          | hook       | 做什么                                     | 会改文件 |
 | --------------------------------------------- | ---------- | ------------------------------------------ | -------- |
+| [conflict-markers](#conflict-markers)         | pre-commit | 不能带着冲突标记提交                       | 否       |
 | [forbidden-files](#forbidden-files)           | pre-commit | 禁止提交 `.env.local` 和 `dist/`           | 否       |
 | [secrets](#secrets)                           | pre-commit | 扫描密钥、令牌                             | 否       |
 | [risky-paths](#risky-paths)                   | pre-commit | 关键配置有改动时，agent 提交需人工确认     | 否       |
@@ -23,6 +24,15 @@
 | [linear-history](#linear-history)             | pre-push   | 要推送的提交里不能有合并提交               | 否       |
 
 ## pre-commit
+
+### conflict-markers
+
+拦下带着冲突标记（行首的 `<<<<<<<`、`>>>>>>>`）的文件。`git merge`、`git rebase` 和 [`ruleo upgrade-template`](/reference/create#conflicts) 的冲突都管。
+
+- 为什么：git 自己只拦还没 `git add` 的冲突文件。用 `git commit -a` 或先 `git add -A`，git 就当成已经处理好了，标记会跟着提交进去
+- 被拦下时：合并两边的内容，删掉三种标记，重新 `git add`
+- 只看这次新增的行：仓库里原来就有标记的文件（讲冲突的文档、测试样例），改别处时不会报。单独一行 `=======` 不算，Markdown 用它写标题
+- 它排在最前面：Prettier 会改写 Markdown 里的标记，放在 [format](#format) 后面就认不出来了
 
 ### forbidden-files
 

@@ -1,6 +1,6 @@
 # Git hooks
 
-`@ruleo/lefthook-config` 管提交这一关：每次 `git commit` 时检查暂存的文件和提交信息，能自动修的直接修好，修不了的告诉你下一步做什么；`git push` 时再看一眼提交记录里有没有合并提交。13 条规则都在包里，项目里只有三行配置。
+`@ruleo/lefthook-config` 管提交这一关：每次 `git commit` 时检查暂存的文件和提交信息，能自动修的直接修好，修不了的告诉你下一步做什么；`git push` 时再看一眼提交记录里有没有合并提交。14 条规则都在包里，项目里只有三行配置。
 
 ## 项目里的配置 {#config}
 
@@ -37,6 +37,7 @@ extends:
 
 | 检查什么       | 具体是                                                         |
 | -------------- | -------------------------------------------------------------- |
+| 冲突           | 没处理完、还带着 `<<<<<<<` 标记的文件                          |
 | 不该提交的文件 | `.env.local` 这类本地配置和 `dist/`；[密钥扫描](./faq#secrets) |
 | 关键配置       | [AI agent](./ai-agents) 改了 lint 配置、tsconfig 时等人确认    |
 | lockfile       | 改了 `package.json` 时，确认 `pnpm-lock.yaml` 也更新了         |
@@ -48,7 +49,7 @@ lint 和格式化修好的内容直接进入这次提交，其余检查不改文
 
 推送时只有一条：要推送的提交里不能有合并提交，见 [保持提交历史是一条直线](./linear-history)。
 
-13 条规则各自的细节见 [Git hooks 规则](/reference/git-hooks/rules)。
+14 条规则各自的细节见 [Git hooks 规则](/reference/git-hooks/rules)。
 
 ## 它怎么运行 {#incremental}
 

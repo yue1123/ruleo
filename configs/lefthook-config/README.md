@@ -31,6 +31,7 @@
 
 | 规则（`src/<hook>/*.yml`） | hook       | 做什么                                                                             | 判定逻辑                              | 会改文件 |
 | -------------------------- | ---------- | ---------------------------------------------------------------------------------- | ------------------------------------- | -------- |
+| `conflict-markers`         | pre-commit | 拦下带着冲突标记（`<<<<<<<`、`>>>>>>>`）的文件，只看这次新增的行                   | `src/scripts/conflict-markers.sh`     | 否       |
 | `forbidden-files`          | pre-commit | 禁止提交 `.env.local`、`.env.*.local` 和 `dist/`（`.env`、`.env.<环境>` 可以提交） | glob（内联命令）                      | 否       |
 | `secrets`                  | pre-commit | secretlint 扫描密钥、令牌（规则集 `src/config/secretlint.json`）                   | `src/scripts/secrets.sh`              | 否       |
 | `risky-paths`              | pre-commit | 改动了关键配置（lint、tsconfig、hooks 等，按 glob 匹配），agent 提交时需人工确认   | `src/scripts/risky-paths.sh`          | 否       |

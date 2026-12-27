@@ -59,6 +59,7 @@ describe('入口 lefthook.yml', () => {
     )
     // pre-commit：便宜的只读检查在前；risky-paths 必须在会改暂存区的 oxlint / eslint / stylelint / format 之前；最慢的 typecheck 最后
     expect(jobNames(config, 'pre-commit')).toEqual([
+      'conflict-markers',
       'forbidden-files',
       'secrets',
       'risky-paths',

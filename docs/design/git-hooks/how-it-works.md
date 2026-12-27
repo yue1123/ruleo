@@ -25,7 +25,7 @@ flowchart TB
     direction LR
     subgraph readonly [1 只读检查：几乎不花时间]
       direction TB
-      forbidden[forbidden-files] --> secrets[secrets] --> risky[risky-paths] --> lockfile[lockfile]
+      conflict[conflict-markers] --> forbidden[forbidden-files] --> secrets[secrets] --> risky[risky-paths] --> lockfile[lockfile]
     end
     subgraph fix [2 修复并重新暂存]
       direction TB
@@ -54,11 +54,11 @@ pre-commit 是串行的（`piped: true`），前面失败后面就不跑。顺�
 
 ### 1. 便宜的放前面
 
-`forbidden-files`、`secrets` 这类只读检查几乎不花时间，先跑；最慢的 `typecheck` 放最后，前面有问题就不用等它。
+`conflict-markers`、`forbidden-files`、`secrets` 这类只读检查几乎不花时间，先跑；最慢的 `typecheck` 放最后，前面有问题就不用等它。
 
 ### 2. 会改文件的串行执行，检查最终结果的放在它们之后
 
-oxlint、ESLint、stylelint、Prettier 都会自动修复文件。它们不能并行：会同时改同一个文件。修复后的内容由 lefthook 的 `stage_fixed` 自动加回暂存区。
+oxlint、ESLint、stylelint、Prettier 都会自动修复文件。它们不能并行：会同时改同一个文件。修复后的内容由 lefthook 的 `stage_fixed` 自动加回暂存区。`conflict-markers` 必须在它们之前：Prettier 会把 Markdown 里的 `>>>>>>>` 改成 `> > > > > > >`，之后就认不出来了。
 
 `typecheck` 排在它们后面，检查的是修复和格式化之后真正要提交的内容。
 
@@ -161,6 +161,7 @@ treeView-beta
     ├── lefthook.yml ## 入口：全局设置 + 按顺序引入规则
     └── src/
         ├── pre-commit/ ## 每条规则一个文件
+        │   ├── conflict-markers.yml
         │   ├── forbidden-files.yml
         │   ├── secrets.yml
         │   ├── ……

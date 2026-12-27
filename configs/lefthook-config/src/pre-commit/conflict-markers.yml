@@ -1,0 +1,9 @@
+# 拦下带着冲突标记（<<<<<<<、>>>>>>>）的文件：git merge、ruleo upgrade-template 的冲突没处理完就 git add 了
+# 判定逻辑：src/scripts/conflict-markers.sh
+# 排在最前面：format 会改写 Markdown 里的标记（>>>>>>> 变成 > > > > > > >），改过以后就认不出来了
+pre-commit:
+  jobs:
+    - name: conflict-markers
+      tags: [conflict-markers]
+      run: sh node_modules/@ruleo/lefthook-config/src/scripts/conflict-markers.sh {staged_files}
+      fail_text: '冲突还没处理完：合并两边的内容，删掉 <<<<<<<、=======、>>>>>>> 三种标记后重新 git add'

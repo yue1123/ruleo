@@ -34,6 +34,8 @@ pre-commit:
 # 注意：extends 中的路径相对于仓库根目录，而不是本文件；路径写错时 lefthook 会静默忽略
 extends:
   # pre-commit：只处理暂存文件，便宜的只读检查放前面，然后是会改文件的 oxlint、eslint、stylelint、format，最慢的 typecheck 最后
+  # 必须在 format 之前：它会改写 Markdown 里的冲突标记
+  - node_modules/@ruleo/lefthook-config/src/pre-commit/conflict-markers.yml
   - node_modules/@ruleo/lefthook-config/src/pre-commit/forbidden-files.yml
   - node_modules/@ruleo/lefthook-config/src/pre-commit/secrets.yml
   # 必须在 lint、format 之前：人工确认绑定的是暂存区内容，lint、format 改动暂存区后确认会失效
