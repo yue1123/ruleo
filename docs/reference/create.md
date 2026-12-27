@@ -9,12 +9,12 @@ pnpm create @ruleo [目录] [--template <模板>] [--source <地址>] [--ref <re
 pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref>]
 ```
 
-| 参数             | 说明                                                            | 默认值                                                             |
-| ---------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `目录`           | 项目目录，目录名写进 `package.json` 的 `name`。必须不存在或为空 | 终端里询问；没有终端时必填                                         |
-| `-t, --template` | 模板名，取模板仓库 `templates.json` 里的键                      | 终端里列出供选择；没有终端时必填                                   |
-| `--source`       | 模板仓库：git 地址，或本地目录、git bundle 文件（相对当前目录） | `ruleo.config.ts` 的 `generate.source`；都没有时必填（暂无默认值） |
-| `--ref`          | 分支、tag 或 commit（完整的 40 位 SHA）                         | 没写 `--source` 时用 `generate.ref`，否则 `main`                   |
+| 参数             | 说明                                                            | 默认值                                                       |
+| ---------------- | --------------------------------------------------------------- | ------------------------------------------------------------ |
+| `目录`           | 项目目录，目录名写进 `package.json` 的 `name`。必须不存在或为空 | 终端里询问；没有终端时必填                                   |
+| `-t, --template` | 模板名，取模板仓库 `templates.json` 里的键                      | 终端里列出供选择；没有终端时必填                             |
+| `--source`       | 模板仓库：git 地址，或本地目录、git bundle 文件（相对当前目录） | `ruleo.config.ts` 的 `generate.source`，其次是默认的模板仓库 |
+| `--ref`          | 分支、tag 或 commit（完整的 40 位 SHA）                         | 没写 `--source` 时用 `generate.ref`，否则 `main`             |
 
 还有 ruleo 每个命令都有的 `--help`、`--json`、`--debug`。`create` 不依赖项目配置：当前目录往上找到的 `ruleo.config.ts` 读不了时（比如还没 `pnpm install` 的仓库），只在 stderr 警告一句，照常创建，这时也用不到它的 `generate.source`。`--patch` 会报错：创建项目要新建整个目录和 git 仓库，没有补丁可给。
 
@@ -42,7 +42,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 
 1. `--source`（和 `--ref`）
 2. 往上找到的 `ruleo.config.ts` 里的 `generate.source`（和 `generate.ref`；只写了 `ref` 时它配的是默认的模板仓库，和 `ruleo generate` 一样），本地目录相对 `ruleo.config.ts` 所在的目录。和 [`ruleo generate`](/cli/reference#generate-config) 用的是同一个模板仓库
-3. 默认的模板仓库：还没有定，现在走到这一步就报 `CREATE_NO_SOURCE`
+3. 默认的模板仓库 `https://github.com/yue1123/ruleo-templates.git`
 
 `--source` 和 `--ref` 怎么决定读什么：
 
@@ -61,7 +61,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 ✓ create（create）
 
   已创建 my-app：模板 vue-app，46 个文件
-  模板来源  /Users/me/fe-templates（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）
+  模板来源  /Users/me/ruleo-templates（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）
 
   接下来
     cd my-app
@@ -74,7 +74,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 在终端里回答过目录或模板的，最后多一行和这次回答等价的参数，下次加上就不用再回答（写进脚本、交给 agent 时用）：
 
 ```
-  下次不用回答问题，加上参数  my-app --template vue-app --source /Users/me/fe-templates
+  下次不用回答问题，加上参数  my-app --template vue-app --source /Users/me/ruleo-templates
 ```
 
 只给参数、不带命令名：`pnpm create @ruleo` 和 `pnpm ruleo create` 运行的是同一份代码，分不出是哪一种，两种写法后面接的参数一样。`--source`、`--ref` 只在这次写了时带上；带空格这类字符的加引号，以 `-` 开头的目录写成 `./-app`，免得被当成参数（「接下来」里的 `cd` 也一样）。`--json` 时没有这一行。
@@ -254,25 +254,25 @@ export default defineConfig({
 
 报错的第一行都是一句完整的说明，写明怎么改；`--json` 时 `error.code` 是下面的 code。参数写错（不认识的参数、`--ref` 后面没有值、位置参数多了）由 ruleo 统一报，code 见 [ruleo 的报错](/cli/reference#errors)。
 
-| code                        | 报错（开头）                                                                      | 原因和改法                                                                                              |
-| --------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `CREATE_NO_SOURCE`          | `加上 --source <模板仓库的 git 地址或本地目录>`                                   | 没写 `--source`，配置里也没有，又还没有默认的模板仓库                                                   |
-| `CREATE_DIRECTORY_REQUIRED` | `写上项目目录`                                                                    | 没有终端（CI、agent、管道）时必须写目录                                                                 |
-| `CREATE_TEMPLATE_REQUIRED`  | `加上 --template <模板>`                                                          | 没有终端时必须写模板，报错里列出了可选的模板                                                            |
-| `CREATE_UNKNOWN_TEMPLATE`   | `把 --template 换成下面其中一个`                                                  | 模板名写错，报错里列出了可选的模板                                                                      |
-| `CREATE_EMPTY_OPTION`       | `给 --source 写上值，或去掉它`                                                    | 参数写了却是空的，多半是脚本里的变量没有值                                                              |
-| `CREATE_PATCH_UNSUPPORTED`  | `去掉 --patch`                                                                    | 创建项目不能只输出补丁                                                                                  |
-| `CREATE_INVALID_NAME`       | `项目名 … 不能作为 npm 包名`                                                      | 目录名不符合 npm 包名规则，改成小写字母、数字和 `-`                                                     |
-| `CREATE_TARGET_UNAVAILABLE` | `… 不是空目录`、`… 已经存在，而且不是目录`、`读不了 …`                            | 目标目录里已经有文件、目标路径是文件、没有读权限                                                        |
-| `CREATE_GIT_MISSING`        | `没有找到 git`                                                                    | 本机没有安装 git；拉取之前、写入任何文件之前就会检查                                                    |
-| `CREATE_FETCH_FAILED`       | `检查模板仓库的本地目录写对了没有`、`拉取模板仓库 … 失败`、`列出 … 里的文件失败`  | 本地目录不存在、地址或 ref 写错、本机没有权限；用 git 拉取失败时后面附带 git 的原始报错                 |
-| `CREATE_MANIFEST_INVALID`   | `模板仓库根目录没有 templates.json`、`templates.json 的 …`、`升级 ruleo 后再运行` | `--source` 指向的不是模板仓库、清单写错、清单格式比 ruleo 新                                            |
-| `CREATE_NO_PROVENANCE`      | `在 … 里写上 template`                                                            | `upgrade-template`：`ruleo.config.ts` 里没有 `template`，不知道项目来自哪个模板                         |
-| `CREATE_NO_BASE`            | `加上 --from <创建项目时模板仓库的提交>`                                          | `upgrade-template`：没有记下创建时的提交                                                                |
-| `CREATE_DIRTY`              | `先提交或挪走还没提交的改动再运行`、`先 git init 并提交一次再运行`                | `upgrade-template`：工作区不干净，或不在 git 仓库里                                                     |
-| `CREATE_UNRESOLVED`         | `先处理完冲突再升级`、`按 git 的提示处理完再运行`                                 | `upgrade-template`：上次升级的冲突还没处理完；`--conflicts`：现在的冲突来自正在进行的 git merge、rebase |
-| `CREATE_UPGRADE_FAILED`     | 看原文                                                                            | `upgrade-template`：合并或写入失败                                                                      |
-| `CREATE_WRITE_FAILED`       | 见下                                                                              | 组合模板或写入时出错                                                                                    |
+| code                        | 报错（开头）                                                                      | 原因和改法                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CREATE_NO_SOURCE`          | `加上 --source <模板仓库的 git 地址或本地目录>`                                   | `upgrade-template`：`ruleo.config.ts` 的 `template` 里没有 `source`（创建时地址里带着密码就不会写），也没有配置 `generate.source`。这时不用默认的模板仓库，免得拉错 |
+| `CREATE_DIRECTORY_REQUIRED` | `写上项目目录`                                                                    | 没有终端（CI、agent、管道）时必须写目录                                                                                                                             |
+| `CREATE_TEMPLATE_REQUIRED`  | `加上 --template <模板>`                                                          | 没有终端时必须写模板，报错里列出了可选的模板                                                                                                                        |
+| `CREATE_UNKNOWN_TEMPLATE`   | `把 --template 换成下面其中一个`                                                  | 模板名写错，报错里列出了可选的模板                                                                                                                                  |
+| `CREATE_EMPTY_OPTION`       | `给 --source 写上值，或去掉它`                                                    | 参数写了却是空的，多半是脚本里的变量没有值                                                                                                                          |
+| `CREATE_PATCH_UNSUPPORTED`  | `去掉 --patch`                                                                    | 创建项目不能只输出补丁                                                                                                                                              |
+| `CREATE_INVALID_NAME`       | `项目名 … 不能作为 npm 包名`                                                      | 目录名不符合 npm 包名规则，改成小写字母、数字和 `-`                                                                                                                 |
+| `CREATE_TARGET_UNAVAILABLE` | `… 不是空目录`、`… 已经存在，而且不是目录`、`读不了 …`                            | 目标目录里已经有文件、目标路径是文件、没有读权限                                                                                                                    |
+| `CREATE_GIT_MISSING`        | `没有找到 git`                                                                    | 本机没有安装 git；拉取之前、写入任何文件之前就会检查                                                                                                                |
+| `CREATE_FETCH_FAILED`       | `检查模板仓库的本地目录写对了没有`、`拉取模板仓库 … 失败`、`列出 … 里的文件失败`  | 本地目录不存在、地址或 ref 写错、本机没有权限；用 git 拉取失败时后面附带 git 的原始报错                                                                             |
+| `CREATE_MANIFEST_INVALID`   | `模板仓库根目录没有 templates.json`、`templates.json 的 …`、`升级 ruleo 后再运行` | `--source` 指向的不是模板仓库、清单写错、清单格式比 ruleo 新                                                                                                        |
+| `CREATE_NO_PROVENANCE`      | `在 … 里写上 template`                                                            | `upgrade-template`：`ruleo.config.ts` 里没有 `template`，不知道项目来自哪个模板                                                                                     |
+| `CREATE_NO_BASE`            | `加上 --from <创建项目时模板仓库的提交>`                                          | `upgrade-template`：没有记下创建时的提交                                                                                                                            |
+| `CREATE_DIRTY`              | `先提交或挪走还没提交的改动再运行`、`先 git init 并提交一次再运行`                | `upgrade-template`：工作区不干净，或不在 git 仓库里                                                                                                                 |
+| `CREATE_UNRESOLVED`         | `先处理完冲突再升级`、`按 git 的提示处理完再运行`                                 | `upgrade-template`：上次升级的冲突还没处理完；`--conflicts`：现在的冲突来自正在进行的 git merge、rebase                                                             |
+| `CREATE_UPGRADE_FAILED`     | 看原文                                                                            | `upgrade-template`：合并或写入失败                                                                                                                                  |
+| `CREATE_WRITE_FAILED`       | 见下                                                                              | 组合模板或写入时出错                                                                                                                                                |
 
 连不上模板仓库（域名解析不了、超时等）时，`CREATE_FETCH_FAILED` 的第一行换成检查网络、需要 VPN 的先连上，并说出连不上的 host，原来的那句接在后面，见 [私有源和仓库要连 VPN 时](/cli/install#vpn)。
 

@@ -7,6 +7,8 @@ import path from 'node:path'
 import { it, vi, expect, describe, afterEach } from 'vitest'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 
+import { DEFAULT_SOURCE } from '@ruleo/templates'
+
 import { runCli } from '../../src/testing.ts'
 import { compareStrings } from '../../src/index.ts'
 import { git, write, dataOf, project } from '../helpers.ts'
@@ -290,7 +292,7 @@ describe('ruleo create', () => {
     )
   })
 
-  it.each(['../fe-templates', './fe-templates'])(
+  it.each(['../ruleo-templates', './ruleo-templates'])(
     '本地目录 %s 不存在时，说的是目录找不到，不是拉取失败',
     async (source) => {
       const cwd = emptyDirectory()
@@ -474,12 +476,19 @@ describe('ruleo create', () => {
     expect(JSON.parse(other.stdout)).toMatchObject({ error: { code: 'COMMAND_CONFLICT' } })
   })
 
-  it('没有默认模板仓库时要求写 --source', async () => {
-    await expectError(
-      emptyDirectory(),
-      ['app', '-t', 'app'],
-      'NO_SOURCE',
-      '加上 --source <模板仓库的 git 地址或本地目录>：ruleo.config.ts 里没有读到 generate.source，也还没有配置默认的模板仓库。',
-    )
+  it('没写 --source、也没有配置时，从默认的模板仓库拉，并记下地址', async () => {
+    const source = templateRepository(BASIC_REPO, true)
+    // 不联网：让 git 把默认地址换成本地的仓库
+    vi.stubEnv('GIT_CONFIG_COUNT', '1')
+    vi.stubEnv('GIT_CONFIG_KEY_0', `url.file://${source}.insteadOf`)
+    vi.stubEnv('GIT_CONFIG_VALUE_0', DEFAULT_SOURCE)
+    const cwd = emptyDirectory()
+    await expectCreated(cwd, 'app', '-t', 'app')
+    expect(await templateOf(path.join(cwd, 'app'))).toEqual({
+      name: 'app',
+      source: DEFAULT_SOURCE,
+      ref: 'main',
+      commit: git(source, 'rev-parse', 'HEAD').trim(),
+    })
   })
 })

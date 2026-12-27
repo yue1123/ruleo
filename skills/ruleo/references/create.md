@@ -2,15 +2,15 @@
 
 ## 创建
 
-没有终端时不提问，目录、模板都要写；模板仓库没有默认的，没配置过也要写：
+没有终端时不提问，目录、模板都要写：
 
 ```sh
-pnpm ruleo create my-app --template vue-app --source git@git.example.com:web/templates.git
+pnpm ruleo create my-app --template vue-app
 ```
 
 - 还没有项目时用全局的 `ruleo create`，或者 `pnpm create @ruleo`，参数一样
 - 不知道有哪些模板时，照上面写但去掉 `--template`：报错里列出全部模板，不会建出东西
-- 模板仓库的地址问用户，不要猜
+- 没写 `--source`、也没配置过时，用 ruleo 公开的模板仓库（GitHub 上的 yue1123/ruleo-templates）。用户提到团队有自己的模板时，问清楚地址再写 `--source <git 地址>`，不要猜
 - 目录名就是项目名：小写字母、数字和 `-`。目录要不存在或是空的
 - 不支持 `--patch`
 

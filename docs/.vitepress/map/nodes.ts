@@ -16,7 +16,7 @@ export const NODES: NodeView[] = [
     path: 'packages/create',
     summary:
       '还没有项目、也没装 ruleo 时的入口。它只把参数转给 ruleo create，两种写法的参数、提问和输出都一样。',
-    code: { title: '终端', text: 'pnpm create @ruleo my-app -t vue-app --source <模板仓库地址>' },
+    code: { title: '终端', text: 'pnpm create @ruleo my-app -t vue-app' },
     links: [
       { text: '快速开始', href: '/guide/getting-started' },
       { text: '创建项目的更多用法', href: '/guide/create/' },
@@ -122,7 +122,7 @@ export const NODES: NodeView[] = [
     label: 'create',
     caption: '创建项目',
     summary: '从模板仓库创建项目，lint、检查、Git hooks 和测试都已经配好。',
-    code: { title: '终端', text: 'ruleo create my-app --template vue-app --source <模板仓库地址>' },
+    code: { title: '终端', text: 'ruleo create my-app --template vue-app' },
     links: [
       { text: '创建项目', href: '/guide/create/' },
       { text: '参数和报错', href: '/reference/create' },

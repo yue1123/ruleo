@@ -27,7 +27,7 @@ interface Case {
   link?: string
   /** 链接指到哪里，默认是不存在的路径 */
   linkTarget?: string
-  /** 不写 generate.source */
+  /** 不写 generate.source，template 里也只有模板名 */
   noSource?: true
   code: string
   /** stderr 的第一行 */
@@ -39,12 +39,12 @@ const ARGS = ['new', 'page', 'users/[id]', '--set', 'api=user']
 const CASES: Case[] = [
   // 调用方
   {
-    name: '没有配置来源',
+    name: '项目记下了模板、没记下仓库地址：不悄悄换成默认的模板仓库',
     argv: ['list'],
     noSource: true,
     code: 'GENERATE_NO_SOURCE',
     message:
-      "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：还没有配置从哪个模板仓库拉取生成器。",
+      "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：ruleo.config.ts 的 template 里没有 source（创建时地址里带着密码就不会写），不知道项目来自哪个模板仓库。",
   },
   {
     name: '本地目录不存在',
@@ -434,8 +434,13 @@ describe('报错：第一句是改法', () => {
     }) => {
       const repository = templateRepository(repo)
       if (link !== undefined) symlinkSync(linkTarget, path.join(repository, link))
-      const source = noSource === true ? undefined : repository
-      const directory = path.join(appProject(source), cwd)
+      const root =
+        noSource === true
+          ? appProject(undefined, {
+              'ruleo.config.ts': "export default { template: { name: 'app' } }\n",
+            })
+          : appProject(repository)
+      const directory = path.join(root, cwd)
       await expectError(directory, argv, code, message)
     },
   )

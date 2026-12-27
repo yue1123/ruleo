@@ -12,8 +12,8 @@ import { rmSync, statSync, existsSync, mkdtempSync } from 'node:fs'
 import { TemplateError } from './errors.ts'
 import { runGitOrThrow, isInsideWorkTree } from './git.ts'
 
-/** 模板仓库的默认地址。仓库地址确定后填在这里；在那之前用 --source 指定 */
-export const DEFAULT_SOURCE: string | undefined = undefined
+/** 默认的模板仓库。用 https：公开仓库不用登录就能拉，没配 SSH key 的机器和 CI 也能用 */
+export const DEFAULT_SOURCE = 'https://github.com/yue1123/ruleo-templates.git'
 
 /** 默认拉取的分支：模板仓库合并到 main 后立即生效 */
 export const DEFAULT_REF = 'main'
@@ -51,7 +51,7 @@ export interface SourceSetting {
 }
 
 export interface ChosenSource {
-  /** undefined：哪里都没写，又没有默认的模板仓库 */
+  /** undefined：项目记下了模板，却没有记下仓库地址，别处也没写 */
   source: string | undefined
   ref: string | undefined
   /** 本地目录的相对路径按它解析：命令行上的相对 cwd，其余的相对仓库根目录 */
@@ -61,7 +61,10 @@ export interface ChosenSource {
 /**
  * 从哪个模板仓库拉取，create、generate、upgrade-template 共用：命令行上写的，其次配置里的 generate，
  * 再其次创建项目时记下的 template（create 没有），最后是默认的模板仓库。每一处的 ref 只配它自己的地址：临时换了地址时，别处的 ref 都不用；
- * 配置里只写了 ref 时，它配的是默认的模板仓库
+ * 配置里只写了 ref 时，它配的是默认的模板仓库。
+ *
+ * 项目记下了模板、没记下地址时不用默认的：创建时地址里带着密码就不会写进来，项目来自别的仓库，
+ * 换成默认的会悄悄拉错模板
  */
 export function chooseSource(
   given: SourceSetting,
@@ -84,7 +87,11 @@ export function chooseSource(
   if (recorded?.source !== undefined) {
     return { source: recorded.source, ref: given.ref ?? recorded.ref, base: root }
   }
-  return { source: DEFAULT_SOURCE, ref: given.ref ?? configured?.ref, base: root }
+  return {
+    source: recorded === undefined ? DEFAULT_SOURCE : undefined,
+    ref: given.ref ?? configured?.ref,
+    base: root,
+  }
 }
 
 export interface FetchOptions {
@@ -152,7 +159,7 @@ export async function fetchSource(
   }
 }
 
-/** 写法就是本机的路径：绝对路径，或 `./`、`../` 开头。`fe-templates` 这样的分不清是目录还是别的，仍然交给 git */
+/** 写法就是本机的路径：绝对路径，或 `./`、`../` 开头。`ruleo-templates` 这样的分不清是目录还是别的，仍然交给 git */
 function isLocalPath(source: string): boolean {
   return path.isAbsolute(source) || /^\.{1,2}(?:[/\\]|$)/u.test(source)
 }

@@ -172,7 +172,7 @@ async function fetchBoth(
   if (source === undefined) {
     throw createError(
       'NO_SOURCE',
-      '加上 --source <模板仓库的 git 地址或本地目录>：项目里没有记下模板仓库的地址，也没有配置 generate.source。',
+      '加上 --source <模板仓库的 git 地址或本地目录>：ruleo.config.ts 的 template 里没有 source（创建时地址里带着密码就不会写），也没有配置 generate.source。',
     )
   }
   const options = { signal, cwd: base }

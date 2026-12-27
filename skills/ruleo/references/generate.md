@@ -82,9 +82,9 @@
 
 ## 从哪个模板仓库来
 
-按顺序取第一个有的：命令行的 `--source`（和 `--ref`）→ 根目录 `ruleo.config.ts` 的 `generate.source` → 创建项目时写在 `ruleo.config.ts` 的 `template.source`。用 `ruleo create` 创建的项目不用配置。
+按顺序取第一个有的：命令行的 `--source`（和 `--ref`）→ 根目录 `ruleo.config.ts` 的 `generate.source` → 创建项目时写在 `ruleo.config.ts` 的 `template.source` → ruleo 公开的模板仓库（GitHub 上的 yue1123/ruleo-templates）。用 `ruleo create` 创建的项目不用配置。
 
-都没有时问用户模板仓库的地址（团队还没有的，可以新建一个，见 [generators.md](generators.md)），写进 `ruleo.config.ts`（项目里要装了 `@ruleo/cli`）：
+团队有自己的模板仓库、又没配置过时，问用户地址（团队还没有的，可以新建一个，见 [generators.md](generators.md)），写进 `ruleo.config.ts`（项目里要装了 `@ruleo/cli`）：
 
 ```ts
 import { defineConfig } from '@ruleo/cli'

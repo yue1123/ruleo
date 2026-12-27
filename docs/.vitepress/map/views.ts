@@ -50,7 +50,7 @@ export const TOURS: TourView[] = [
       {
         node: 'create',
         text: '在终端里运行 pnpm create @ruleo，写上目录和模板。装了 ruleo 的话，ruleo create 是同一条命令。',
-        code: 'pnpm create @ruleo my-app -t vue-app --source <模板仓库地址>',
+        code: 'pnpm create @ruleo my-app -t vue-app',
       },
       {
         node: 'cmd-create',

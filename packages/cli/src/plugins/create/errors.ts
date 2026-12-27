@@ -21,7 +21,7 @@ export const CREATE_ERROR_CODES = [
   'TARGET_UNAVAILABLE',
   // 本机没装 git：拉取、读工作区、git init 都要用
   'GIT_MISSING',
-  // 模板仓库：没配、拉不下来、templates.json 写错了
+  // 模板仓库：项目没记下地址（upgrade-template）、拉不下来、templates.json 写错了
   'NO_SOURCE',
   'FETCH_FAILED',
   'MANIFEST_INVALID',

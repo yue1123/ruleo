@@ -84,6 +84,5 @@ packages/create/
 
 ## 待办
 
-- 模板仓库地址确定后，填进 `packages/templates/src/source.ts` 的 `DEFAULT_SOURCE`，同步改 `--help` 和文档里「暂无，必填」的说明
 - `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
 - 创建后自动安装依赖（`--install`，经 `context.foreground` 跑 `pnpm install`）、给已有项目加一层（读 `ruleo.config.ts` 的 `template`）还没做

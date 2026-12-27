@@ -36,7 +36,7 @@ export async function withGenerators<Value>(
 
 /**
  * 来源：--source / --ref，其次 ruleo.config.ts 的 generate，再其次是它的 template（创建项目时写上的），
- * 最后是 @ruleo/templates 默认的模板仓库
+ * 都没有时是 @ruleo/templates 默认的模板仓库。template 里只有模板名、没有地址时报错，不用默认的
  */
 async function fetchTemplates({
   args,
@@ -57,7 +57,7 @@ async function fetchTemplates({
   if (source === undefined) {
     throw generateError(
       'NO_SOURCE',
-      "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：还没有配置从哪个模板仓库拉取生成器。",
+      "在 ruleo.config.ts 里写上 generate: { source: '<模板仓库的 git 地址或本地目录>' }，或运行时加 --source <地址>：ruleo.config.ts 的 template 里没有 source（创建时地址里带着密码就不会写），不知道项目来自哪个模板仓库。",
     )
   }
   try {

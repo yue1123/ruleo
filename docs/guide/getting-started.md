@@ -50,14 +50,14 @@ pnpm 默认只对版本不符打一条警告、照样安装，结果是装好之
 :::
 
 ```sh
-pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
+pnpm create @ruleo my-app --template vue-app
 ```
 
 ```
 ✓ create（create）
 
   已创建 my-app：模板 vue-app，46 个文件
-  模板来源  <模板仓库地址>#main
+  模板来源  https://github.com/yue1123/ruleo-templates.git#main
 
   接下来
     cd my-app
@@ -69,7 +69,7 @@ pnpm create @ruleo my-app --template vue-app --source <模板仓库地址>
 
 - `my-app` 是项目目录，也是 `package.json` 里的 `name`
 - `--template` 是模板名。现在只有 `vue-app`（Vite + Vue Router + Pinia + TanStack Query + vue-i18n）
-- `--source` 是模板仓库的地址。模板放在一个独立的 git 仓库里，地址还没有定下来，现在每次都要写
+- 模板放在独立的仓库 [ruleo-templates](https://github.com/yue1123/ruleo-templates) 里，每次运行时现拉。团队有自己的模板时，用 `--source` 写它的地址
 - 装了 ruleo 的话，`pnpm ruleo create` 是同一条命令
 
 更多用法（指定模板版本、私有仓库的权限、报错怎么办）见 [创建项目](./create/)。

@@ -306,6 +306,20 @@ describe('ruleo upgrade-template', () => {
     expect(packageOf(directory).scripts?.lint).toBeUndefined()
   })
 
+  it('没记下仓库地址：不悄悄换成默认的模板仓库', async () => {
+    const setup = await created()
+    write(setup.directory, {
+      'ruleo.config.ts': `export default { template: { name: 'app', commit: '${setup.commit}' } }\n`,
+    })
+    commitAll(setup.directory)
+    // 不用 upgrade()：它总是带上 --source
+    const { exitCode, stdout } = await runCli(['upgrade-template', '--json'], {
+      cwd: setup.directory,
+    })
+    expect(exitCode).toBe(2)
+    expect(JSON.parse(stdout)).toMatchObject({ error: { code: 'CREATE_NO_SOURCE' } })
+  })
+
   it.each([
     ['有还没提交的改动', 'DIRTY', { 'own.txt': 'x\n' }, []],
     ['没记下模板来源', 'NO_PROVENANCE', { 'ruleo.config.ts': 'export default {}\n' }, []],

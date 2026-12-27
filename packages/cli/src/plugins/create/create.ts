@@ -16,6 +16,7 @@ import {
   fetchSource,
   readManifest,
   chooseSource,
+  DEFAULT_SOURCE,
   assertGitAvailable,
   validateProjectName,
   checkTargetDirectory,
@@ -161,13 +162,12 @@ async function fetchTemplates({
   signal,
   progress,
 }: CreateContext): Promise<FetchedSource> {
-  const { source, ref, base } = chooseSource(args, { configured: config.generate, cwd, root })
-  if (source === undefined) {
-    throw createError(
-      'NO_SOURCE',
-      '加上 --source <模板仓库的 git 地址或本地目录>：ruleo.config.ts 里没有读到 generate.source，也还没有配置默认的模板仓库。',
-    )
-  }
+  const {
+    // 没有 recorded 时总有地址，这里的默认值只是让类型对得上
+    source = DEFAULT_SOURCE,
+    ref,
+    base,
+  } = chooseSource(args, { configured: config.generate, cwd, root })
   try {
     // await 在 try 里：拉取失败要在这里换成带 code 的报错
     return await progress('拉取模板仓库', () => fetchSource(source, ref, { signal, cwd: base }))

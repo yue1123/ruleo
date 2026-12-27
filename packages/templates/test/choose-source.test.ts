@@ -37,6 +37,12 @@ it.each([
     { configured: { ref: 'v1' } },
     { source: DEFAULT_SOURCE, ref: 'v1', base: '/root' },
   ],
+  [
+    '项目记下了模板、没记下地址：不用默认仓库，免得悄悄拉错',
+    {},
+    { recorded: {} },
+    { source: undefined, ref: undefined, base: '/root' },
+  ],
 ] as const)('%s', (_, given, sources, chosen) => {
   expect(chooseSource(given, { ...sources, ...places })).toEqual(chosen)
 })

@@ -15,7 +15,7 @@
 
 - CLI 是本仓库的 `packages/create`（`@ruleo/create`，命令 `create-ruleo`，可以用 `pnpm create @ruleo` 调用），只负责流程：拉取模板仓库 → 选模板 → 按层组合 → 写入目标目录 → `git init`
 - 模板放在一个**独立的 git 仓库**里，CLI 运行时拉取。默认拉 `main`，模板仓库合并后马上生效；`--ref` 可以指定分支、tag 或 commit
-- 模板仓库的地址用 `--source` 指定，可以是 git 地址，也可以是本地目录（调试模板用）。模板仓库现阶段放在 GitHub 私有仓库，以后迁到 GitLab，确定后写进 CLI 的默认值（`src/source.ts` 的 `DEFAULT_SOURCE`）
+- 模板仓库的地址用 `--source` 指定，可以是 git 地址，也可以是本地目录（调试模板用）。不写时用默认的模板仓库 [ruleo-templates](https://github.com/yue1123/ruleo-templates)（`packages/templates/src/source.ts` 的 `DEFAULT_SOURCE`），见 [修订](#revision-default-source)
 
 ### 模板仓库的结构
 
@@ -88,7 +88,6 @@ CLI 读到不认识的 `schemaVersion` 时报错，提示升级 CLI。
 
 ## 后续
 
-- 模板仓库确定地址后，写进 `DEFAULT_SOURCE`
 - 业务选项（路由、状态管理、CSS 方案）：在 `templates.json` 里为模板声明可选的层，创建时询问
 - 和 [CLI 与 skill](./cli-skills) 里的统一 CLI 是什么关系：`pnpm create` 要求包名以 `create` 结尾，所以先单独成包（2026-12-18：并进了 ruleo，见下面的修订）
 
@@ -133,3 +132,11 @@ CLI 的流程搬进了 `@ruleo/cli` 的 `create` 插件（`ruleo create`），�
 实测（12 核）：全部重跑约 6 秒，没有改动时不到 1 秒。
 
 代价：多一份要维护的配置，写错了多半不报错，所以 `verify` 里带着 `turbo:check`。`verify` 只打印失败的检查，通过时也可能有警告的 `lint:style`、`depcheck`、`i18n` 例外，在 `turbo.json` 里逐个写 `outputLogs`；新增会报警告的检查时要记得写。
+
+## 修订：模板仓库公开，作为默认来源（2026-12-27） {#revision-default-source}
+
+模板仓库原来叫 fe-templates，不公开，每次创建都要写 `--source`。现在和 `@ruleo/*` 一起公开，改名为 [ruleo-templates](https://github.com/yue1123/ruleo-templates)，写进 `DEFAULT_SOURCE`，`pnpm create @ruleo my-app -t vue-app` 就能用。
+
+- **改名**：fe-templates 看不出和 ruleo 的关系。它和 npm 包 `@ruleo/templates` 名字接近，分工是：仓库里是模板的内容，包是读取和组合模板的代码
+- **默认地址用 https**：公开仓库不用登录就能拉，没配 SSH key 的机器和 CI 也能用
+- **项目记下了模板、没记下地址时仍然报错，不用默认的**：创建时地址里带着密码就不会写进 `ruleo.config.ts`，这样的项目来自别的仓库，换成默认的会悄悄拉错生成器、合并错模板

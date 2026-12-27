@@ -3,7 +3,7 @@
 `create-ruleo` 的基础用法在 [快速开始](../getting-started)。这一页讲其余的：全部参数、模板从哪里来、目标目录的规则，以及报错怎么办。
 
 ```sh
-pnpm create @ruleo [目录] [--template <模板>] --source <模板仓库地址> [--ref <版本>]
+pnpm create @ruleo [目录] [--template <模板>] [--source <模板仓库地址>] [--ref <版本>]
 ```
 
 已经装了 ruleo 的话，`pnpm ruleo create` 是同一条命令，参数、提问、报错和输出都一样：`pnpm create @ruleo` 只是把参数转给它，给还没有项目、也没装 ruleo 的时候用。
@@ -28,14 +28,14 @@ CLI 里没有模板，每次运行时现拉。目录名和目标目录在拉取�
 
 ## 参数 {#usage}
 
-| 参数             | 说明                                | 不写时                                                                    |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------------------- |
-| `目录`           | 项目目录，见 [目标目录](#target)    | 在终端里询问                                                              |
-| `-t, --template` | 模板名，见 [模板一览](#templates)   | 在终端里列出模板供选择                                                    |
-| `--source`       | 模板仓库的 git 地址                 | 用 `ruleo.config.ts` 的 `generate.source`；也没有时报错，现在还没有默认值 |
-| `--ref`          | 模板的版本，见 [模板从哪里来](#ref) | `main` 分支                                                               |
+| 参数             | 说明                                | 不写时                                                              |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------- |
+| `目录`           | 项目目录，见 [目标目录](#target)    | 在终端里询问                                                        |
+| `-t, --template` | 模板名，见 [模板一览](#templates)   | 在终端里列出模板供选择                                              |
+| `--source`       | 模板仓库的 git 地址                 | 用 `ruleo.config.ts` 的 `generate.source`，也没有时用默认的模板仓库 |
+| `--ref`          | 模板的版本，见 [模板从哪里来](#ref) | `main` 分支                                                         |
 
-只有在终端里运行时才会询问，问过的在创建完以后给出等价的参数（如 `my-app --template vue-app --source <模板仓库地址>`），下次加上就不用回答。CI、AI agent 和管道里，目录和 `--template` 都要写，否则直接报错：
+只有在终端里运行时才会询问，问过的在创建完以后给出等价的参数（如 `my-app --template vue-app`），下次加上就不用回答。CI、AI agent 和管道里，目录和 `--template` 都要写，否则直接报错：
 
 ```
 加上 --template <模板>：没有终端（CI、agent、管道）时不能选择。可选的模板：
@@ -46,15 +46,15 @@ CLI 里没有模板，每次运行时现拉。目录名和目标目录在拉取�
 
 ## 模板从哪里来 {#ref}
 
-默认拉取模板仓库的 `main` 分支。要用某个分支、tag 或 commit 时，加上 `--ref`：
+默认拉取 [ruleo-templates](https://github.com/yue1123/ruleo-templates) 的 `main` 分支。要用某个分支、tag 或 commit 时，加上 `--ref`：
 
 ```sh
-pnpm create @ruleo my-app -t vue-app --source <模板仓库地址> --ref v1.2.0
+pnpm create @ruleo my-app -t vue-app --ref v1.2.0
 ```
 
 commit 要写完整的 40 位 SHA，只写前几位会拉取失败。
 
-`--source` 也可以写本地目录，维护模板时用，见 [维护模板仓库](./templates#local)。
+用团队自己的模板时，用 `--source` 写它的 git 地址。也可以写本地目录，维护模板时用，见 [维护模板仓库](./templates#local)。
 
 ### 私有仓库 {#auth}
 
@@ -177,7 +177,7 @@ mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/configs/$n 2>/dev
 **3. 用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
 
 ```sh
-for n in $(echo $REPO_PKGS); do pnpm pkg set "pnpm.overrides.@ruleo/$n=file:/tmp/fe-tgz/ruleo-$n-0.0.0.tgz"; done
+for n in $(echo $REPO_PKGS); do pnpm pkg set "pnpm.overrides.@ruleo/$n=file:$(ls /tmp/fe-tgz/ruleo-$n-[0-9]*.tgz)"; done
 pnpm install && pnpm verify && pnpm dev
 ```
 
@@ -206,7 +206,7 @@ my-app 不是空目录，换一个目录名或先清空它。
 ### 报「拉取模板仓库 … 失败」 {#fetch-failed}
 
 ```
-拉取模板仓库 /Users/me/fe-templates 的 nope 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /Users/me/fe-templates）。
+拉取模板仓库 /Users/me/ruleo-templates 的 nope 失败，检查地址和 --ref 是否正确、本机能否访问这个仓库（如 git ls-remote /Users/me/ruleo-templates）。
 致命错误：无法找到远程引用 nope
 ```
 
@@ -215,7 +215,7 @@ my-app 不是空目录，换一个目录名或先清空它。
 `--source` 写的是本地目录（`./`、`../` 开头或绝对路径）而目录不存在时，报的是另一句，括号里写明相对路径是从哪里算起的：
 
 ```
-检查模板仓库的本地目录写对了没有：找不到 /Users/me/work/fe-templates（写的是 ./fe-templates，相对 /Users/me/work）。
+检查模板仓库的本地目录写对了没有：找不到 /Users/me/work/ruleo-templates（写的是 ./ruleo-templates，相对 /Users/me/work）。
 ```
 
 ## 下一步 {#next}

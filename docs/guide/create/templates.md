@@ -179,7 +179,7 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 ### 1. 用本地的模板仓库生成一个项目 {#local}
 
 ```sh
-node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --source ../fe-templates
+node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --source ../ruleo-templates
 ```
 
 `--source` 指向本地目录、并且不写 `--ref` 时，CLI 直接读工作区的文件，改了不用先提交；被 `.gitignore` 忽略的文件（`.env.local`、`dist/` 等）不会被复制。加上 `--ref my-branch` 则按 git 提交拉取，适合确认提交后的结果。
