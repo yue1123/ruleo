@@ -10,10 +10,10 @@ import { realpathSync } from 'node:fs'
 
 import type { Io } from './core/io.ts'
 import type { Trace } from './core/trace.ts'
-import type { Config } from './api/plugin.ts'
 import type { Display } from './core/display.ts'
 import type { RuleoLinks } from './api/context.ts'
 import type { ErrorSource } from './core/errors.ts'
+import type { ProjectConfig } from './api/plugin.ts'
 import type { GlobalFlags } from './core/reserved.ts'
 import type { Rendered } from './core/output/render.ts'
 import type { ErrorFormat } from './core/output/error.ts'
@@ -46,6 +46,8 @@ import { CliError, cliError, reportTarget, errorMessage } from './core/errors.ts
 
 /** 后台检查新版本时运行的命令，和使用者自己检查时是同一条 */
 const CHECK_COMMAND = ['self-update', '--check']
+/** 升级项目模板的命令：后台检查模板用它的 `--check`，它自己运行时不提示（配置是升级之前读的） */
+const TEMPLATE_COMMAND = 'upgrade-template'
 
 interface Dispatched {
   rendered: Rendered
@@ -234,7 +236,12 @@ async function dispatch(
       isDebug: trace.enabled,
       links: hasErrors ? linksOf(io) : undefined,
     }),
-    notice: () => noticeUpdate(io, flags, updates, { trace, isColored }),
+    notice: () =>
+      noticeUpdates(io, flags, updates, {
+        trace,
+        isColored,
+        template: command.name === TEMPLATE_COMMAND ? undefined : { config: settings, root },
+      }),
     failures: outcomes.flatMap((outcome) => (outcome.status === 'error' ? [outcome.error] : [])),
   }
 }
@@ -242,7 +249,7 @@ async function dispatch(
 interface Project {
   registry: Registry
   /** ruleo.config.ts 里 plugins 以外的设置，经上下文交给插件 */
-  settings: Omit<Config, 'plugins'>
+  settings: ProjectConfig
   /** 没有配置文件、或跳过了它时是 undefined */
   file: string | undefined
   /** 配置出错、因为命令声明了 standalone 而跳过了它 */
@@ -301,12 +308,20 @@ function standaloneCommand(argv: string[], builtins: Registry): string | undefin
   return isStandalone ? name : undefined
 }
 
-/** 只提示给终端前的人看；出什么错都不影响这条命令 */
-async function noticeUpdate(
+/** ruleo 有新版本、项目的模板有更新。只提示给终端前的人看；出什么错都不影响这条命令 */
+async function noticeUpdates(
   io: Io,
   flags: GlobalFlags,
   updates: UpdatesService,
-  { trace, isColored }: { trace: Trace; isColored: boolean },
+  {
+    trace,
+    isColored,
+    template,
+  }: {
+    trace: Trace
+    isColored: boolean
+    template: { config: ProjectConfig; root: string } | undefined
+  },
 ): Promise<string | undefined> {
   const { background } = io
   const isWanted =
@@ -316,18 +331,48 @@ async function noticeUpdate(
     !flags.patch &&
     !isEnabled(io.env.NO_UPDATE_NOTIFIER)
   if (background === undefined || !isWanted || updates.isUsed()) return undefined
+  const columns = io.terminal?.output.columns
+  const notices = [
+    await attemptNotice('新版本', trace, async () => {
+      const { updateNotice } = await import('./core/updates/notice.ts')
+      return updateNotice({
+        updates,
+        checkInBackground: () => {
+          background(CHECK_COMMAND)
+        },
+        columns,
+        isColored,
+      })
+    }),
+    template?.config.template === undefined
+      ? undefined
+      : await attemptNotice('模板的更新', trace, async () => {
+          const { templateNotice } = await import('./core/updates/template-notice.ts')
+          return templateNotice({
+            ...template,
+            checkInBackground: ({ source, ref, from }) => {
+              const reference = ref === undefined ? [] : ['--ref', ref]
+              const target = ['--source', source, '--from', from, ...reference]
+              background([TEMPLATE_COMMAND, '--check', ...target])
+            },
+            columns,
+            isColored,
+          })
+        }),
+  ].filter((text) => text !== undefined)
+  return notices.length === 0 ? undefined : notices.join('\n')
+}
+
+/** 一种查不了、说不了，不影响另一种 */
+async function attemptNotice(
+  subject: string,
+  trace: Trace,
+  notice: () => Promise<string | undefined>,
+): Promise<string | undefined> {
   try {
-    const { updateNotice } = await import('./core/updates/notice.ts')
-    return await updateNotice({
-      updates,
-      checkInBackground: () => {
-        background(CHECK_COMMAND)
-      },
-      columns: io.terminal?.output.columns,
-      isColored,
-    })
+    return await notice()
   } catch (error) {
-    trace.step(`没有检查新版本：${errorMessage(error)}`)
+    trace.step(`没有检查${subject}：${errorMessage(error)}`)
     return undefined
   }
 }

@@ -66,7 +66,7 @@ git ls-remote <模板仓库地址>
 
 ### 模板更新以后 {#after-update}
 
-模板以后的改动不会自动进到已有的项目里。规则的更新靠升级 `@ruleo/*` 包的版本拿到；模板自己的文件（脚本、配置文件、`AGENTS.md`）改了，用 [`ruleo upgrade-template`](#upgrade) 合并进来。
+模板以后的改动不会自动进到已有的项目里。规则的更新靠升级 `@ruleo/*` 包的版本拿到；模板自己的文件（脚本、配置文件、`AGENTS.md`）改了，在终端里运行 ruleo 时会 [提示有更新](/cli/reference#template-notice)，带上改了什么的链接，再用 [`ruleo upgrade-template`](#upgrade) 合并进来。
 
 ### 项目记下了自己从哪来 {#provenance}
 
@@ -90,6 +90,7 @@ export default defineConfig({
 在项目根目录运行，工作区要先提交干净：
 
 ```sh
+ruleo upgrade-template --check    # 只查有没有更新
 ruleo upgrade-template            # 装在项目里的写 pnpm ruleo upgrade-template
 ruleo upgrade-template --patch    # 只看改法，不改文件
 ```

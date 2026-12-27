@@ -3,6 +3,7 @@ export type { Manifest, Template } from './manifest.ts'
 export type { TemplateProvenance } from './provenance.ts'
 export type { FileChange, UpgradeConflict } from './upgrade.ts'
 export type { GenerateResult, GenerateOptions } from './generate.ts'
+export type { CheckOptions, SourceStatus, SourceVersion } from './latest.ts'
 export type {
   FetchOptions,
   SourceOrigin,
@@ -10,6 +11,7 @@ export type {
   FetchedSource,
   SourceSetting,
 } from './source.ts'
+export { checkSource } from './latest.ts'
 export { TemplateError } from './errors.ts'
 export { assertGitAvailable } from './git.ts'
 export { PROJECT_CONFIG_FILE } from './provenance.ts'

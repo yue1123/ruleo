@@ -27,6 +27,7 @@ import {
 import type { upgradeArguments } from './index.ts'
 import type { Issue, Result, Context, TemplateConfig } from '../../index.ts'
 
+import { checkTemplate } from './check.ts'
 import { defineRun, ruleoCommand } from '../../index.ts'
 import { rethrowAs, rejectEmpty, createError, asCreateError, unreachableLead } from './errors.ts'
 
@@ -48,14 +49,17 @@ export const run = defineRun<typeof upgradeArguments>(async (context) => {
   rejectEmpty('source', args.source)
   rejectEmpty('ref', args.ref)
   rejectEmpty('from', args.from)
-  const recorded = readRecorded(context)
-  const from = args.from ?? recorded.commit
+  // 只查更新时用不到模板名：参数里写全了就不要求项目配置
+  const isCheck = args.check === true
+  const recorded = isCheck && args.from !== undefined ? undefined : readRecorded(context)
+  const from = args.from ?? recorded?.commit
   if (from === undefined) {
     throw createError(
       'NO_BASE',
       '加上 --from <创建项目时模板仓库的提交>：项目里没有记下它（从本地目录创建、又没写 --ref 时不记）。',
     )
   }
+  if (isCheck || recorded === undefined) return checkTemplate(context, from)
   if (!mode.patch && (await asCreateError('DIRTY', () => hasUncommittedChanges(root, signal)))) {
     throw createError(
       'DIRTY',

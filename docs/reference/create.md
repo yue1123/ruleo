@@ -138,11 +138,12 @@ export default defineConfig({
 ## 升级模板 {#upgrade}
 
 ```
-用法：pnpm ruleo upgrade-template [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
+用法：pnpm ruleo upgrade-template [--check] [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
 ```
 
 | 参数       | 说明                                                                | 不写时                                                           |
 | ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `--check`  | 只查模板有没有更新，不改文件，见 [下面](#check)                     | 升级                                                             |
 | `--source` | 模板仓库的 git 地址或本地目录。只是这一次换个地方拉，不改记下的地址 | `ruleo.config.ts` 的 `generate.source`，其次是 `template.source` |
 | `--ref`    | 升级到哪个分支、tag 或 commit。本地目录也按提交拉取，不读工作区     | 和用到的地址写在一起的 ref，其次 `main`                          |
 | `--from`   | 项目现在对应模板仓库的哪个 commit                                   | 记下的 `commit`                                                  |
@@ -166,6 +167,25 @@ export default defineConfig({
 - 有冲突时能合并的照样合并，退出码是 `1`
 
 `--json` 的 `data` 是 `{ template, from, to, files: [{ path, action, conflicts: [{ key?, reason }] }] }`：`from`、`to` 是模板仓库的提交，`action` 是 `create`、`update`、`delete`、`keep`（没有动它，只有冲突要处理）之一。已经是最新时 `files` 是空的。
+
+### 有没有更新 {#check}
+
+`ruleo upgrade-template --check` 去问模板仓库现在在哪个提交（`git ls-remote`，不下载内容），和项目记下的比：
+
+```
+✓ upgrade-template（create）
+  模板有更新：68fcfdb → aa58f48
+  改了什么：https://github.com/yue1123/ruleo-templates/compare/68fcfdb...aa58f48
+  升级请运行：pnpm ruleo upgrade-template
+```
+
+- 版本是提交上的 tag，没有 tag 时是提交号的前 7 位
+- 对比的链接按域名认平台：有 `github`、有 `gitlab`（自建的也认）、Gitee、Codeberg。认不出的不给链接，本机的目录也没有
+- `ref` 写的是 tag 或提交时，就是固定在那里，不会有更新
+- 比的是整个模板仓库的提交：只改了别的模板、生成器或 README 也算有更新，升级时会发现没有文件要改，只更新记下的提交
+- 有没有更新退出码都是 `0`，查不到是 `2`。`--json` 的 `data` 是 `{ from: { commit, name }, to: { commit, name }, compareUrl? }`，两个 `commit` 一样就是最新
+
+不用自己记着查：在终端里运行别的 ruleo 命令时，会 [自动检查并提示](/cli/reference#template-notice)。
 
 ## templates.json {#manifest}
 

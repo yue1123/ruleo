@@ -37,6 +37,7 @@ export const createArguments = defineArguments({
 
 export const upgradeArguments = defineArguments({
   options: {
+    check: { type: 'boolean', description: '只查模板有没有更新，不升级' },
     source: {
       type: 'string',
       description:

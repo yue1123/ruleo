@@ -14,7 +14,7 @@ import type { Updates, InstalledRuleo } from '../../api/context.ts'
 import { box } from './box.ts'
 import { readState, readLatest, updateState } from './state.ts'
 
-const DAY = 24 * 60 * 60 * 1000
+export const DAY = 24 * 60 * 60 * 1000
 
 export interface NoticeOptions {
   updates: Updates
@@ -68,7 +68,7 @@ export async function updateNotice({
 }
 
 /** 时间读不出来、比现在还晚（改过系统时间）都算到期 */
-function isDue(last: string | undefined, now: number): boolean {
+export function isDue(last: string | undefined, now: number): boolean {
   const elapsed = now - Date.parse(last ?? '')
   return !(elapsed >= 0 && elapsed < DAY)
 }

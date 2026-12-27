@@ -183,6 +183,7 @@ ruleo 已更新：1.2.0 → 1.3.0
 - 自己运行 `pnpm add -g @ruleo/cli` 更新也可以，日志会在下一条 ruleo 命令后面显示；别的包管理器更新的也一样
 - 只想看有没有新版本：`ruleo self-update --check`
 - 以后想再看日志：`ruleo changelog`，或 `ruleo changelog --since 1.2.0`
+- 项目的模板有更新时也会这样提示，见 [参考：模板更新的提示](./reference#template-notice)
 - agent 和 CI 里不会出现这些提示。不想看到它们，设环境变量 `NO_UPDATE_NOTIFIER=1`
 
 ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](./reference#self-update)；什么时候检查、记在哪里见 [参考：新版本的提示](./reference#update-notice)。
@@ -203,7 +204,7 @@ ruleo 自己不发网络请求，要联网的都交给 pnpm 和 git，代理按�
 | ------------------------------------------------------------------- | ------------------------------------------------ | ---------- |
 | 安装、`self-update`、后台查新版本                                   | `.npmrc` 里的源（`registry`、`@ruleo:registry`） | pnpm / npm |
 | `ai init`、`pull`、`pin`、`unpin`、`push`，以及会话开始时的自动同步 | 团队仓库（`ruleo ai status` 的「团队仓库」一行） | git        |
-| `create`、`generate`                                                | 模板仓库（`--source` 或 `generate.source`）      | git        |
+| `create`、`generate`、`upgrade-template`、后台查模板的更新          | 模板仓库（`--source` 或 `generate.source`）      | git        |
 
 私有源、公司的 GitLab 只能在 VPN 里访问时，没连 VPN 就连不上：域名解析不了，或者一直等到超时。ruleo 认出是连不上时，报错的第一行会这样说（git 的原文接在后面）：
 

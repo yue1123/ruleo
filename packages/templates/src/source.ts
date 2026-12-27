@@ -161,7 +161,7 @@ function isLocalPath(source: string): boolean {
  * 地址里可能带着密码或 token（`https://用户:token@host/…`、`https://token@host/…`）：输出和报错会进 CI 日志，
  * 换成 `***`。`ssh://git@host` 的用户名不是密钥，留着
  */
-function withoutCredentials(address: string): string {
+export function withoutCredentials(address: string): string {
   return address
     .replace(/^(https?:\/\/)[^/]+@/iu, '$1***@')
     .replace(/^([a-z][a-z\d+.-]*:\/\/[^:/@]+):[^/]+@/iu, '$1:***@')

@@ -712,10 +712,10 @@ pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
 ## upgrade-template {#upgrade-template}
 
 ```
-用法：pnpm ruleo upgrade-template [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
+用法：pnpm ruleo upgrade-template [--check] [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
 ```
 
-让用 `ruleo create` 创建的项目跟上新的模板：以创建时记下的提交为基准三方合并。规则、`--json` 的字段和报错见 [创建项目的参考](/reference/create#upgrade)。
+让用 `ruleo create` 创建的项目跟上新的模板：以创建时记下的提交为基准三方合并。`--check` 只查有没有更新；平时有更新会 [自动提示](#template-notice)。规则、`--json` 的字段和报错见 [创建项目的参考](/reference/create#upgrade)。
 
 ## generate {#generate}
 
@@ -1427,6 +1427,28 @@ interface UpdateCheck {
 下面这些情况不查也不提示：由 [agent](#agent) 运行、CI（`CI` 有值）、没有接着终端（stdin、stdout、stderr 有一个不是）、`--json`、`--patch`、`--help`、命令出错。完全关掉设 `NO_UPDATE_NOTIFIER=1`。
 
 检查的时间、查到的版本、看过日志的版本记在 `~/.ruleo/update/`，删掉它等于重新开始。
+
+### 模板更新的提示 {#template-notice}
+
+在用 `ruleo create` 创建的项目里运行命令，模板仓库有新的提交时，结果后面会多出一段：
+
+```
+   ╭────────────────────────────────────────────────────────────────────────────────────╮
+   │                                                                                    │
+   │                       模板 vue-app 有更新！68fcfdb → aa58f48                       │
+   │   改了什么：https://github.com/yue1123/ruleo-templates/compare/68fcfdb...aa58f48   │
+   │                      升级请运行：pnpm ruleo upgrade-template                       │
+   │                                                                                    │
+   ╰────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+它只提示，升不升由你决定。节奏和不提示的情况都和上面 [新版本的提示](#update-notice) 一样：每 24 小时在后台查一次，查到的下一次运行时显示，每个项目 24 小时最多提示一次，`NO_UPDATE_NOTIFIER=1` 关掉。不一样的地方：
+
+- 升级以后（或拉到了同事的升级），项目记下的提交变了，会马上重新查，旧的结果不再提示
+- `ruleo.config.ts` 的 `template` 里没有 `commit` 或 `source` 时不查；地址里带着密码时也不查，免得密码出现在后台进程的参数里
+- 后台查询不会弹出窗口要密码，私有仓库要能用本机的 SSH key 或已经存好的凭据访问；查不到时什么都不说
+
+版本和链接怎么来的，见 [有没有更新](/reference/create#check)。
 
 ## changelog {#changelog}
 

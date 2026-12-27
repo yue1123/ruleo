@@ -33,8 +33,11 @@ export type {
   InstallKind,
   ReleaseNotes,
   GlobalManager,
+  TemplateQuery,
   InstalledRuleo,
+  TemplateStatus,
   BugEnvironment,
+  TemplateVersion,
   WorkspacePackage,
 } from './api/context.ts'
 export { isRecord } from './api/guards.ts'

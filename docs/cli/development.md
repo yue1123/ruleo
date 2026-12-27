@@ -99,7 +99,10 @@ packages/cli/
 │   │   │   ├── latest.ts       # 查最新版本：运行 install.ts 给出的命令
 │   │   │   ├── changelog.ts    # 读随包发布的 CHANGELOG.md
 │   │   │   ├── package.ts      # 包自己的 package.json：版本，文档站和仓库的地址
-│   │   │   └── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
+│   │   │   ├── state.ts        # ~/.ruleo/update/：前台和后台各写一个文件
+│   │   │   ├── template-notice.ts  # 项目模板有更新的提示，节奏和 notice.ts 一样
+│   │   │   ├── template-state.ts   # 模板的检查记下的东西，按「仓库、ref、项目现在的提交」记
+│   │   │   └── template.ts     # 查模板仓库最新的提交（@ruleo/templates 的 checkSource），用到时才加载
 │   │   └── services/       # 经上下文交给插件的服务
 │   │       ├── workspace.ts    # 仓库里的包
 │   │       ├── script-info.ts  # 常见脚本名的内置说明

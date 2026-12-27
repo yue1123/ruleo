@@ -88,7 +88,34 @@ export interface ReleaseNotes {
   text: string
 }
 
-/** ruleo 自己的更新。检查新版本和提示由内核做，这里给想自己处理的命令用（`ruleo self-update`） */
+/** 模板仓库的一个版本 */
+export interface TemplateVersion {
+  commit: string
+  /** 给人看的：提交上有 tag 时是 tag，否则是提交号的前 7 位 */
+  name: string
+}
+
+/** 要查的模板仓库，和项目现在对应它的哪个提交 */
+export interface TemplateQuery {
+  /** git 地址，或本机的绝对路径 */
+  source: string
+  /** 分支或 tag，不写时是模板仓库默认的分支 */
+  ref?: string | undefined
+  from: string
+}
+
+export interface TemplateStatus {
+  from: TemplateVersion
+  /** 现在最新的；和 `from` 是同一个提交时没有更新 */
+  to: TemplateVersion
+  /** 两个版本之间改了什么的网页；没有更新、认不出是哪个平台时没有 */
+  compareUrl?: string
+}
+
+/**
+ * ruleo 自己和项目模板的更新。检查和提示由内核做，这里给想自己处理的命令用
+ * （`ruleo self-update`、`ruleo upgrade-template --check`）
+ */
 export interface Updates {
   current: () => Promise<InstalledRuleo>
   /** 现在去查最新发布的版本，要联网；查不到时抛错 */
@@ -102,6 +129,8 @@ export interface Updates {
   changelog: (since?: string) => Promise<ReleaseNotes[]>
   /** 记下使用者看过了从 `since` 到当前版本的日志，以后的命令不再显示。中间有没看过的版本时不记 */
   markSeen: (since: string) => Promise<void>
+  /** 现在去查模板仓库最新的提交，要联网；查不到时抛错 */
+  latestTemplate: (query: TemplateQuery) => Promise<TemplateStatus>
 }
 
 /** 怎么装的：`InstalledRuleo` 去掉包名和版本 */

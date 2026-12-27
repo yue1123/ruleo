@@ -16,6 +16,8 @@ export interface GitOptions {
   cwd: string
   /** 中断时让 git 一起停 */
   signal?: AbortSignal | undefined
+  /** 另外要设的环境变量 */
+  env?: Record<string, string>
 }
 
 export interface GitRun {
@@ -50,13 +52,16 @@ export async function assertGitAvailable(): Promise<void> {
 }
 
 /** 在 cwd 里运行 git；没装 git、被中断时报错，git 自己失败了由调用方判断 */
-export async function runGit(gitArguments: string[], { cwd, signal }: GitOptions): Promise<GitRun> {
+export async function runGit(
+  gitArguments: string[],
+  { cwd, signal, env }: GitOptions,
+): Promise<GitRun> {
   try {
     const { stdout, stderr } = await execute('git', gitArguments, {
       cwd,
       signal,
       encoding: 'utf8',
-      env: gitEnvironment(),
+      env: { ...gitEnvironment(), ...env },
       // ls-files 列出整个工作区，默认的 1 MB 不够大时会被当成出错
       maxBuffer: 64 * 1024 * 1024,
     })

@@ -41,6 +41,11 @@ export function createUpdates(io: Io, cwd: string): UpdatesService {
       await attempt(() => recordLatest(latest))
       return latest
     },
+    latestTemplate: async (query) => {
+      usage.isUsed = true
+      const { queryTemplate } = await import('./template.ts')
+      return queryTemplate(query, io)
+    },
     updateCommand: async (version) => {
       const { name, install } = await current()
       return install === 'global' ? globalUpdateCommand(directory, { name, version }) : undefined
