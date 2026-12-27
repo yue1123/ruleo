@@ -212,3 +212,35 @@ node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --s
 依赖版本写在各层和各模板的 `package.json` 里，CLI 不会改写。升级依赖就是改这里的版本号，合并后新建的项目用上新版本；已经生成的项目不受影响，由项目自己升级。
 
 同一个依赖只在一个地方写版本，比如 `typescript` 只写在 `base` 层，否则版本不一致时 [生成会报错](#compose)。
+
+### ruleo 自己的模板仓库怎么跟上 `@ruleo/*` {#upgrade-ruleo}
+
+范围写成 `^0.1.0`，新的 `0.1.x` 不用改模板就能装到。只有出了范围装不到的版本（1.0 之前是 minor，之后是 major）才要改，步骤由模板仓库的 GitHub Actions 完成。从 ruleo 发版到模板升版本号的完整流程如下，粗边框的是要你操作的，其余由 CI 完成：
+
+```mermaid
+flowchart TB
+  subgraph ruleo [ruleo 仓库：发版]
+    code[合并代码到 main<br/>带一份变更说明] --> version[打开或更新「发布」PR<br/>算好版本号和更新日志]
+    version --> ship[合并「发布」PR<br/>决定什么时候发] --> publish[检查并发布到 npm<br/>如 0.2.0]
+  end
+  subgraph templates [模板仓库：跟上新版本]
+    query[每天查一次 npm<br/>范围装得到新版本吗？]
+    query -->|装得到，如 0.1.5| done[结束，模板不用改]
+    query -->|装不到，如 0.2.0| pr[提 PR 改范围<br/>^0.1.0 改成 ^0.2.0]
+    pr -->|不想升级| close[关掉 PR<br/>这个版本不再提]
+    pr --> approve[批准运行检查<br/>Approve workflows to run]
+    approve --> check[verify<br/>生成项目，跑全部检查]
+    check -->|没过| fix[往 PR 的分支推修复<br/>会重新检查]
+    check -->|通过| merge[合并 PR<br/>新建的项目马上用上 0.2.0]
+    merge --> tag[release<br/>再检查一遍，升模板版本号]
+  end
+  publish --> query
+  class code,ship,close,approve,fix,merge ghHit
+```
+
+1. `upgrade-ruleo` 每天查一次 npm，需要改时提一个 PR，不会自动合并。不想等就在 Actions 页面手动运行
+2. 在 PR 里点「Approve workflows to run」开始检查。CI 开的 PR，GitHub 要求有人点一下才运行
+3. 检查没过，说明模板要跟着新版本改，直接往 PR 的分支推提交。不想升级到这个版本就关掉 PR，不会再为它提
+4. 合并后 `release` 再检查一遍，通过就建一个 git tag 和 Release，如 `v0.2.0`
+
+模板的版本号只记在 git tag 上，可以用 `--ref v0.2.0` 创建那一版的项目。平时改模板合并到 `main` 也会升：有 `feat` 升 minor，其余升 patch，只改 README 和 CI 不升。

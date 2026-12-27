@@ -33,7 +33,7 @@
 ## 代价与约束
 
 - 没改动的包也会出新版本，更新日志里写着「No changes in this release.」
-- 0.x 时 `^0.1.0` 不包含 `0.2.0`：升了 minor，模板仓库里的范围要手动改
+- 0.x 时 `^0.1.0` 不包含 `0.2.0`：升了 minor，模板仓库里的范围要跟着改。由模板仓库自动提 PR，见 [创建项目的修订](./create#revision-upgrade-pr)
 - 首次发布和以后新增包时，要先在本机发一次，再到 npm 上登记，见 [首次发布](/contributing/release#first)
 - `release.yml` 的文件名登记在 npm 上，改名要一起改
 - 发布 PR 由 CI 的默认 token 打开，GitHub 不会为它自动运行检查。改用 GitHub App 的 token 可以解决，但要多保管一个密钥；合并后反正会先检查再发布，暂时不做

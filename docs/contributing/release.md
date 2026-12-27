@@ -40,7 +40,7 @@ pnpm changeset
 
 1. 合并「chore: 发布 x.y.z」这个 PR。里面是改好的版本号和各包的 `CHANGELOG.md`，合并之前看一遍说明写得对不对
 2. 在 Actions 里看 `release` 跑完：检查 → 打包 → 发布 → 建 Release
-3. 升了 minor 时，把模板仓库里 `@ruleo/*` 的范围改成新版本：`^0.1.0` 不包含 `0.2.0`，不改的话新项目装的还是旧版
+3. 升了 minor 时，合并模板仓库里「feat: @ruleo/\* 升级到 x.y.z」这个 PR：`^0.1.0` 不包含 `0.2.0`，合并之前新项目装的还是旧版。它由模板仓库每天检查一次 npm 后自动提，不想等就在那边的 Actions 里手动运行 `upgrade-ruleo`，见 [维护模板仓库](/guide/create/templates#upgrade-ruleo)
 
 所有包共用一个版本号，一次全部发布，没改动的包也会跟着升。不急着发就先不合并，之后的改动会并进同一个 PR。
 
