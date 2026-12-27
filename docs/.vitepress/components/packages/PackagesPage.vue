@@ -17,7 +17,6 @@ import LocalDate from './LocalDate.vue'
 import EmptyState from './EmptyState.vue'
 import PackageName from './PackageName.vue'
 import RelativeTime from './RelativeTime.vue'
-import RegistrySetup from './RegistrySetup.vue'
 import { useQueryParameter } from './query-parameter'
 
 const props = defineProps<{
@@ -47,7 +46,7 @@ function isMatch(item: PackageSummary, words: string[]): boolean {
 }
 
 /** 只有一个 scope 时不显示筛选 */
-const scopes = computed(() => (props.data.status === 'ok' ? props.data.registry.scopes : []))
+const scopes = computed(() => (props.data.status === 'ok' ? props.data.scopes : []))
 
 const shown = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
@@ -58,8 +57,6 @@ const shown = computed(() => {
     ? list.toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     : list
 })
-
-const npmrc = computed(() => (props.data.status === 'ok' ? props.data.registry.npmrc : ''))
 
 // 搜索词和 scope 写进地址栏（?q=、?scope=），从详情页返回时也能恢复
 useQueryParameter('q', query, '')
@@ -81,22 +78,17 @@ function clearFilters(): void {
 
 <template>
   <EmptyState
-    v-if="data.status === 'unconfigured'"
+    v-if="data.status === 'unavailable'"
     class="standalone"
     :icon="IconPlugX"
-    title="还没有配置包数据源"
+    title="没有读到包的数据"
   >
-    <p>
-      在 <code>docs/.env.local</code> 中设置 <code>GITLAB_API_URL</code>、<code
-        >GITLAB_PACKAGES_GROUP</code
-      >
-      和 <code>GITLAB_PACKAGES_TOKEN</code>，然后重新启动文档站。
-    </p>
+    <p>构建文档站时连不上 npm。检查网络后重新启动文档站，原因见终端里的警告。</p>
   </EmptyState>
 
   <template v-else-if="packages.length === 0">
     <EmptyState class="standalone" :icon="IconPackageOff" title="还没有发布任何包">
-      <p>包发布到 GitLab 包注册表后，会在文档站下次构建时出现在这里。</p>
+      <p>包发布到 npm 后，会在文档站下次构建时出现在这里。</p>
     </EmptyState>
     <p class="updated">列表更新于 <LocalDate :value="data.generatedAt" />。</p>
   </template>
@@ -139,8 +131,6 @@ function clearFilters(): void {
           <button type="button" class="clear" @click="clearFilters">清除筛选</button>
         </template>
       </p>
-      <!-- registry 每个项目只配置一次，放在这里作为一句提示，点开再看具体内容；用 div 而不是 p：里面有 dialog，p 不能包含它 -->
-      <div class="first-time">第一次安装？<RegistrySetup :npmrc="npmrc" /></div>
     </div>
 
     <ul v-if="shown.length > 0" class="list">
@@ -301,8 +291,7 @@ function clearFilters(): void {
   font-size: 13px;
 }
 
-.count,
-.first-time {
+.count {
   margin: 0;
 }
 

@@ -10,6 +10,6 @@ import PackagesPage from '../.vitepress/components/packages/PackagesPage.vue'
 
 # Packages
 
-团队发布在 GitLab 包注册表中的 npm 包。
+ruleo 发布到 npm 的包。
 
 <PackagesPage :data="data" />

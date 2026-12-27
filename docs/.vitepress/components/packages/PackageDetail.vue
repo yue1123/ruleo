@@ -3,9 +3,9 @@ import type { Component } from 'vue'
 
 import { ref, computed } from 'vue'
 import IconLink from '~icons/tabler/link'
-import IconBook from '~icons/tabler/book-2'
 import { useData, withBase } from 'vitepress'
 import IconGit from '~icons/tabler/brand-git'
+import IconNpm from '~icons/simple-icons/npm'
 import IconGitHub from '~icons/simple-icons/github'
 import IconGitLab from '~icons/simple-icons/gitlab'
 import IconArrowLeft from '~icons/tabler/arrow-left'
@@ -19,7 +19,6 @@ import CopyIcon from './CopyIcon.vue'
 import PackageName from './PackageName.vue'
 import RelativeTime from './RelativeTime.vue'
 import VersionsPanel from './VersionsPanel.vue'
-import RegistrySetup from './RegistrySetup.vue'
 import { useQueryParameter } from './query-parameter'
 
 const { params } = useData()
@@ -160,8 +159,6 @@ useQueryParameter('tab', tab, 'readme', isTabKey)
           <code>{{ install }}</code>
           <CopyIcon :copied="copied === 'install'" :failed="failed === 'install'" />
         </button>
-        <!-- 用 div 而不是 p：RegistrySetup 里有 dialog，p 不能包含它 -->
-        <div class="first-time">第一次安装？<RegistrySetup :npmrc="detail.npmrc" /></div>
       </section>
 
       <section v-if="detail.repositoryUrl" class="item">
@@ -182,14 +179,6 @@ useQueryParameter('tab', tab, 'readme', isTabKey)
         <a :href="homepage" target="_blank" rel="noopener noreferrer" class="value link">
           <IconLink class="link-icon" aria-hidden="true" />
           <span>{{ shortUrl(homepage) }}</span>
-        </a>
-      </section>
-
-      <section v-if="detail.pagesUrl" class="item">
-        <h2>文档</h2>
-        <a :href="detail.pagesUrl" target="_blank" rel="noopener noreferrer" class="value link">
-          <IconBook class="link-icon" aria-hidden="true" />
-          <span>{{ shortUrl(detail.pagesUrl) }}</span>
         </a>
       </section>
 
@@ -244,7 +233,7 @@ useQueryParameter('tab', tab, 'readme', isTabKey)
         </p>
       </section>
 
-      <section v-if="detail.registryWebUrl" class="item">
+      <section class="item">
         <h2>包页面</h2>
         <a
           :href="detail.registryWebUrl"
@@ -252,8 +241,8 @@ useQueryParameter('tab', tab, 'readme', isTabKey)
           rel="noopener noreferrer"
           class="value link"
         >
-          <IconGitLab class="link-icon" aria-hidden="true" />
-          <span>在 GitLab 中查看</span>
+          <IconNpm class="link-icon" aria-hidden="true" />
+          <span>在 npm 中查看</span>
         </a>
       </section>
     </aside>
@@ -562,12 +551,6 @@ useQueryParameter('tab', tab, 'readme', isTabKey)
   scrollbar-width: none;
   /* 右边缘渐隐，提示命令没有显示完、可以横向滚动 */
   mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-}
-
-.first-time {
-  margin-top: 8px;
-  color: var(--vp-c-text-3);
-  font-size: 13px;
 }
 
 .keywords {

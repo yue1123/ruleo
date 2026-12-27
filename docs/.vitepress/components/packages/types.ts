@@ -48,9 +48,7 @@ export interface PackageDetail extends PackageSummary {
   homepage: string | undefined
   repositoryUrl: string | undefined
   /** 包在 registry 网页上的地址 */
-  registryWebUrl: string | undefined
-  /** 包所在项目的文档站（GitLab Pages）地址 */
-  pagesUrl: string | undefined
+  registryWebUrl: string
   /** 是否带类型声明 */
   hasTypes: boolean
   moduleFormats: ModuleFormat[]
@@ -61,24 +59,16 @@ export interface PackageDetail extends PackageSummary {
   engines: Record<string, string>
   /** 全部版本，新的在前 */
   versions: PackageVersionView[]
-  /** 安装这个包需要写进 .npmrc 的内容 */
-  npmrc: string
-}
-
-/** 接入 registry 的配置，列表页展示给使用方 */
-export interface RegistryInfo {
-  /** 包的 scope，如 `@scope` */
-  scopes: string[]
-  /** 安装这些 scope 的包需要写进 .npmrc 的内容 */
-  npmrc: string
 }
 
 export type PackagesData =
   | {
       status: 'ok'
-      registry: RegistryInfo
+      /** 包的 scope，如 `@scope` */
+      scopes: string[]
       packages: PackageSummary[]
       /** 数据生成时间，ISO 8601 */
       generatedAt: string
     }
-  | { status: 'unconfigured' }
+  /** 本地构建时连不上 npm；CI 里直接让构建失败 */
+  | { status: 'unavailable' }

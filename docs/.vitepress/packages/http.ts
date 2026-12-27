@@ -31,12 +31,6 @@ function createLimiter(max: number): { acquire: () => Promise<void>; release: ()
 
 const limiter = createLimiter(MAX_CONCURRENCY)
 
-const STATUS_HINTS: Record<number, string> = {
-  401: 'token 无效或已过期，检查 GITLAB_PACKAGES_TOKEN',
-  403: 'token 权限不足，至少需要 read_api',
-  404: '地址不存在或没有权限，检查 GITLAB_API_URL、GITLAB_PACKAGES_GROUP',
-}
-
 export class RegistryRequestError extends Error {
   readonly status: number | undefined
 
@@ -48,38 +42,23 @@ export class RegistryRequestError extends Error {
 }
 
 export interface RequestOptions<T> {
-  /** 这一步在做什么，用在报错里，如「列出 group 的包」 */
+  /** 这一步在做什么，用在报错里，如「读取 @ruleo/cli 的元数据」 */
   what: string
-  headers: Record<string, string>
   read: (response: Response) => Promise<T>
 }
 
-export interface RequestResult<T> {
-  value: T
-  headers: Headers
-}
-
 /** 发一个 GET 请求并读出响应体；4xx 直接报错，网络错误和 5xx 重试 */
-export async function request<T>(
-  url: string,
-  options: RequestOptions<T>,
-): Promise<RequestResult<T>> {
+export async function request<T>(url: string, options: RequestOptions<T>): Promise<{ value: T }> {
   let lastError: unknown
   for (let attempt = 0; attempt <= RETRIES; attempt++) {
     await limiter.acquire()
     try {
-      const response = await fetch(url, {
-        headers: options.headers,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
-      if (response.ok) {
-        return { value: await options.read(response), headers: response.headers }
-      }
+      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+      if (response.ok) return { value: await options.read(response) }
       // 不读的响应体也要释放，连接才能给后面的请求复用
       await response.body?.cancel()
-      const hint = STATUS_HINTS[response.status]
       const error = new RegistryRequestError(
-        `${options.what}失败：HTTP ${response.status}（${url}）${hint ? `，${hint}` : ''}`,
+        `${options.what}失败：HTTP ${response.status}（${url}）`,
         response.status,
       )
       if (response.status < 500) throw error

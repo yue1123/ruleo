@@ -10,17 +10,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import type { PackageContents } from './tarball.ts'
 import type { PackageSource, SourcePackage } from './source.ts'
-import type {
-  RegistryInfo,
-  PackageDetail,
-  PackageVersionView,
-} from '../components/packages/types.ts'
+import type { PackageDetail, PackageVersionView } from '../components/packages/types.ts'
 
+import { createNpmSource } from './npm.ts'
 import { latestVersion } from './source.ts'
 import { repositoryWebUrl } from './readme.ts'
 import { readPackageContents } from './tarball.ts'
 import { splitName } from '../components/packages/name.ts'
-import { isCI, DOCS_ROOT, CONFIG_HINT, createSourceFromEnvironment } from './config.ts'
+import { isCI, DOCS_ROOT, publicPackageNames } from './config.ts'
 import {
   text,
   hasTypes,
@@ -43,8 +40,8 @@ interface PackageRecord extends Omit<PackageDetail, 'readmeHtml'> {
 }
 
 export type LoadResult =
-  | { status: 'ok'; registry: RegistryInfo; packages: PackageRecord[]; generatedAt: string }
-  | { status: 'unconfigured' }
+  | { status: 'ok'; scopes: string[]; packages: PackageRecord[]; generatedAt: string }
+  | { status: 'unavailable' }
 
 /** 去掉 scope：`@scope/name` → `name` */
 function toSlug(name: string): string {
@@ -75,24 +72,11 @@ async function readContents(
   return contents
 }
 
-/**
- * 安装这些 scope 的包要写进 .npmrc 的内容：每个 scope 写一行 `@scope:registry=`（没有 scope 的包写 `registry=`），
- * 私有 registry 再加 token 行
- */
-function npmrcFor(scopes: (string | undefined)[], source: PackageSource): string {
-  const lines = scopes.map((scope) =>
-    scope ? `${scope}:registry=${source.registryUrl}` : `registry=${source.registryUrl}`,
-  )
-  if (source.authLine) lines.push(source.authLine)
-  return lines.join('\n')
-}
-
 /** 把数据源给出的一个包和它最新版本的内容合成页面需要的数据 */
 function toRecord(
   sourcePackage: SourcePackage,
   contents: PackageContents,
   version: string,
-  source: PackageSource,
 ): PackageRecord {
   const { manifest } = contents
   const latest = sourcePackage.versions.find((entry) => entry.version === version)
@@ -121,14 +105,12 @@ function toRecord(
     homepage: text(manifest.homepage),
     repositoryUrl: repositoryWebUrl(manifest.repository),
     registryWebUrl: sourcePackage.webUrl,
-    pagesUrl: sourcePackage.pagesUrl,
     hasTypes: hasTypes(manifest),
     moduleFormats: moduleFormats(manifest),
     fileCount: contents.fileCount,
     dependencies: dependencyGroups(manifest),
     engines: textRecord(manifest.engines),
     versions,
-    npmrc: npmrcFor([toScope(sourcePackage.name)], source),
     readme: contents.readme,
     repository: manifest.repository,
   }
@@ -141,7 +123,7 @@ async function loadFromSource(source: PackageSource): Promise<PackageRecord[]> {
     packages.map(async (sourcePackage) => {
       const version = latestVersion(sourcePackage.distTags, sourcePackage.versions)
       return version
-        ? toRecord(sourcePackage, await readContents(sourcePackage, version), version, source)
+        ? toRecord(sourcePackage, await readContents(sourcePackage, version), version)
         : undefined
     }),
   )
@@ -160,25 +142,28 @@ async function loadFromSource(source: PackageSource): Promise<PackageRecord[]> {
 }
 
 async function load(): Promise<LoadResult> {
-  const source = createSourceFromEnvironment()
-  if (!source) {
-    if (isCI()) throw new Error(`CI 中缺少包数据源的配置：${CONFIG_HINT}`)
-    return { status: 'unconfigured' }
+  let packages: PackageRecord[]
+  try {
+    packages = await loadFromSource(createNpmSource(publicPackageNames()))
+  } catch (error) {
+    if (isCI()) throw error
+    // 本地断网时文档站照样能用，只是这一页没有数据
+    process.emitWarning(`包列表没有数据：${error instanceof Error ? error.message : String(error)}`)
+    return { status: 'unavailable' }
   }
-  const packages = await loadFromSource(source)
   const scopes = [...new Set(packages.map((record) => record.scope))].filter(
     (scope): scope is string => scope !== undefined,
   )
   return {
     status: 'ok',
-    registry: { scopes, npmrc: npmrcFor(scopes, source) },
+    scopes,
     packages,
     generatedAt: new Date().toISOString(),
   }
 }
 
 /**
- * 一次构建内只向 GitLab 请求一次。列表页的 data loader 和详情页的 paths.ts 被 VitePress 分别打包成独立模块，
+ * 一次构建内只向 npm 请求一次。列表页的 data loader 和详情页的 paths.ts 被 VitePress 分别打包成独立模块，
  * 模块级变量不共享，所以结果挂在 globalThis 上（同一个 Node 进程内共享）。
  * 开发服务器长期运行，结果保留 60 秒后失效，重新加载页面数据时会取到新发布的版本
  */

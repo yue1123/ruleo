@@ -1,6 +1,6 @@
 /**
  * 构建时数据：「包」列表页的全部包（只含摘要，README 只进各自的详情页）。
- * 数据来源和配置见 .vitepress/packages/。
+ * 数据来源见 .vitepress/packages/。
  */
 
 import { defineLoader } from 'vitepress'
@@ -15,10 +15,10 @@ export { data }
 export default defineLoader({
   async load(): Promise<PackagesData> {
     const result = await loadPackages()
-    if (result.status === 'unconfigured') return result
+    if (result.status === 'unavailable') return result
     return {
       status: 'ok',
-      registry: result.registry,
+      scopes: result.scopes,
       generatedAt: result.generatedAt,
       packages: result.packages.map((record) => ({
         name: record.name,
