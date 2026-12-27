@@ -5,9 +5,9 @@
 
 import { it, expect, describe } from 'vitest'
 
+import type { Open } from '../../src/plugins/bug/system.ts'
 import type { RunCommandOptions } from '../../src/testing.ts'
-import type { Copy, Open } from '../../src/plugins/bug/system.ts'
-import type { Bugs, BugRecord, RuleoLinks } from '../../src/index.ts'
+import type { Bugs, Copy, BugRecord, RuleoLinks } from '../../src/index.ts'
 
 import { project, useHome } from '../helpers.ts'
 import { bug } from '../../src/plugins/bug/index.ts'

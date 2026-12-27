@@ -4,7 +4,7 @@
  *   {
  *     "schemaVersion": 1,
  *     "templates": {
- *       "vue-app": { "description": "Vue 应用", "layers": ["base", "eslint"] }
+ *       "vue-app": { "description": "Vue 应用", "layers": ["base", "eslint"], "starters": ["src/pages"] }
  *     }
  *   }
  *
@@ -27,13 +27,15 @@ export interface Template {
   description: string
   /** 按顺序叠加的层，最后叠加 templates/<name>/ */
   layers: string[]
+  /** 起始代码：生成以后归项目的文件和目录，路径相对项目根目录。项目动过其中一个，升级就不再碰它们（见 upgrade.ts） */
+  starters: string[]
 }
 
 export interface Manifest {
   templates: Template[]
 }
 
-const TEMPLATE_KEYS = new Set(['description', 'layers'])
+const TEMPLATE_KEYS = new Set(['description', 'layers', 'starters'])
 
 /** 模板名和层名都是目录名，不能带路径分隔符或 .. */
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -99,7 +101,7 @@ function readTemplate(root: string, name: string, value: unknown): Template {
   const unknownKeys = Object.keys(value).filter((key) => !TEMPLATE_KEYS.has(key))
   if (unknownKeys.length > 0) {
     throw new TemplateError(
-      `${where} 只能写 description 和 layers，去掉 ${unknownKeys.join('、')}。`,
+      `${where} 只能写 description、layers 和 starters，去掉 ${unknownKeys.join('、')}。`,
     )
   }
   if (typeof value.description !== 'string' || value.description === '') {
@@ -130,7 +132,25 @@ function readTemplate(root: string, name: string, value: unknown): Template {
   if (!isDirectory(path.join(root, 'templates', name))) {
     throw new TemplateError(`模板 ${name} 在模板仓库里没有对应的 templates/${name}/ 目录。`)
   }
-  return { name, description: value.description, layers }
+  return { name, description: value.description, layers, starters: readStarters(value, where) }
+}
+
+function readStarters({ starters = [] }: Record<string, unknown>, where: string): string[] {
+  if (!Array.isArray(starters) || starters.some((item) => typeof item !== 'string')) {
+    throw new TemplateError(`${where}.starters 要写成路径的数组，如 ["src/main.ts", "src/pages"]。`)
+  }
+  const invalid = starters.find(
+    (item) =>
+      item === '.' ||
+      path.posix.normalize(item) !== item ||
+      /^(?:\.\.)?\/|^\.\.$|\/$|\\|\*/u.test(item),
+  )
+  if (invalid !== undefined) {
+    throw new TemplateError(
+      `${where}.starters 里的 ${JSON.stringify(invalid)} 改成相对项目根目录的文件或目录，如 "src/pages"：不带开头的 ./ 和结尾的 /，也不支持通配符。`,
+    )
+  }
+  return starters
 }
 
 function isDirectory(directory: string): boolean {

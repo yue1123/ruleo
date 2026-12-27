@@ -26,6 +26,7 @@ packages/templates/
 │   ├── upgrade.ts     # 三方合并：算出要改哪些文件、写入、输出补丁
 │   ├── errors.ts      # TemplateError
 │   ├── json.ts        # isRecord
+│   ├── conflicts.ts   # 升级的冲突登记成 git 的合并冲突，再读回来
 │   ├── latest.ts      # 模板仓库最新在哪个提交（git ls-remote）、两个版本对比的网页
 │   └── index.ts       # 对外导出
 └── test/              # 清单、组合、写入前的检查、来源
@@ -33,6 +34,7 @@ packages/templates/
 packages/cli/src/plugins/create/
 ├── index.ts           # 声明：参数
 ├── create.ts          # 执行：检查目录 → 确认 git → 拉取 → 选模板 → 生成 → 输出
+├── conflicts.ts       # 冲突怎么交出去：--conflicts 的输出、给 AI 的那句话
 ├── check.ts           # upgrade-template --check：只查有没有更新；内核每天在后台运行的也是它
 ├── upgrade.ts         # upgrade-template 的执行：读 ruleo.config.ts 的 template → 拉取新旧两版 → 合并 → 输出
 ├── prompts.ts         # 没写目录、模板时在终端里问（@clack/prompts）
@@ -76,6 +78,7 @@ packages/create/
 - `pnpm --filter @ruleo/cli test`：命令行行为、报错文字在 `test/create/create.test.ts`（没有终端的情况）；询问目录、选模板、取消在 `test/create/interactive.test.ts`，用 `test/terminal.ts` 的假终端驱动，真终端里的画面改了还要手动看一眼；`ruleo generate` 怎么用记下的来源在 `test/generate/generate.test.ts` 的「来源」
 - `pnpm --filter @ruleo/create test`：只确认转发
 - 改 `upgrade-template` 的合并规则（以记下的提交为基准三方合并，先算完全部改动再写）：先在 `packages/cli/test/create/upgrade.test.ts` 加用例，同步 [参考](/reference/create#upgrade)
+- 冲突：登记和读回在 `packages/templates/test/conflicts.test.ts`，提交得了提交不了、交给 AI 的输出在 `packages/cli/test/create/conflicts.test.ts`。暂存区里的三份内容就是全部状态，不要另外记文件
 - 查更新：`packages/templates/test/latest.test.ts` 测版本和链接，`packages/cli/test/create/check.test.ts` 测 `--check`，提示的时机在 `packages/cli/test/updates/template-notice.test.ts`。多认一个平台时在 `latest.ts` 的 `COMPARE_PATHS` 里加一条
 - 改了报错文字，同步更新 [参考](/reference/create#errors) 和 [创建项目](/guide/create/#faq) 里的例子，例子要实际运行得到
 

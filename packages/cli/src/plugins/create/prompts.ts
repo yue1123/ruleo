@@ -30,6 +30,23 @@ export async function askDirectory(
   return isCancel(answer) ? undefined : answer.trim()
 }
 
+/** 取消和「不用」一样：升级已经做完了，不能因为这一问算失败 */
+export async function shouldCopy(
+  { terminal, signal }: PromptOptions,
+  count: number,
+): Promise<boolean> {
+  const { confirm, isCancel } = await import('@clack/prompts')
+  const answer = await confirm({
+    message: `有 ${String(count)} 个文件冲突。把「交给 AI 处理」的那句话复制到剪贴板？`,
+    active: '复制',
+    inactive: '不用',
+    input: terminal.input,
+    output: terminal.output,
+    signal,
+  })
+  return !isCancel(answer) && answer
+}
+
 export async function chooseTemplate(
   { terminal, signal }: PromptOptions,
   templates: readonly Template[],

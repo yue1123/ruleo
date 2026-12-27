@@ -5,6 +5,8 @@
 | 导出                                                                    | 做什么                                                                                                       |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `fetchSource(source, ref, { signal, cwd })`                             | 拉取模板仓库，返回临时目录、要读的文件、给人看的说明和 `origin`（地址、ref、提交）；用完 `cleanup()`         |
+| `planUpgrade`、`holdStarters`、`applyUpgrade`                           | 升级：算出改动、去掉项目动过的起始代码、写进文件                                                             |
+| `registerConflicts`、`openConflicts`、`conflictedFiles`                 | 冲突登记成 git 的合并冲突，再读回还没处理完的                                                                |
 | `checkSource(source, { from, ref, cwd, … })`                            | 模板仓库的 ref 现在在哪个提交、和 `from` 对比的网页；只问远端，不下载                                        |
 | `chooseSource(given, { configured, recorded, cwd, root })`              | 从哪个模板仓库拉取：命令行、配置、项目里记下的、默认仓库，每处的 ref 只配自己的地址；create 和 generate 共用 |
 | `readManifest(directory)`                                               | 读取并校验 `templates.json`                                                                                  |

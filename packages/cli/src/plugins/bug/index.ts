@@ -9,7 +9,8 @@
  * agent、CI、--json：只输出内容和地址。不调用任何 API 自动创建 issue：内容发出去之前由人自己看。
  */
 
-import type { Copy, Open } from './system.ts'
+import type { Open } from './system.ts'
+import type { Copy } from '../../index.ts'
 
 import { definePlugin, defineArguments } from '../../index.ts'
 

@@ -8,6 +8,8 @@
  * 之后 `ruleo generate` 从同一个模板仓库拉生成器。入口只放声明：拉取和生成执行到时才加载。
  */
 
+import type { Copy } from '../../index.ts'
+
 import { definePlugin, defineArguments } from '../../index.ts'
 
 export const createArguments = defineArguments({
@@ -38,6 +40,10 @@ export const createArguments = defineArguments({
 export const upgradeArguments = defineArguments({
   options: {
     check: { type: 'boolean', description: '只查模板有没有更新，不升级' },
+    conflicts: {
+      type: 'boolean',
+      description: '列出上次升级还没处理完的冲突、两边各是什么，不升级',
+    },
     source: {
       type: 'string',
       description:
@@ -53,6 +59,11 @@ export const upgradeArguments = defineArguments({
     },
   },
 })
+
+/** 测试里换掉，不真的改剪贴板；不写时用系统自带的命令 */
+export interface CreateOptions {
+  copy?: Copy
+}
 
 export const create = definePlugin({
   name: 'create',

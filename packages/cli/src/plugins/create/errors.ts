@@ -27,10 +27,11 @@ export const CREATE_ERROR_CODES = [
   'MANIFEST_INVALID',
   // 组合和写入：模板的层之间冲突、写不进去、没有 git
   'WRITE_FAILED',
-  // upgrade-template：没记下来源、没记提交、工作区不干净、合并或写入失败
+  // upgrade-template：没记下来源、没记提交、工作区不干净、上次的冲突没处理完、合并或写入失败
   'NO_PROVENANCE',
   'NO_BASE',
   'DIRTY',
+  'UNRESOLVED',
   'UPGRADE_FAILED',
 ] as const
 

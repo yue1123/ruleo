@@ -712,10 +712,10 @@ pnpm ruleo --help i18n                          # ruleo 对这条命令的说明
 ## upgrade-template {#upgrade-template}
 
 ```
-用法：pnpm ruleo upgrade-template [--check] [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
+用法：pnpm ruleo upgrade-template [--check] [--conflicts] [--source <值>] [--ref <值>] [--from <值>] [--json] [--patch] [--debug]
 ```
 
-让用 `ruleo create` 创建的项目跟上新的模板：以创建时记下的提交为基准三方合并。`--check` 只查有没有更新；平时有更新会 [自动提示](#template-notice)。规则、`--json` 的字段和报错见 [创建项目的参考](/reference/create#upgrade)。
+让用 `ruleo create` 创建的项目跟上新的模板：以创建时记下的提交为基准三方合并。`--check` 只查有没有更新，`--conflicts` 列出还没处理完的冲突；平时有更新会 [自动提示](#template-notice)。规则、`--json` 的字段和报错见 [创建项目的参考](/reference/create#upgrade)。
 
 ## generate {#generate}
 

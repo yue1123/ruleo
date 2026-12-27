@@ -187,6 +187,69 @@ describe('ruleo upgrade-template', () => {
     expect(text(outside, 'x.txt')).toBe('x\n')
   })
 
+  describe('起始代码（templates.json 的 starters）', () => {
+    const MANIFEST = {
+      schemaVersion: 1,
+      templates: {
+        app: { description: '测试应用', layers: ['base', 'lint'], starters: ['src/pages'] },
+      },
+    }
+
+    /** 模板改首页、加一个首页用到的组件，再改一个不是起始代码的文件 */
+    async function released(): Promise<Setup> {
+      const setup = await created({
+        'templates/app/src/pages/index.vue': '首页\n',
+        'templates/app/src/pages/about.vue': '关于\n',
+      })
+      write(setup.source, {
+        // 创建项目时还没有写 starters：按新的清单算
+        'templates.json': MANIFEST,
+        'templates/app/src/pages/index.vue': '新首页\n',
+        'templates/app/src/pages/components/Hero.vue': '组件\n',
+        'layers/base/.gitignore': 'node_modules\ndist\n',
+      })
+      commitAll(setup.source)
+      return setup
+    }
+
+    it('动过其中一个：整组都不更新，也不算冲突；列出模板改了哪几个，别的照常更新', async () => {
+      const setup = await released()
+      const { directory } = setup
+      write(directory, { 'src/pages/about.vue': '改过\n' })
+      commitAll(directory)
+      const { exitCode, stdout } = await upgrade(setup)
+      expect(exitCode).toBe(0)
+      expect(text(directory, 'src/pages/index.vue')).toBe('首页\n')
+      expect(existsSync(path.join(directory, 'src/pages/components/Hero.vue'))).toBe(false)
+      expect(text(directory, '.gitignore')).toBe('node_modules\ndist\n')
+      expect(stdout).toContain(
+        '没有更新。模板改了这 2 个，要不要跟由你决定\n    src/pages/components/Hero.vue\n    src/pages/index.vue\n',
+      )
+      expect(stdout).toContain(`在模板仓库里运行 git diff ${setup.commit.slice(0, 7)} `)
+    })
+
+    it('删掉了也算动过；加了自己的页面不算', async () => {
+      const setup = await released()
+      rmSync(path.join(setup.directory, 'src/pages/about.vue'))
+      commitAll(setup.directory)
+      const { stdout } = await upgrade(setup, '--json')
+      expect(dataOf(stdout)).toMatchObject({
+        held: ['src/pages/components/Hero.vue', 'src/pages/index.vue'],
+      })
+    })
+
+    it('一个都没动过：照常更新', async () => {
+      const setup = await released()
+      write(setup.directory, { 'src/pages/own.vue': '自己的\n' })
+      commitAll(setup.directory)
+      const { exitCode, stdout } = await upgrade(setup, '--json')
+      expect(exitCode).toBe(0)
+      expect(dataOf(stdout)).toMatchObject({ held: [] })
+      expect(text(setup.directory, 'src/pages/index.vue')).toBe('新首页\n')
+      expect(text(setup.directory, 'src/pages/components/Hero.vue')).toBe('组件\n')
+    })
+  })
+
   it('--patch：不写文件，补丁能用 git apply 应用，结果和直接升级一样', async () => {
     const setup = await created({ 'layers/base/old.txt': 'old\n' })
     const { source, directory } = setup

@@ -54,6 +54,7 @@ ruleo 自己的模板仓库里，`templates.json` 现在是这样：
       "description": "Vue 应用（Vite + Vue Router + Pinia + TanStack Query + vue-i18n）",
       "layers": [
         "base",
+        "turbo",
         "eslint",
         "stylelint",
         "tailwind",
@@ -64,6 +65,23 @@ ruleo 自己的模板仓库里，`templates.json` 现在是这样：
         "msw",
         "http",
         "e2e"
+      ],
+      "starters": [
+        "index.html",
+        ".env",
+        ".env.development",
+        "src/main.ts",
+        "src/App.vue",
+        "src/style.css",
+        "src/pages",
+        "src/router",
+        "src/route-map.d.ts",
+        "src/api/http.ts",
+        "src/api/greeting.ts",
+        "src/composables/useGreeting.ts",
+        "src/types/greeting.ts",
+        "src/mocks/handlers.ts",
+        "src/locales/lang"
       ]
     }
   }
@@ -149,6 +167,8 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 1. 新建 `templates/<模板>/`，放这个模板独有的文件
 2. 在 `templates.json` 里加一项，写上 `description` 和用到的 `layers`
 3. 照下面的 [改完怎么验证](#verify) 跑一遍
+
+有起始页这类代码时，再写上 `starters`：列出生成以后归项目的文件和目录，如 `["src/main.ts", "src/pages"]`。项目改过它们以后，`upgrade-template` 就不再动，不会和业务代码冲突。**以后还要靠升级修的不要写进去**，比如请求层的公共代码、测试的准备文件。规则见 [参考：起始代码](/reference/create#starters)。
 
 新增层同理：新建 `layers/<层>/`，再写进用到它的模板的 `layers`。模板名和层名只能用小写字母、数字和 `-`。
 

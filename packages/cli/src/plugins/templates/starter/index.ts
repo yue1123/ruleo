@@ -14,8 +14,17 @@ import { reactFiles } from './react.ts'
 import { GENERATORS, generatorFiles } from './generators.ts'
 
 export const TEMPLATES = {
-  'vue-app': { description: 'Vue 应用（Vite + Vue Router）', layers: ['base'] },
-  'react-app': { description: 'React 应用（Vite + React Router）', layers: ['base'] },
+  'vue-app': {
+    description: 'Vue 应用（Vite + Vue Router）',
+    layers: ['base'],
+    // 生成以后归项目，改过就不再随模板升级
+    starters: ['index.html', 'src/App.vue', 'src/main.ts', 'src/pages'],
+  },
+  'react-app': {
+    description: 'React 应用（Vite + React Router）',
+    layers: ['base'],
+    starters: ['index.html', 'src/main.tsx', 'src/pages'],
+  },
 }
 
 const BASE_LAYER = {

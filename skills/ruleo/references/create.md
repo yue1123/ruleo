@@ -25,10 +25,16 @@ pnpm ruleo create my-app --template vue-app --source git@git.example.com:web/tem
 1. 工作区要干净：有没提交的改动先提交或挪走，别混在一起
 2. 先看会改什么，不写文件：`pnpm ruleo upgrade-template --patch`
 3. 升级：`pnpm ruleo upgrade-template`
-4. 退出码 `1` 表示有冲突：**能合并的已经写进文件了，不要重新运行**。按输出逐个处理：
-   - 文件里有冲突标记的，合并两边再删掉标记
-   - `package.json` 冲突时留着项目的值，输出里写着模板改成了什么，自己判断要不要跟
+4. 退出码 `1` 表示有冲突：**能合并的已经写进文件了，不要重新运行**。冲突登记在 git 里，没处理完提交不了：
+   - `pnpm ruleo upgrade-template --conflicts` 列出还没处理完的，每处给出原来的模板、新的模板和项目各是什么
+   - 留着项目自己的改动，再补上模板的更新；说不准要哪边时问用户，不要猜
+   - `package.json` 现在留着项目的值，要不要跟模板自己判断
+   - 处理好一个就 `git add` 那一个文件，不要用 `git add -A`、`git commit -a`：没处理的也会被当成处理好了
    - 工具生成的文件不合并，重新生成一次
 5. `pnpm install`，再跑一次项目的完整检查
 
 升级会改到 lint、tsconfig、hooks 这些关键配置，提交前让用户看过。`--ref` 指定升到模板的哪个版本。
+
+输出里说「起始代码项目已经改过，没有更新」的那几个不用处理：告诉用户模板改了什么，要不要跟由用户决定。
+
+用户说「处理模板升级的冲突」时，从 `--conflicts` 开始，不要重新升级。

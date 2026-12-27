@@ -12,7 +12,7 @@ function withManifest(manifest: unknown): string {
 describe('readManifest', () => {
   it('读出模板和层', () => {
     expect(readManifest(templateRepository(BASIC_REPO))).toEqual({
-      templates: [{ name: 'app', description: '测试应用', layers: ['base', 'lint'] }],
+      templates: [{ name: 'app', description: '测试应用', layers: ['base', 'lint'], starters: [] }],
     })
   })
 
@@ -81,6 +81,27 @@ describe('readManifest', () => {
     }
     expect(() => readManifest(withManifest(manifest))).toThrow('base 写了不止一次')
   })
+
+  it('starters 是相对项目根目录的文件和目录', () => {
+    const app = { description: 'x', layers: [], starters: ['src/main.ts', 'src/pages'] }
+    const root = templateRepository({
+      ...BASIC_REPO,
+      'templates.json': { schemaVersion: 1, templates: { app } },
+    })
+    expect(readManifest(root).templates[0]?.starters).toEqual(['src/main.ts', 'src/pages'])
+  })
+
+  it.each(['./src', 'src/', '/src', '../src', '..', '.', '', 'src/*.vue', String.raw`src\main.ts`])(
+    'starters 里写了 %j：报错说明怎么写',
+    (starter) => {
+      const app = { description: 'x', layers: [], starters: [starter] }
+      const root = templateRepository({
+        ...BASIC_REPO,
+        'templates.json': { schemaVersion: 1, templates: { app } },
+      })
+      expect(() => readManifest(root)).toThrow(/改成相对项目根目录的文件或目录/u)
+    },
+  )
 
   it('没写 description 时报错', () => {
     const manifest = { schemaVersion: 1, templates: { app: { layers: [] } } }

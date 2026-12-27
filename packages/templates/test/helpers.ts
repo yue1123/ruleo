@@ -67,6 +67,7 @@ export const BASIC_TEMPLATE: Template = {
   name: 'app',
   description: '测试应用',
   layers: ['base', 'lint'],
+  starters: [],
 }
 
 /** 建模板仓库；`shouldCommit` 为真时 git init 并提交到 main */

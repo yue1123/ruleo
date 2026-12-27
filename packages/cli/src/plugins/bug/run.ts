@@ -4,9 +4,9 @@ import type { BugOptions, bugArguments } from './index.ts'
 import type { Issue, Prefilled, NewIssuePage } from './issue.ts'
 import type { Result, Context, Terminal, BugRecord } from '../../index.ts'
 
-import { defineRun } from '../../index.ts'
+import { openInBrowser } from './system.ts'
 import { newIssuePage, composeIssue } from './issue.ts'
-import { openInBrowser, copyToClipboard } from './system.ts'
+import { defineRun, copyToClipboard } from '../../index.ts'
 
 /** 取消（Esc、Ctrl+C）：和在 shell 里按 Ctrl+C 一样以 130 退出，什么都不输出 */
 const CANCELLED: Result = { ok: false, exitCode: 130 }

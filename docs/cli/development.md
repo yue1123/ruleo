@@ -56,6 +56,7 @@ packages/cli/
 │   │   ├── command.ts      # Result、Issue、run 模块的形状
 │   │   ├── plugin.ts       # 插件和配置的形状，definePlugin 检查声明用的类型
 │   │   ├── errors.ts       # UsageError
+│   │   ├── clipboard.ts    # 复制到剪贴板（pbcopy、clip、wl-copy、xclip、OSC 52），bug 和 upgrade-template 用
 │   │   ├── guards.ts、compare.ts、suggest.ts、display-width.ts、secrets.ts  # 内核和插件都要用的小工具，见「插件 API」
 │   │   └── define.ts       # defineConfig、definePlugin、defineArguments、defineRun
 │   ├── core/               # 内核：按执行顺序 config → registry → command-line → run → output
@@ -176,7 +177,7 @@ packages/cli/
 │       │   ├── index.ts        # 声明；选项 copy / open 换掉剪贴板和浏览器（测试用）
 │       │   ├── run.ts          # 选一次报错 → 整理 → 终端前的人复制、开浏览器，其余只输出
 │       │   ├── issue.ts        # 标题和 Markdown 正文、GitHub / GitLab 预填的新建 issue 地址
-│       │   └── system.ts       # 复制到剪贴板（pbcopy、clip、wl-copy、xclip、OSC 52）、打开浏览器
+│       │   └── system.ts       # 打开浏览器
 │       └── explain/        # 还没有
 └── test/                   # 内核的用例在这一层，内置插件的在 test/<插件>/ 下
 ```

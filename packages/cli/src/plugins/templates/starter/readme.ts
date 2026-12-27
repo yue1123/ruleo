@@ -47,6 +47,7 @@ pnpm add -D vitest jsdom @testing-library/react @testing-library/dom  # React
 - 按 \`layers\` 的顺序叠加各层，最后叠加 \`templates/<模板>/\`
 - \`package.json\` 会合并，同一个键写了不同的值时报错；其他文件只能出现在一处
 - 新增模板：建 \`templates/<模板>/\`，在 \`templates.json\` 里登记。新增层也一样，建 \`layers/<层>/\` 再写进模板的 \`layers\`
+- \`starters\` 是起始代码：生成以后归项目的文件和目录。项目改过以后，\`ruleo upgrade-template\` 就不再动它们；以后还要靠升级修的不要写进去
 
 ## 改生成器
 
