@@ -34,6 +34,11 @@ import {
 /** 本包目录的真实路径，和 ruleo 报出来的一样（没有结尾的 /） */
 const SELF = realpathSync(PACKAGE_ROOT)
 
+/** 正在运行的版本：发版时会变，不能写死 */
+const { version: VERSION } = JSON.parse(
+  readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+) as { version: string }
+
 /** 每条命令的 run 直接写在配置里：这里测的是进程，不是插件的写法 */
 const PROCESS_PROJECT = {
   'package.json': JSON.stringify({ name: 'fixture', private: true, type: 'module' }),
@@ -234,7 +239,7 @@ export default {
     const { stdout, stderr } = runBin(project(PROCESS_PROJECT), ['ok', '--json', '--debug'])
     expect(JSON.parse(stdout)).toMatchObject({ ok: true })
     const [launch, ...trace] = stderr.split('\n')
-    expect(launch).toBe(`[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里没有装`)
+    expect(launch).toBe(`[ruleo] 用正在运行的 ruleo ${VERSION}（${SELF}）：项目里没有装`)
     expect(trace[0]).toMatch(/^\[ruleo +[\d.]+ms\] 进到内核，进程已经运行 [\d.]+ms/u)
     expect(stderr).toContain('执行 ok')
   })
@@ -516,7 +521,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     const cwd = project({ ...PROCESS_PROJECT, ...fakeRuleo() })
     const { stderr } = runBin(cwd, ['ok', '--debug'])
     expect(stderr).toBe(
-      `[ruleo] 用项目里装的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}），不用正在运行的 0.0.0（${SELF}）\n`,
+      `[ruleo] 用项目里装的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}），不用正在运行的 ${VERSION}（${SELF}）\n`,
     )
   })
 
@@ -547,7 +552,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
     const [first, second] = stderr.split('\n', 2)
     expect(first).toBe(
-      `[ruleo] 用项目里装的 ruleo 9.9.9（${other}），不用正在运行的 0.0.0（${SELF}）`,
+      `[ruleo] 用项目里装的 ruleo 9.9.9（${other}），不用正在运行的 ${VERSION}（${SELF}）`,
     )
     expect(second).toBe(
       `[ruleo] 用正在运行的 ruleo 9.9.9（${other}）：已经由 ${SELF} 交过来，不再往下交`,
@@ -559,7 +564,9 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
     linkRuleo(cwd, PACKAGE_ROOT)
     const { status, stdout, stderr } = runBin(cwd, ['ok', '--debug'])
     expect({ status, stdout }).toEqual({ status: 0, stdout: '✓ ok（p）\n' })
-    expect(stderr).toContain(`[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里装的就是这一份\n`)
+    expect(stderr).toContain(
+      `[ruleo] 用正在运行的 ruleo ${VERSION}（${SELF}）：项目里装的就是这一份\n`,
+    )
   })
 
   it.each([
@@ -616,7 +623,7 @@ describe('全局的 ruleo 交给项目里装的那一份', () => {
       expect(status).toBe(0)
       expect(stdout).toContain('用法：ruleo info')
       expect(stderr.split('\n', 1)[0]).toBe(
-        `[ruleo] 用正在运行的 ruleo 0.0.0（${SELF}）：项目里的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}）没有 info 这条命令`,
+        `[ruleo] 用正在运行的 ruleo ${VERSION}（${SELF}）：项目里的 ruleo 9.9.9（${path.join(cwd, 'node_modules/@ruleo/cli')}）没有 info 这条命令`,
       )
     })
 

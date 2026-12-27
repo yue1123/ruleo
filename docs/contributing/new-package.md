@@ -29,14 +29,26 @@ configs/xxx-config/
 ```json
 {
   "name": "@ruleo/xxx-config",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "一句话说明这个包做什么",
+  "keywords": ["xxx"],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "configs/xxx-config"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
-  "files": ["dist", "README.md"],
+  "files": ["dist", "CHANGELOG.md", "README.md"],
   "exports": {
     ".": "./src/index.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",
@@ -59,6 +71,8 @@ configs/xxx-config/
 ```
 
 - 不用在包里放 LICENSE：`pnpm pack` 会把根目录的那份带进去
+- `version` 写成和其他包现在的一样，之后由 [发版流程](./release) 统一改；`CHANGELOG.md` 也由它生成，要写进 `files`
+- `description`、`repository`（`directory` 写本包的目录）、`bugs`、`publishConfig.access` 都要写：前几项显示在 npm 页面上，`access` 不写时带 scope 的包按私有发布，会失败
 - `exports` 指向源码，仓库里不构建；`publishConfig.exports` 在发布时换成 tsdown 的产物。原因和发布方式见 [在仓库里开发：共享包的共性约束](/contributing/#constraints)
 - 运行时要用的包放 `dependencies`；包要检查的工具本身（如 `eslint`、`stylelint`）是 `peerDependencies`，同时在 `devDependencies` 里装一份给自己的测试用
 - `engines.node` 和根目录 `package.json` 写成一样的，见 [环境准备](/contributing/#setup)；只在浏览器里运行或只有 CSS 的包不写，免得限制使用方的 Node 版本（不写的包要加进 `packages/cli/test/repository.test.ts` 的 `NOT_ON_NODE`，否则那个测试会要求写上）
@@ -66,7 +80,7 @@ configs/xxx-config/
 - `devDependencies` 里用 `workspace:*` 引用 `@ruleo/eslint-config` 和 `@ruleo/ts-config`
 - `typecheck`、`lint`、`test` 这三个脚本名不要改：根目录的 `turbo.json` 按这些名字定义任务，`pnpm verify` 才会跑到；提交时的 Git hooks 也按 `typecheck` 这个名字找，没有的包会被悄悄跳过（见 [Git hooks 规则参考](/reference/git-hooks/rules)）
 
-上面三条（`engines.node`、`typescript` 的版本、`typecheck` 脚本）由 `packages/cli/test/repository.test.ts` 检查，漏了 `pnpm verify` 会失败。
+上面这几条（发布信息、`engines.node`、`typescript` 的版本、`typecheck` 脚本）由 `packages/cli/test/repository.test.ts` 检查，漏了 `pnpm verify` 会失败。
 
 ## 3. 工具配置 {#tool-configs}
 
@@ -117,7 +131,7 @@ pnpm ruleo turbo-discover
 
 ## 7. README 和文档站 {#docs}
 
-- **README.md** 写成速查：开头一句话说明是什么，写明「本文只是速查」并指向文档站；然后是安装、最小配置、选项表
+- **README.md** 写成速查：开头一句话说明是什么，写明「本文只是速查」并指向文档站；然后是安装、最小配置、选项表。链接写成 `https://github.com/yue1123/ruleo/blob/main/…` 的完整地址，npm 页面上打不开相对链接
 - **文档站** 按 [写文档与架构决策](./docs#where) 的分类放：
   - 指南 `docs/guide/<包>/`：概览（先展示生成的项目里那份配置）、处理报错、定制、常见问题、接入，按需取舍，写法见 [指南怎么写](./docs#guide-style)
   - 参考 `docs/reference/<包>/`：规则、预设、选项
@@ -130,4 +144,5 @@ pnpm ruleo turbo-discover
 ## 8. 收尾 {#finish}
 
 - 需要 agent 遵守的约定：能做成检查的做成检查，报错里写清怎么改；做不成的写进这个包的维护页（`docs/contributing/`）。不给包单独写 `CLAUDE.md`：对照实验里它没有让 agent 做得更好（只有会在使用者机器上执行东西、改使用者文件的 `ai`、`generate`、`completion` 插件留着安全告诫）。根目录的 `CLAUDE.md` 只放对所有包都适用、检查又查不出来的
+- 写一份变更说明（`pnpm changeset`），并到 npm 上占位、登记可信发布者，见 [发版：首次发布](./release#first)
 - 运行 `pnpm verify`，全部通过

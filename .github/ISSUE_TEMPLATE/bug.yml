@@ -1,0 +1,44 @@
+name: Bug 报告
+description: 规则误报、命令出错、文档和实际不一致
+labels: [bug]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: 哪个包
+      options:
+        - '@ruleo/cli'
+        - '@ruleo/create'
+        - '@ruleo/depcruise-config'
+        - '@ruleo/eslint-config'
+        - '@ruleo/frame'
+        - '@ruleo/lefthook-config'
+        - '@ruleo/stylelint-config'
+        - '@ruleo/tailwind-utilities'
+        - '@ruleo/ts-config'
+        - '@ruleo/vite-config'
+        - 文档
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你在做什么，期望看到什么，实际看到了什么。报错请贴完整的输出
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 怎么复现
+      description: 最小的代码和配置，或者一个能复现的仓库
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 包的版本、Node 版本、包管理器和版本、操作系统
+    validations:
+      required: true

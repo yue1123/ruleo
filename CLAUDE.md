@@ -29,7 +29,7 @@
 - `lint:fix` 会把标识符里的缩写改成全称，改出 `arguments_` 这种名字时手动换成有意义的
 - 应用内用 `@/` 引用 `src/`，跨包用 `@ruleo/xxx`，不用相对路径跨包
 - 测试：`configs/*`、`packages/*` 放各包的 `test/`；`playground/` 里放源文件旁边的 `__tests__/`（`src/` 里平铺的测试 lint 会报），测试配置写在 `vite.config.ts`，不另建 `vitest.config.ts`
-- 发布必须用 `pnpm publish`：npm 不认 `publishConfig.exports`
+- 改动影响使用共享包的人时，加一份变更说明 `.changeset/<名字>.md`，写法见 `docs/contributing/release.md`；版本号和 `CHANGELOG.md` 由 CI 改，不要手动改，也不要在本机发布
 
 ## 文档
 

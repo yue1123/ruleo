@@ -1,18 +1,35 @@
 {
   "name": "@ruleo/frame",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "逐帧执行的调度器：每帧先读 DOM、再计算、最后写 DOM，接口与 Motion 的 frame 一致",
+  "keywords": [
+    "requestanimationframe",
+    "animation",
+    "frame",
+    "scheduler"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "packages/frame"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
+    "CHANGELOG.md",
     "README.md"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",

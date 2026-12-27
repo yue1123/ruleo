@@ -1,11 +1,28 @@
 {
   "name": "@ruleo/cli",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "ruleo：项目里常用的检查和说明收进一个命令，内置功能和团队的命令都用插件实现",
+  "keywords": [
+    "cli",
+    "monorepo",
+    "turborepo",
+    "pnpm",
+    "ai-agents"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
   "files": [
     "dist",
+    "CHANGELOG.md",
     "README.md"
   ],
   "bin": {
@@ -18,6 +35,7 @@
     "./testing": "./src/testing.ts"
   },
   "publishConfig": {
+    "access": "public",
     "bin": {
       "ruleo": "./dist/bin.mjs",
       "ru": "./dist/bin.mjs"

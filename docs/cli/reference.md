@@ -793,7 +793,7 @@ export default defineConfig({
 | `names.<生成器>.description` | 必填。名字不符合时写在报错里，也显示在生成器列表里                                                      |
 | `names.<生成器>.example`     | 代替模板仓库给的例子。模板的例子不符合项目规则时必须写，因为 agent 会照着例子写                         |
 
-没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 创建项目时写上的 [`template.source`](/reference/create#provenance)（连同它的 `ref`）→ 默认的模板仓库（还没有定，走到这一步报 `GENERATE_NO_SOURCE`）。所以用 `ruleo create` 创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里的 `ref` 都不用。
+没写 `--source` 时，模板仓库按顺序取第一个有的：`ruleo.config.ts` 的 `generate.source`（连同 `generate.ref`）→ 创建项目时写上的 [`template.source`](/reference/create#provenance)（连同它的 `ref`）→ 默认的模板仓库 `https://github.com/yue1123/ruleo-templates.git`。`template` 里只有模板名、没有 `source` 时（创建时地址里带着密码就不会写）报 `GENERATE_NO_SOURCE`，不用默认的，免得悄悄拉错。所以用 `ruleo create` 创建的项目，不配置也能直接 `ruleo generate`。每一处的 `ref` 只配它自己的地址：写了 `--source` 时配置里的 `ref` 都不用。
 
 私有仓库优先用本机的 SSH key 或 git 凭据，不用把密码写进地址；写了的话，输出、报错和 `--json` 里都换成 `***`，`ruleo create` 也不会把这样的地址写进 `ruleo.config.ts`。
 
@@ -1463,10 +1463,6 @@ ruleo changelog --since 1.2.0    # 1.2.0 以后的各个版本，新的在前
 
 更新以后先运行它也可以，没看到的版本，日志照样会在下一条命令后面显示。
 
-::: warning 发版流程还没定
-现在发布的包里还没有 `CHANGELOG.md`，更新以后只会显示版本号。日志怎么生成见 [TODO：发版流程收进 CLI](/todo#release)。
-:::
-
 ## completion {#completion}
 
 装上 shell 的命令补全。怎么装、装完怎么用见 [安装：命令补全](./install#completion)。
@@ -1602,7 +1598,7 @@ ruleo bug --last   # 直接用最近的一条
 | `TEMPLATES_TARGET_UNAVAILABLE`                                           | `templates init`：目标目录不是空的，或者是一个文件                                                                                                                                                         |
 | `TEMPLATES_EMPTY_OPTION`、`TEMPLATES_PATCH_UNSUPPORTED`                  | `templates init`：目录写成了空的；写了 `--patch`，它只能真的新建                                                                                                                                           |
 | `TEMPLATES_GIT_MISSING`、`TEMPLATES_WRITE_FAILED`                        | `templates init`：没装 git；写文件或 `git init` 失败                                                                                                                                                       |
-| `GENERATE_NO_SOURCE`                                                     | `generate`：没有配置模板仓库，也没写 `--source`                                                                                                                                                            |
+| `GENERATE_NO_SOURCE`                                                     | `generate`：`ruleo.config.ts` 的 `template` 里没有 `source`，也没有配置 `generate.source`、没写 `--source`                                                                                                 |
 | `GENERATE_FETCH_FAILED`                                                  | `generate`：拉取模板仓库失败                                                                                                                                                                               |
 | `GENERATE_CONFIG_INVALID`                                                | `generate`：`generate.names` 和模板仓库对不上                                                                                                                                                              |
 | `GENERATE_MANIFEST_INVALID`                                              | `generate`：模板仓库的 `generators.json` 缺失或写错                                                                                                                                                        |

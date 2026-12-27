@@ -215,8 +215,4 @@ if (value == 1) {
 
 ## 发布 {#publish}
 
-```sh
-pnpm --filter @ruleo/eslint-config publish
-```
-
-必须用 `pnpm publish`，`prepack` 会自动构建，原因见 [在仓库里开发：发布](/contributing/#publish)。本包里相对包自身定位的路径是 `OXLINT_CONFIG_PATH`，不要改成写死使用方的路径。
+由 CI 发布，见 [发版](./release)。打包时 `prepack` 会自动构建，要满足的条件见 [在仓库里开发：发布](/contributing/#publish)。本包里相对包自身定位的路径是 `OXLINT_CONFIG_PATH`，不要改成写死使用方的路径。

@@ -1,17 +1,32 @@
 {
   "name": "@ruleo/templates",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "模板仓库的读取和组合：拉取、读 templates.json、按层组合、写入新项目。ruleo create / generate 和 create-ruleo 共用",
+  "keywords": [
+    "template",
+    "scaffold"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "packages/templates"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
   "files": [
     "dist",
+    "CHANGELOG.md",
     "README.md"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",

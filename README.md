@@ -61,7 +61,7 @@ pnpm docs:dev        # 在本机打开文档站
 node <仓库路径>/packages/cli/src/bin.ts info
 ```
 
-用模板创建项目要有模板仓库，它还没有公开。
+用模板创建项目时默认从 [ruleo-templates](https://github.com/yue1123/ruleo-templates) 拉取，它会和 `@ruleo/*` 一起公开；在那之前用 `--source` 指定模板仓库的地址或本地目录。
 
 ## 文档
 
@@ -74,7 +74,7 @@ node <仓库路径>/packages/cli/src/bin.ts info
 
 ## 参与开发
 
-改完代码运行 `pnpm verify`，它会跑完类型检查、lint、依赖检查、Knip 和测试。提交信息用 [Conventional Commits](https://www.conventionalcommits.org/)。仓库结构和各个包的维护说明见 [在仓库里开发](docs/contributing/index.md)。
+怎么提 issue、怎么提交改动见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题见 [SECURITY.md](SECURITY.md)。仓库结构和各个包的维护说明见 [在仓库里开发](docs/contributing/index.md)。
 
 ## 许可证
 

@@ -311,6 +311,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Monorepo：pnpm + Turborepo', link: '/design/decisions/monorepo' },
       { text: '依赖的供应链防护', link: '/design/decisions/supply-chain' },
+      { text: '发版：Changesets + 可信发布', link: '/design/decisions/release' },
       { text: 'turbo 配置：发现程序', link: '/design/decisions/turbo-discover' },
       { text: '创建项目：独立模板仓库', link: '/design/decisions/create' },
       { text: 'TypeScript 配置', link: '/design/decisions/typescript' },
@@ -318,7 +319,7 @@ const DESIGN_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: 'Tailwind 工具类', link: '/design/decisions/tailwind-utilities' },
       { text: '多语言图片：生成 CSS 变量', link: '/design/decisions/i18n-images' },
       { text: '文档站：VitePress', link: '/design/decisions/docs-site' },
-      { text: '包列表：构建时从 GitLab 拉取', link: '/design/decisions/packages-page' },
+      { text: '包列表：构建时从 npm 拉取', link: '/design/decisions/packages-page' },
     ],
   },
   {
@@ -363,6 +364,7 @@ const CONTRIBUTING_SIDEBAR: DefaultTheme.SidebarItem[] = [
       { text: '在仓库里开发', link: '/contributing/' },
       { text: '新增一个共享包', link: '/contributing/new-package' },
       { text: '写文档与架构决策', link: '/contributing/docs' },
+      { text: '发版', link: '/contributing/release' },
     ],
   },
   {

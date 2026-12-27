@@ -6,6 +6,7 @@
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Monorepo](./monorepo)                  | pnpm workspace + Turborepo；验证用的应用放 `playground/`，配置预设放 `configs/`，命令行工具和运行时包放 `packages/`                                                                            |
 | [供应链防护](./supply-chain)            | pnpm 自带的 `minimumReleaseAge`（只装发布满 1 天的版本）+ `strictDepBuilds`（安装脚本要明确允许或忽略），配置文件纳入 `risky-paths`                                                            |
+| [发版](./release)                       | （试验中）Changesets 管版本和更新日志，所有包共用一个版本号；合并「发布」PR 后由 CI 用 npm 可信发布发出，不存 token                                                                            |
 | [CLI 与 skill](./cli-skills)            | （提议中）检查脚本收进一个 CLI，`--help` 是用法的唯一来源；skill 只沉淀何时用、按什么流程用                                                                                                    |
 | [ruleo CLI](./ruleo-cli)                | （试验中）常用功能收进 `@ruleo/cli`（`pnpm ruleo <命令>`），输出以 agent 为先；团队在 `ruleo.config.ts` 里注册插件，可以加命令、往内置命令里加子命令，但不能改动内置功能；内置功能也用插件实现 |
 | [turbo 配置](./turbo-discover)          | `turbo-discover` 按脚本实际做的事给建议、检查配错，不生成 turbo.json，是 `@ruleo/cli` 的内置插件                                                                                               |
@@ -27,7 +28,7 @@
 | [数据请求和工具库](./data-libraries)    | 模板固定用 TanStack Query、MSW（`src/mocks/`，开发和测试共用）、es-toolkit；用法由 lint 和依赖检查固定                                                                                         |
 | [请求层](./http-layer)                  | 生成的项目里请求层是本地 workspace 包 `packages/http`（`@local/http`，基于 ky），只放机制，项目相关的配置由应用注入；重试只在 TanStack Query；依赖检查的 `httpPackage` 固定边界                |
 | [文档站](./docs-site)                   | VitePress                                                                                                                                                                                      |
-| [包列表](./packages-page)               | 构建时从 GitLab 拉取，描述和 README 读自 tarball，浏览器不请求 GitLab                                                                                                                          |
+| [包列表](./packages-page)               | 构建时从 npm 拉取，描述和 README 读自 tarball，浏览器不请求 npm                                                                                                                                |
 | [Git hooks](./git-hooks)                | lefthook，规则在 `@ruleo/lefthook-config`；pre-commit 检查暂存文件和受影响包的类型，`pnpm install` 后经 `prepare` 自动安装                                                                     |
 
 ## 新增一篇决策 {#write}

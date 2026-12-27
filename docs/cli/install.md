@@ -192,19 +192,15 @@ ruleo 按安装路径认是谁装的，怎么认见 [参考：self-update](./ref
 检查放在后台，结果下一次运行才用得上。ruleo 的命令大多几十毫秒就结束，等网络的话，每天总有一条命令会突然慢一秒。见 [决策](/design/decisions/ruleo-cli#revision-update)。
 :::
 
-::: warning 发版流程还没定
-现在发布的包里还没有更新日志，更新以后只会显示版本号。见 [TODO：发版流程收进 CLI](/todo#release)。
-:::
-
 ## 私有源和仓库要连 VPN 时 {#vpn}
 
 ruleo 自己不发网络请求，要联网的都交给 pnpm 和 git，代理按它们自己的配置（`.npmrc`、git 的 `http.proxy`）。会联网的只有这几处：
 
-| 什么时候                                                            | 连哪里                                           | 用什么     |
-| ------------------------------------------------------------------- | ------------------------------------------------ | ---------- |
-| 安装、`self-update`、后台查新版本                                   | `.npmrc` 里的源（`registry`、`@ruleo:registry`） | pnpm / npm |
-| `ai init`、`pull`、`pin`、`unpin`、`push`，以及会话开始时的自动同步 | 团队仓库（`ruleo ai status` 的「团队仓库」一行） | git        |
-| `create`、`generate`、`upgrade-template`、后台查模板的更新          | 模板仓库（`--source` 或 `generate.source`）      | git        |
+| 什么时候                                                            | 连哪里                                                              | 用什么     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
+| 安装、`self-update`、后台查新版本                                   | `.npmrc` 里的源（`registry`、`@ruleo:registry`）                    | pnpm / npm |
+| `ai init`、`pull`、`pin`、`unpin`、`push`，以及会话开始时的自动同步 | 团队仓库（`ruleo ai status` 的「团队仓库」一行）                    | git        |
+| `create`、`generate`、`upgrade-template`、后台查模板的更新          | 模板仓库（没写 `--source`、没配置时是 GitHub 上的 ruleo-templates） | git        |
 
 私有源、公司的 GitLab 只能在 VPN 里访问时，没连 VPN 就连不上：域名解析不了，或者一直等到超时。ruleo 认出是连不上时，报错的第一行会这样说（git 的原文接在后面）：
 

@@ -1,6 +1,6 @@
 /**
  * 整个仓库要保持一致、又没有哪个工具会查的几件事：各包的 Node 范围和 TypeScript 版本、typecheck 脚本、
- * @ruleo/ts-config 各预设的 tsBuildInfoFile。放在这个包里只因为它已经有读别的包的测试（agent-variables.test.ts）。
+ * @ruleo/ts-config 各预设的 tsBuildInfoFile、要发布的包的发布信息。放在这个包里只因为它已经有读别的包的测试（agent-variables.test.ts）。
  *
  * 读到的文件都列在本包 turbo.json 的 test inputs 里：这里新读一个文件要加进去，否则缓存命中时不会重跑。
  */
@@ -14,6 +14,13 @@ import { PACKAGE_ROOT } from './helpers.ts'
 const ROOT = path.join(PACKAGE_ROOT, '../..')
 
 interface Manifest {
+  version?: string
+  private?: boolean
+  files?: string[]
+  description?: string
+  repository?: { url?: string; directory?: string }
+  bugs?: { url?: string }
+  publishConfig?: { access?: string }
   engines?: { node?: string }
   scripts?: Record<string, string>
   devDependencies?: Record<string, string>
@@ -94,6 +101,79 @@ describe('engines.node：各包和根目录 package.json 写成一样的', () =>
       read(file).includes(expected ?? ''),
       `${file} 里的 Node 范围和根目录 package.json 的 engines.node（"${expected}"）不一样了：改成一样的，连带解释范围的文字`,
     ).toBe(true)
+  })
+})
+
+describe('发布信息：npm 页面上的说明和链接，漏了要等发布以后才看得到', () => {
+  const REPOSITORY = 'https://github.com/yue1123/ruleo'
+  const shared = packages.filter(
+    ({ directory, manifest }) =>
+      /^(?:configs|packages)\//u.test(directory) && manifest.private !== true,
+  )
+
+  it.each(shared)('$directory', ({ directory, manifest }) => {
+    const file = `${directory}/package.json`
+    expect(manifest.description, `给 ${file} 写 description：一句话说明这个包做什么`).toBeTypeOf(
+      'string',
+    )
+    expect(
+      manifest.publishConfig?.access,
+      `在 ${file} 的 publishConfig 里写 "access": "public"：带 scope 的包默认按私有发布，会失败`,
+    ).toBe('public')
+    expect(
+      manifest.repository,
+      `${file} 的 repository 写成仓库地址加本包的目录：从 CI 发布时 npm 会核对它和实际的仓库是否一致`,
+    ).toEqual({ type: 'git', url: `git+${REPOSITORY}.git`, directory })
+    expect(
+      manifest.files,
+      `在 ${file} 的 files 里加上 "CHANGELOG.md"：npm 不会自动带上更新日志`,
+    ).toContain('CHANGELOG.md')
+    expect(manifest.bugs?.url, `${file} 的 bugs.url 写成 ${REPOSITORY}/issues`).toBe(
+      `${REPOSITORY}/issues`,
+    )
+  })
+
+  it.each(shared)('$directory 的 README 没有相对链接', ({ directory }) => {
+    const file = `${directory}/README.md`
+    expect(existsSync(path.join(ROOT, file)), `加一份 ${file}：npm 页面显示的就是它`).toBe(true)
+    const relative = Array.from(
+      read(file).matchAll(/\]\((?!https?:|#)([^)]+)\)/gu),
+      ([, href]) => href,
+    )
+    expect(
+      relative,
+      `${file} 里的这些链接改成 ${REPOSITORY}/blob/main/… 的完整地址：npm 页面上没有仓库里的其他文件`,
+    ).toEqual([])
+  })
+})
+
+describe('版本：所有要发布的包一起升，1.0 之前不写 major', () => {
+  const shared = packages.filter(
+    ({ directory, manifest }) =>
+      /^(?:configs|packages)\//u.test(directory) && manifest.private !== true,
+  )
+
+  it('版本号都一样', () => {
+    const versions = [...new Set(shared.map(({ manifest }) => manifest.version))]
+    expect(
+      versions,
+      '各包的 version 改成一样的：版本号由 pnpm changeset version 统一改，不要手动改（.changeset/config.json 的 fixed）',
+    ).toHaveLength(1)
+  })
+
+  const changesets = readdirSync(path.join(ROOT, '.changeset')).filter(
+    (file) => file.endsWith('.md') && file !== 'README.md',
+  )
+
+  // 准备发 1.0 时删掉这一条
+  it('变更说明里没有 major', () => {
+    const major = changesets.filter((file) =>
+      /^---\n[\s\S]*?: major\n[\s\S]*?---/u.test(read(`.changeset/${file}`)),
+    )
+    expect(
+      major,
+      '把 .changeset/ 里这几个文件的 major 改成 minor：0.x 时写 major 会直接发成 1.0.0，不兼容的改动在 1.0 之前也是升 minor',
+    ).toEqual([])
   })
 })
 

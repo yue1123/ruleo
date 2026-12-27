@@ -2,7 +2,7 @@
 
 共享的 Git hooks 配置（[lefthook](https://lefthook.dev)）。`git commit` 时只检查暂存的文件：能自动修复的直接修好，修不了的告诉你下一步做什么；`git push` 时检查有没有合并提交。完整的检查不在 hooks 里跑，交给 CI。
 
-本文只是速查。完整的文档在文档站的「Git hooks」，源文件在仓库的 [`docs/guide/git-hooks/`](../../docs/guide/git-hooks/index.md)，本地用 `pnpm docs:dev` 查看。
+本文只是速查。完整的文档在文档站的「Git hooks」，源文件在仓库的 [`docs/guide/git-hooks/`](https://github.com/yue1123/ruleo/blob/main/docs/guide/git-hooks/index.md)，本地用 `pnpm docs:dev` 查看。
 
 ## 使用
 
@@ -23,9 +23,9 @@
 
 3. 在根 `package.json` 加 `"prepare": "lefthook install && git config pull.rebase true"`（后半段让 `git pull` 不产生合并提交），再执行一次 `pnpm install`。
 
-4. 在 GitHub / GitLab 上限制合并方式：`linear-history` 能被 `--no-verify` 跳过，见 [保持提交历史是一条直线](../../docs/guide/git-hooks/linear-history.md)。
+4. 在 GitHub / GitLab 上限制合并方式：`linear-history` 能被 `--no-verify` 跳过，见 [保持提交历史是一条直线](https://github.com/yue1123/ruleo/blob/main/docs/guide/git-hooks/linear-history.md)。
 
-每一步的说明和注意事项见 [接入项目](../../docs/guide/git-hooks/setup.md)。
+每一步的说明和注意事项见 [接入项目](https://github.com/yue1123/ruleo/blob/main/docs/guide/git-hooks/setup.md)。
 
 ## 规则
 
@@ -46,7 +46,7 @@
 | `commit-no-co-author`      | commit-msg | 不加 `Co-Authored-By` 等署名行                                                     | `src/scripts/commit-no-co-author.sh`  | 否       |
 | `linear-history`           | pre-push   | 要推送的提交里不能有合并提交，历史保持一条直线（原来就有的不报）                   | `src/scripts/linear-history.sh`       | 否       |
 
-pre-commit 的规则按上表顺序执行，前面失败就停止。每条规则的细节见 [规则参考](../../docs/reference/git-hooks/rules.md)。
+pre-commit 的规则按上表顺序执行，前面失败就停止。每条规则的细节见 [规则参考](https://github.com/yue1123/ruleo/blob/main/docs/reference/git-hooks/rules.md)。
 
 其他文件：
 
@@ -67,7 +67,7 @@ pre-push:
   exclude_tags: [linear-history]
 ```
 
-排除文件、加项目自己的规则和关键路径，见 [配置与定制](../../docs/guide/git-hooks/configuration.md)。
+排除文件、加项目自己的规则和关键路径，见 [配置与定制](https://github.com/yue1123/ruleo/blob/main/docs/guide/git-hooks/configuration.md)。
 
 ## AI agent
 
@@ -77,7 +77,7 @@ agent 的提交改动了关键配置时会被 `risky-paths` 拦下（仓库的�
 sh node_modules/@ruleo/lefthook-config/src/scripts/risky-paths.sh approve
 ```
 
-完整的流程见 [与 AI agent 协作](../../docs/guide/git-hooks/ai-agents.md)。
+完整的流程见 [与 AI agent 协作](https://github.com/yue1123/ruleo/blob/main/docs/guide/git-hooks/ai-agents.md)。
 
 `risky-paths` 只能拦下提交进仓库的改动：lefthook 会读没有提交的个人配置（如加进 `.gitignore` 的 `lefthook-local.yml`）和环境变量 `LEFTHOOK_CONFIG` 指定的配置，它们放在磁盘上就能改写或关掉 hooks，pre-commit 拦不住。完整的检查靠 CI。
 
@@ -89,4 +89,4 @@ pnpm exec lefthook dump                                # 查看合并后的完�
 pnpm exec lefthook run pre-commit --no-auto-install    # 手动触发 pre-commit
 ```
 
-新增或修改规则的步骤、脚本约定和测试写法，见 [编写与测试规则](../../docs/contributing/git-hooks.md)。
+新增或修改规则的步骤、脚本约定和测试写法，见 [编写与测试规则](https://github.com/yue1123/ruleo/blob/main/docs/contributing/git-hooks.md)。

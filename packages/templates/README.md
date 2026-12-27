@@ -1,6 +1,6 @@
 # @ruleo/templates
 
-模板仓库的读取和组合：拉取模板仓库（git 或本地工作区）、读 `templates.json`、按层组合、写入新项目并记下来源、`git init`。给 `ruleo create`（`pnpm create @ruleo`）和 `ruleo generate` 用，自己没有命令行。为什么这样设计，见文档站的「架构决策 → 创建项目」（源文件 [`docs/design/decisions/create.md`](../../docs/design/decisions/create.md)），维护说明见 [`docs/contributing/create.md`](../../docs/contributing/create.md)。
+读取和组合模板的代码，模板本身在 [ruleo-templates](https://github.com/yue1123/ruleo-templates) 仓库。模板仓库的读取和组合：拉取模板仓库（git 或本地工作区）、读 `templates.json`、按层组合、写入新项目并记下来源、`git init`。给 `ruleo create`（`pnpm create @ruleo`）和 `ruleo generate` 用，自己没有命令行。为什么这样设计，见文档站的「架构决策 → 创建项目」（源文件 [`docs/design/decisions/create.md`](https://github.com/yue1123/ruleo/blob/main/docs/design/decisions/create.md)），维护说明见 [`docs/contributing/create.md`](https://github.com/yue1123/ruleo/blob/main/docs/contributing/create.md)。
 
 | 导出                                                                    | 做什么                                                                                                       |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

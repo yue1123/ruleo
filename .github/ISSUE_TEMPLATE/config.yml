@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全问题
+    url: https://github.com/yue1123/ruleo/security/advisories/new
+    about: 不要开公开的 issue，用私密的漏洞报告提交

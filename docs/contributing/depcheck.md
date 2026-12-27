@@ -142,10 +142,6 @@ rules: [
 
 ## 发布 {#publish}
 
-```sh
-pnpm --filter @ruleo/depcruise-config publish
-```
-
-必须用 `pnpm publish`，`prepack` 会自动构建，原因见 [在仓库里开发：发布](/contributing/#publish)。
+由 CI 发布，见 [发版](./release)。打包时 `prepack` 会自动构建，要满足的条件见 [在仓库里开发：发布](/contributing/#publish)。
 
 `test/package.test.ts` 会实际打包一次，解压后直接 import 构建产物，确认 `defineConfig` 和 `describeConfig` 的结果和源码一致。本包运行时没有依赖（dependency-cruiser 只用到类型），所以这个测试不需要联网安装。

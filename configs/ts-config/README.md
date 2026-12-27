@@ -2,7 +2,7 @@
 
 共享的 tsconfig 预设：开启 `strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax` 等严格选项，按 React / Vue / Node 分成几个现成的配置，项目里的 tsconfig 只需要 `extends` 一行。
 
-本文只是速查。完整的文档在文档站的「TypeScript 配置」，源文件在仓库的 [`docs/guide/typescript.md`](../../docs/guide/typescript.md)，每个预设的选项见 [`docs/reference/typescript.md`](../../docs/reference/typescript.md)，本地用 `pnpm docs:dev` 查看。
+本文只是速查。完整的文档在文档站的「TypeScript 配置」，源文件在仓库的 [`docs/guide/typescript.md`](https://github.com/yue1123/ruleo/blob/main/docs/guide/typescript.md)，每个预设的选项见 [`docs/reference/typescript.md`](https://github.com/yue1123/ruleo/blob/main/docs/reference/typescript.md)，本地用 `pnpm docs:dev` 查看。
 
 ## 使用
 

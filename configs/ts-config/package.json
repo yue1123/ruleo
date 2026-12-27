@@ -1,12 +1,31 @@
 {
   "name": "@ruleo/ts-config",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "共享的 tsconfig 预设：严格选项开好，按 React / Vue / Node 分成现成的配置",
+  "keywords": [
+    "tsconfig",
+    "typescript",
+    "react",
+    "vue"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "configs/ts-config"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "files": [
     "*.json",
+    "CHANGELOG.md",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"
   }

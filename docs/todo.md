@@ -19,13 +19,11 @@ kanban
     routing[路由约定抽成团队技能]
   infra[待评估：工程成熟度]
     contract[API 契约层]
-    release[发版流程收进 CLI]
     budget[体积与性能预算]
     mutation[变异测试]
     tokens[设计 token]
     reacta11y[React 无障碍规则]
   blocked[等外部条件]
-    source[填模板仓库地址]
     publish[删除发布前试用说明]
     pacer[模板预置 Pacer（等 1.0）]
 ```
@@ -74,17 +72,6 @@ kanban
 
 模板已经固定用 MSW 写接口 mock（见 [模板的数据请求和工具库](/design/decisions/data-libraries)），但 DTO 类型和 mock 数据都是手写的。有 OpenAPI 文档的项目可以由它生成 DTO 类型和 MSW 的 handlers，`api/` 层的边界再用 zod 做运行时校验，agent 就不会编造字段。依赖后端有没有 OpenAPI，属于业务选择，适合做成模板的可选层。
 
-### 发版流程收进 CLI {#release}
-
-`@ruleo/*` 以 npm 包发布，目前没有版本号和 changelog 的流程，使用方升级时不知道改了什么。
-
-使用者这一侧已经做好：ruleo 会提示新版本，更新后显示更新日志（[修订](/design/decisions/ruleo-cli#revision-update)），现在靠假的 registry 和日志验证。定发版流程时要给它两样东西：
-
-- `@ruleo/cli` 的包里带上 `CHANGELOG.md`：写进 `package.json` 的 `files`，`pnpm pack` 不会自动带上它
-- 每个版本一个一级或二级标题，以版本号开头（`## 1.3.0`，带链接和日期也行）。生成工具的格式不一样时改 `packages/cli/src/core/updates/changelog.ts`
-
-打算做成 [ruleo CLI](/design/decisions/ruleo-cli) 的一个内置插件（`pnpm ruleo release`），流程（记录变更 → 算版本号 → 生成 changelog → `pnpm publish`）由命令固定下来，用法再用 skill 交给 agent。底层用不用 Changesets，做的时候再定。发布必须用 `pnpm publish`（npm 不认 `publishConfig.exports`），这一点也由命令保证。
-
 ### 体积与性能预算 {#budget}
 
 用 size-limit、Lighthouse CI 给产物体积和性能设上限，agent 引入大依赖时能被拦下。
@@ -93,10 +80,10 @@ kanban
 
 故意往源码里改出 bug（`>=` 改成 `>`、返回值改成常量），看测试能不能发现。agent 写的测试常常只是在重复实现，覆盖率高却没测到东西，变异测试能把这类测试找出来。
 
-**结论：不急，排在发版命令之后。** 常规业务项目很少用它（慢、门槛高），所以模板不默认带；本仓库的包是给别人装的基础设施，测试又多由 agent 写，值得做，但只用轻量的做法：
+**结论：不急，等发版流程跑稳以后再做。** 常规业务项目很少用它（慢、门槛高），所以模板不默认带；本仓库的包是给别人装的基础设施，测试又多由 agent 写，值得做，但只用轻量的做法：
 
 - **工具**：[StrykerJS](https://stryker-mutator.io/)（`@stryker-mutator/core` + `vitest-runner` + `typescript-checker`），JS/TS 里基本是唯一还在维护的选择
-- **什么时候跑**：放进发版命令，只对上次发版以来改过的文件跑；有了远端 CI 后再加每月一次全量。不按周定时跑：没有 CI 就没地方跑，报告也没人看
+- **什么时候跑**：发版之前在 CI 里跑，只对上次发版以来改过的文件；再加每月一次全量。不按周定时跑，报告没人看
 - **怎么用结果**：只看这次改动里新增的存活变异体，交给 agent 补测试（补的测试要人看一眼）；总分只记趋势，不当门禁。确实杀不死的用 `// Stryker disable next-line …: 原因` 标出
 - **跑哪些包**：逻辑多、直接 import 源码做单元测试的模块，如 `create` 的 `compose.ts`、`depcruise-config` 的 `rule-settings.ts`。起子进程的端到端测试统计不到覆盖，`lefthook-config` 的逻辑在 shell 脚本里，都不适合
 - **第一步**：在 `compose.ts` 上手动跑一次，看耗时和存活变异体里真漏洞的比例，再决定后面做不做
@@ -113,7 +100,6 @@ Vue 已经随 `vue: true` 开启了无障碍规则（见 [架构决策](/design/
 
 来自 [维护 create](/contributing/create#待办)：
 
-- 模板仓库地址确定后，填进 `src/source.ts` 的 `DEFAULT_SOURCE`，同步更新 `--help` 和文档里「暂无，必填」的说明
 - `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
 
 ### 模板预置 TanStack Pacer {#pacer}

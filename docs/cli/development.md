@@ -336,7 +336,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 - 仓库里不构建：`package.json` 的 `bin` 和 `exports` 指向 `src/`。发布时 `prepack` 用 tsdown 构建到 `dist/`，`publishConfig` 把入口换成构建产物
 - **必须用 `pnpm publish`**：npm 不认 `publishConfig`，发出去的包会指向 `.ts` 源码
 - `test/build.test.ts` 把包构建到临时目录后真实运行，确认产物和源码行为一致
-- 发版流程（版本号、更新日志）还没定，见 [TODO：发版流程收进 CLI](/todo#release)。更新提示和 `self-update` 现在靠假的 registry 验证：`test/updates/release.ts`
+- 版本号和更新日志由发版流程改，不要手动改，见 [发版](/contributing/release)。更新提示和 `self-update` 靠假的 registry 验证：`test/updates/release.ts`；它们读随包发布的 `CHANGELOG.md`，换生成工具时改 `src/core/updates/changelog.ts`
 
 共享包通用的发布约束见 [在仓库里开发：发布](/contributing/#publish)。
 
@@ -347,10 +347,10 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | 字段         | 写什么                                                               | 没写时                                         |
 | ------------ | -------------------------------------------------------------------- | ---------------------------------------------- |
 | `homepage`   | 文档站的根地址，如 `https://fe.example.com/`；站内路径直接接在它后面 | 内置命令的报错不带链接（不会退回到本机的地址） |
-| `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/<组>/ruleo/issues`        | `ruleo bug` 只输出、复制内容，提示发给维护者   |
+| `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/yue1123/ruleo/issues`     | `ruleo bug` 只输出、复制内容，提示发给维护者   |
 | `repository` | 仓库地址（npm 的标准字段，ruleo 自己不读）                           | —                                              |
 
-现在文档站还没部署、仓库也还没定，三个字段都没写。部署了文档站、定了仓库以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。`bugs.url` 按域名区分 GitHub 和 GitLab（域名里有 `gitlab` 就是 GitLab），自建的托管域名里两个词都没有时，在 `src/plugins/bug/issue.ts` 的 `hostOf` 里加一条。
+`bugs.url`、`repository` 已经写好；文档站还没部署，`homepage` 没写。部署以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。`bugs.url` 按域名区分 GitHub 和 GitLab（域名里有 `gitlab` 就是 GitLab），自建的托管域名里两个词都没有时，在 `src/plugins/bug/issue.ts` 的 `hostOf` 里加一条。
 
 用例里用 `runCli` 的 `links` 给假的地址，和包里写没写无关。
 

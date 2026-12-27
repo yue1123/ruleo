@@ -2,7 +2,7 @@
 
 共享的依赖检查规则，基于 [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)：检查代码之间的引用是否符合分层约定，禁止循环依赖，并检查依赖卫生（用到的包要声明、业务代码不引用开发依赖和测试文件等）。每条规则报错时都写明了应该怎么改。
 
-本文只是速查。完整的文档在文档站的「依赖检查」，源文件在仓库的 [`docs/guide/depcheck/`](../../docs/guide/depcheck/index.md)，本地用 `pnpm docs:dev` 查看。
+本文只是速查。完整的文档在文档站的「依赖检查」，源文件在仓库的 [`docs/guide/depcheck/`](https://github.com/yue1123/ruleo/blob/main/docs/guide/depcheck/index.md)，本地用 `pnpm docs:dev` 查看。
 
 ## 使用
 
@@ -32,7 +32,7 @@
    }
    ```
 
-需要 Node 22.22.2+、24.15+ 或 26+。每一步的说明和怎么确认生效，见 [接入项目](../../docs/guide/depcheck/setup.md)。
+需要 Node 22.22.2+、24.15+ 或 26+。每一步的说明和怎么确认生效，见 [接入项目](https://github.com/yue1123/ruleo/blob/main/docs/guide/depcheck/setup.md)。
 
 ## 预设
 
@@ -55,7 +55,7 @@ router → pages → components → hooks → api / stores → types / utils
 
 其中 `http-package-only-in-api` 只在写了 `httpPackage`（请求层本地包的目录，如 `'packages/http'`）时生效。
 
-每条规则管什么、为什么、怎么改，见 [Vue 预设](../../docs/reference/depcheck/vue.md)、[React 预设](../../docs/reference/depcheck/react.md) 和 [通用规则](../../docs/reference/depcheck/common.md)。
+每条规则管什么、为什么、怎么改，见 [Vue 预设](https://github.com/yue1123/ruleo/blob/main/docs/reference/depcheck/vue.md)、[React 预设](https://github.com/yue1123/ruleo/blob/main/docs/reference/depcheck/react.md) 和 [通用规则](https://github.com/yue1123/ruleo/blob/main/docs/reference/depcheck/common.md)。
 
 ## 调整规则
 
@@ -73,7 +73,7 @@ defineConfig({
 })
 ```
 
-存量代码一时改不完，用 dependency-cruiser 的 baseline 记成已知违规，只拦新增的。写法见 [定制规则](../../docs/guide/depcheck/customize.md)。
+存量代码一时改不完，用 dependency-cruiser 的 baseline 记成已知违规，只拦新增的。写法见 [定制规则](https://github.com/yue1123/ruleo/blob/main/docs/guide/depcheck/customize.md)。
 
 ## 把配置读成数据
 
@@ -86,8 +86,8 @@ describeConfig(defineConfig({ framework: 'vue' }))
 //   conventions: [{ paths, description, rules }, …] }             分层以外的目录约定
 ```
 
-按生效的配置给出（改了 `sourceDirectory`、关了规则都算进去），只认 `defineConfig` 的返回值本身。`pnpm ruleo info` 用它拿分层表，字段见 [通用规则：describeConfig](../../docs/reference/depcheck/common.md#describe)。
+按生效的配置给出（改了 `sourceDirectory`、关了规则都算进去），只认 `defineConfig` 的返回值本身。`pnpm ruleo info` 用它拿分层表，字段见 [通用规则：describeConfig](https://github.com/yue1123/ruleo/blob/main/docs/reference/depcheck/common.md#describe)。
 
 ## 维护
 
-目录结构、怎么加规则、测试怎么写，见 [维护本包](../../docs/contributing/depcheck.md)。
+目录结构、怎么加规则、测试怎么写，见 [维护本包](https://github.com/yue1123/ruleo/blob/main/docs/contributing/depcheck.md)。

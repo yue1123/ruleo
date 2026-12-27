@@ -33,7 +33,7 @@ ruleo 是一个 pnpm workspace + Turborepo 的 monorepo（选型原因见 [架�
 
 `engines.node` 照抄依赖要求的交集，现在是 `^22.22.2 || ^24.15.0 || >=26`，由 stylelint、jsdom 等决定。升级依赖后如果 `pnpm install` 报某个依赖的 `ERR_PNPM_UNSUPPORTED_ENGINE`，说明这个范围变了：根目录和每个共享包（`frame`、`tailwind-utilities` 不在 Node 里运行，没写）的 `engines.node` 要一起改，再同步模板仓库 base 层的 `package.json` 和文档里写的版本（[快速开始](/guide/getting-started#requirements)、本页、[新增一个共享包](./new-package#package-json)）。
 
-各包之间有没有写成一样的，由 `packages/cli/test/repository.test.ts` 检查：`engines.node`、`typescript` 的版本、有 tsconfig 的包都有 `typecheck` 脚本、`@ruleo/ts-config` 各预设的 `tsBuildInfoFile` 不重名，以及上面三页文档里的 Node 范围。模板仓库不在本仓库，它那一份只能手动同步。
+各包之间有没有写成一样的，由 `packages/cli/test/repository.test.ts` 检查：`engines.node`、`typescript` 的版本、有 tsconfig 的包都有 `typecheck` 脚本、`@ruleo/ts-config` 各预设的 `tsBuildInfoFile` 不重名、要发布的包写全了发布信息，以及上面三页文档里的 Node 范围。模板仓库不在本仓库，它那一份只能手动同步。
 
 ## 常用命令 {#commands}
 
@@ -51,7 +51,7 @@ pnpm --filter @ruleo/eslint-config test # 只跑一个包的某个脚本
 
 `pnpm verify` 并行执行所有任务，某个任务失败也会跑完其余的，只输出错误。它只检查、不改文件，修复用 `lint:fix`。
 
-提交时的 Git hooks 只查这次提交的增量，完整的检查只有这条命令，改完代码要自己跑；远端 CI（`.github/workflows/verify.yml`）跑的也是它，只准备环境，检查逻辑不写进去。
+提交时的 Git hooks 只查这次提交的增量，完整的检查只有这条命令，改完代码要自己跑；远端 CI（`.github/workflows/verify.yml`）跑的也是它，在 `engines` 支持的 Node 22、24、26 上各跑一遍，另外构建一次文档站；只准备环境，检查逻辑不写进去。
 
 ## 共享包的共性约束 {#constraints}
 
@@ -74,9 +74,7 @@ tsconfig 里不要写 `baseUrl`：TypeScript 6 会报 `TS5101`，报错建议的
 
 ### 发布 {#publish}
 
-```sh
-pnpm --filter @ruleo/xxx-config publish
-```
+由 CI 发布，不在本机发：改动时写一份变更说明，合并「发布」PR 后自动发到 npm，步骤见 [发版](./release)。打包时要满足这几条：
 
 - 仓库内 `package.json` 的 `exports` 指向 `src/` 下的源码；`prepack` 会自动用 tsdown 构建 `dist/`，`publishConfig.exports` 把入口换成构建产物
 - **必须用 `pnpm publish`**：npm 不认 `publishConfig.exports`，发布出去的包会指向源码里的 `.ts` 文件，而 Node 不对 `node_modules` 里的 `.ts` 文件做类型擦除
@@ -106,4 +104,5 @@ pnpm --filter @ruleo/xxx-config publish
 ## 接着读 {#next}
 
 - 新增一个共享包：[新增一个共享包](./new-package)
+- 写变更说明、发一个版本：[发版](./release)
 - 写文档或架构决策：[写文档与架构决策](./docs)

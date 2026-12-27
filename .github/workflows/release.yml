@@ -1,0 +1,156 @@
+# 发版：有还没发布的变更说明（.changeset/*.md）时，打开或更新「发布」PR；合并它以后，检查、打包、发布到 npm、建 Release。
+# 怎么发版见 docs/contributing/release.md，为什么这样做见 docs/design/decisions/release.md。
+#
+# 发布用 npm 的可信发布（OIDC），不存 token：npm 上每个包登记了本仓库和这个文件的名字，改文件名要到 npm 上一起改。
+# 只有 publish 这个 job 有 id-token 权限，构建和测试都在别的 job 里跑，拿不到发布的身份。
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  verify:
+    # fork 里不跑
+    if: github.repository == 'yue1123/ruleo'
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+
+  # version：有变更说明，要更新发布 PR；publish：版本号已经改好、npm 上还没有；none：什么都不用做
+  select-mode:
+    if: github.repository == 'yue1123/ruleo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      publish-plan-artifact-id: ${{ steps.select.outputs.publish-plan-artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - id: select
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+  version:
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    # 几次提交挨得很近时排队更新，最后一次为准
+    concurrency:
+      group: release-version
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # 更新日志里要写每条变更说明是哪个提交加的
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      # 所有包一个版本号，取哪个包的都一样
+      - id: next
+        run: |
+          pnpm changeset status --output "$RUNNER_TEMP/release-plan.json"
+          version=$(node -p "require(process.env.RUNNER_TEMP + '/release-plan.json').releases[0]?.newVersion ?? ''")
+          echo "title=chore: 发布 ${version:-新版本}" >> "$GITHUB_OUTPUT"
+      - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          pr-title: ${{ steps.next.outputs.title }}
+          commit-message: ${{ steps.next.outputs.title }}
+
+  pack:
+    needs: [verify, select-mode]
+    if: needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      # 发布的内容不从缓存来：缓存可能被别的 workflow 写过
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      # 用 pnpm pack 打包：各包的 prepack 会构建，publishConfig 里的入口也在这时换上
+      - id: pack
+        uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: release-publish
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # 不写 registry-url：它会写一份要 token 的 .npmrc
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # 只要 changeset 这一个命令，不运行任何安装脚本
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # 已经在 npm 上的包会跳过：发到一半失败时，修好原因后重新运行失败的 job 就行
+      - uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          # 它会给每个包各建一个 tag 和 Release，换成下面的 github-release 一次建一个
+          create-github-releases: false
+          push-git-tags: false
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          node .github/scripts/release-notes.mts > "$RUNNER_TEMP/notes.md"
+          # 0.1.0-beta.0 这样的标成预发布，不会显示成最新的正式版
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$prerelease"

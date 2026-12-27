@@ -1,13 +1,32 @@
 {
   "name": "@ruleo/lefthook-config",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
+  "description": "共享的 Git hooks（lefthook）：提交时检查并自动修复暂存的文件，检查提交信息和关键配置的改动",
+  "keywords": [
+    "lefthook",
+    "git-hooks",
+    "conventional-commits"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "configs/lefthook-config"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
   "files": [
     "lefthook.yml",
     "src",
+    "CHANGELOG.md",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"
   },

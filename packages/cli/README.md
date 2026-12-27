@@ -1,6 +1,6 @@
 # @ruleo/cli
 
-`ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](../../docs/cli/)）：[命令一览](../../docs/cli/index.md)、[安装、卸载和更新](../../docs/cli/install.md)、[使用](../../docs/cli/usage.md)、[命令参考](../../docs/cli/reference.md)、[写一个插件](../../docs/cli/plugins.md)、[插件 API](../../docs/cli/plugin-api.md)、[开发 ruleo](../../docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](../../docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](../../docs/cli/roadmap.md)。
+`ruleo`：把项目里常用的检查和说明收进一个命令，内置功能和团队自己的命令都用插件实现。本文只是速查，正文在文档站的「CLI」栏目（源文件在 [`docs/cli/`](https://github.com/yue1123/ruleo/blob/main/docs/cli/)）：[命令一览](https://github.com/yue1123/ruleo/blob/main/docs/cli/index.md)、[安装、卸载和更新](https://github.com/yue1123/ruleo/blob/main/docs/cli/install.md)、[使用](https://github.com/yue1123/ruleo/blob/main/docs/cli/usage.md)、[命令参考](https://github.com/yue1123/ruleo/blob/main/docs/cli/reference.md)、[写一个插件](https://github.com/yue1123/ruleo/blob/main/docs/cli/plugins.md)、[插件 API](https://github.com/yue1123/ruleo/blob/main/docs/cli/plugin-api.md)、[开发 ruleo](https://github.com/yue1123/ruleo/blob/main/docs/cli/development.md)。为什么这样设计见「架构决策 → ruleo CLI」（[`docs/design/decisions/ruleo-cli.md`](https://github.com/yue1123/ruleo/blob/main/docs/design/decisions/ruleo-cli.md)），进度见 [`docs/cli/roadmap.md`](https://github.com/yue1123/ruleo/blob/main/docs/cli/roadmap.md)。
 
 > 现在有 `check`、`info`、`turbo-discover`、`run`、`deps`、`i18n`、`create`、`upgrade-template`、`generate`、`templates`、`ai`、`self-update`、`changelog`、`completion`、`bug` 十五个内置命令；`explain` 还没做，原计划的 `sync` 由 `ai` 取代。
 
@@ -23,7 +23,7 @@ pnpm ruleo run --json          # 列出根目录和各包的全部脚本
 pnpm ruleo deps                # 哪些依赖可以升、哪些不能升和为什么；update 升级
 pnpm ruleo deps catalog vue    # 把几个包都写了的 vue 提取到 pnpm-workspace.yaml 的 catalog
 pnpm ruleo i18n check --json   # 参数原样转给项目里装的 x18n（i18n 文案），--help 也是它的
-pnpm ruleo create my-app -t vue-app --source <模板仓库>  # 创建项目，和 pnpm create @ruleo 一样
+pnpm ruleo create my-app -t vue-app  # 创建项目，和 pnpm create @ruleo 一样
 pnpm ruleo upgrade-template    # 已经创建的项目跟上新的模板，--patch 只看改法
 pnpm ruleo generate list       # 列出模板仓库里的生成器（只写 generate 也一样），加 --json 给程序读
 pnpm ruleo generate new page orders/index --set title=订单  # 按生成器新建文件，--patch 只输出 git diff
@@ -139,7 +139,7 @@ export const run = defineRun<typeof previewArguments, DeployOptions>(
 - 往 `info` 里加的子命令（`subcommands: { info: { … } }`）用来把团队自己的约定告诉 agent：`text` 是给人看的那一段，`data` 是 `--json` 里的结构
 - `text` 要带颜色时看 `mode.color`：只在它是 true 时加（终端里才是），用 `node:util` 的 `styleText(…, { validateStream: false })`；管道、`--json` 和 agent 拿到的必须是纯文本
 
-插件能新增命令、往声明了 `multiple: true` 的命令里加子命令；任何重名都报错，不能替换或关闭别人的命令和子命令。插件 API 只从 `@ruleo/cli` 导出（测试入口在 `@ruleo/cli/testing`），1.0 之前是实验性的，见 [`docs/cli/plugin-api.md`](../../docs/cli/plugin-api.md)。
+插件能新增命令、往声明了 `multiple: true` 的命令里加子命令；任何重名都报错，不能替换或关闭别人的命令和子命令。插件 API 只从 `@ruleo/cli` 导出（测试入口在 `@ruleo/cli/testing`），1.0 之前是实验性的，见 [`docs/cli/plugin-api.md`](https://github.com/yue1123/ruleo/blob/main/docs/cli/plugin-api.md)。
 
 ## 测试插件
 

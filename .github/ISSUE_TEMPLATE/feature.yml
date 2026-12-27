@@ -1,0 +1,15 @@
+name: 功能建议
+description: 新规则、新命令、对现有约定的调整
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 遇到了什么问题
+      description: 先写问题，不用先想好方案。是规则的话，附上想拦下和想放行的代码
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 想要什么样的做法

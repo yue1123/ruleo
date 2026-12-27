@@ -56,13 +56,11 @@ it('等同于 ruleo create：生成项目，输出和退出码来自 ruleo', () 
 
 it('报错和 --json 也原样过去', () => {
   const cwd = temporaryDirectory()
-  const failed = runCreate(cwd, 'my-app', '--template', 'app')
+  const failed = runCreate(cwd, 'my-app', '--template', 'app', '--source', '')
   expect(failed.status).toBe(2)
-  expect(failed.stderr.split('\n', 1)[0]).toBe(
-    '加上 --source <模板仓库的 git 地址或本地目录>：ruleo.config.ts 里没有读到 generate.source，也还没有配置默认的模板仓库。',
-  )
-  const json = runCreate(cwd, '--json', 'my-app', '--template', 'app')
-  expect(JSON.parse(json.stdout)).toMatchObject({ error: { code: 'CREATE_NO_SOURCE' } })
+  expect(failed.stderr.split('\n', 1)[0]).toBe('给 --source 写上值，或去掉它：现在是空的。')
+  const json = runCreate(cwd, '--json', 'my-app', '--template', 'app', '--source', '')
+  expect(JSON.parse(json.stdout)).toMatchObject({ error: { code: 'CREATE_EMPTY_OPTION' } })
 })
 
 it('当前目录所在项目的 ruleo.config.ts 读不了时照样能建（还没 pnpm install 的仓库）', () => {

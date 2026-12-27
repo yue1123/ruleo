@@ -1,11 +1,31 @@
 {
   "name": "@ruleo/eslint-config",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
+  "description": "共享的 ESLint 配置：ESLint 为主，oxlint 先跑一批快的，支持 TypeScript、Vue、React",
+  "keywords": [
+    "eslint",
+    "eslint-config",
+    "oxlint",
+    "typescript",
+    "vue",
+    "react"
+  ],
   "license": "MIT",
+  "author": "yue1123",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yue1123/ruleo.git",
+    "directory": "configs/eslint-config"
+  },
+  "bugs": {
+    "url": "https://github.com/yue1123/ruleo/issues"
+  },
   "type": "module",
   "files": [
     "dist",
-    "oxlintrc.json"
+    "oxlintrc.json",
+    "CHANGELOG.md",
+    "README.md"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -14,6 +34,7 @@
     "./rule-catalog": "./test/rule-catalog.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",
