@@ -5,7 +5,7 @@
 Golden Path（黄金路径）是平台工程里的说法，指一条配置齐全、有人维护的推荐路线，照着走最省事。在 ruleo 里，类型、lint、样式、依赖方向、构建、提交，每一项都做成一个共享的 npm 包，项目里只留一份很薄的配置。
 
 > [!WARNING]
-> 项目还在实验阶段，写法随时可能变。`@ruleo/*` 还没有发布到 npm，现在只能克隆仓库试用，见 [试用](#试用)。
+> 项目还在 beta 阶段（`0.1.0-beta`），写法随时可能变。
 
 ## 用起来是什么样
 
@@ -54,29 +54,31 @@ error components-not-to-api: src/components/UserCard.vue → src/api/user.ts
 
 `packages/templates` 是 `create` 和 `generate` 内部用的库，不用单独安装。
 
-## 试用
+## 开始使用
 
-需要 Node 22.22.2+、24.15+ 或 26+（不支持 23、25）和 pnpm。克隆仓库后，在根目录运行：
+需要 Node 22.22.2+、24.15+ 或 26+（不支持 23、25）和 pnpm。
+
+用模板创建一个配好以上工具的项目，现在有 Vue 应用的模板 `vue-app`：
 
 ```sh
-corepack enable
+pnpm create @ruleo my-app --template vue-app
+cd my-app
 pnpm install
-pnpm ruleo --help    # 看有哪些命令
-pnpm ruleo info      # 用它看看本仓库的结构
-pnpm docs:dev        # 在本机打开文档站
+pnpm dev
 ```
 
-也可以在别的项目里直接运行仓库里的命令：
+模板放在 [ruleo-templates](https://github.com/yue1123/ruleo-templates)，每次创建时现拉。
+
+已有的项目按需安装，每个包怎么接入见 [接入已有项目](docs/guide/existing-project.md)：
 
 ```sh
-node <仓库路径>/packages/cli/src/bin.ts info
+pnpm add -D @ruleo/cli
+pnpm ruleo info      # 看看项目的结构
 ```
-
-用模板创建项目时默认从 [ruleo-templates](https://github.com/yue1123/ruleo-templates) 拉取，它会和 `@ruleo/*` 一起公开；在那之前用 `--source` 指定模板仓库的地址或本地目录。
 
 ## 文档
 
-文档站还没有部署，先用 `pnpm docs:dev` 在本机看，或者直接读 [`docs/`](docs/) 下的源文件：
+文档站：<https://yue1123.github.io/ruleo/>。也可以直接读 [`docs/`](docs/) 下的源文件：
 
 - [指南](docs/guide/index.md)：怎么接入、怎么处理报错、怎么调整规则
 - [参考](docs/reference/index.md)：每个包的规则和选项

@@ -7,10 +7,6 @@ pnpm add -D @ruleo/cli    # 装在项目里，用 pnpm ruleo <命令>
 pnpm add -g @ruleo/cli    # 全局安装，用 ruleo <命令>
 ```
 
-::: warning 共享包还没有发布
-`@ruleo/*`（包括 `@ruleo/cli`）还没有发布到包注册表，上面的命令现在装不上。现在要用，直接运行 ruleo 仓库里的源码，见 [发布之前怎么用](#before-publish)。
-:::
-
 ## 准备 {#requirements}
 
 Node 22.22.2+、24.15+ 或 26+（不支持 23、25），pnpm。装法见 [快速开始：准备](/guide/getting-started#requirements)。
@@ -100,17 +96,6 @@ pnpm dlx @ruleo/cli create my-app    # 等同 pnpm create @ruleo my-app
 ```
 
 只跑一次的事可以这样用。临时运行的没有新版本提示，要用新版本就在命令里写上版本号。
-
-### 发布之前怎么用 {#before-publish}
-
-`W` 指向 ruleo 仓库的检出，并且先在那里运行过 `pnpm install`：
-
-```sh
-W=<ruleo 仓库的路径>
-node $W/packages/cli/src/bin.ts --help
-```
-
-在任何目录都可以这样运行，效果和全局安装的 `ruleo` 一样（`self-update` 除外：它会让你用 `git pull` 更新）。要试用生成的项目里的全套共享包，见 [共享包发布之前怎么试用](/guide/create/#before-publish)。
 
 ## 卸载 {#uninstall}
 

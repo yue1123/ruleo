@@ -1,0 +1,59 @@
+# 把文档站发布到 GitHub Pages：https://yue1123.github.io/ruleo/
+# 为什么这样触发、为什么单独一个文件，见 docs/design/decisions/docs-site.md。
+name: docs
+
+on:
+  # main 上每次提交都会跑 release，等它成功了再发布：检查过了才上线，刚发到 npm 的版本也能出现在「Packages」页
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
+  # release 因为别的原因失败、又想先更新文档时，在 Actions 页面手动运行
+  workflow_dispatch:
+
+permissions: {}
+
+# 排队，不停掉正在发布的；排着的只留最新一个
+concurrency:
+  group: docs
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'yue1123/ruleo' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # workflow_run 触发时检出的是 main 最新的提交，不是触发它的那个：先后两次 release 完成的顺序反了也不会退回旧版
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # 页脚的「最后更新」读每个文件的提交时间
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

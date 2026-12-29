@@ -179,12 +179,10 @@ package.json 的 devDependencies.typescript 在层 base 和层 vitest 里写了�
 ### 1. 用本地的模板仓库生成一个项目 {#local}
 
 ```sh
-node <ruleo 路径>/packages/cli/src/bin.ts create my-app --template vue-app --source ../ruleo-templates
+pnpm create @ruleo my-app --template vue-app --source ../ruleo-templates
 ```
 
 `--source` 指向本地目录、并且不写 `--ref` 时，CLI 直接读工作区的文件，改了不用先提交；被 `.gitignore` 忽略的文件（`.env.local`、`dist/` 等）不会被复制。加上 `--ref my-branch` 则按 git 提交拉取，适合确认提交后的结果。
-
-`@ruleo/cli` 还没有发布，所以这里直接运行 ruleo 仓库里 ruleo 的源码（`pnpm create @ruleo` 运行的也是它）。给生成的项目装依赖的办法见 [共享包发布之前怎么试用](./#before-publish)。
 
 ### 2. 在生成的项目里跑通检查 {#checklist}
 

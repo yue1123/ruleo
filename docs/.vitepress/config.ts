@@ -422,6 +422,9 @@ export default defineConfig({
   lang: 'zh-CN',
   title: 'ruleo',
   description: '探索 AI 时代前端架构的实验项目：架构选型与原因',
+  // 发布在 GitHub Pages 的子路径下（.github/workflows/docs.yml）。Markdown 和导航里的链接会自动带上它，
+  // 组件里的站内链接要自己用 withBase()
+  base: '/ruleo/',
   cleanUrls: true,
   lastUpdated: true,
   head: [

@@ -8,10 +8,6 @@ pnpm create @ruleo [目录] [--template <模板>] [--source <模板仓库地址>
 
 已经装了 ruleo 的话，`pnpm ruleo create` 是同一条命令，参数、提问、报错和输出都一样：`pnpm create @ruleo` 只是把参数转给它，给还没有项目、也没装 ruleo 的时候用。
 
-::: warning 共享包还没有发布
-`@ruleo/*`（包括 `@ruleo/create` 和 `@ruleo/cli`）还没有发布到包注册表，`pnpm create @ruleo` 现在用不了。在本机试用的办法见 [共享包发布之前怎么试用](#before-publish)。
-:::
-
 ## 它做了什么 {#how}
 
 ```mermaid
@@ -147,43 +143,6 @@ CLI 不会再 `git init`，输出里多一行：
 现在只有一个模板：`vue-app`，Vue 应用（Vite + Vue Router + Pinia + TanStack Query + vue-i18n）。React 应用、工具库、组件库的模板还在规划中。
 
 所有模板都用 TypeScript，没有 JS 版本。用哪些工具由模板决定，创建时没有「不要 ESLint」这类开关，原因见 [调一条规则，不要关掉整个工具](../customize#no-switches)。
-
-## 共享包发布之前怎么试用 {#before-publish}
-
-发布之前，可以这样在本机完整试一遍。
-
-`W` 指向 ruleo 仓库里检出最新 `main` 的那份代码，并且先在那里运行过 `pnpm install`（打包时要构建）。模板和共享包的版本要对得上：模板用到共享包的新选项时，旧代码打出来的包会让生成的项目通不过类型检查。
-
-**1. 直接运行仓库里的 CLI 创建项目：**
-
-```sh
-W=<ruleo 仓库的路径>
-node $W/packages/cli/src/bin.ts create my-app -t vue-app --source <模板仓库地址或本地目录>
-cd my-app
-```
-
-`--source` 写本地目录时，用的是那个目录的工作区，包括还没提交的改动，但不包括被 `.gitignore` 忽略的文件。
-
-**2. 把项目用到的共享包打成 tarball：**
-
-```sh
-REPO_PKGS=$(node -p "const p = require('./package.json'); Object.keys({ ...p.dependencies, ...p.devDependencies }).filter((n) => n.startsWith('@ruleo/')).map((n) => n.slice(7)).join(' ')")
-REPO_PKGS="$REPO_PKGS templates"   # @ruleo/cli 依赖它，项目的 package.json 里没有写
-mkdir -p /tmp/fe-tgz && for n in $(echo $REPO_PKGS); do (cd $W/configs/$n 2>/dev/null || cd $W/packages/$n; pnpm pack --pack-destination /tmp/fe-tgz); done
-```
-
-配置预设在 `configs/` 下，运行时的包在 `packages/` 下，两处都找。列表从项目的 `package.json` 里读，模板新用到一个共享包时不用改这一步；共享包自己依赖的、同样没发布的包读不到，要像 `templates` 这样补上。
-
-**3. 用 `pnpm.overrides` 把共享包指到这些 tarball，再安装并检查：**
-
-```sh
-for n in $(echo $REPO_PKGS); do pnpm pkg set "pnpm.overrides.@ruleo/$n=file:$(ls /tmp/fe-tgz/ruleo-$n-[0-9]*.tgz)"; done
-pnpm install && pnpm verify && pnpm dev
-```
-
-::: details 不要用 `link:` 直接指向包目录
-那样依赖会从 ruleo 仓库的 `node_modules` 里解析，和发布后的情况不一样：实测 Stylelint 检查 `.vue` 时会报找不到 `postcss-html`。
-:::
 
 ## 常见问题 {#faq}
 

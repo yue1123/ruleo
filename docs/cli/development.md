@@ -350,7 +350,7 @@ argv → split（全局参数 + 命令名）→ 按声明校验 → Invocation �
 | `bugs.url`   | 仓库的 issues 页面，如 `https://github.com/yue1123/ruleo/issues`     | `ruleo bug` 只输出、复制内容，提示发给维护者   |
 | `repository` | 仓库地址（npm 的标准字段，ruleo 自己不读）                           | —                                              |
 
-`bugs.url`、`repository` 已经写好；文档站还没部署，`homepage` 没写。部署以后补上，发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。`bugs.url` 按域名区分 GitHub 和 GitLab（域名里有 `gitlab` 就是 GitLab），自建的托管域名里两个词都没有时，在 `src/plugins/bug/issue.ts` 的 `hostOf` 里加一条。
+`bugs.url`、`repository` 已经写好；文档站的地址是 `https://yue1123.github.io/ruleo/`，`homepage` 还没写，等站点上线后补上。发版之前确认一次：链接按 VitePress 的 `cleanUrls` 写成 `<homepage>/cli/reference#run`，改了文档站的 `base` 要把它算进 `homepage`。`bugs.url` 按域名区分 GitHub 和 GitLab（域名里有 `gitlab` 就是 GitLab），自建的托管域名里两个词都没有时，在 `src/plugins/bug/issue.ts` 的 `hostOf` 里加一条。
 
 用例里用 `runCli` 的 `links` 给假的地址，和包里写没写无关。
 

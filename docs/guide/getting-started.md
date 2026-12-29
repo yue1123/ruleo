@@ -45,10 +45,6 @@ pnpm 默认只对版本不符打一条警告、照样安装，结果是装好之
 
 ## 1. 创建项目 {#create}
 
-::: warning 共享包还没有发布
-`@ruleo/*`（包括 `@ruleo/create` 和 `@ruleo/cli`）还没有发布到包注册表，下面的命令现在用不了。想在本机完整试一遍，见 [共享包发布之前怎么试用](./create/#before-publish)。
-:::
-
 ```sh
 pnpm create @ruleo my-app --template vue-app
 ```
@@ -56,7 +52,7 @@ pnpm create @ruleo my-app --template vue-app
 ```
 ✓ create（create）
 
-  已创建 my-app：模板 vue-app，46 个文件
+  已创建 my-app：模板 vue-app，68 个文件
   模板来源  https://github.com/yue1123/ruleo-templates.git#main
 
   接下来

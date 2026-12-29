@@ -60,7 +60,7 @@ pnpm ruleo create [目录] [--template <模板>] [--source <地址>] [--ref <ref
 ```
 ✓ create（create）
 
-  已创建 my-app：模板 vue-app，46 个文件
+  已创建 my-app：模板 vue-app，68 个文件
   模板来源  /Users/me/ruleo-templates（工作区，包括未提交的改动，不含 .gitignore 忽略的文件）
 
   接下来

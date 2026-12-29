@@ -20,7 +20,6 @@ export const NODES: NodeView[] = [
     links: [
       { text: '快速开始', href: '/guide/getting-started' },
       { text: '创建项目的更多用法', href: '/guide/create/' },
-      { text: '共享包发布之前怎么试用', href: '/guide/create/#before-publish' },
     ],
   },
   {

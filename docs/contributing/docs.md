@@ -167,3 +167,11 @@ flowchart LR
 pnpm docs:dev     # 启动文档开发服务器
 pnpm docs:build   # 构建静态站点到 docs/.vitepress/dist
 ```
+
+站点在子路径 `/ruleo/` 下，本地预览的地址也带着它。Markdown 里的站内链接照常从 `/` 开始写，构建时会自动补上；Vue 组件里的要用 `withBase()` 包一层，否则上线后是 404，构建时查不出来。
+
+## 发布 {#deploy}
+
+合并到 `main` 以后不用管：`release` 跑成功，`.github/workflows/docs.yml` 就会构建并发布到 <https://yue1123.github.io/ruleo/>。`release` 失败时文档不会更新；想先更新文档，在 Actions 页面手动运行 `docs`。
+
+为什么等 `release`，见 [架构决策：文档站](/design/decisions/docs-site#deploy)。

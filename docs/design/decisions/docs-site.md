@@ -2,6 +2,7 @@
 
 - 状态：试验中
 - 日期：2026-11-04
+- **2026-12-29 修订**：由 CI 自动发布到 GitHub Pages，见 [修订](#deploy)
 
 ## 背景
 
@@ -24,3 +25,16 @@
 
 - 暂时选用，后续如果需要更复杂的文档能力（多版本、API 文档自动生成等）再评估。
 - 新增页面要手动更新 `config.ts` 的 sidebar。
+
+## 修订：自动发布到 GitHub Pages {#deploy}
+
+2026-12-29。仓库已经公开，文档站由 `.github/workflows/docs.yml` 发布到 <https://yue1123.github.io/ruleo/>。
+
+- **为什么用 GitHub Pages**：仓库和 CI 都在 GitHub 上，不用另外注册服务，也不用保管 token
+- **为什么等 `release` 成功后才发布，不直接在提交时发**：`release` 会先跑完整检查，没过的内容不上线；「Packages」页是构建时从 npm 拉的，等发完包再构建才有新版本。`main` 上每次提交都会跑 `release`，所以只要这一个触发条件
+- **为什么不并进 `release.yml`**：发布 Pages 的 job 需要 `id-token` 权限，而 npm 的可信发布按 `release.yml` 这个文件名放行。放在一起，就多了一个能冒名发包的 job
+
+代价：
+
+- `release` 因为和文档无关的原因失败时，文档也不更新，要修好或者手动运行 `docs`
+- 站点在子路径 `/ruleo/` 下，组件里的站内链接要用 `withBase()`。换成自己的域名时，把 `config.ts` 的 `base` 改回 `/`

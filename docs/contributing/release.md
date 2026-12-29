@@ -100,6 +100,7 @@ npm 要求包已经存在，才能授权 CI 发布，所以第一个版本（`0.
 | `.changeset/pre.json`               | 有这个文件就是在 beta 阶段                                        |
 | `.github/workflows/release.yml`     | 更新发布 PR、打包、发布、建 Release。npm 按这个文件名认，不要改名 |
 | `.github/workflows/verify.yml`      | 完整检查，发布之前也跑它                                          |
+| `.github/workflows/docs.yml`        | `release` 成功后发布文档站，见 [写文档：发布](./docs#deploy)      |
 | `.github/scripts/release-notes.mts` | 把各包的更新日志合成一份 Release 说明                             |
 
 为什么这样做，见 [架构决策：发版](/design/decisions/release)。

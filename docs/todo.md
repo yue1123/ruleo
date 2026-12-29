@@ -98,10 +98,6 @@ Vue 已经随 `vue: true` 开启了无障碍规则（见 [架构决策](/design/
 
 ## 等外部条件 {#blocked}
 
-来自 [维护 create](/contributing/create#待办)：
-
-- `@ruleo/*` 发布后，删掉 [创建项目](/guide/create/#before-publish) 里「发布之前怎么试用」一节
-
 ### 模板预置 TanStack Pacer {#pacer}
 
 [TanStack Pacer](https://tanstack.com/pacer/latest/docs/overview) 管函数什么时候执行，覆盖防抖、节流、限流、队列、批处理五种模式。每种都有同步和异步版本，状态可以订阅（`isPending`、`executionCount` 等），还提供 React / Vue 等框架的 hooks。它和模板里的 TanStack Query 是同一个生态：Query 负责取数据，Pacer 负责什么时候触发，比如防抖后的搜索词再放进 `queryKey`。
