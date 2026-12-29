@@ -5,6 +5,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/packages/tailwind-utilities/src/**"
       ]

@@ -43,6 +43,8 @@ configs/eslint-config/
 │   ├── index.ts ## 入口 defineConfig：按顺序组合各组规则
 │   ├── modules.ts ## 所有外部插件、预设都在这里引入
 │   ├── globs.ts ## 各类文件的 glob
+│   ├── gitignore.ts ## 读取项目的 .gitignore
+│   ├── ancestors.ts ## 逐级向上的目录，找 .oxlintrc.json 和仓库根目录用
 │   ├── oxlint.ts ## 查找 .oxlintrc.json、对齐 glob 的基准目录、关掉和 @eslint-react 重复的规则、处理关掉 oxlint 规则的注释
 │   ├── rule-identity.ts ## oxlint 的规则在 ESLint 一侧叫什么：测试用的对照实现，加上生产在用的等价规则表
 │   ├── cache-digest.ts ## ESLint 缓存看不到的变化算成摘要：规则读到的其他文件、本包自己的代码

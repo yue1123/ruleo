@@ -25,6 +25,12 @@ export { default as globals } from 'globals'
 export { default as configJs } from '@eslint/js'
 
 /**
+ * 把 .gitignore 转成 ESLint 的忽略
+ * @see https://eslint.org/docs/latest/use/configure/ignore#include-gitignore-files
+ */
+export { includeIgnoreFile } from 'eslint/config'
+
+/**
  * TypeScript 的解析器、规则和预设（strict 等）
  * @see https://github.com/typescript-eslint/typescript-eslint/tree/main/packages/typescript-eslint
  */

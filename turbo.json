@@ -21,6 +21,7 @@
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/configs/eslint-config/oxlintrc.json",
         "$TURBO_ROOT$/configs/eslint-config/src/**"

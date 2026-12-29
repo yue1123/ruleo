@@ -14,7 +14,7 @@ pnpm add -D eslint oxlint jiti @ruleo/eslint-config
 
 ::: details 这几个包各自的作用，monorepo 里装在哪
 
-- `eslint`（10 及以上）是必需的 peer 依赖
+- `eslint`（10.4 及以上）是必需的 peer 依赖
 - `oxlint` 是可选的 peer 依赖，不装就全部由 ESLint 执行，见 [不使用 oxlint](./oxlint#without-oxlint)
 - `jiti` 让 ESLint 能加载 TypeScript 写的 `eslint.config.ts`；配置文件写成 `eslint.config.mjs` 时不需要
 - monorepo 里 oxlint 装在仓库根目录即可，ESLint 装在每个要 lint 的包里

@@ -100,7 +100,7 @@ React 项目暂时没有无障碍规则：`eslint-plugin-jsx-a11y` 还不支持 
 
 ```mermaid
 flowchart TB
-  base[1 基础设置<br/>默认忽略的目录、tsconfigRootDir] --> rules
+  base[1 基础设置<br/>.gitignore 和默认忽略的目录、tsconfigRootDir] --> rules
   subgraph rules [2 通用规则：上表中除框架以外的分组]
     direction LR
     js[JavaScript] --> comments[注释] --> ts[TypeScript] --> more[……] --> tests[测试]

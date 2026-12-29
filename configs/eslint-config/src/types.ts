@@ -41,7 +41,7 @@ export interface Options {
    * 和内置的配置文件、`scripts/`、`.cjs` 一样，要求相对导入写明后缀（`import/extensions`）。
    */
   requireImportExtensions?: string[]
-  /** 额外忽略的 glob */
+  /** 额外忽略的 glob（.gitignore 忽略的已经默认忽略）；`!` 开头的放行 .gitignore 和本包默认忽略的 */
   ignores?: string[]
 }
 

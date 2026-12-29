@@ -35,7 +35,7 @@ export default defineConfig(
 | `react`                   | `false` | 对 `.jsx` / `.tsx` 开启 React 规则                                                                                               |
 | `tailwind`                | 不开启  | 传 `{ entryPoint }` 开启 [类名检查](../tailwind#lint)                                                                            |
 | `tanstackQuery`           | `false` | 开启 [TanStack Query 的用法检查](/reference/eslint/ruleset#tanstack-query)                                                       |
-| `ignores`                 | `[]`    | 额外忽略的 glob，见 [忽略一些文件](#ignores)                                                                                     |
+| `ignores`                 | `[]`    | `.gitignore` 以外还要忽略的 glob，见 [忽略一些文件](#ignores)                                                                    |
 | `requireImportExtensions` | `[]`    | 由 Node 直接运行的其他文件（glob），要求相对导入写明后缀，见 [规则集：按文件类型调整](/reference/eslint/ruleset#node-extensions) |
 | `oxlint`                  | `true`  | 传 `false` 时 [不使用 oxlint](./oxlint#without-oxlint)                                                                           |
 
@@ -76,7 +76,7 @@ A configuration object specifies rule "vitest/no-disabled-tests", but could not 
 
 ## 忽略一些文件 {#ignores}
 
-在选项里加一项 `ignores`：
+`.gitignore` 忽略的文件，两个工具都不检查，不用再写一遍。要提交、但不想让 ESLint 检查的文件，在选项里加一项 `ignores`：
 
 ```ts
 defineConfig({
@@ -86,7 +86,26 @@ defineConfig({
 })
 ```
 
-`node_modules`、`dist`、`coverage`，以及放 worktree 的 `.claude/worktrees` 和 `.worktrees` 等已经默认忽略。`ignores` 只对 ESLint 生效；两个工具都要忽略的，写进 `.oxlintrc.json` 的 `ignorePatterns` 就够了，ESLint 启动时会读到它。
+`node_modules`、`dist`、`coverage`，以及放 worktree 的 `.claude/worktrees` 和 `.worktrees` 等，不管 `.gitignore` 里有没有写都默认忽略。`ignores` 只对 ESLint 生效；两个工具都要忽略的，写进 `.oxlintrc.json` 的 `ignorePatterns` 就够了，ESLint 启动时会读到它。
+
+::: details git 忽略了，但想让 ESLint 检查
+在 `ignores` 里用 `!` 放行，默认忽略的 `dist` 等也能放行：
+
+```ts
+defineConfig({
+  tsconfigRootDir: import.meta.dirname,
+  ignores: ['!src/generated'],
+})
+```
+
+oxlint 不读 `ignores`，仍会跳过这些文件，由它执行的规则在这里不检查。
+
+`.gitignore` 自己的 `!` 也照常生效，但只能放行它自己忽略的，放行不了 `dist` 等默认忽略的。
+:::
+
+::: details 读哪几个 .gitignore
+从仓库根目录到 `tsconfigRootDir`，每层的都读，离得近的优先，和 git 一致，monorepo 里的子包也会用上根目录的那份。`tsconfigRootDir` 下面子目录里的 `.gitignore`、`.git/info/exclude` 和全局的 gitignore 不读。项目不在 git 仓库里时，只读 `tsconfigRootDir` 里的。
+:::
 
 ## 确认改动生效 {#check}
 

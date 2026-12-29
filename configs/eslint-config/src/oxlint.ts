@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import type { Config } from './types.ts'
 
 import { Minimatch } from './modules.ts'
+import { ancestors } from './ancestors.ts'
 import { ruleIdentity } from './rule-identity.ts'
 import { PACKAGE_DIGEST } from './cache-digest.ts'
 import { GLOB_VUE, GLOB_SOURCES } from './globs.ts'
@@ -29,14 +30,9 @@ const OXLINT_CONFIG_NAME = '.oxlintrc.json'
  * 与 oxlint 自己找配置的方式一致：在子目录里运行 oxlint 时，用的也是最近的上级配置。
  */
 export function findOxlintConfig(directory: string): string | undefined {
-  let current = path.resolve(directory)
-  for (;;) {
-    const file = path.join(current, OXLINT_CONFIG_NAME)
-    if (existsSync(file)) return file
-    const parent = path.dirname(current)
-    if (parent === current) return undefined
-    current = parent
-  }
+  return ancestors(directory)
+    .map((item) => path.join(item, OXLINT_CONFIG_NAME))
+    .find((file) => existsSync(file))
 }
 
 /**

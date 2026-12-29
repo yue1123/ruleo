@@ -3,6 +3,7 @@ import type { Config, Options } from './types.ts'
 import { vue } from './frameworks/vue.ts'
 import { GLOB_IGNORES } from './globs.ts'
 import { antfu } from './configs/antfu.ts'
+import { gitignore } from './gitignore.ts'
 import { jsdoc } from './configs/jsdoc.ts'
 import { tests } from './configs/tests.ts'
 import { query } from './frameworks/query.ts'
@@ -59,6 +60,8 @@ export function defineConfig(options: Options, ...userConfigs: Config[]): Config
     : []
 
   return [
+    // 排在本包的忽略之前：.gitignore 里的 `!` 只放行它自己忽略的，放行不了 dist 等默认忽略的
+    ...gitignore(tsconfigRootDir),
     { name: 'ruleo/ignores', ignores: [...GLOB_IGNORES, ...ignores] },
     // 显式指定 tsconfigRootDir，避免 typescript-eslint 在多包同进程时推断失败（见 Options.tsconfigRootDir）
     { name: 'ruleo/tsconfig-root-dir', languageOptions: { parserOptions: { tsconfigRootDir } } },
