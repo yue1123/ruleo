@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/eslint-config",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "共享的 ESLint 配置：ESLint 为主，oxlint 先跑一批快的，支持 TypeScript、Vue、React",
   "keywords": [
     "eslint",

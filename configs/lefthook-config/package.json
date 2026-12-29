@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/lefthook-config",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "共享的 Git hooks（lefthook）：提交时检查并自动修复暂存的文件，检查提交信息和关键配置的改动",
   "keywords": [
     "lefthook",

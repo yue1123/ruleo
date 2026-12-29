@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/templates",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "模板仓库的读取和组合：拉取、读 templates.json、按层组合、写入新项目。ruleo create / generate 和 create-ruleo 共用",
   "keywords": [
     "template",
