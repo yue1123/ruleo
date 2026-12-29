@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/cli",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "ruleo：项目里常用的检查和说明收进一个命令，内置功能和团队的命令都用插件实现",
   "keywords": [
     "cli",

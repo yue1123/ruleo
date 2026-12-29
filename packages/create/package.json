@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/create",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "pnpm create @ruleo：从模板仓库创建项目，等同于 ruleo create",
   "keywords": [
     "create",

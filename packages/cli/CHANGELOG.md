@@ -1,5 +1,13 @@
 # @ruleo/cli
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- fc05e5c: `ruleo check` 逐包运行的脚本被信号杀死（比如内存不够）、输出里只有 shell 打印的一行 `Killed` 时，也写明是被哪个信号结束的、到哪里看原因
+- 9837eb2: `ruleo deps` 不再漏掉现在的大版本里的新版本：最新的是大版本时两条都列（如 pinia 3.0.3 可以升到 3.0.4，也可以升到 4.1.1）。`--minor` 可以和依赖名一起写，只升这几个、不跨大版本
+- @ruleo/templates@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

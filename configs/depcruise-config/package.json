@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/depcruise-config",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "共享的 dependency-cruiser 配置：分层方向、循环依赖、依赖卫生，有 Vue 和 React 两套预设",
   "keywords": [
     "dependency-cruiser",

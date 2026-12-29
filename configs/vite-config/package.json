@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/vite-config",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Vite 和 Vitest 的约定，做成一个插件，只补你没写的选项",
   "keywords": [
     "vite",

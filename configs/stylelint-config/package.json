@@ -1,6 +1,6 @@
 {
   "name": "@ruleo/stylelint-config",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "共享的 stylelint 配置：CSS、SCSS、Vue，放行 Tailwind 的写法，检查属性顺序和减弱动态效果",
   "keywords": [
     "stylelint",
