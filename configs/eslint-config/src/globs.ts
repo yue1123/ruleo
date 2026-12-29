@@ -43,6 +43,10 @@ export const GLOB_IGNORES = [
   '**/.nuxt',
   '**/.vitepress/{cache,dist}',
   '**/pnpm-lock.yaml',
+  // 放 worktree 的目录（Claude Code 的、手动建时常用的），每个都是另一个分支的整份代码。ESLint 只读配置里的忽略，
+  // 不看 git 的，不写会全部扫一遍。在 worktree 里运行时不受影响：glob 相对 eslint.config 所在目录。
+  // 不写成 `**/worktrees`：会误伤源码里同名的目录
+  '**/{.worktrees,.claude/worktrees}',
   // vue-router 约定式路由生成的类型（dts 选项的官方推荐名和默认名），开头的 eslint-disable 过不了注释规则
   '**/route-map.d.ts',
   '**/typed-router.d.ts',
